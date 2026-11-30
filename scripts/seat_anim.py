@@ -35,7 +35,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "blender", "common"))
-from xanim import articulate, pose, quat, read_anim, write_anim  # noqa: E402
+from xanim import REPARENT, articulate, pose, quat, read_anim, write_anim  # noqa: E402
 
 PZ = "D:/SteamLibrary/steamapps/common/ProjectZomboid/media"
 SRC = f"{PZ}/anims_X/Bob/Bob_IdleDriving.x"
@@ -279,7 +279,7 @@ def lap(G0, G):
         assert B * B >= C, f"Bip01_{s}_Hand cannot reach its thigh"
         p = q + w * min((-B + k * math.sqrt(B * B - C) for k in (1, -1)), key=abs)
         along = (e + p - a) @ u / L
-        assert 0.15 < along < 0.85, f"Bip01_{s}_Hand {along:.2f} along its thigh"
+        assert 0.15 < along < 0.8, f"Bip01_{s}_Hand {along:.2f} along its thigh"   # seat-head-sp HANDS: t 0.1-0.8
         deg = math.degrees(math.atan2(p[1], p[0]) - math.atan2(r[1], r[0]))
         out.append((f"Bip01_{s}_Forearm", (deg + 180) % 360 - 180))
     return out
@@ -318,23 +318,35 @@ def build(name, dst):
     bones, parent = anim[0], dict(anim[0])
     up = LIFTS.get(name, (name, 0.0))[1]
     rot, pos = {}, {}
-    for b in dict.fromkeys(b for b, _ in turns(bones, pose(anim), name)):
-        qs = []
-        for tick in anim[1][b]["R"][0]:
-            G = posed(bones, pose(anim, tick), name)
-            qs.append(quat((G[b] @ np.linalg.inv(G[parent[b]]))[:3, :3]))
-        rot[b] = qs
+    G0 = pose(anim)
+    edited = list(dict.fromkeys(b for b, _ in turns(bones, G0, name)))
+    G1 = posed(bones, G0, name)
+    # an item bone a turn carried (REPARENT): its local is to its .x parent Bip01, so both its keys change
+    items = [b for b in REPARENT if not np.allclose(G1[b] @ np.linalg.inv(G1[parent[b]]), G0[b] @ np.linalg.inv(G0[parent[b]]))]
+
+    def local(b, tick):
+        G = posed(bones, pose(anim, tick), name)
+        return G[b] @ np.linalg.inv(G[parent[b]])
+
+    for b in edited + items:
+        rot[b] = [quat(local(b, t)[:3, :3]) for t in anim[1][b]["R"][0]]
+    for b in items:
+        pos[b] = [local(b, t)[3, :3] for t in anim[1][b]["T"][0]]
     if up:   # Bip01's own position keys (its parent Dummy01 turns model space: local = G[Bip01] @ inv(G[Dummy01]))
         pos["Bip01"] = [(posed(bones, pose(anim, t), name)["Bip01"] @ np.linalg.inv(pose(anim, t)["Dummy01"]))[3, :3]
                         for t in anim[1]["Bip01"]["T"][0]]
     write_anim(src, dst, name, rot, pos)
-    # self-check: at every key of an edited bone the written clip poses the skeleton as posed() does
+    # self-check: at every key of an edited bone the written clip poses the skeleton as posed() does, and every hand
+    # holds its item as the source clip does
     new = read_anim(dst)
     for b in [*rot, *pos]:
         for tick in anim[1][b]["R" if b in rot else "T"][0]:
-            want, got = posed(bones, pose(anim, tick), name), pose(new, tick)
+            want, got, was = posed(bones, pose(anim, tick), name), pose(new, tick), pose(anim, tick)
             bad = max(np.abs(got[x] - want[x]).max() for x, _ in bones)
             assert bad < 1e-4, f"{name} tick {tick}: posed bones off by {bad}"
+            for i, h in REPARENT.items():
+                grip = np.abs(got[i] @ np.linalg.inv(got[h]) - was[i] @ np.linalg.inv(was[h])).max()
+                assert grip < 1e-4, f"{name} tick {tick}: {i} off its hand by {grip}"
 
 
 def main():

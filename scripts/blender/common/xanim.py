@@ -92,11 +92,17 @@ def quat(m):
     return q / np.linalg.norm(q) * (1 if q[0] >= 0 else -1)
 
 
+# held-item bones (.x parent Bip01) the engine hangs under the hands (IsoPlayer.java:1216-1217 addBoneReparent): a clip
+# keeps their place relative to the hand (AnimationPlayer.java:1303-1321), so a turned hand carries its item
+REPARENT = {"Bip01_Prop1": "Bip01_R_Hand", "Bip01_Prop2": "Bip01_L_Hand"}
+
+
 def articulate(bones, G, edits):
     """pose() matrices with rigid model-space turns: `edits` [(bone, deg)], in order, each turns the bone and everything
-    under it about the model X axis through the bone's joint (+deg: what points forward (-Z) goes up, what points up
-    goes back). The new local of an edited bone is G[b] @ inv(G[parent]); the bones under it keep theirs."""
-    parent, G = dict(bones), dict(G)
+    under it (REPARENT's item bones under their hands) about the model X axis through the bone's joint (+deg: what
+    points forward (-Z) goes up, what points up goes back). The new local of an edited bone is G[b] @ inv(G[parent]);
+    the bones under it keep theirs, an item bone's to its hand."""
+    parent, G = {**dict(bones), **REPARENT}, dict(G)
     for bone, deg in edits:
         c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
         p = G[bone][3, :3].copy()
