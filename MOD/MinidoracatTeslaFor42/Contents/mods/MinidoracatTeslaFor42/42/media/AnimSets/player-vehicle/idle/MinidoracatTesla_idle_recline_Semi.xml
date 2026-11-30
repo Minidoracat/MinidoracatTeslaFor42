@@ -3,7 +3,7 @@
 <animNode>
 	<m_Name>MinidoracatTesla_idle_recline_Semi</m_Name>
 	<m_ConditionPriority>2</m_ConditionPriority>
-	<m_AnimName>MinidoracatTesla_IdleDrivingRecline_Semi</m_AnimName>
+	<m_AnimName>MinidoracatTesla_IdlePassengerRecline_Semi</m_AnimName>
 	<m_BlendTime>0.20</m_BlendTime>
 	<m_SpeedScale>0.80</m_SpeedScale>
 	<m_Conditions>

@@ -1,5 +1,6 @@
 -- The seated pose in a Tesla (client/MinidoracatTesla/SeatPose.lua): MinidoracatTeslaSeated is set while a player
--- sits in any Tesla seat, MinidoracatTeslaRecline only in the two front seats, MinidoracatTeslaCar to the car's model
+-- sits in any Tesla seat, MinidoracatTeslaRecline only in the two front seats, MinidoracatTeslaDriver only in seat 0
+-- (the hands on the wheel; every other seat rests them on the thighs), MinidoracatTeslaCar to the car's model
 -- (its own lifted clips); all cleared in any other car and after getting out. The anim nodes they gate (AnimSets/
 -- player-vehicle/idle|aim/MinidoracatTesla_*_<model>.xml, scripts/seat_anim.py) are engine behaviour: E2E
 -- seat-head-sp and aim-seat-sp.
@@ -37,27 +38,29 @@ end
 sit(tesla, 0)
 local sent = #H.clientSent
 H.fire("OnEnterVehicle", p)
-check(p.vars.MinidoracatTeslaSeated == true and p.vars.MinidoracatTeslaRecline == true, "driver of a Tesla: seated, reclined")
+check(p.vars.MinidoracatTeslaSeated == true and p.vars.MinidoracatTeslaRecline == true
+    and p.vars.MinidoracatTeslaDriver == true, "driver of a Tesla: seated, reclined, at the wheel")
 check(p.vars.MinidoracatTeslaCar == "Model3", "driver of a Tesla: the car's model picks its lifted clips")
 check(#H.clientSent == sent + 1 and H.clientSent[#H.clientSent].command == "seat",
     "the local player's enter sends seat (server/MinidoracatTesla/HatHide.lua: the hat hider, the relay to the clients near)")
 
 sit(tesla, 2)
 H.fire("OnSwitchVehicleSeat", p)
-check(p.vars.MinidoracatTeslaSeated == true and p.vars.MinidoracatTeslaRecline == nil,
-    "switched to a rear seat: still seated, upright")
+check(p.vars.MinidoracatTeslaSeated == true and p.vars.MinidoracatTeslaRecline == nil
+    and p.vars.MinidoracatTeslaDriver == nil, "switched to a rear seat: still seated, upright, hands off the wheel")
 
 sit(tesla, 1)
 H.fire("OnSwitchVehicleSeat", p)
-check(p.vars.MinidoracatTeslaRecline == true, "switched to the front passenger seat: reclined again")
+check(p.vars.MinidoracatTeslaRecline == true and p.vars.MinidoracatTeslaDriver == nil,
+    "switched to the front passenger seat: reclined again, hands off the wheel")
 
 sit(nil)
 H.fire("OnExitVehicle", p)
 sit(van, 0)
 sent = #H.clientSent
 H.fire("OnEnterVehicle", p)
-check(p.vars.MinidoracatTeslaSeated == nil and p.vars.MinidoracatTeslaRecline == nil and p.vars.MinidoracatTeslaCar == nil,
-    "cleared on getting into a vanilla car")
+check(p.vars.MinidoracatTeslaSeated == nil and p.vars.MinidoracatTeslaRecline == nil and p.vars.MinidoracatTeslaCar == nil
+    and p.vars.MinidoracatTeslaDriver == nil, "cleared on getting into a vanilla car (its driver seat too)")
 check(#H.clientSent == sent, "a vanilla car sends no seat")
 sit(nil)
 H.fire("OnExitVehicle", p)
@@ -68,8 +71,8 @@ H.fire("OnEnterVehicle", p)
 sit(nil)
 sent = #H.clientSent
 H.fire("OnExitVehicle", p)
-check(p.vars.MinidoracatTeslaSeated == nil and p.vars.MinidoracatTeslaRecline == nil and p.vars.MinidoracatTeslaCar == nil,
-    "cleared after getting out of a Tesla")
+check(p.vars.MinidoracatTeslaSeated == nil and p.vars.MinidoracatTeslaRecline == nil and p.vars.MinidoracatTeslaCar == nil
+    and p.vars.MinidoracatTeslaDriver == nil, "cleared after getting out of a Tesla")
 check(#H.clientSent == sent + 1 and H.clientSent[#H.clientSent].command == "seat",
     "out of a Tesla: seat even though the hider has not reached this client")
 sit(van, 0)
@@ -91,6 +94,7 @@ front.vehicle, rear.vehicle, inVan.vehicle = tesla, tesla, van
 tesla.seats[front], tesla.seats[rear] = 1, 3
 for _, o in ipairs({ inVan, onFoot }) do -- left over from a Tesla
     o.vars.MinidoracatTeslaSeated, o.vars.MinidoracatTeslaRecline, o.vars.MinidoracatTeslaCar = true, true, "Model3"
+    o.vars.MinidoracatTeslaDriver = true
 end
 local online = { front, rear, inVan, onFoot }
 function getOnlinePlayers() return { size = function() return #online end, get = function(_, i) return online[i + 1] end } end
@@ -99,12 +103,15 @@ check(front.vars.MinidoracatTeslaSeated == nil, "every minute: nothing on a serv
 H.side(true, false)
 H.fire("EveryOneMinute")
 H.side(false, true)
-check(front.vars.MinidoracatTeslaSeated == true and front.vars.MinidoracatTeslaRecline == true,
-    "every minute (MP client): another player in a Tesla front seat is seated and reclined")
+check(front.vars.MinidoracatTeslaSeated == true and front.vars.MinidoracatTeslaRecline == true
+    and front.vars.MinidoracatTeslaDriver == nil,
+    "every minute (MP client): another player in a Tesla front passenger seat is seated, reclined, off the wheel")
 check(rear.vars.MinidoracatTeslaSeated == true and rear.vars.MinidoracatTeslaRecline == nil
-    and rear.vars.MinidoracatTeslaCar == "Model3", "every minute (MP client): another player in a Tesla rear seat is seated, upright")
+    and rear.vars.MinidoracatTeslaDriver == nil and rear.vars.MinidoracatTeslaCar == "Model3",
+    "every minute (MP client): another player in a Tesla rear seat is seated, upright")
 check(inVan.vars.MinidoracatTeslaSeated == nil and onFoot.vars.MinidoracatTeslaRecline == nil
-    and inVan.vars.MinidoracatTeslaCar == nil and onFoot.vars.MinidoracatTeslaCar == nil,
+    and inVan.vars.MinidoracatTeslaCar == nil and onFoot.vars.MinidoracatTeslaCar == nil
+    and inVan.vars.MinidoracatTeslaDriver == nil and onFoot.vars.MinidoracatTeslaDriver == nil,
     "every minute (MP client): cleared on players in another car or on foot")
 getOnlinePlayers = nil
 
@@ -177,14 +184,16 @@ T.ClientCommands.seat({ id = other.oid })
 check(other.vars.MinidoracatTeslaSeated == nil, "relay ahead of their enter packet: nothing to set yet")
 other.vehicle = tesla -- their VehicleEnter applied here
 T.ClientCommands.seat({ id = other.oid })
-check(other.vars.MinidoracatTeslaSeated == true and other.vars.MinidoracatTeslaRecline == true,
-    "the relay again (AGAIN_MS later): seated and reclined, not a game minute later")
+check(other.vars.MinidoracatTeslaSeated == true and other.vars.MinidoracatTeslaRecline == true
+    and other.vars.MinidoracatTeslaDriver == true, "the relay again (AGAIN_MS later): seated, reclined, at the wheel, not a game minute later")
 tesla.seats[other] = 3
 T.ClientCommands.seat({ id = other.oid })
-check(other.vars.MinidoracatTeslaSeated == true and other.vars.MinidoracatTeslaRecline == nil, "switched to the rear: upright")
+check(other.vars.MinidoracatTeslaSeated == true and other.vars.MinidoracatTeslaRecline == nil
+    and other.vars.MinidoracatTeslaDriver == nil, "switched to the rear: upright, off the wheel")
 other.vehicle = nil
 T.ClientCommands.seat({ id = other.oid })
-check(other.vars.MinidoracatTeslaSeated == nil and other.vars.MinidoracatTeslaRecline == nil, "got out: cleared")
+check(other.vars.MinidoracatTeslaSeated == nil and other.vars.MinidoracatTeslaRecline == nil
+    and other.vars.MinidoracatTeslaDriver == nil, "got out: cleared")
 local before = #H.clientSent
 T.ClientCommands.seat({ id = 999 })
 T.ClientCommands.seat({ id = "4242" })

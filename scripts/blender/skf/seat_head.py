@@ -21,8 +21,10 @@ back / feet / knees leave FIT, or the game would hide more of the torso and uppe
 seat point is off the depth reference (seat_anim.py SEAT_REF_H; README: the knowledge base's seating.md "坐姿與車頂").
 
 How a passenger is drawn (pz/ = decompiled 42.21.0): the seat's clip (vanilla Bob_IdleDriving, player-vehicle idle;
-Tesla seats the car's own copies of the MOD's poses, scripts/seat_anim.py CLIPS / LIFTS: the pelvis DROP over the model
-origin) puts the body around the model origin; it is placed at the seat's `position inside` offset (x vehicle scale,
+Tesla seats the idle clip that seat plays, scripts/seat_anim.py idle_clips: the car's own copies of the MOD's poses,
+CLIPS / LIFTS, the passengers' from Bob_IdlePassenger, the pelvis DROP over the model origin; the aim clips differ in
+the arm bones only, so head, hats, sit, back, feet and knees measure the same) puts the body around the model origin;
+it is placed at the seat's `position inside` offset (x vehicle scale,
 VehicleScript.java:498, plus the model offset, BaseVehicle.java:1908-1911), turned 180 deg and scaled 1.5 (Model.java:
 214-226). Static hats ride the Bip01_Head model transform x their
 .X frame matrix (AnimatedModel.java:1446-1489). The car is the body + doors FBX (doors at rest = closed) minus cabin
@@ -135,7 +137,7 @@ def model_path(rel):
 # ---- character sets in .X model space (posed): {name: vertices}
 def character(clip):
     """clip: a seat_anim.CLIPS or LIFTS name, None = vanilla Bob_IdleDriving"""
-    anim = read_anim(VANILLA_ANIM)
+    anim = read_anim(seat_anim.source(clip) if clip else VANILLA_ANIM)
     G = pose(anim)
     if clip:
         G = seat_anim.posed(anim[0], G, clip)
@@ -476,16 +478,15 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
     cars = [a for a in argv if a in TESLA] or list(TESLA)
-    # SeatPose.lua: the front seats play the car's FRONT copy, the rear rows its REAR copy (seat_anim.py LIFTS, nodes
-    # AnimSets/player-vehicle/idle|aim/MinidoracatTesla_*_<model>.xml); --vanilla-pose: Bob_IdleDriving everywhere
+    # SeatPose.lua: the driver's seat (FrontLeft, the Semi's centre seat too) plays the car's FRONT copy, the other front
+    # seat its PFRONT, the rear rows PREAR (seat_anim.idle_clips; no wheel: FRONT / REAR); --vanilla-pose:
+    # Bob_IdleDriving everywhere
     van = "--vanilla-pose" in argv
     if "--tall-lua" in argv and (van or set(cars) != set(TESLA) or os.environ.get("SHIFT")):
         sys.exit("--tall-lua writes the whole table: every Tesla in the MOD pose (no car list, --vanilla-pose, SHIFT)")
     print("POSE tesla seats:", "vanilla Bob_IdleDriving" if van else f"{FRONT} {seat_anim.CLIPS[FRONT]} / {REAR} "
-          f"{seat_anim.CLIPS[REAR]}")
+          f"{seat_anim.CLIPS[REAR]}; passengers Bob_IdlePassenger, forearms on the thighs (TAPER {seat_anim.TAPER})")
     poses = {None: character(None)}
-    if not van:
-        poses.update({c: character(c) for c in seat_anim.LIFTS})
     _, _, hats, items, missing, _ = poses[None]
     print("HATS", len(items), "items", len(hats), "models; missing", missing)
     res, red, base_ok = {}, [], None
@@ -502,7 +503,10 @@ def main():
                 key, dy, dz = w.split(":")
                 if f"{car}/{nm}".startswith(key):
                     seat = seat + (0, float(dz) / scale, float(dy) / scale)
-            clip = None if van or car not in TESLA else f"{FRONT if nm.startswith('Front') else REAR}_{car}"
+            clip = None if van or car not in TESLA else \
+                seat_anim.idle_clips(car)[0 if nm == "FrontLeft" else 1 if nm.startswith("Front") else 2]
+            if clip not in poses:
+                poses[clip] = character(clip)
             G, sets, hats, _, _, bodies = poses[clip]
             allsets, spine = {**sets, **hats}, np.array([G["Bip01_Spine1"][3, :3]])
             c = seat_report(car, nm, tree, seat, scale, allsets, spine)

@@ -8,7 +8,8 @@ back on the backrest, feet on the floor (models.md / seating.md "坐姿與車頂
 seat_head.py). Each pose is a list of rigid turns about model X (xanim.articulate, CLIPS): the front seats lean the
 whole body back (Bip01 about the pelvis, the clip's origin), both lift the thighs at the hips and open the knees, so the
 feet come up to the floor of a seat that sits lower than vanilla's chair pose. Each car gets its own copy of both,
-lifted (DROP below), and the AnimSet nodes that pick them.
+lifted (DROP below), a car with a steering wheel a passenger copy of each with the hands on the thighs (PFRONT / PREAR,
+from vanilla Bob_IdlePassenger), and the AnimSet nodes that pick them.
 
     uv run scripts/seat_anim.py           write the clips into MOD media/anims_X/Bob/ and the nodes into
                                           media/AnimSets/player-vehicle/idle|aim|actions/
@@ -23,6 +24,7 @@ E2E tesla-seathead-1101d: from anims_X/MinidoracatTesla the node matched and pla
 """
 import copy
 import glob
+import math
 import os
 import runpy
 import sys
@@ -37,6 +39,9 @@ from xanim import articulate, pose, quat, read_anim, write_anim  # noqa: E402
 
 PZ = "D:/SteamLibrary/steamapps/common/ProjectZomboid/media"
 SRC = f"{PZ}/anims_X/Bob/Bob_IdleDriving.x"
+# vanilla's passenger idle, played by nothing (vanilla draws no passengers): Bob_IdleDriving's frames with the hands on
+# the thighs (only the UpperArm, Forearm, Hand, finger and Prop bones differ; static over keys 0 and 800)
+PSRC = f"{PZ}/anims_X/Bob/Bob_IdlePassenger.x"
 MEDIA = os.path.join(HERE, "..", "MOD", "MinidoracatTeslaFor42", "Contents", "mods", "MinidoracatTeslaFor42", "42",
                      "media")
 OUT = os.path.join(MEDIA, "anims_X", "Bob")
@@ -49,6 +54,16 @@ CLIPS = {
                                          ("Bip01_L_Calf", -40.0), ("Bip01_R_Calf", -40.0)],
 }
 FRONT, REAR = "MinidoracatTesla_IdleDrivingRecline", "MinidoracatTesla_IdleDrivingRear"
+# Passengers (issue #5, 2026-11-30: every seat held the steering wheel): Bob_IdlePassenger turned as the same seat's
+# driving pose (its car's POSES too) less the arm turns, the forearms then laid on the thighs (lap()). Aiming keeps the
+# driving clips: the hands come up to aim.
+PFRONT, PREAR = "MinidoracatTesla_IdlePassengerRecline", "MinidoracatTesla_IdlePassengerRear"
+PASSENGER = {PFRONT: FRONT, PREAR: REAR}
+ARM = ("UpperArm", "Forearm", "Hand")
+# model units per thigh length the hands' line falls towards the knee (lap()): the thigh thins, and a line level with
+# the bone sank the hands 28-33 mm into the front seats' thighs and floated them 30 mm over the rear rows' (mesh-measured
+# on both bodies, 2026-11-30); fitted over five poses to within 7 mm
+TAPER = 0.053
 # Seated passengers' depth (seating.md "乘客的深度"): a character's depth reference is the square depth at its own
 # x, y, z (ModelSlotRenderData.java:126-128, 224-233), for a passenger its seat's x, y on the car's floor level
 # (BaseVehicle.java:3488-3494, 1922-1927), against its model origin, the seat point (ModelSlotRenderData.java:322-327,
@@ -75,6 +90,9 @@ def seat_drop(cfg):
 # {LIFTS clip: [(bone, deg)]}: a car's own turns in place of CLIPS' (cars/<car>.py SEAT_POSE {"front"|"rear": turns},
 # a cabin the shared pose does not fit: the Roadster's low roof and floor)
 POSES = {}
+# cars with a steering wheel (cars/<car>.py DASH wheel): their passengers get PFRONT / PREAR. The Cybercab has none and
+# its front pose already rests both front seats' hands on the thighs (cybercab.py SEAT_POSE)
+WHEEL = set()
 
 
 def drops():
@@ -85,36 +103,50 @@ def drops():
         car = cfg["NAME"].split("_", 1)[1]
         out[car] = seat_drop(cfg)
         POSES.update({f"{dict(front=FRONT, rear=REAR)[k]}_{car}": t for k, t in cfg.get("SEAT_POSE", {}).items()})
+        if cfg["DASH"]["wheel"] is not None:
+            WHEEL.add(car)
     return out
 
 
 DROPS = drops()
 # {clip: (CLIPS pose it copies, lift in model units)}: <pose>_<model> per car
-LIFTS = {f"{c}_{car}": (c, d / CHAR_SCALE) for car, d in DROPS.items() for c in (FRONT, REAR)}
-# AnimSet nodes per car ({folder: [(node, pose, condition variable, ConditionPriority)]}): the front seats' node (2) is
-# checked before the rear rows' (1), which also matches a front seat; the first match wins (AnimNode.java:358-370,
-# AnimState.java:40-53). Vanilla's idle/default.xml and aim nodes have no conditions and priority 0. In a car "aim"
-# follows the aim key even with the window shut (IsoPlayer.java:4412-4446) and vanilla's aim nodes play standing clips
-# (aim_default.xml: Bob_IdleAim1Hand, no bone mask): the aim nodes keep the seated clip. Driving, steering, the horn,
-# a door opened from the seat and sleeping stay in idle (the player-vehicle actiongroup has no other state for them).
-# The variables are set by client/MinidoracatTesla/SeatPose.lua.
-NODE_KINDS = {"idle": [("idle_recline", FRONT, "MinidoracatTeslaRecline", 2),
-                       ("idle_rear", REAR, "MinidoracatTeslaSeated", 1)],
-              "aim": [("aim_recline", FRONT, "MinidoracatTeslaRecline", 2),
-                      ("aim_seated", REAR, "MinidoracatTeslaSeated", 1)]}
+LIFTS = {f"{c}_{car}": (c, d / CHAR_SCALE) for car, d in DROPS.items()
+         for c in (FRONT, REAR, *((PFRONT, PREAR) if car in WHEEL else ()))}
 
 
-def node_xml(folder, node, base, var, prio, car):
+def idle_clips(car):
+    """(the driver's, the front passenger's, the rear rows') idle clip of `car`"""
+    return tuple(f"{c}_{car}" for c in ((FRONT, PFRONT, PREAR) if car in WHEEL else (FRONT, FRONT, REAR)))
+
+
+# AnimSet nodes ({car: {folder: [(node, clip, condition variable, ConditionPriority)]}}): the driver's node (3) is
+# checked before the front seats' (2), and that before the rear rows' (1), each also matching the seats above it; the
+# first match wins (AnimNode.java:358-370, AnimState.java:40-53). Vanilla's idle/default.xml and aim nodes have no
+# conditions and priority 0. In a car "aim" follows the aim key even with the window shut (IsoPlayer.java:4412-4446)
+# and vanilla's aim nodes play standing clips (aim_default.xml: Bob_IdleAim1Hand, no bone mask): the aim nodes keep the
+# seated driving clip. Driving, steering, the horn, a door opened from the seat and sleeping stay in idle (the
+# player-vehicle actiongroup has no other state for them). The variables are set by client/MinidoracatTesla/SeatPose.lua.
+NODE_KINDS = {car: {"idle": [*([("idle_drive", drive, "MinidoracatTeslaDriver", 3)] if drive != front else []),
+                             ("idle_recline", front, "MinidoracatTeslaRecline", 2),
+                             ("idle_rear", rear, "MinidoracatTeslaSeated", 1)],
+                    "aim": [("aim_recline", f"{FRONT}_{car}", "MinidoracatTeslaRecline", 2),
+                            ("aim_seated", f"{REAR}_{car}", "MinidoracatTeslaSeated", 1)]}
+              for car in DROPS for drive, front, rear in [idle_clips(car)]}
+SEATS = {"MinidoracatTeslaDriver": "driver's seat", "MinidoracatTeslaRecline": "front seats",
+         "MinidoracatTeslaSeated": "rear rows"}
+
+
+def node_xml(folder, node, clip, var, prio, car):
     """one player-vehicle node, written out in full (no x_extends: family pitfalls.md, Linux servers)"""
     aim = folder == "aim"
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f"<!-- Written by scripts/seat_anim.py (NODE_KINDS): {car}, {'front seats' if base == FRONT else 'rear rows'}. -->",
+        f"<!-- Written by scripts/seat_anim.py (NODE_KINDS): {car}, {SEATS[var]}. -->",
         "<animNode>",
         f"\t<m_Name>MinidoracatTesla_{node}_{car}</m_Name>",
         *(["\t<m_Priority>4</m_Priority>"] if aim else []),
         f"\t<m_ConditionPriority>{prio}</m_ConditionPriority>",
-        f"\t<m_AnimName>{base}_{car}</m_AnimName>",
+        f"\t<m_AnimName>{clip}</m_AnimName>",
         f"\t<m_BlendTime>{'0.30' if aim else '0.20'}</m_BlendTime>",
         "\t<m_SpeedScale>0.80</m_SpeedScale>",
         *(["\t<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>"] if aim else []),
@@ -206,16 +238,68 @@ def seated_action_nodes():
 
 def nodes():
     """{path: xml text} of every node"""
-    return {**{os.path.join(NODES, folder, f"MinidoracatTesla_{node}_{car}.xml"): node_xml(folder, node, base, var, prio, car)
-               for car in DROPS for folder, kinds in NODE_KINDS.items() for node, base, var, prio in kinds},
+    return {**{os.path.join(NODES, folder, f"MinidoracatTesla_{node}_{car}.xml"): node_xml(folder, node, clip, var, prio, car)
+               for car, kinds in NODE_KINDS.items() for folder, ks in kinds.items() for node, clip, var, prio in ks},
             **seated_action_nodes()}
 
 
+def source(clip):
+    """the vanilla clip `clip` (CLIPS or LIFTS) is made from"""
+    return PSRC if LIFTS.get(clip, (clip, 0.0))[0] in PASSENGER else SRC
+
+
+def _thigh(M, s):
+    """side `s`'s thigh in the YZ plane: hip, unit vector to the knee, unit normal up off it, length"""
+    a = M[f"Bip01_{s}_Thigh"][3, 1:3]
+    v = M[f"Bip01_{s}_Calf"][3, 1:3] - a
+    L = np.linalg.norm(v)
+    u = v / L
+    n = np.array([-u[1], u[0]])
+    return a, u, (n if n[0] > 0 else -n), L
+
+
+def lap(G0, G):
+    """[(Bip01_<s>_Forearm, deg)]: each forearm turned about its elbow (the upper arm left where the body's turns put it)
+    so the hand rests on its thigh as in G0 (Bob_IdlePassenger): on the line through G0's hand point (its height over the
+    thigh bone, its share of the thigh's length) that falls TAPER per thigh length towards the knee, the crossing nearer
+    that point. In the YZ plane: the turns are about model X. The wrist stays: turned with the thigh it sank the hand
+    deeper in three poses of four (mesh-measured)."""
+    out = []
+    for s in "LR":
+        a, u, n, L = _thigh(G0, s)
+        h = G0[f"Bip01_{s}_Hand"][3, 1:3] - a
+        d, t = h @ n, h @ u / L
+        a, u, n, L = _thigh(G, s)
+        w = u * L - n * TAPER
+        w /= np.linalg.norm(w)
+        e = G[f"Bip01_{s}_Forearm"][3, 1:3]
+        r = G[f"Bip01_{s}_Hand"][3, 1:3] - e
+        q = a + u * t * L + n * d - e
+        B, C = q @ w, q @ q - r @ r
+        assert B * B >= C, f"Bip01_{s}_Hand cannot reach its thigh"
+        p = q + w * min((-B + k * math.sqrt(B * B - C) for k in (1, -1)), key=abs)
+        along = (e + p - a) @ u / L
+        assert 0.15 < along < 0.85, f"Bip01_{s}_Hand {along:.2f} along its thigh"
+        deg = math.degrees(math.atan2(p[1], p[0]) - math.atan2(r[1], r[0]))
+        out.append((f"Bip01_{s}_Forearm", (deg + 180) % 360 - 180))
+    return out
+
+
+def turns(bones, G, clip):
+    """[(bone, deg)] that make `clip` from G, its source clip's pose: CLIPS' (a car's POSES'); a passenger clip's are the
+    same seat's driving turns less the arm ones, then lap()'s"""
+    base = LIFTS.get(clip, (clip, 0.0))[0]
+    if base not in PASSENGER:
+        return POSES.get(clip, CLIPS[base])
+    body = [x for x in turns(bones, G, PASSENGER[base] + clip[len(base):]) if not x[0].endswith(ARM)]
+    return body + lap(G, articulate(bones, G, body))
+
+
 def posed(bones, G, clip):
-    """pose() matrices of `clip` (CLIPS or LIFTS) from Bob_IdleDriving's: CLIPS' turns, then a LIFTS clip moves Bip01 and
-    everything under it up (model +Y) by its lift"""
-    base, up = LIFTS.get(clip, (clip, 0.0))
-    G = articulate(bones, G, POSES.get(clip, CLIPS[base]))
+    """pose() matrices of `clip` (CLIPS or LIFTS) from its source clip's (source()): its turns(), then a LIFTS clip
+    moves Bip01 and everything under it up (model +Y) by its lift"""
+    up = LIFTS.get(clip, (clip, 0.0))[1]
+    G = articulate(bones, G, turns(bones, G, clip))
     if up:
         parent = dict(bones)
         for b, _ in bones:
@@ -229,11 +313,12 @@ def posed(bones, G, clip):
 
 
 def build(name, dst):
-    anim = read_anim(SRC)
+    src = source(name)
+    anim = read_anim(src)
     bones, parent = anim[0], dict(anim[0])
-    base, up = LIFTS.get(name, (name, 0.0))
+    up = LIFTS.get(name, (name, 0.0))[1]
     rot, pos = {}, {}
-    for b in dict.fromkeys(b for b, _ in POSES.get(name, CLIPS[base])):
+    for b in dict.fromkeys(b for b, _ in turns(bones, pose(anim), name)):
         qs = []
         for tick in anim[1][b]["R"][0]:
             G = posed(bones, pose(anim, tick), name)
@@ -242,7 +327,7 @@ def build(name, dst):
     if up:   # Bip01's own position keys (its parent Dummy01 turns model space: local = G[Bip01] @ inv(G[Dummy01]))
         pos["Bip01"] = [(posed(bones, pose(anim, t), name)["Bip01"] @ np.linalg.inv(pose(anim, t)["Dummy01"]))[3, :3]
                         for t in anim[1]["Bip01"]["T"][0]]
-    write_anim(SRC, dst, name, rot, pos)
+    write_anim(src, dst, name, rot, pos)
     # self-check: at every key of an edited bone the written clip poses the skeleton as posed() does
     new = read_anim(dst)
     for b in [*rot, *pos]:

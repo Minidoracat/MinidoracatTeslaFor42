@@ -1,15 +1,19 @@
--- The seated pose in a Tesla (references/seating.md). Three anim variables pick this MOD's player-vehicle nodes:
--- - MinidoracatTeslaSeated (every Tesla seat): idle plays the car's MinidoracatTesla_IdleDrivingRear_<model>, vanilla's
---   Bob_IdleDriving with the thighs raised 30 deg and the knees bent 40 deg more (scripts/seat_anim.py), so rear-row
---   feet reach the floor of the lower seats without reaching into the front seats; aiming keeps it too. In a car the
---   "aim" variable follows the aim key even with the window shut (IsoPlayer.java:4412-4446, IsoGameCharacter.java:976)
---   and vanilla's aim nodes play standing clips: through the glass the character stood up through the roof.
--- - MinidoracatTeslaRecline (the two front seats): idle and aim play MinidoracatTesla_IdleDrivingRecline_<model>,
---   Bob_IdleDriving leaned back 25 deg with the thighs lowered 10 deg, so the head clears the low roof.
+-- The seated pose in a Tesla (references/seating.md). Four anim variables pick this MOD's player-vehicle nodes:
+-- - MinidoracatTeslaSeated (every Tesla seat): idle plays the car's MinidoracatTesla_IdlePassengerRear_<model> (a car
+--   without a steering wheel: _IdleDrivingRear_), aiming _IdleDrivingRear_ (scripts/seat_anim.py): the thighs raised
+--   30 deg and the knees bent 40 deg more, so rear-row feet reach the floor of the lower seats without reaching into
+--   the front seats. In a car the "aim" variable follows the aim key even with the window shut (IsoPlayer.java:4412-
+--   4446, IsoGameCharacter.java:976) and vanilla's aim nodes play standing clips: through the glass the character stood
+--   up through the roof.
+-- - MinidoracatTeslaRecline (the two front seats): idle plays _IdlePassengerRecline_ (no wheel: _IdleDrivingRecline_),
+--   aiming _IdleDrivingRecline_: leaned back 25 deg with the thighs lowered 10 deg, so the head clears the low roof.
+-- - MinidoracatTeslaDriver (seat 0): idle plays _IdleDrivingRecline_, the hands on the wheel. The passenger clips are
+--   vanilla Bob_IdlePassenger, hands on the thighs, the driving ones Bob_IdleDriving (issue #5).
 -- - MinidoracatTeslaCar (every Tesla seat): the car's model (Core.lua Specs), the node's other condition. Each car's
 --   clips lift the body by how much its script lowers the seat points to the depth reference (seat_anim.py DROP).
---   AnimSets/player-vehicle/idle/MinidoracatTesla_idle_recline_<model>.xml (priority 2) and _idle_rear_<model>.xml
---   (1), aim/MinidoracatTesla_aim_recline_<model>.xml (2) and _aim_seated_<model>.xml (1): the first match wins.
+--   AnimSets/player-vehicle/idle/MinidoracatTesla_idle_drive_<model>.xml (priority 3), _idle_recline_<model>.xml (2)
+--   and _idle_rear_<model>.xml (1), aim/MinidoracatTesla_aim_recline_<model>.xml (2) and _aim_seated_<model>.xml (1):
+--   the first match wins.
 -- Anim variables live on each client's copy of a character, so every client sets them:
 -- - the local player at once on every enter (ISEnterVehicle:perform, a saved seat on load IsoCell.java:4524-4525, MP
 --   seat sync BaseVehicle.java:2527-2530), seat switch (ISSwitchVehicleSeat:perform, ISSwitchVehicleSeat.lua:57) and
@@ -29,7 +33,8 @@ require "MinidoracatTesla/Core"
 require "Vehicles/ISUI/ISVehicleDashboard" -- registers OnExitVehicle and OnSwitchVehicleSeat (ISVehicleDashboard.lua:715-716)
 
 local T = MinidoracatTesla
-local SEATED, RECLINE, CAR = "MinidoracatTeslaSeated", "MinidoracatTeslaRecline", "MinidoracatTeslaCar"
+local SEATED, RECLINE, DRIVER, CAR = "MinidoracatTeslaSeated", "MinidoracatTeslaRecline", "MinidoracatTeslaDriver",
+    "MinidoracatTeslaCar"
 
 local function set(player, name, on)
     if on then player:setVariable(name, true) else player:clearVariable(name) end
@@ -41,6 +46,7 @@ local function sync(player)
     local tesla = v and T.isTesla(v)
     set(player, SEATED, tesla)
     set(player, RECLINE, tesla and v:getSeat(player) <= 1)
+    set(player, DRIVER, tesla and v:getSeat(player) == 0)
     if tesla then player:setVariable(CAR, T.spec(v).model) else player:clearVariable(CAR) end
 end
 

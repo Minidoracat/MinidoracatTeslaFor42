@@ -72,8 +72,8 @@ sit(b, tesla, 0)
 check(R.count() == 2 and H.count("OnTick") == ticks + 1, "a second passenger: still one OnTick")
 T.ClientCommands.seat({ id = b.oid })
 check(R.count() == 2, "the relay again (1 s later): not watched twice")
-check(b.vars.MinidoracatTeslaSeated == true and b.vars.MinidoracatTeslaRecline == true and b.vars.MinidoracatTeslaCar == "Cybertruck",
-    "the same relay set b's seated pose first (SeatPose's sync, then RemoteSeat's watch)")
+check(b.vars.MinidoracatTeslaSeated == true and b.vars.MinidoracatTeslaRecline == true and b.vars.MinidoracatTeslaCar == "Cybertruck"
+    and b.vars.MinidoracatTeslaDriver == true, "the same relay set b's seated pose first (SeatPose's sync, then RemoteSeat's watch)")
 H.fire("OnTick")
 check(b.x == 200.5 + 0.5 and b.y == 300.5, "both put on their seats")
 
@@ -110,8 +110,8 @@ H.side(true, false)
 H.fire("EveryOneMinute")
 check(R.count() == 1 and H.count("OnTick") == ticks + 1, "every minute (MP client): the remote player in a Tesla only "
     .. "(not one in a vanilla car, not the local player)")
-check(a.vars.MinidoracatTeslaSeated == true and a.vars.MinidoracatTeslaRecline == nil and b.vars.MinidoracatTeslaSeated == nil,
-    "and the same minute set the poses: a seated upright in the rear, b in a vanilla car none")
+check(a.vars.MinidoracatTeslaSeated == true and a.vars.MinidoracatTeslaRecline == nil and a.vars.MinidoracatTeslaDriver == nil
+    and b.vars.MinidoracatTeslaSeated == nil, "and the same minute set the poses: a seated upright in the rear, b in a vanilla car none")
 H.fire("OnTick")
 check(a.x == 203 and a.y == 300, "and put on the seat")
 sit(a, nil)

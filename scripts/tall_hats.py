@@ -11,12 +11,13 @@ forward, 722d7c61) kept rows from before, so a spiked full helmet left the Cyber
 and a wooly hat hid in the Model 3's right back seat with 26 mm to spare.
 
 A car's rows depend on its body, door and glass FBX (the shell the hats are measured against), its vehicle script (the
-seat points, the scale) and its two seated clips (seat_anim.py writes them from the same pose table seat_head reads;
+seat points, the scale) and its seated clips (seat_anim.py writes them from the same pose table seat_head reads;
 `seat_anim.py --check` keeps them in step). Hashes are of the files as committed: text read with CRLF as LF (a Windows
 checkout's .x clips are CRLF), FBX byte for byte, so any rebuild of a car's FBX asks for a rerun (about a minute) even
 when only its timestamp moved. The game's own files (hats, bodies, vanilla cars) are left out on purpose: a game update
 must not turn the repo's gate red (the 2026-11-06 update changed none of the rows).
 """
+import glob
 import hashlib
 import os
 import re
@@ -34,12 +35,13 @@ CMD = ('"<Blender>" -b --factory-startup --python-use-system-env --python script
 
 
 def files(car):
-    """repo-relative inputs of `car`'s rows"""
+    """repo-relative inputs of `car`'s rows: the shell, the script, every seated clip of the car (a car without a
+    steering wheel has no passenger clips)"""
     v = f"MinidoracatTesla_{car}"
+    clips = glob.glob(f"{MEDIA}/anims_X/Bob/MinidoracatTesla_Idle*_{car}.x", root_dir=REPO)
     return (f"{MEDIA}/models_X/vehicles/{v}.fbx", f"{MEDIA}/models_X/vehicles/{v}_Doors.fbx",
             f"{MEDIA}/models_X/vehicles/{v}_Glass.fbx", f"{MEDIA}/scripts/vehicles/{v}.txt",
-            f"{MEDIA}/anims_X/Bob/MinidoracatTesla_IdleDrivingRecline_{car}.x",
-            f"{MEDIA}/anims_X/Bob/MinidoracatTesla_IdleDrivingRear_{car}.x")
+            *sorted(c.replace("\\", "/") for c in clips))
 
 
 def digest(paths):

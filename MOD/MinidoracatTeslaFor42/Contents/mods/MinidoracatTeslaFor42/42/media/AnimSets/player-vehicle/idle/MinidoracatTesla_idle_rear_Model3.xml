@@ -3,7 +3,7 @@
 <animNode>
 	<m_Name>MinidoracatTesla_idle_rear_Model3</m_Name>
 	<m_ConditionPriority>1</m_ConditionPriority>
-	<m_AnimName>MinidoracatTesla_IdleDrivingRear_Model3</m_AnimName>
+	<m_AnimName>MinidoracatTesla_IdlePassengerRear_Model3</m_AnimName>
 	<m_BlendTime>0.20</m_BlendTime>
 	<m_SpeedScale>0.80</m_SpeedScale>
 	<m_Conditions>
