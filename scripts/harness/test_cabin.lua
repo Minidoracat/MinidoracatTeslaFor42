@@ -1,7 +1,7 @@
 -- Model Y 3-D cabin and see-through glass (scripts/blender/skf/convert.py + cabin.py, models.md): the body mesh
 -- carries the cabin, each door / the tailgate its window, and the Glass model (part CabinGlass, drawn after every other
 -- part model) every window: the body's and a closed copy of each door's; MinidoracatTesla_vehicle draws paint,
--- glass and cabin by UV1 class. Doors keep rate 1 (one AnimationPlayer update a frame), every seat shows its passenger.
+-- glass and cabin by UV1 class. Every door/lid anim keeps its script rate (T.DOOR_RATE or Specs doorRate), every seat shows its passenger.
 local check = H.check
 local media = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/"
 
@@ -154,25 +154,48 @@ check(rules(yl, "TrunkDoor"):find("requireUninstalled = WindshieldRear,", 1, tru
 check(not (tpl .. m3):find("requireUninstalled = WindshieldRear", 1, true) and not (tpl .. m3):find("requireInstalled = TrunkDoor", 1, true),
     "Model 3 (and the shared template): trunk lid and rear glass come off and go on independently (glass in the body)")
 
--- door anim rate: one model per door, one player update a frame; every door the car has (its template's side doors,
--- H.carDoors, the tailgate on a car with a trunk and, on a car with a frunk (T.hasFrunk), the frunk lid) and no other
+-- door anim rate: every animated part in cars/<car>.py DOORS (side doors, lids, tonneau, soft top, wing) has Open
+-- and Close at Specs doorRate[id] or T.DOOR_RATE, matching cars/<car>.py DOOR_RATE and pzveh.py DOOR_RATE
 local texts = { ModelY = veh, Model3 = m3, ModelS = ms, ModelX = mx, Cybertruck = ct, ModelYL = yl, Roadster = rd,
     Cybercab = cc, Semi = semi, Roadster2 = r2 }
-for car, g in pairs(geos) do
-    local rates, bad = 0, {}
-    for door in pairs({ DoorFrontLeft = 1, DoorFrontRight = 1, DoorRearLeft = 1, DoorRearRight = 1, TrunkDoor = 1,
-        EngineDoor = 1 }) do
-        local p = g:match("part " .. door .. "%s*(%b{})") or ""
-        for r in p:gmatch("rate = ([%d%.]+),") do
-            rates = rates + 1
-            if r ~= "1.0" then bad[#bad + 1] = door .. "=" .. r end
+do
+    local pzveh = assert(io.open("scripts/blender/common/pzveh.py", "r")):read("*a")
+    local pzRate = tonumber(pzveh:match("\nDOOR_RATE%s*=%s*([%d%.]+)"))
+    check(pzRate == MinidoracatTesla.DOOR_RATE,
+        "pzveh.py DOOR_RATE (" .. tostring(pzRate) .. ") == Core.lua T.DOOR_RATE (" .. tostring(MinidoracatTesla.DOOR_RATE) .. ")")
+    for car, g in pairs(geos) do
+        local pyFile = "scripts/blender/skf/cars/" .. car:gsub("^Model", "model_"):lower() .. ".py"
+        local py = assert(io.open(pyFile, "r")):read("*a")
+        local doorsBlock = py:match("DOORS%s*=%s*(%b{})") or ""
+        local rateBlock = py:match("DOOR_RATE%s*=%s*(%b{})") or ""
+        local pyRates = {}
+        for p, r in rateBlock:gmatch('"([%w_]+)"%s*:%s*([%d%.]+)') do pyRates[p] = tonumber(r) end
+        local spec = MinidoracatTesla.Specs["Base.MinidoracatTesla_" .. car]
+        local specRates = spec and spec.doorRate or {}
+        local sameRates = true
+        for p, r in pairs(pyRates) do if specRates[p] ~= r then sameRates = false end end
+        for p, r in pairs(specRates) do if pyRates[p] ~= r then sameRates = false end end
+        check(sameRates, car .. ": cars/*.py DOOR_RATE == Core.lua Specs doorRate")
+
+        local doors, totalRates, rates, bad = {}, 0, 0, {}
+        for d in doorsBlock:gmatch('"([%w_]+)"%s*:%s*%(') do doors[#doors + 1] = d end
+        for _ in g:gmatch("rate = [%d%.]+,") do totalRates = totalRates + 1 end
+        for _, door in ipairs(doors) do
+            local want = specRates[door] or MinidoracatTesla.DOOR_RATE
+            local p = g:match("part " .. door .. "%s*(%b{})") or ""
+            local partRates = 0
+            for r in p:gmatch("rate = ([%d%.]+),") do
+                rates = rates + 1
+                partRates = partRates + 1
+                if tonumber(r) ~= want then bad[#bad + 1] = door .. "=" .. r .. "(want " .. want .. ")" end
+            end
+            if partRates ~= 2 then bad[#bad + 1] = door .. "#rates=" .. partRates end
         end
+        local wantTotal = 2 * #doors
+        check(#doors > 0 and rates == wantTotal and totalRates == wantTotal and #bad == 0,
+            car .. ": every DOORS part Open/Close rate matches Specs (" .. rates .. "/" .. wantTotal .. ", geo total "
+            .. totalRates .. ", off: " .. table.concat(bad, ",") .. ")")
     end
-    local spec = MinidoracatTesla.Specs["Base.MinidoracatTesla_" .. car]
-    local want = 2 * (#(H.carDoors(car) or {}) + ((spec == nil or spec.trunk ~= false) and 1 or 0)
-        + (MinidoracatTesla.hasFrunk(spec) and 1 or 0))
-    check(rates == want and #bad == 0, car .. ": door Open / Close rate 1.0 (" .. rates .. " rates of " .. want .. ", off: "
-        .. table.concat(bad, ",") .. ")")
 end
 
 local frag = read("shaders/MinidoracatTesla_vehicle.frag") or ""
@@ -345,11 +368,18 @@ check(falcon:find("sound = MinidoracatTesla_FalconOpen,", 1, true) ~= nil
 check(not yl:find("MinidoracatTesla_Falcon", 1, true), "Model Y L: ordinary rear doors, vanilla door sounds (no falcon wing sound)")
 check(geo:find("template = PassengerSeat4,", 1, true) ~= nil and geos.Model3:find("template = PassengerSeat4,", 1, true) ~= nil,
     "Model Y / Model 3 keep PassengerSeat4")
--- the clip lengths the shell and the climb wait on (Core.lua Specs doorClip) are the build's (cars/model_x.py DOORS)
+-- the clip lengths the shell waits on (Core.lua Specs doorClip) are the build's (cars/model_x.py DOORS), and every
+-- doorWait is a swing fraction strictly between 0 and 1
 local cfg = assert(io.open("scripts/blender/skf/cars/model_x.py", "r")):read("*a")
 local function clip(part) return tonumber((cfg:match('"' .. part .. '": (%b())') or ""):match("([%d.]+)%)$")) end
 local SX = MinidoracatTesla.Specs["Base.MinidoracatTesla_ModelX"]
 check(SX.doorClip.TrunkDoor == clip("TrunkDoor") and SX.doorClip.DoorRearLeft == clip("DoorRearLeft")
-    and SX.doorClip.DoorRearRight == clip("DoorRearRight") and SX.doorWait.DoorRearLeft < SX.doorClip.DoorRearLeft,
-    "Model X Specs doorClip = the build's clips (" .. tostring(clip("TrunkDoor")) .. ", " .. tostring(clip("DoorRearLeft"))
-    .. "), the climb waits less than the wing's clip")
+    and SX.doorClip.DoorRearRight == clip("DoorRearRight"),
+    "Model X Specs doorClip = the build's clips (" .. tostring(clip("TrunkDoor")) .. ", " .. tostring(clip("DoorRearLeft")) .. ")")
+for name, s in pairs(MinidoracatTesla.Specs) do
+    if s.doorWait then
+        for id, w in pairs(s.doorWait) do
+            check(type(w) == "number" and w > 0 and w < 1, name .. " " .. id .. ": doorWait (" .. tostring(w) .. ") in (0, 1)")
+        end
+    end
+end

@@ -1,12 +1,14 @@
--- Getting in and out of a Tesla: climb through the door once it has swung open.
+-- Getting in through a door that has swung open: climb through the door once it has swung open, and speed up the
+-- climb in / out / switch-seat character clips via AnimSets (scripts/seat_anim.py).
 -- Vanilla queues walk to the seat -> ISOpenVehicleDoor -> ISEnterVehicle -> ISCloseVehicleDoor (getting out:
 -- ISOpenVehicleDoor -> ISExitVehicle -> ISCloseVehicleDoor; ISVehicleMenu.lua:1454-1481,1591-1606). The open action
 -- starts the door's Open anim and ends about 5 ticks later (setTime(5), ISOpenVehicleDoor.lua:28-42), so the climb
--- starts right away. Vanilla doors open in about 0.3 s (SportsCar: rate 2.0); a Tesla door swings for about 1 s
--- (models.md 9; every car's side doors are 0.8 s clips, scripts/blender/skf/cars/<car>.py DOORS), so the character
--- went through a door barely ajar (E2E enter-sp).
+-- starts right away. Vanilla doors open in about 0.3 s (SportsCar: rate 2.0); a Tesla door swings for T.doorSwing
+-- (doorClip / doorRate, Core.lua).
 -- Here: when the open action is followed by the climb, the climb waits (its waitToStart, vanilla's own hook, called only
--- while that action waits in the queue) until the door is most of the way open. The rest of the queue is unchanged.
+-- while that action waits in the queue) until E.WAIT (or Specs doorWait) of the door's swing has elapsed. On entering,
+-- ISEnterVehicle.start sets MinidoracatTeslaClimb so player-vehicle/enter picks MinidoracatTesla_enter (exit and
+-- switchseat already have MinidoracatTeslaSeated = true throughout). The rest of the queue is unchanged.
 require "TimedActions/ISTimedActionQueue"
 require "Vehicles/TimedActions/ISEnterVehicle"
 require "Vehicles/TimedActions/ISExitVehicle"
@@ -17,9 +19,10 @@ local T = MinidoracatTesla
 local E = {}
 T.EnterDoor = E
 
--- clip seconds into the door's opening swing (T.clipStep's clock) the climb starts at: 0.44 of a 0.8 s clip, the door
--- most of the way open (E2E enter-sp; modelx-sp CLIMB)
-E.WAIT = 0.44
+-- fraction (0-1) of the door's opening swing (T.doorSwing) the climb waits before starting on T.clipStep's clock:
+-- 0.70 of a side door's swing (~0.28 s real at 0.8 s clip / rate 2.5, door ~78-92% open)
+E.WAIT = 0.7
+E.CLIMB_VAR = "MinidoracatTeslaClimb"
 local CLIMB = { ISEnterVehicle = true, ISExitVehicle = true }
 
 -- looked up when the open action ends, not when it starts: getting out queues the open action into an empty queue,
@@ -30,9 +33,12 @@ function ISOpenVehicleDoor:perform(...)
         local queue = ISTimedActionQueue.getTimedActionQueue(self.character)
         local i = queue:indexOf(self)
         local nxt = i > 0 and queue.queue[i + 1]
-        -- a door of its own pace (Model X falcon wing doors: Core.lua Specs doorWait), else E.WAIT
+        -- a door of its own pace (Specs doorWait share 0-1: Model X falcon wings, Cybercab, R2), else E.WAIT
+        local id = self.part:getId()
         local waits = T.spec(self.vehicle).doorWait
-        if nxt and CLIMB[nxt.Type] then nxt.teslaDoorWait = waits and waits[self.part:getId()] or E.WAIT end
+        if nxt and CLIMB[nxt.Type] then
+            nxt.teslaDoorWait = (waits and waits[id] or E.WAIT) * T.doorSwing(self.vehicle, id)
+        end
     end
     return perform(self, ...)
 end
@@ -55,6 +61,22 @@ for _, cls in ipairs({ ISEnterVehicle, ISExitVehicle }) do
     cls.waitToStart = function(self)
         if swinging(self) then return true end
         return orig(self)
+    end
+end
+
+-- AnimSets enter condition: SeatPose.lua sets MinidoracatTeslaSeated on OnEnterVehicle (inside ISEnterVehicle:perform,
+-- after the climb finishes), so enter needs E.CLIMB_VAR set in ISEnterVehicle:start before bEnteringVehicle fires.
+local enterStart = ISEnterVehicle and ISEnterVehicle.start
+if enterStart then
+    function ISEnterVehicle:start(...)
+        if self.character then
+            if self.vehicle and T.isTesla(self.vehicle) then
+                self.character:setVariable(E.CLIMB_VAR, true)
+            else
+                self.character:clearVariable(E.CLIMB_VAR)
+            end
+        end
+        return enterStart(self, ...)
     end
 end
 

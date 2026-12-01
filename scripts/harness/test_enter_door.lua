@@ -1,13 +1,16 @@
 -- Getting in through a door that has swung open (client/MinidoracatTesla/EnterDoor.lua): the climb after the open
--- action waits E.WAIT of door-anim time, or the car's own per-door time (Model X falcon wing doors: Specs doorWait);
--- six-seat cars: the rear doors' row order, and the seat panel's icons kept apart (ISVehicleSeatUI).
+-- action waits E.WAIT (or Specs doorWait) * T.doorSwing(vehicle, door) on T.clipStep(), and ISEnterVehicle.start sets
+-- MinidoracatTeslaClimb for Teslas; six-seat cars: the rear doors' row order, and the seat panel's icons kept apart.
 local T = MinidoracatTesla
 local check = H.check
 
 H.section("enter door wait")
-local saved = { perform = ISOpenVehicleDoor.perform, queue = ISTimedActionQueue, enter = ISEnterVehicle, exit = ISExitVehicle }
+local saved = { perform = ISOpenVehicleDoor.perform, start = ISEnterVehicle and ISEnterVehicle.start,
+    queue = ISTimedActionQueue, enter = ISEnterVehicle, exit = ISExitVehicle }
+local enterOrigCalls = 0
 ISOpenVehicleDoor.perform = function() end
-ISEnterVehicle = { Type = "ISEnterVehicle", waitToStart = function() return false end }
+ISEnterVehicle = { Type = "ISEnterVehicle", waitToStart = function() return false end,
+    start = function() enterOrigCalls = enterOrigCalls + 1 end }
 ISExitVehicle = { Type = "ISExitVehicle", waitToStart = function() return false end }
 local q = { queue = {} }
 function q:indexOf(a) for i, b in ipairs(self.queue) do if b == a then return i end end return -1 end
@@ -28,13 +31,32 @@ local function waitAfter(script, door, climb)
     H.removeVehicle(v)
     return nxt.teslaDoorWait
 end
+local function expectedWait(script, door)
+    local v = H.vehicle({ script = script })
+    local s = T.spec(v)
+    local w = (s and s.doorWait and s.doorWait[door] or E.WAIT) * T.doorSwing(v, door)
+    H.removeVehicle(v)
+    return w
+end
 local X, Y, YL = "Base.MinidoracatTesla_ModelX", "Base.MinidoracatTesla_ModelY", "Base.MinidoracatTesla_ModelYL"
-check(waitAfter(X, "DoorRearLeft") == T.Specs[X].doorWait.DoorRearLeft and waitAfter(X, "DoorRearRight") == T.Specs[X].doorWait.DoorRearRight,
-    "Model X falcon wing door: the climb waits its own " .. tostring(T.Specs[X].doorWait.DoorRearLeft) .. " s")
-check(waitAfter(X, "DoorRearLeft", ISExitVehicle) == T.Specs[X].doorWait.DoorRearLeft, "getting out through it waits the same")
-check(waitAfter(X, "DoorFrontLeft") == E.WAIT, "Model X front door: E.WAIT (" .. E.WAIT .. " s)")
-check(waitAfter(Y, "DoorRearLeft") == E.WAIT and T.Specs[Y].doorWait == nil, "Model Y rear door (no doorWait): E.WAIT")
-check(waitAfter(YL, "DoorRearLeft") == E.WAIT and T.Specs[YL].doorWait == nil, "Model Y L rear door (ordinary, no doorWait): E.WAIT")
+local CC, R2 = "Base.MinidoracatTesla_Cybercab", "Base.MinidoracatTesla_Roadster2"
+check(H.near(waitAfter(X, "DoorRearLeft"), expectedWait(X, "DoorRearLeft"), 1e-9)
+    and H.near(waitAfter(X, "DoorRearRight"), expectedWait(X, "DoorRearRight"), 1e-9),
+    "Model X falcon wing door: the climb waits doorWait * doorSwing (" .. string.format("%.4f", expectedWait(X, "DoorRearLeft")) .. " s)")
+check(H.near(waitAfter(X, "DoorRearLeft", ISExitVehicle), expectedWait(X, "DoorRearLeft"), 1e-9),
+    "getting out through it waits the same")
+check(H.near(waitAfter(X, "DoorFrontLeft"), expectedWait(X, "DoorFrontLeft"), 1e-9),
+    "Model X front door: E.WAIT * doorSwing (" .. string.format("%.4f", expectedWait(X, "DoorFrontLeft")) .. " s)")
+check(H.near(waitAfter(Y, "DoorRearLeft"), expectedWait(Y, "DoorRearLeft"), 1e-9) and T.Specs[Y].doorWait == nil,
+    "Model Y rear door (no doorWait): E.WAIT * doorSwing")
+check(H.near(waitAfter(YL, "DoorRearLeft"), expectedWait(YL, "DoorRearLeft"), 1e-9) and T.Specs[YL].doorWait == nil,
+    "Model Y L rear door (ordinary, no doorWait): E.WAIT * doorSwing")
+check(H.near(waitAfter(CC, "DoorFrontLeft"), expectedWait(CC, "DoorFrontLeft"), 1e-9)
+    and H.near(waitAfter(CC, "DoorFrontRight"), expectedWait(CC, "DoorFrontRight"), 1e-9),
+    "Cybercab butterfly doors: doorWait (0.85) * doorSwing (" .. string.format("%.4f", expectedWait(CC, "DoorFrontLeft")) .. " s)")
+check(H.near(waitAfter(R2, "DoorFrontLeft"), expectedWait(R2, "DoorFrontLeft"), 1e-9)
+    and T.Specs[R2].doorWait.DoorFrontLeft == 0.85,
+    "Roadster Rocket driver butterfly door: doorWait (0.85) * doorSwing (" .. string.format("%.4f", expectedWait(R2, "DoorFrontLeft")) .. " s)")
 
 -- the wait counts on the door's clip clock (T.clipStep): updates until the climb may start at multiplier m
 local function climbUpdates(script, door, m)
@@ -49,22 +71,40 @@ local function climbUpdates(script, door, m)
     H.setMultiplier(1)
     return n
 end
--- before 2026-11-01 the wait was 0.55 (E.WAIT) or 2.3 (falcon) less m/60 an update. The multiplier is frame time x 60
--- x the game speed (GameTime.java:1018-1022), never a round 1 in play (at exactly 1 both counts end on a float crumb)
-local function oldUpdates(w, m) local n = 0; repeat n = n + 1; w = w - m / 60 until w <= 0; return n end
-for _, m in ipairs({ 0.97, 1.03, 2.01, 5.02, 40.1 }) do
-    check(climbUpdates(X, "DoorFrontLeft", m) == oldUpdates(0.55, m) and climbUpdates(X, "DoorRearLeft", m) == oldUpdates(2.3, m),
-        string.format("multiplier %.2f: the climb starts on the same update as the old count (front %d, falcon %d)",
-            m, climbUpdates(X, "DoorFrontLeft", m), climbUpdates(X, "DoorRearLeft", m)))
-end
 -- fast forward: the climb starts the update the clip passes the wait
-local step40 = 0.8 / 60 * 40
-local n40 = climbUpdates(X, "DoorRearLeft", 40)
-check((n40 - 1) * step40 < T.Specs[X].doorWait.DoorRearLeft and n40 * step40 >= T.Specs[X].doorWait.DoorRearLeft,
-    string.format("multiplier 40: the falcon climb starts at clip %.2f s, the update it passes %.2f", n40 * step40,
-        T.Specs[X].doorWait.DoorRearLeft))
+for _, m in ipairs({ 5, 40 }) do
+    local step = 0.8 / 60 * m
+    local nWing = climbUpdates(X, "DoorRearLeft", m)
+    local wWing = expectedWait(X, "DoorRearLeft")
+    local nFront = climbUpdates(X, "DoorFrontLeft", m)
+    local wFront = expectedWait(X, "DoorFrontLeft")
+    check((nWing - 1) * step < wWing and nWing * step >= wWing
+        and (nFront - 1) * step < wFront and nFront * step >= wFront,
+        string.format("multiplier %d: falcon starts at ref clip %.3f s (>= %.3f), front at %.3f s (>= %.3f)",
+            m, nWing * step, wWing, nFront * step, wFront))
+end
 check(climbUpdates(X, "DoorFrontLeft", 0) > 1000, "paused (multiplier 0): the climb keeps waiting")
 
+H.section("enter climb anim variable (ISEnterVehicle.start)")
+do
+    local p = H.player({})
+    p.vars = {}
+    function p:setVariable(k, val) self.vars[k] = val end
+    function p:clearVariable(k) self.vars[k] = nil end
+    local tv = H.vehicle({ script = Y })
+    local vv = H.vehicle({ script = "Base.CarNormal" })
+    enterOrigCalls = 0
+    ISEnterVehicle.start({ character = p, vehicle = tv })
+    check(p.vars[E.CLIMB_VAR] == true and enterOrigCalls == 1,
+        "ISEnterVehicle.start on a Tesla sets MinidoracatTeslaClimb and calls original start")
+    ISEnterVehicle.start({ character = p, vehicle = vv })
+    check(p.vars[E.CLIMB_VAR] == nil and enterOrigCalls == 2,
+        "ISEnterVehicle.start on a vanilla car clears MinidoracatTeslaClimb and calls original start")
+    H.removeVehicle(tv)
+    H.removeVehicle(vv)
+end
+
+if saved.enter then saved.enter.start = saved.start end
 ISOpenVehicleDoor.perform, ISTimedActionQueue, ISEnterVehicle, ISExitVehicle = saved.perform, saved.queue, saved.enter, saved.exit
 
 H.section("six-seat rear door E: 2nd row first, then the 3rd")

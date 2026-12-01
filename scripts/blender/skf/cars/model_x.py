@@ -1,7 +1,7 @@
 """Model X Plaid: Abdul.Hannan's "Tesla Model X" (Sketchfab, CC BY 4.0, CREDITS.md). CAR=model_x.
 Keys as in model_y.py (each is the module constant it sets); the keys only this car has are read with C.get and are off
 for the others: DROP_MATS, PART_OBJS / SIDE_PARTS (whole source objects are the doors and lids), CAMERA,
-FALCON (DOORS axis "falcon": the rear doors), SEAT third (six seats: pzveh.geometry, cabin.py SEATS middle / third),
+FALCON (DOORS axis "falcon": the rear doors), DOOR_RATE (per-part rate overrides for pzveh.DOOR_RATE), SEAT third (six seats: pzveh.geometry, cabin.py SEATS middle / third),
 SPLIT_COLOURS (the paint / trim borders in the skin: convert.py) and SEAM_SHADE (the door gaps in the skin; Model S / Y /
 3 have it too).
 The source is a half model with Mirror + Subsurf + Auto Smooth modifiers in a .blend: scripts/blender/skf/prep_model_x.py
@@ -141,6 +141,7 @@ CAR = dict(
         "DoorRearLeft": (-1, "falcon", (80, -30), 2.4), "DoorRearRight": (1, "falcon", (-80, 30), 2.4),
         "TrunkDoor": (0, (1, 0, 0), -75, 3.6), "EngineDoor": (0, (1, 0, 0), 55, 1.0),
     },
+    DOOR_RATE={"DoorRearLeft": 4.0, "DoorRearRight": 4.0},
     FALCON=dict(hinge=(0.14, 1.37), elbow=(0.55, 1.30), side=(0.75, 0.86)),
     GATE_IN=(0.0, 0.894, -0.447),
     GATE_HINGE="top",

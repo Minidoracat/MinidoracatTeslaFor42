@@ -42,12 +42,15 @@ T.DRIVE_SCALE = 10
 -- dcKw = false: no DC fast charging (Roadster: Tesla published no DC figure); a DC charger then gives acKw, flat, no
 -- curve (no chg.peak). acKw: the car's own AC charging limit, every charger capped at it (Roadster 16.8 kW = 70 A x
 -- 240 V, 2.5 owner's manual 5-4); none = the charger's own kW (the other six cars).
--- doorClip: every car's door parts whose clip is not 0.8 s, part id -> clip seconds (= scripts/blender/skf/cars/<car>.py
--- DOORS; Liftgate.syncShell times the cabin shell's door bits on it; harness test_liftgate compares the two).
+-- doorClip: every car's door parts whose clip is not 0.8 s, part id -> Blender clip seconds (= scripts/blender/skf/cars/
+-- <car>.py DOORS; harness test_liftgate compares the two).
+-- doorRate: door parts whose anim rate differs from T.DOOR_RATE (2.5), part id -> rate (= vehicle script Open / Close
+-- anim rate = cars/<car>.py DOOR_RATE). T.doorSwing(vehicle, id) divides clip by rate into T.clipStep's clock.
 -- Cybertruck only: tonneau (the app's tonneau cover button), armorGlass (smashes a window takes, Truck.lua),
 -- powershare and bedOutlet (Powershare, the bed outlets).
--- Model X only: falcon (the app's falcon wing doors button). Model X and Cybercab: doorWait (clip seconds into a door's
--- opening swing the climb starts at, per door part, on T.clipStep's clock; EnterDoor.lua, else its E.WAIT).
+-- Model X only: falcon (the app's falcon wing doors button). Model X, Cybercab and Roadster Rocket: doorWait (share
+-- 0-1 of the opening swing T.doorSwing the climb waits before starting, on T.clipStep's clock; EnterDoor.lua, else its
+-- E.WAIT).
 -- Roadster only: softTop (the soft top part SoftTop, opened and closed like a door: the HUD car picture, the app's
 -- soft top button; Liftgate.lua L.PARTS / L.LIDS, Remote.lua ACT.softtop, HatHide.lua). Open = top down.
 -- Cybercab only: butterfly (the app's doors button opens both front doors, which swing up and out: rider guide p.5;
@@ -193,11 +196,12 @@ T.Specs = {
         regenEff = 0.6,
         hepa = true, -- HEPA filtration, Bioweapon Defense Mode (Model X owner's manual)
         falcon = true, -- falcon wing doors: the app's button opens both rear doors (owner's manual p.31-33)
-        -- the falcon wing doors swing up in a 2.4 s clip (cars/model_x.py DOORS): the climb waits until they are nearly
-        -- up (EnterDoor.lua; modelx-sp tesla-mx-1101g: CLIMB 1.84 s into the clip, the wing up); the front doors keep
-        -- E.WAIT
-        doorWait = { DoorRearLeft = 1.84, DoorRearRight = 1.84 },
-        doorClip = { TrunkDoor = 3.6, DoorRearLeft = 2.4, DoorRearRight = 2.4 }, -- cars/model_x.py DOORS
+        -- the falcon wing doors swing up in a 2.4 s clip (cars/model_x.py DOORS) at rate 4.0 (0.75 s real): the climb
+        -- waits 0.77 of the swing (EnterDoor.lua; modelx-sp CLIMB: 0.767 into the clip, the wing up); the front doors
+        -- keep E.WAIT
+        doorWait = { DoorRearLeft = 0.77, DoorRearRight = 0.77 },
+        doorRate = { DoorRearLeft = 4.0, DoorRearRight = 4.0 },
+        doorClip = { TrunkDoor = 3.6, DoorRearLeft = 2.4, DoorRearRight = 2.4 }, -- cars/model_x.py DOORS / DOOR_RATE
         -- Model X Plaid paints: the last US design studio's six (Lexicon 2026-03-06) and China's pre-refresh Solid
         -- Black and Deep Blue (2025-03). Same order and append-only rules as above; h/s/v by convert.py build.
         colors = {
@@ -306,9 +310,10 @@ T.Specs = {
         butterfly = true, -- the doors swing up and out (rider guide p.5): the app opens both
         frunk = false, -- no front trunk (rider guide), template MinidoracatTeslaCoreNoFrunk
         doorClip = { DoorFrontLeft = 2.0, DoorFrontRight = 2.0, TrunkDoor = 3.0 }, -- cars/cybercab.py DOORS
-        -- the butterfly door's rear end is 1.75 m up (its lower edge 0.60 m) 1.7 s into its 2 s swing, over a ducking
-        -- passenger's head: climb in then (the Model X's wings wait 1.84 of 2.4 s; convert.py's skf_doors.blend clips)
-        doorWait = { DoorFrontLeft = 1.7, DoorFrontRight = 1.7 },
+        doorRate = { DoorFrontLeft = 4.0, DoorFrontRight = 4.0 }, -- cars/cybercab.py DOOR_RATE
+        -- the butterfly door's rear end is 1.75 m up (its lower edge 0.60 m) 0.85 into its 2 s swing (1.7 s at rate 1),
+        -- over a ducking passenger's head: climb in then (the Model X's wings wait 0.77 of 2.4 s)
+        doorWait = { DoorFrontLeft = 0.85, DoorFrontRight = 0.85 },
         -- the one production colour (rescue sheet; the silver 40 kWh car is not made here). h/s/v: the rider guide's
         -- side view door panel median by convert.py's formula (s + 0.47, v + 0.05) as a stand-in; convert.py build
         -- writes the skin's own. Same order and append-only rules as above.
@@ -368,9 +373,11 @@ T.Specs = {
         -- body, r2int-ic 2026-11-24)
         thruster = { inertia = { f = 0.300, r = 1.134, u = 1.285 } },
         seatless = { DoorFrontRight = true }, -- one seat (a 400 L air tank in the passenger's place)
-        -- the clips its build animates (cars/roadster2.py DOORS): butterfly doors 2 s, the trunk lid (the rear glass) 1 s,
-        -- the wing 1.5 s (no shell bit: E2E waits read it)
+        -- the clips its build animates (cars/roadster2.py DOORS): butterfly doors 2 s at rate 4.0 (wait 0.85 so the door
+        -- clears the rider before climbing), the trunk lid (the rear glass) 1 s, the wing 1.5 s (no shell bit: E2E reads it)
         doorClip = { DoorFrontLeft = 2.0, DoorFrontRight = 2.0, TrunkDoor = 1.0, TeslaWing = 1.5 },
+        doorRate = { DoorFrontLeft = 4.0, DoorFrontRight = 4.0 }, -- cars/roadster2.py DOOR_RATE
+        doorWait = { DoorFrontLeft = 0.85 },
         -- one colour (tesla.com/roadster: Ano White). h/s/v written by convert.py build (CAR=roadster2) from the skin. Same
         -- order and append-only rules as above.
         colors = {
@@ -594,10 +601,18 @@ function T.hasFrunk(spec) return spec == nil or spec.frunk ~= false end
 -- the car has a rear trunk (Specs trunk ~= false): the liftgate on the dashboard's car picture, in the app and the
 -- `liftgate` command
 function T.hasTrunk(spec) return spec == nil or spec.trunk ~= false end
--- clip seconds a part anim (door swing) advances this update: 1/60 x 0.8 x the unmodded multiplier
--- (BaseVehicle.java:3898-3904), which carries the game speed (GameTime.java:1018-1022): fast forward runs it sooner,
--- a pause holds it. Timers that wait on a door count on this clock.
+-- reference clip seconds a part anim clock advances this update: 1/60 x 0.8 x the unmodded multiplier
+-- (BaseVehicle.java:3932-3938), which carries the game speed (GameTime.java:1018-1022): fast forward runs it sooner,
+-- a pause holds it. Timers that wait on a door count on this clock against T.doorSwing(vehicle, id).
+T.DOOR_RATE = 2.5 -- default vehicle script anim rate (scripts/blender/common/pzveh.py DOOR_RATE)
 function T.clipStep() return 0.8 / 60 * getGameTime():getUnmoddedMultiplier() end
+-- swing duration of part `id` on `vehicle` in T.clipStep()'s reference clock (Blender clip / script anim rate)
+function T.doorSwing(vehicle, id)
+    local s = T.spec(vehicle)
+    local clip = s and s.doorClip and s.doorClip[id] or 0.8
+    local rate = s and s.doorRate and s.doorRate[id] or T.DOOR_RATE
+    return clip / rate
+end
 
 -- ---- battery readers (any side) ----
 local B = T.Battery

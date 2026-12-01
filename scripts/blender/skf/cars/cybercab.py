@@ -3,7 +3,7 @@ scripts/blender/skf/prep_cybercab.py (no third-party model; temp/skf_cc/REPORT.m
 (each is the module constant it sets). SRC is the prep's own .blend (one object per material, the glass per pane, every
 face its panel in the face attribute `panel`: PANEL_PARTS), already on Tesla's size, track and tyres. A two-seater with
 no front trunk (SEAT front_only, template MinidoracatTeslaCoreNoFrunk): two butterfly doors (DOOR_HINGE, a raked axis
-at the A-pillar's foot: up and forward), the hatch-like trunk lid, the hood on the body (EngineDoor stays a part for
+at the A-pillar's foot: up and forward; DOOR_RATE per-part rate overrides), the hatch-like trunk lid, the hood on the body (EngineDoor stays a part for
 vanilla's mechanics, with no model: no animation). No steering wheel, column or pedals (DASH wheel None); the big
 centre screen (rider guide 05). One paint, gold, on the rider guide's side view door (PAINT_CHART). Grid units,
 pre-centre frame (+Y front, +Z up, -X car left, ground z 0; the prep's metres x 0.826) unless noted; numbers and
@@ -182,6 +182,7 @@ CAR = dict(
         "DoorFrontLeft": (-1, _axis(-1), -93, 2.0), "DoorFrontRight": (1, _axis(1), 93, 2.0),
         "TrunkDoor": (0, (1, 0, 0), -45, 3.0),
     },
+    DOOR_RATE={"DoorFrontLeft": 4.0, "DoorFrontRight": 4.0},
     # the hinges near the door's front top corner (prep door paint at z 0.95: y 0.919, x 0.807), with _axis fitted
     DOOR_HINGE={"DoorFrontLeft": _g(-0.84, 1.00, 1.04), "DoorFrontRight": _g(0.84, 1.00, 1.04)},
     GATE_IN=(0.0, 0.894, -0.447),

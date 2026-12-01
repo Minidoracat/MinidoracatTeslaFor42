@@ -12,7 +12,7 @@ lifted (DROP below), a car with a steering wheel a passenger copy of each with t
 from vanilla Bob_IdlePassenger), and the AnimSet nodes that pick them.
 
     uv run scripts/seat_anim.py           write the clips into MOD media/anims_X/Bob/ and the nodes into
-                                          media/AnimSets/player-vehicle/idle|aim|actions/
+                                          media/AnimSets/player-vehicle/idle|aim|actions|enter|exit|switchseat/
     uv run scripts/seat_anim.py --check   exit 1 when a shipped clip or node differs from a fresh build (after a game
                                           update, a seat change in cars/<car>.py) or a stale one is left over
                                           (scripts/verify_local.py runs it, so verify_mod.py and pre-commit do)
@@ -236,11 +236,47 @@ def seated_action_nodes():
     return out
 
 
+CLIMB_VANILLA = "1.60"
+CLIMB_SPEED = "2.40"
+CLIMB_STATES = (("enter", "MinidoracatTeslaClimb"), ("exit", "MinidoracatTeslaSeated"),
+                ("switchseat", "MinidoracatTeslaSeated"))
+
+
+def climb_nodes():
+    """{path: xml text}: faster enter / exit / switchseat nodes gated on a Tesla condition variable"""
+    out = {}
+    for state, var in CLIMB_STATES:
+        path = os.path.join(PZ, "AnimSets", "player-vehicle", state, "default.xml")
+        node = expanded(path)
+        node.attrib.pop("x_extends", None)
+        speed = node.find("m_SpeedScale")
+        assert speed is not None and speed.text == CLIMB_VANILLA, f"{path}: m_SpeedScale {speed and speed.text}"
+        speed.text = CLIMB_SPEED
+        name_el = node.find("m_Name")
+        name_el.text = f"MinidoracatTesla_{state}"
+        prio = node.find("m_ConditionPriority")
+        if prio is None:
+            prio = ET.Element("m_ConditionPriority")
+            node.insert(list(node).index(name_el) + 1, prio)
+        prio.text = "1"
+        cond = ET.SubElement(node, "m_Conditions")
+        for tag, text in (("m_Name", var), ("m_Type", "BOOL"), ("m_Value", "true")):
+            ET.SubElement(cond, tag).text = text
+        ET.indent(node, "\t")
+        body = ET.tostring(node, encoding="unicode")
+        text = "\r\n".join(['<?xml version="1.0" encoding="utf-8"?>',
+                            f"<!-- Written by scripts/seat_anim.py (climb_nodes) from vanilla {state}/default.xml. -->",
+                            *body.split("\n"), ""])
+        out[os.path.join(NODES, state, f"MinidoracatTesla_{state}.xml")] = text
+    return out
+
+
 def nodes():
     """{path: xml text} of every node"""
     return {**{os.path.join(NODES, folder, f"MinidoracatTesla_{node}_{car}.xml"): node_xml(folder, node, clip, var, prio, car)
                for car, kinds in NODE_KINDS.items() for folder, ks in kinds.items() for node, clip, var, prio in ks},
-            **seated_action_nodes()}
+            **seated_action_nodes(),
+            **climb_nodes()}
 
 
 def source(clip):

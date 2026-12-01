@@ -354,13 +354,13 @@ module Base
             anim Close
             {
                 anim = DoorFrontLeft_closing,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = DoorFrontLeft_closing,
                 reverse = true,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Opened
             {
@@ -377,13 +377,13 @@ module Base
             anim Close
             {
                 anim = DoorFrontRight_closing,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = DoorFrontRight_closing,
                 reverse = true,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Opened
             {
@@ -400,13 +400,13 @@ module Base
             anim Close
             {
                 anim = TrunkDoor_closing,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = TrunkDoor_closing,
                 reverse = true,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Opened
             {
@@ -423,13 +423,13 @@ module Base
             anim Close
             {
                 anim = EngineDoor_closing,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = EngineDoor_closing,
                 reverse = true,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Opened
             {
@@ -446,13 +446,13 @@ module Base
             anim Close
             {
                 anim = SoftTop_closing,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = SoftTop_closing,
                 reverse = true,
-                rate = 1.0,
+                rate = 2.5,
             }
             anim Opened
             {

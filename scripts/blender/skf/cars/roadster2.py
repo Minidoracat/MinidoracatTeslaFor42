@@ -2,7 +2,7 @@
 by scripts/blender/skf/prep_roadster2.py (no third-party model; references/roadster2.md). CAR=roadster2. Keys as in
 model_y.py (each is the module constant it sets); built as cybercab.py (the prep's own .blend, every face its panel in
 the face attribute `panel`: PANEL_PARTS). One seat (SEAT solo, template MinidoracatTeslaSoloNoFrunk: the passenger's
-place holds the air tank), two butterfly doors, the trunk lid (the rear glass), the active rear wing (TeslaWing, the
+place holds the air tank), two butterfly doors (DOOR_RATE per-part rate overrides), the trunk lid (the rear glass), the active rear wing (TeslaWing, the
 charge port under it). One paint, Ano White. Grid units, pre-centre frame (+Y front, +Z up, -X car left, ground z 0;
 the prep's metres x 0.826) unless noted. Milestone B2a: the butterfly doors' own axis, the wing on its struts, the
 single seat and the air tank, the rear nozzles and fans (temp/plan-roadster2-1124/build/R2Body.md).
@@ -148,6 +148,7 @@ CAR = dict(
         "TrunkDoor": (0, (1, 0, 0), -50, 1.0),
         "TeslaWing": (0, (1, 0, 0), _WL["deg"], 1.5),
     },
+    DOOR_RATE={"DoorFrontLeft": 4.0, "DoorFrontRight": 4.0},
     DOOR_LIFT={"TeslaWing": _g(*_WL["move"])},
     DOOR_HINGE={"DoorFrontLeft": _g(-0.62, 0.72, 0.93), "DoorFrontRight": _g(0.62, 0.72, 0.93),
                 "TrunkDoor": _g(0.0, -0.45, 1.06), "TeslaWing": _g(0.0, *_LN["wing_hinge"][0][1:])},

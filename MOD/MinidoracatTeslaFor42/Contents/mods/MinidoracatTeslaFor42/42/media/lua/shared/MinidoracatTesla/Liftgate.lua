@@ -71,14 +71,13 @@ L.sendNear = sendNear -- also around a seated player (server HatHide.lua): v is 
 L.SHELL_DOORS = { "DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight", "TrunkDoor" }
 local SHELL_K = {}
 for k, id in ipairs(L.SHELL_DOORS) do SHELL_K[id] = k end
--- When a bit flips, as fractions of the door's clip: as the opening swing starts and as the closing one ends. The
--- glass draws after every door, so a far door shows through the glass for its whole swing; the closed copy hands over
--- to the door's own window only where the two are the same (the clip's first / last frame). The vanilla door actions
--- take no time (getDuration 0, ISCloseVehicleDoor.lua:92-94), so the clear waits out the closing clip on the door's
--- own clock, T.clipStep (Core.lua): fast forward ends the swing sooner, a pause holds it. Clips are 0.8 s, else Specs
--- doorClip[part]. Read by E2E doors-audit-sp.
+-- When a bit flips, as fractions of the door's swing (T.doorSwing = clip / rate): as the opening swing starts and as
+-- the closing one ends. The glass draws after every door, so a far door shows through the glass for its whole swing;
+-- the closed copy hands over to the door's own window only where the two are the same (the clip's first / last frame).
+-- The vanilla door actions take no time (getDuration 0, ISCloseVehicleDoor.lua:92-94), so the clear waits out the
+-- closing swing on T.clipStep (Core.lua): fast forward ends the swing sooner, a pause holds it. Read by E2E doors-audit-sp.
 L.FLIP = { open = 0, close = 1 }
--- [vid] = { [k] = clip seconds bit k-1 is held for }; the OnTick runs while any is pending. When one runs out, the
+-- [vid] = { [k] = reference clip seconds bit k-1 is held for }; the OnTick runs while any is pending. When one runs out, the
 -- server (and SP) sets the bit to its door's state (L.syncShell); an MP client that played the swing itself
 -- (L.localSwing) sets it to the door's state that reached it, so an open the server never made (the action cancelled,
 -- the door locked meanwhile) drops it again. Until then such a client sets it again every tick: the server's hue also
@@ -89,8 +88,7 @@ local function empty(t)
     return true
 end
 local function flipClip(vehicle, id)
-    local c = T.spec(vehicle) and T.spec(vehicle).doorClip
-    return (c and c[id] or 0.8) * L.FLIP.close
+    return T.doorSwing(vehicle, id) * L.FLIP.close
 end
 local function setBit(vehicle, k, on)
     local h, b = vehicle:getColorHue(), 2 ^ (k - 1)

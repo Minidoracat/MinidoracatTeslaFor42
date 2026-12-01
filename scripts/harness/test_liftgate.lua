@@ -87,6 +87,8 @@ end
 H.section("liftgate: server rules")
 -- the shell bits follow the door's clip clock: 1/60 x 0.8 x the unmodded multiplier a tick (Liftgate.syncShell): set as
 -- the opening swing starts, cleared as the closing one ends (L.FLIP; the glass draws last, models.md 8)
+local STEP = 0.8 / 60
+local function swingTicks(veh, id, mult) return math.ceil(T.doorSwing(veh, id) / (STEP * (mult or 1)) - 1e-9) end
 local function tick(n) for _ = 1, n do H.fire("OnTick") end end
 local function settle() H.setMultiplier(40); tick(70); H.setMultiplier(1) end -- every swing over (3.6 clip s at 40x)
 local ticks = H.count("OnTick")
@@ -100,11 +102,13 @@ check(math.floor(v:getColorHue()) == 16 and H.near(v:getColorHue() - 16, 0.69, 1
     "opened: tailgate bit 16 at once (its window from the tailgate as it swings), paint hue kept, no transmitColorHSV, no OnTick")
 cmd(driver, { vid = v:getId(), part = "TrunkDoor" })
 check(not d.open and v.anims[2] == "TrunkDoor:Close", "second press closes")
--- Model Y doorClip TrunkDoor 3.6 clip s: 270 ticks at 1x
-tick(269)
-check(math.floor(v:getColorHue()) == 16, "closed: the bit stays while the tailgate swings shut (269 ticks)")
+-- Model Y TrunkDoor: T.doorSwing = 3.6 / 2.5 = 1.44 reference clip s -> 108 ticks at 1x
+local trunkN = swingTicks(v, "TrunkDoor")
+check(trunkN == 108, "Model Y TrunkDoor swing = 108 ticks at 1x (got " .. trunkN .. ")")
+tick(trunkN - 1)
+check(math.floor(v:getColorHue()) == 16, "closed: the bit stays while the tailgate swings shut (" .. (trunkN - 1) .. " ticks)")
 tick(1)
-check(H.near(v:getColorHue(), 0.69, 1e-6) and H.count("OnTick") == ticks, "...cleared at 270 ticks (3.6 clip s), OnTick removed")
+check(H.near(v:getColorHue(), 0.69, 1e-6) and H.count("OnTick") == ticks, "...cleared at " .. trunkN .. " ticks (" .. T.doorSwing(v, "TrunkDoor") .. " ref clip s), OnTick removed")
 check(not d.locked, "car unlocked: the closed liftgate stays unlocked")
 v.cabinLocked = true -- locked car: the liftgate locks again when it shuts
 cmd(driver, { vid = v:getId(), part = "TrunkDoor" })
@@ -125,6 +129,8 @@ d.broken, v.cabinLocked = false, false
 settle()
 local sp = car({})
 local fl0 = sp.parts.DoorFrontLeft
+local doorN = swingTicks(sp, "DoorFrontLeft")
+check(doorN == 24, "Model Y side door swing = 24 ticks at 1x (got " .. doorN .. ")")
 local function act() return { vehicle = sp, part = fl0, character = driver } end
 local function open(o) (o and ISOpenVehicleDoor or ISCloseVehicleDoor).complete(act(o)) end
 local function bit() return math.floor(sp:getColorHue()) end
@@ -132,15 +138,15 @@ open(true)
 check(bit() == 1 and #sp.anims == 0 and H.count("OnTick") == ticks,
     "SP door action complete: shell bit 1 for DoorFrontLeft at once, no anim broadcast, no OnTick")
 open(false)
-tick(59)
-check(bit() == 1, "SP door closed: the bit stays 59 ticks in (0.8 clip s door: 60 ticks at 1x)")
+tick(doorN - 1)
+check(bit() == 1, "SP door closed: the bit stays " .. (doorN - 1) .. " ticks in (" .. T.doorSwing(sp, "DoorFrontLeft") .. " ref clip s: " .. doorN .. " ticks at 1x)")
 open(true)
 check(bit() == 1 and H.count("OnTick") == ticks, "...opened again inside the closing swing: set, the pending clear dropped")
 open(false)
-tick(59)
-check(bit() == 1, "...closed again: still set at 59 ticks")
+tick(doorN - 1)
+check(bit() == 1, "...closed again: still set at " .. (doorN - 1) .. " ticks")
 tick(1)
-check(bit() == 0 and H.count("OnTick") == ticks, "...cleared at 60 ticks, OnTick removed")
+check(bit() == 0 and H.count("OnTick") == ticks, "...cleared at " .. doorN .. " ticks, OnTick removed")
 -- the opener's start (SP runs the client wrap too): the bit with the anim, before complete
 ISOpenVehicleDoor.start(act(true))
 check(sp.anims[#sp.anims] == "DoorFrontLeft:Open" and bit() == 1, "SP Open start: the anim and the bit in the same call")
@@ -148,35 +154,38 @@ open(true)
 ISCloseVehicleDoor.start(act(false))
 check(sp.anims[#sp.anims] == "DoorFrontLeft:Close" and bit() == 1 and H.count("OnTick") == ticks + 1,
     "SP Close start: the anim, the bit kept for the swing, one OnTick")
-tick(30)
+local half = math.floor(doorN / 2)
+tick(half)
 open(false) -- complete half a swing later (a slow action): the start's clock stands
-tick(29)
-check(bit() == 1, "...complete keeps the start's clear: still set 59 ticks after the start")
+tick(doorN - half - 1)
+check(bit() == 1, "...complete keeps the start's clear: still set " .. (doorN - 1) .. " ticks after the start")
 tick(1)
-check(bit() == 0 and H.count("OnTick") == ticks, "...cleared 60 ticks after the start")
-for _, m in ipairs({ { 5, 12 }, { 20, 3 }, { 40, 2 } }) do -- multiplier, ticks to close
-    H.setMultiplier(m[1])
+check(bit() == 0 and H.count("OnTick") == ticks, "...cleared " .. doorN .. " ticks after the start")
+for _, m in ipairs({ 5, 20, 40 }) do
+    local mn = swingTicks(sp, "DoorFrontLeft", m)
+    H.setMultiplier(m)
     open(true)
     local opened = bit()
     open(false)
-    tick(m[2] - 1)
+    if mn > 1 then tick(mn - 1) end
     local late = bit()
     tick(1)
-    check(opened == 1 and late == 1 and bit() == 0,
-        "game speed x" .. m[1] .. ": the bit set at the opening, cleared " .. m[2] .. " ticks into the closing")
+    check(opened == 1 and (mn <= 1 or late == 1) and bit() == 0,
+        "game speed x" .. m .. ": the bit set at the opening, cleared " .. mn .. " ticks into the closing")
 end
 H.setMultiplier(1)
 open(true)
 open(false)
-tick(30) -- 0.4 of the 0.8 clip s
+tick(half) -- half of the 0.32 ref clip s swing (0.16 left)
 H.setMultiplier(0) -- paused: the door stands still, so does the shell
 tick(100)
 check(bit() == 1, "paused mid-swing: the bit holds")
-H.setMultiplier(5) -- 0.4 clip s left at 0.0667 a tick: 6 ticks
-tick(5)
-check(bit() == 1, "speed changed mid-swing (1x, pause, 5x): still set 5 ticks after")
+local rem5 = math.ceil((T.doorSwing(sp, "DoorFrontLeft") - half * STEP) / (STEP * 5) - 1e-9)
+H.setMultiplier(5)
+tick(rem5 - 1)
+check(bit() == 1, "speed changed mid-swing (1x, pause, 5x): still set " .. (rem5 - 1) .. " ticks after")
 tick(1)
-check(bit() == 0, "...cleared on the 6th, as the clip got there")
+check(bit() == 0, "...cleared on tick " .. rem5 .. ", as the clip got there")
 H.setMultiplier(1)
 open(true)
 open(false)
@@ -507,29 +516,31 @@ settle() -- the server's swings above (Model X wings) over first
 H.side(true, false)
 local cv = car({})
 local cfl, crl = cv.parts.DoorFrontLeft, cv.parts.DoorRearLeft
+local cflN, crlN = swingTicks(cv, "DoorFrontLeft"), swingTicks(cv, "DoorRearLeft")
+local cHalf = math.floor(cflN / 2)
 local function cbit() return math.floor(cv:getColorHue()) end
 T.ClientCommands.partAnim({ vid = cv:getId(), part = "DoorFrontLeft", open = true })
 check(cbit() == 1 and H.count("OnTick") == ticks + 1,
     "client partAnim Open: the door's bit at once, held for the clip (the server's hue on its way)")
 cfl.door.open = true -- the server's door state reached this client
-tick(60)
+tick(cflN)
 check(cbit() == 1 and H.count("OnTick") == ticks, "...the clip over, the door open here: the bit stays, OnTick removed")
 T.ClientCommands.partAnim({ vid = cv:getId(), part = "DoorFrontLeft", open = false })
 cfl.door.open = false
-tick(30)
+tick(cHalf)
 T.ClientCommands.shell({ vid = cv:getId(), hue = cv:getColorHue() - 1 }) -- the server's clear, ahead of this swing
 check(cbit() == 1, "...the server's hue clearing it mid-swing: this client's bit stays (its swing still plays)")
 cv:setColorHSV(cv:getColorHue() - 1, cv:getColorSaturation(), cv:getColorValue()) -- that hue in a VehicleProperties
 tick(1)
 check(cbit() == 1, "...a VehicleProperties hue clearing it mid-swing (VehicleProperties.java:42): set again next tick")
-tick(28)
-check(cbit() == 1, "...Close: still set 59 ticks into the swing")
+tick(cflN - cHalf - 2)
+check(cbit() == 1, "...Close: still set " .. (cflN - 1) .. " ticks into the swing")
 tick(1)
-check(cbit() == 0 and H.count("OnTick") == ticks, "...cleared as the 0.8 clip s end, OnTick removed")
+check(cbit() == 0 and H.count("OnTick") == ticks, "...cleared as the " .. T.doorSwing(cv, "DoorFrontLeft") .. " ref clip s end, OnTick removed")
 -- the opener's own open action (:start) that the server never completes: cancelled, or the door locked meanwhile
 openSP.start({ vehicle = cv, part = crl, character = driver })
 check(cbit() == 4, "open action started on this client: the door's bit at once")
-tick(60)
+tick(crlN)
 check(cbit() == 0 and H.count("OnTick") == ticks, "...the clip over, the door still shut here: the bit dropped, OnTick removed")
 T.ClientCommands.partAnim({ vid = cv:getId(), part = "EngineDoor", open = true })
 check(cbit() == 0 and H.count("OnTick") == ticks, "frunk lid: no shell bit")
