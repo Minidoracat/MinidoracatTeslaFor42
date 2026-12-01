@@ -334,6 +334,8 @@ end
 
 -- ------------------------------------------------------------------ key card tap (client-only action: no
 -- complete(), so it is not a NetTimedAction, LuaTimedActionNew.java:78-80; the server checks the keyTap command)
+local function unreachable(player) HaloTextHelper.addBadText(player, T.denyText("TAP_UNREACHABLE")) end
+
 ISMinidoracatTeslaKeyTap = ISBaseTimedAction:derive("ISMinidoracatTeslaKeyTap")
 
 function ISMinidoracatTeslaKeyTap:isValid()
@@ -343,7 +345,8 @@ function ISMinidoracatTeslaKeyTap:start()
     self.character:faceThisObject(self.vehicle)
 end
 function ISMinidoracatTeslaKeyTap:perform()
-    T.request(self.character, "keyTap", { vid = self.vehicle:getId() })
+    if K.readerDist(self.character, self.vehicle) > K.TAP_RANGE then unreachable(self.character) -- the walk ended short
+    else T.request(self.character, "keyTap", { vid = self.vehicle:getId() }) end
     ISBaseTimedAction.perform(self)
 end
 function ISMinidoracatTeslaKeyTap:new(character, vehicle)
@@ -357,7 +360,9 @@ function UI.tap(player, vehicle)
     local door = vehicle:getPassengerDoor(0)
     local area = door and door:getArea()
     if area and K.readerDist(player, vehicle) > K.TAP_RANGE then
-        ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(player, vehicle, area))
+        local walk = ISPathFindAction:pathToVehicleArea(player, vehicle, area)
+        walk:setOnFail(unreachable, player) -- a failed path stops the queue without a word (ISPathFindAction.lua:22-33)
+        ISTimedActionQueue.add(walk)
     end
     ISTimedActionQueue.add(ISMinidoracatTeslaKeyTap:new(player, vehicle))
 end

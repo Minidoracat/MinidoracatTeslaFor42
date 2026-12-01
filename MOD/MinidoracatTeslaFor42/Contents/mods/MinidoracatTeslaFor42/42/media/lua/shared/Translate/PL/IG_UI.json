@@ -9,6 +9,7 @@
     "IGUI_MinidoracatTesla_Deny_LOW_BATTERY": "Akumulator musi mieć co najmniej 20%%",
     "IGUI_MinidoracatTesla_Deny_CAMP_LOW_BATTERY": "Akumulator musi mieć co najmniej %1%%",
     "IGUI_MinidoracatTesla_Deny_TOO_FAR": "Za daleko od samochodu",
+    "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE": "Can't reach the driver's door: walk up to it, then tap",
     "IGUI_MinidoracatTesla_Deny_KEY_IN_IGNITION": "Kluczyk wciąż jest w stacyjce: najpierw go wyjmij",
     "IGUI_MinidoracatTesla_Sentry_TouchDoor": "Sentry: ktoś szarpnął drzwi",
     "IGUI_MinidoracatTesla_Sentry_TouchUnlock": "Sentry: ktoś próbował odblokować",

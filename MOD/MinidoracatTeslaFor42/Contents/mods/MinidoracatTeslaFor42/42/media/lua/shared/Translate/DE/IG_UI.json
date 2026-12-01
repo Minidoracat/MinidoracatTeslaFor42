@@ -9,6 +9,7 @@
     "IGUI_MinidoracatTesla_Deny_LOW_BATTERY": "Die Batterie muss mindestens 20 %% haben",
     "IGUI_MinidoracatTesla_Deny_CAMP_LOW_BATTERY": "Die Batterie muss mindestens %1 %% haben",
     "IGUI_MinidoracatTesla_Deny_TOO_FAR": "Zu weit vom Auto entfernt",
+    "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE": "Can't reach the driver's door: walk up to it, then tap",
     "IGUI_MinidoracatTesla_Deny_KEY_IN_IGNITION": "Der Schlüssel steckt noch im Auto: Zieh ihn zuerst ab",
     "IGUI_MinidoracatTesla_Sentry_TouchDoor": "Wächter: Jemand hat an einer Tür gezogen",
     "IGUI_MinidoracatTesla_Sentry_TouchUnlock": "Wächter: Jemand wollte entriegeln",

@@ -2081,6 +2081,34 @@ do -- #8 broken lock client: watchTick stops, autoLocked stops watch, TapUnlock 
     check(halos[1] == "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK:Front Right Door", "Net deny BROKEN_LOCK names the broken door")
     getText, getTextOrNull, HaloTextHelper = realGT, realGTN, realHalo
 end
+do -- #4 key card tap unreachable: path setOnFail + perform range check
+    local realHalo, realPF, realAdd = HaloTextHelper, ISPathFindAction, ISTimedActionQueue.add
+    local halos, failFn, failArg, q = {}, nil, nil, {}
+    HaloTextHelper = { addBadText = function(_, txt) halos[#halos + 1] = txt end }
+    ISPathFindAction = { pathToVehicleArea = function(_, _, _, area)
+        return { area = area, setOnFail = function(_, fn, arg) failFn, failArg = fn, arg end }
+    end }
+    ISTimedActionQueue.add = function(a) q[#q + 1] = a end
+    local tv = tesla({ pct = 80 })
+    local p = player("farTap", container(item(K.CARD, tv.keyId)), tv.x - 1 - 3, tv.y)
+    function p:isTimedActionInstant() return false end
+    UI.tap(p, tv)
+    check(type(failFn) == "function" and failArg == p and #q == 2 and q[2].Type == "ISMinidoracatTeslaKeyTap",
+        "UI.tap: queued walk with setOnFail(unreachable, player) and tap action")
+    failFn(failArg)
+    check(halos[1] == "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE",
+        "path failure callback emits TAP_UNREACHABLE halo")
+    local sent0 = #H.clientSent
+    local act = ISMinidoracatTeslaKeyTap:new(p, tv)
+    act:perform()
+    check(#H.clientSent == sent0 and halos[2] == "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE",
+        "keyTap perform beyond TAP_RANGE -> TAP_UNREACHABLE halo, no request sent")
+    p.x = tv.x - 1.5
+    act:perform()
+    check(#H.clientSent == sent0 + 1 and H.clientSent[#H.clientSent].command == "keyTap",
+        "keyTap perform within TAP_RANGE -> sends keyTap request")
+    HaloTextHelper, ISPathFindAction, ISTimedActionQueue.add = realHalo, realPF, realAdd
+end
 Events = realEvents
 H.side(false, true)
 for _, g in ipairs(GLOBALS) do _G[g] = before[g] end
