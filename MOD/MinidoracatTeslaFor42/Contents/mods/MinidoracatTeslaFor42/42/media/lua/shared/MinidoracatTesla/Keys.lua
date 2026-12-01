@@ -221,7 +221,7 @@ end
 -- Phone key in a bag or belt bag, or one whose item keyId is another car (a phone paired with several, K.pairedWith):
 -- pulling a locked door's handle unlocks that door, as the real car does with the phone in a pocket or bag. Vanilla
 -- canUnlockDoor only sees loose keys and keyrings with this keyId (BaseVehicle.java:1287-1314 ->
--- ItemContainer.java:3290-3304), so without VehicleManager the vanilla unlock action would fail; whole-car unlock runs
+-- ItemContainer.java:3290-3304), so without VehicleManager's virtual key (no VM, VirtualKey off, or an unclaimed car) the vanilla unlock action would fail; whole-car unlock runs
 -- after ISOpenVehicleDoor:complete below so VirtualKey mode (where VM unlocks or skips complete) shares the same rule.
 -- Runs right before the unlock action toggles the lock: in start() in SP (ISUnlockVehicleDoor.lua:22-36), in complete()
 -- on the server (:55-76); never on an MP client. Key cards keep vanilla rules (loose: auto; in wallet: tap reader).
