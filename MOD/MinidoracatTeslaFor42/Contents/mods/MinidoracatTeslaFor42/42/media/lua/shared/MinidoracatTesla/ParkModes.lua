@@ -61,12 +61,12 @@ end
 -- a decision of its own (VehicleManager may not have checked PASSENGER on this car for that touch), so an admin's
 -- override deciding it is asked again, for the record.
 function T.legit(player, vehicle, ...)
-    local by, query = ...
+    local by, query, noAudit = ...
     if by and T.account(player) == by then return true end -- a split-screen guest's name proves nothing (Core.lua)
     local api = MinidoracatVehicleManagerAPI
     if api and api.canUse then
         local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
-        if query and ok and why == "ADMIN" then T.authorized(player, vehicle, "PASSENGER") end
+        if query and not noAudit and ok and why == "ADMIN" then T.authorized(player, vehicle, "PASSENGER") end
         if why ~= "UNCLAIMED" then return ok == true end
     end
     if player:getInventory():haveThisKeyId(vehicle:getKeyId()) then return true end -- ISOpenVehicleDoor.lua:86
@@ -77,14 +77,14 @@ end
 -- remote: from the phone app (server/MinidoracatTesla/Remote.lua already checked the app's reach, Keys.appReach), so
 -- the 10-tile range and "be outside" do not apply; every other condition does.
 function S.canArm(player, vehicle, ...)
-    local remote = ...
+    local remote, query = ...
     local part = T.Battery.part(vehicle)
     if not part then return false end
     if not remote and player:getVehicle() then return false, "OCCUPIED" end
     if not remote and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
     -- a key left in the ignition is in nobody's hand: say so instead of NOT_OWNER (the owner's own key ends up there,
     -- see C.canEnable)
-    if not T.legit(player, vehicle) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
+    if not T.legit(player, vehicle, nil, query, query) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
     if vehicle:isEngineRunning() then return false, "ENGINE_ON" end
     if vehicle:hasPassenger() then return false, "OCCUPIED" end
     local locked, _, ajar = T.lockState(vehicle)
@@ -95,16 +95,17 @@ function S.canArm(player, vehicle, ...)
 end
 
 function S.canDisarm(player, vehicle, ...)
-    local remote = ...
+    local remote, query = ...
     local part = T.Battery.part(vehicle)
     local s = part and part:getModData().sentry
     if not s then return false end
     if not remote and player:getVehicle() ~= vehicle and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
-    if not T.legit(player, vehicle, s.by) then return false, "NOT_OWNER" end
+    if not T.legit(player, vehicle, s.by, query, query) then return false, "NOT_OWNER" end
     return true
 end
 
-function C.canEnable(player, vehicle)
+function C.canEnable(player, vehicle, ...)
+    local query = ...
     local part = T.Battery.part(vehicle)
     if not part then return false end
     if player:getVehicle() ~= vehicle then return false, "NOT_INSIDE" end
@@ -112,7 +113,7 @@ function C.canEnable(player, vehicle)
     -- the inventory into the ignition (BaseVehicle.java:7484,7503 -> setKeysInIgnition :8647-8675) and the "leave key
     -- in ignition" option keeps it there after shutdown (:7556-7558), so the owner held no key and got NOT_OWNER
     -- (user 2026-10-25 playtest). VehicleManager's canUse still decides when it is installed.
-    local ok, why = T.authorized(player, vehicle, "PASSENGER")
+    local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
     if why == "UNCLAIMED" then ok = T.ownRule(player, vehicle) end
     if not ok then return false, "NOT_OWNER" end
     -- the real car offers Camp Mode only in Park (owner's manual, "Keep Climate On, Pet Mode, and Camp Mode"): a running
@@ -127,11 +128,12 @@ function C.canEnable(player, vehicle)
     return true
 end
 
-function C.canDisable(player, vehicle)
+function C.canDisable(player, vehicle, ...)
+    local query = ...
     local part = T.Battery.part(vehicle)
     local c = part and part:getModData().camp
     if not c then return false end
-    if player:getVehicle() ~= vehicle and not T.legit(player, vehicle, c.by) then return false, "NOT_OWNER" end
+    if player:getVehicle() ~= vehicle and not T.legit(player, vehicle, c.by, query, query) then return false, "NOT_OWNER" end
     return true
 end
 

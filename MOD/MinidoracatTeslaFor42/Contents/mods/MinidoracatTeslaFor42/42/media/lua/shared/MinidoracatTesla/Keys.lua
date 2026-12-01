@@ -167,7 +167,8 @@ end
 -- refused, the reason says so (NO_KEY_CARD_HOTWIRE). With VehicleManager the card or its MANAGE, as above.
 -- Where the phone is, is not checked here: the server takes only one on the player (KeyActions phonePair finds it
 -- there), and the menu carries one from the glove box or another container first (KeysUI onPair).
-function K.canPair(player, vehicle, phone)
+function K.canPair(player, vehicle, phone, ...)
+    local query = ...
     local ft = phone and phone:getFullType()
     if ft ~= K.PHONE and ft ~= K.PHONE_KEY then return false, "NO_PHONE" end
     if not vehicle or not T.isTesla(vehicle) or player:getVehicle() ~= vehicle then return false, "NOT_INSIDE" end
@@ -178,7 +179,7 @@ function K.canPair(player, vehicle, phone)
         if vehicle:isHotwired() then return true, "HOTWIRED" end
         return false, "NO_KEY_CARD_HOTWIRE"
     end
-    if vmGrants(player, vehicle, { "MANAGE" }) then return true, "VM" end
+    if vmGrants(player, vehicle, { "MANAGE" }, query) then return true, "VM" end
     return false, "NO_KEY_CARD"
 end
 

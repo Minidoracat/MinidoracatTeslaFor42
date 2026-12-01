@@ -176,6 +176,24 @@ function S.markWindows(vehicle)
     s.win = win
 end
 
+local function vmSharedTouch(actor, vehicle, what, partId)
+    local api = MinidoracatVehicleManagerAPI
+    if not (api and api.canUse) then return false end
+    local codes
+    if what == "hitch" then
+        codes = { "TOW" }
+    elseif (what == "door" or what == "unlock") and partId and T.LIDS[partId] and T.Liftgate and T.Liftgate.vmCodes then
+        codes = T.Liftgate.vmCodes(partId)
+    else
+        return false
+    end
+    for _, code in ipairs(codes) do
+        local ok, why = T.authorized(actor, vehicle, code, true)
+        if ok == true and why ~= "UNCLAIMED" then return true end
+    end
+    return false
+end
+
 function S.onTouch(vehicle, actor, what, ...)
     local partId, opened = ...
     if not armedState(vehicle) or not actor then return end
@@ -186,6 +204,7 @@ function S.onTouch(vehicle, actor, what, ...)
         S.disarm(vehicle, actor:getUsername())
         return
     end
+    if vmSharedTouch(actor, vehicle, what, partId) then return end
     if opened then return S.onBreak(vehicle, actor, what, partId) end
     -- the vanilla menu queues unlock then open (ISVehicleMenu.lua:1223-1232): one event per flash
     if S.isFlashing(vehicle) then return end
@@ -428,6 +447,7 @@ local function onUnhook(vehicle, player)
     if not s or T.legit(player, vehicle, s.by, true) or S.isFlashing(vehicle) then return end
     local id, t = vehicle:getId(), now()
     if S.unhook[id] and t - S.unhook[id] < S.towHours() then return end
+    if vmSharedTouch(player, vehicle, "hitch", nil) then return end
     S.unhook[id] = t
     S.onTouch(vehicle, player, "hitch")
 end

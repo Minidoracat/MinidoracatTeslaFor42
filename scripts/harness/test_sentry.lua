@@ -903,4 +903,147 @@ do -- Commit 8: sentryArm / sentryDisarm short truncation id + cross-floor TOO_F
     getVehicleById = realById
 end
 
+do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true / no admin audit + no outside CampOn
+    local sv = F.track(F.vehicle({ pct = 80 }))
+    local sOwn = F.player("sown", { keys = { [sv.keyId] = true } })
+    local sCargo = F.player("scargo")
+    local savedOnline = F.online
+    F.online = { sOwn, sCargo, thief }
+    sv.locked = true
+    cmds.sentryArm(sOwn, { vid = sv:getId() })
+    check(md(sv).sentry ~= nil, "ruling (i): sentry armed")
+
+    local asked, grants = {}, { CARGO = true, REPAIR = true, TOW = true }
+    MinidoracatVehicleManagerAPI = { canUse = function(p, _, code, ctx)
+        asked[#asked + 1] = { who = p, code = code, query = ctx and ctx.query }
+        if p == sOwn then return true, "OWNER" end
+        if p == sCargo and grants[code] then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+
+    F.sent = {}
+    local fl0 = S.stats.flashes
+    S.onTouch(sv, sCargo, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM CARGO share opening TrunkDoor -> no flash, no alert, sentry stays armed")
+    S.onTouch(sv, sCargo, "door", "EngineDoor", false)
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM REPAIR share opening EngineDoor -> no flash, no alert, sentry stays armed")
+
+    -- Same CARGO/REPAIR sharer touching a cabin door (requires PASSENGER) -> still flashes & alerts
+    S.onTouch(sv, sCargo, "door", "DoorFrontLeft", false)
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.part == "DoorFrontLeft"
+        and md(sv).sentry ~= nil,
+        "ruling (i): VM CARGO/REPAIR share touching cabin DoorFrontLeft -> still flashes & alerts")
+    F.runTicks(100, 100)
+
+    -- Stranger touching TrunkDoor when VM grants nothing -> flashes
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") ~= nil,
+        "ruling (i): VM stranger touching TrunkDoor -> flashes & alerts")
+    F.runTicks(100, 100)
+
+    -- TOW share unhitching trailer -> quiet, sentry armed, and does not eat cooldown before a stranger unhooks
+    local trailer = F.track(F.vehicle({ pct = 80 }))
+    local function hook(a, b) a.towing, b.towedBy = b, a end
+    local function unhook(a) local b = a.towing; a.towing = nil; if b then b.towedBy = nil end end
+    local before0 = S.beforeVehicleCommand
+    S.beforeVehicleCommand = function(...)
+        before0(...)
+        if F.vanillaTow then local f = F.vanillaTow; F.vanillaTow = nil; f() end
+    end
+    hook(sv, trailer)
+    F.sent = {}
+    fl0 = S.stats.flashes
+    F.vanillaTow = function() unhook(sv) end
+    F.fire("OnClientCommand", "vehicle", "detachTrailer", sCargo, { vehicle = sv:getId() })
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM TOW share unhitching -> no flash, no alert, sentry stays armed")
+    hook(sv, trailer)
+    F.vanillaTow = function() unhook(sv) end
+    F.fire("OnClientCommand", "vehicle", "detachTrailer", thief, { vehicle = sv:getId() })
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "hitch",
+        "ruling (i): stranger unhitching immediately after TOW sharer -> still flashes & alerts")
+    F.runTicks(100, 100)
+    S.beforeVehicleCommand = before0
+
+    -- UNCLAIMED and no-VM -> strangers still flash
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
+        asked[#asked + 1] = { query = ctx and ctx.query }
+        return true, "UNCLAIMED"
+    end }
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1, "ruling (i): VM UNCLAIMED stranger on TrunkDoor -> still flashes")
+    F.runTicks(100, 100)
+
+    MinidoracatVehicleManagerAPI = nil
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1, "ruling (i): no VM stranger on TrunkDoor -> still flashes")
+    F.runTicks(100, 100)
+
+    -- Verify every vmSharedTouch VM call used query = true
+    local allQ = #asked > 0
+    for _, a in ipairs(asked) do if a.query ~= true then allQ = false end end
+    check(allQ, "ruling (i): vmSharedTouch checks VM with query = true")
+
+    -- (ii) & (iii) ParkModesUI.fillMenu pre-checks use query=true, trigger no ADMIN_BYPASS audit, and omit CampOn
+    if T.ParkUI and T.ParkUI.fillMenu then
+        local nonQueryCalls, queryCalls = 0, 0
+        local adm = F.player("adminP")
+        MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
+            if ctx and ctx.query == true then queryCalls = queryCalls + 1
+            else nonQueryCalls = nonQueryCalls + 1 end
+            return true, "ADMIN"
+        end }
+        local opts = {}
+        local fakeCtx = {
+            addOption = function(_, label) local o = { label = label }; opts[#opts + 1] = o; return o end,
+            getNew = function() return { addOption = function() return {} end, setOptionChecked = function() end } end,
+            addSubMenu = function() end,
+        }
+        local oldPick = IsoObjectPicker
+        local oldTooltip = ISWorldObjectContextMenu
+        local oldMX, oldMY, oldGSP = getMouseXScaled, getMouseYScaled, getSpecificPlayer
+        local oldGT, oldTFridge = getText, T.Fridge
+        IsoObjectPicker = { Instance = { PickVehicle = function() return sv end } }
+        ISWorldObjectContextMenu = { addToolTip = function() return {} end }
+        getMouseXScaled, getMouseYScaled = function() return 0 end, function() return 0 end
+        getSpecificPlayer = function() return adm end
+        getText = function(k) return k end
+        T.Fridge = nil
+        T.ParkUI.fillMenu(0, fakeCtx, {}, false)
+        check(queryCalls > 0 and nonQueryCalls == 0,
+            "ruling (ii): ParkModesUI.fillMenu queries VM with query=true and zero ADMIN audit calls")
+        local hasCamp = false
+        for _, o in ipairs(opts) do if o.label == "ContextMenu_MinidoracatTesla_CampOn" then hasCamp = true end end
+        check(not hasCamp and #opts == 1 and opts[1].label == "ContextMenu_MinidoracatTesla_SentryOff",
+            "ruling (iii): ParkModesUI.fillMenu outside omits CampOn row (SentryOff only)")
+
+        -- Verify shared helpers accept optional query=true while default stays nil (server enforcement)
+        queryCalls, nonQueryCalls = 0, 0
+        T.Camp.canEnable(adm, sv, true)
+        T.Camp.canDisable(adm, sv, true)
+        T.Sentry.canArm(adm, sv, false, true)
+        T.mayUseCable(adm, sv, true)
+        check(queryCalls > 0 and nonQueryCalls == 0, "ruling (ii): pre-check calls with query=true pass query=true and zero non-query calls")
+        queryCalls, nonQueryCalls = 0, 0
+        T.mayUseCable(adm, sv)
+        check(nonQueryCalls > 0, "ruling (ii): server mayUseCable without query keeps query=nil")
+
+        IsoObjectPicker, ISWorldObjectContextMenu = oldPick, oldTooltip
+        getMouseXScaled, getMouseYScaled, getSpecificPlayer = oldMX, oldMY, oldGSP
+        getText, T.Fridge = oldGT, oldTFridge
+    end
+
+    MinidoracatVehicleManagerAPI = nil
+    F.vehicles[sv.id], F.vehicles[trailer.id] = nil, nil
+    F.online = savedOnline
+end
+
 F.done()

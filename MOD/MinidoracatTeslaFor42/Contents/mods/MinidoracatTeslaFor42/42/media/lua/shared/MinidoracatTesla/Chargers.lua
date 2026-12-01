@@ -360,9 +360,10 @@ end
 -- Returns true, why; or false, the reason to show (IGUI_MinidoracatTesla_Deny_<reason>: VehicleManager's rent /
 -- faction / quarantine locks keep theirs, any other of its refusals is NOT_OWNER) and VehicleManager's own reason for
 -- the log.
-function T.mayUseCable(player, vehicle)
+function T.mayUseCable(player, vehicle, ...)
+    local query = ...
     if not (player and vehicle) then return false, "NO_VEHICLE" end
-    local ok, why = T.authorized(player, vehicle, "FUEL")
+    local ok, why = T.authorized(player, vehicle, "FUEL", query)
     if why == "UNCLAIMED" then ok, why = T.ownRule(player, vehicle) -- nobody's in VehicleManager's books: our key rules
     elseif not ok then
         local api = MinidoracatVehicleManagerAPI
@@ -411,8 +412,9 @@ end
 -- Unplug, the charge card's stop, picking up or rotating the charger: the cable rule, or the charger's owner, locked
 -- car or not, VehicleManager or not. Plugging in and the target % (resume included) stay the cable rule alone.
 -- Returns like T.mayUseCable ("CHARGER_OWNER" when only ownership lets it).
-function T.mayUnplug(player, vehicle)
-    local ok, deny, why = T.mayUseCable(player, vehicle)
+function T.mayUnplug(player, vehicle, ...)
+    local query = ...
+    local ok, deny, why = T.mayUseCable(player, vehicle, query)
     if ok then return true, deny end
     local part = T.Battery.part(vehicle)
     local chg = part and part:getModData().chg
@@ -441,13 +443,14 @@ end
 -- spriteName = the sprite the move takes off the square. Returns like T.mayUnplug, the car third. A plugged car that
 -- is not loaded refuses (NOT_LOADED) rather than let the charger go without the rule (review 2026-10-28); its owner
 -- may move it anyway.
-function T.mayMoveCharger(player, sq, spriteName)
+function T.mayMoveCharger(player, sq, spriteName, ...)
+    local query = ...
     if not T.ChargerSprites[spriteName] then return true end
     local car, missing = T.pluggedCarOn(sq)
     if not (car or missing) then return true end
     if T.chargerOwner(player, sq:getX(), sq:getY(), sq:getZ()) then return true, "CHARGER_OWNER", car end
     if missing then return false, missing end
-    local ok, deny = T.mayUseCable(player, car)
+    local ok, deny = T.mayUseCable(player, car, query)
     return ok, deny, car
 end
 
@@ -492,7 +495,7 @@ if describe then
     function ISMoveableSpriteProps:getInfoPanelDescription(square, object, player, mode)
         local t = describe(self, square, object, player, mode)
         if (mode == "pickup" or mode == "rotate") and type(t) == "table" and player then
-            local ok, deny = T.mayMoveCharger(player, square, self.spriteName)
+            local ok, deny = T.mayMoveCharger(player, square, self.spriteName, true)
             if not ok then
                 local c = ISMoveableSpriteProps.bhc
                 ISMoveableSpriteProps.addLineToInfoTable(t, T.denyText(deny), c:getR() * 255, c:getG() * 255, c:getB() * 255)

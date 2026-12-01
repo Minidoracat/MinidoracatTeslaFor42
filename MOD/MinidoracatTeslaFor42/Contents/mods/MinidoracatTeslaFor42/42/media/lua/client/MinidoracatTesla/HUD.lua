@@ -905,7 +905,7 @@ function HUD.toggleCamp(player, vehicle)
     local on = part and part:getModData().camp ~= nil
     local ok, why
     if Camp and Camp.canEnable then
-        if on then ok, why = Camp.canDisable(player, vehicle) else ok, why = Camp.canEnable(player, vehicle) end
+        if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
     else
         ok = true
     end

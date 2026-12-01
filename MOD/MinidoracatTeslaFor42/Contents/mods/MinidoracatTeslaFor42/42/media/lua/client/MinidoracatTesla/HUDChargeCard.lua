@@ -180,7 +180,7 @@ function Card:read()
     -- the hover help says why. The charger's owner may still stop and unplug (T.mayUnplug), not change the target.
     local deny, own = nil, false
     if chg and self.player then
-        local ok, why = T.mayUseCable(self.player, v)
+        local ok, why = T.mayUseCable(self.player, v, true)
         if not ok then deny, own = why, T.chargerOwner(self.player, chg.x, chg.y, chg.z) end
     end
     local imp = U.imperial()
