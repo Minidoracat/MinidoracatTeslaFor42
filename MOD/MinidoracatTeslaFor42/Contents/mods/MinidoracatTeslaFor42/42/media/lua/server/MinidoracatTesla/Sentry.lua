@@ -182,6 +182,8 @@ local function vmSharedTouch(actor, vehicle, what, partId)
     local codes
     if what == "hitch" then
         codes = { "TOW" }
+    elseif what == "part" then
+        codes = { "SALVAGE" }
     elseif (what == "door" or what == "unlock") and partId and T.LIDS[partId] and T.Liftgate and T.Liftgate.vmCodes then
         codes = T.Liftgate.vmCodes(partId)
     else
@@ -236,15 +238,21 @@ end
 -- Wrap vanilla timed action complete() at load time; it runs on the server in MP
 -- (NetTimedAction.java:132-134) and locally in SP. Loading now keeps VehicleManager's
 -- OnServerStarted wrappers outside ours (R7 A3). A hook error must never break the vanilla action.
-local function hook(cls, name, fn)
+local function hook(cls, name, fn, ...)
+    local before = ...
     if not cls or not cls.complete then
         T.log("sentry hook missing " .. name)
         return
     end
     local orig = cls.complete
     cls.complete = function(self)
+        local pre
+        if before then
+            local okB, resB = pcall(before, self)
+            if okB then pre = resB else T.log("sentry hook " .. name .. " before error " .. tostring(resB)) end
+        end
         local r = orig(self)
-        local ok, err = pcall(fn, self)
+        local ok, err = pcall(fn, self, pre)
         if not ok then T.log("sentry hook " .. name .. " error " .. tostring(err)) end
         return r
     end
@@ -254,9 +262,14 @@ local function partId(part) return part and part:getId() or nil end
 
 -- ISOpenVehicleDoor.lua:61, ISUnlockVehicleDoor.lua:55, ISHotwireVehicle.lua:32, ISUninstallVehiclePart.lua:40
 -- (media/lua/shared/Vehicles/TimedActions/), ISSmashWindow.lua:46 (media/lua/shared/TimedActions/)
-hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a)
-    local id, door = partId(a.part), a.part and a.part.getDoor and a.part:getDoor()
+hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a, wasOpen)
+    local p = a.part
+    if not p or p:getVehicle() ~= a.vehicle or wasOpen then return end
+    local id, door = partId(p), p.getDoor and p:getDoor()
     S.onTouch(a.vehicle, a.character, "door", id, door ~= nil and door:isOpen() and not T.LIDS[id] and not T.OPEN_OK[id])
+end, function(a)
+    local d = a.part and a.part.getDoor and a.part:getDoor()
+    return d ~= nil and d:isOpen() == true
 end)
 hook(ISUnlockVehicleDoor, "ISUnlockVehicleDoor", function(a) S.onTouch(a.vehicle, a.character, "unlock", partId(a.part)) end)
 -- Smashing a car window is ISSmashWindow(player, window, part): ISVehiclePartMenu.onSmashWindow (:367-378), from the
@@ -279,7 +292,11 @@ hook(ISHotwireVehicle, "ISHotwireVehicle", function(a) S.onBreak(a.character:get
 -- (sentry-camp.md). A car armed itself: its own break, as before.
 hook(ISUninstallVehiclePart, "ISUninstallVehiclePart", function(a)
     local v = a.vehicle
-    if armedState(v) then return S.onBreak(v, a.character, "part", partId(a.part)) end
+    if armedState(v) then
+        local id = partId(a.part)
+        if vmSharedTouch(a.character, v, "part", id) then return end
+        return S.onBreak(v, a.character, "part", id)
+    end
     local tractor = v and v:getVehicleTowedBy()
     if tractor then S.onBreak(tractor, a.character, "trailerPart", partId(a.part)) end
 end)
@@ -431,6 +448,7 @@ local function onTow(vehicle, player)
     local s = armedState(vehicle)
     if not s then return end
     if T.legit(player, vehicle, s.by, true) then return S.disarm(vehicle, player:getUsername()) end
+    if vmSharedTouch(player, vehicle, "hitch", nil) then return end
     local id, t = vehicle:getId(), now()
     if S.tow[id] and t - S.tow[id] < S.towHours() then return end
     S.tow[id] = t

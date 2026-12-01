@@ -123,6 +123,7 @@ local function part(id, opts)
     local p = { id = id, md = {}, amount = opts.amount or 0, cap = opts.cap or 0, ctype = opts.ctype,
         item = opts.item, lightActive = false, hasLight = opts.light, cond = 100, window = opts.window }
     function p:getId() return self.id end
+    function p:getVehicle() return self.veh end
     function p:getModData() return self.md end
     function p:getContainerContentType() return self.ctype end
     function p:getContainerContentAmount() return self.amount end
@@ -131,6 +132,7 @@ local function part(id, opts)
     function p:getInventoryItem() return self.item end
     function p:setLightActive(on) self.lightActive = on end
     function p:getWindow() return self.window and {} or nil end -- VehicleWindow: its health is the part condition
+    function p:getDoor() return nil end
     function p:getCondition() return self.cond end
     -- the part script: no models (the fakes' parts are glass, batteries, containers; Liftgate's install wrap asks)
     function p:getScriptPart() return { getModelCount = function() return 0 end } end
@@ -169,7 +171,10 @@ function F.vehicle(o)
     v.lights = { v.parts.HeadlightLeft, v.parts.HeadlightRight }
     v.order = {} -- getPartByIndex order
     for _, id in ipairs({ "GasTank", "Battery", "Heater", "PassengerCompartment", "HeadlightLeft", "HeadlightRight",
-        "Windshield", "WindowFrontLeft" }) do v.order[#v.order + 1] = v.parts[id] end
+        "Windshield", "WindowFrontLeft" }) do
+        v.parts[id].veh = v
+        v.order[#v.order + 1] = v.parts[id]
+    end
     function v:getPartCount() return #self.order end
     function v:getPartByIndex(i) return self.order[i + 1] end
     function v:getVehicleTowing() return self.towing end -- set by a test (a towed fake)
@@ -210,6 +215,7 @@ function F.vehicle(o)
     }
     v._fakeDoor = {
         getId = function() return "DoorFrontLeft" end,
+        getVehicle = function() return v end,
         getDoor = function() return fakeDoorObj end,
         getInventoryItem = function() return {} end,
     }

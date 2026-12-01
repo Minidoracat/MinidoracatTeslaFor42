@@ -353,6 +353,14 @@ do
     wo.z = nil
     cmds.campOff(wo, { vid = w:getId() })
     check(md(w).camp == nil, "campOff: owner 3 tiles away, same floor -> off")
+    -- M99: stranger outside within range & same floor -> NOT_OWNER
+    md(w).camp = { by = "wo", at = F.hours }
+    local cstr = F.player("cstr")
+    F.sent = {}
+    cmds.campOff(cstr, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny") and F.lastSent("deny").args.reason == "NOT_OWNER",
+        "M99 campOff: stranger outside 3 tiles away -> NOT_OWNER")
+    md(w).camp = nil
 end
 
 do -- Commit 8: campOn / campOff ignore 65536 + id short truncation & invalid ids

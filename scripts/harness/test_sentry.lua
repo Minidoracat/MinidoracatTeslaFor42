@@ -792,17 +792,12 @@ do -- #8 broken lock door + sentry: canArm / arm warnBroken / break/door upgrade
             isOpen = function() return st.open end,
             setOpen = function(_, b) st.open = b end,
         }
-        return { getId = function() return id end, getDoor = function() return obj end,
-            getInventoryItem = function() return {} end }
+        return { getId = function() return id end, getVehicle = function() return bv end,
+            getDoor = function() return obj end, getInventoryItem = function() return {} end }
     end
     local p1, p2 = mkDoor("DoorFrontLeft", d1), mkDoor("DoorFrontRight", d2)
-    local trunkObj = {
-        isLocked = function() return false end, setLocked = function() end,
-        isLockBroken = function() return false end,
-        isOpen = function() return true end, setOpen = function(_, b) end,
-    }
-    local trunk = { getId = function() return "TrunkDoor" end, getDoor = function() return trunkObj end,
-        getInventoryItem = function() return {} end }
+    local dt = { open = false, locked = false, broken = false }
+    local trunk = mkDoor("TrunkDoor", dt)
     bv.parts.DoorFrontLeft, bv.parts.DoorFrontRight, bv.parts.TrunkDoor = p1, p2, trunk
     function bv:getMaxPassengers() return 2 end
     function bv:getPassengerDoor(seat) return seat == 0 and p1 or (seat == 1 and p2 or nil) end
@@ -862,6 +857,31 @@ do -- #8 broken lock door + sentry: canArm / arm warnBroken / break/door upgrade
         and al.args.part == "DoorFrontRight" and md(bv).sentry ~= nil,
         "sentry: broken cabin door pulled open by stranger -> break/door alarm, sentry stays armed")
 
+    -- F5: pulling an already-open broken door again -> no upgrade, no duplicate alert
+    F.runTicks(100, 100)
+    F.sent = {}
+    local a1, f1 = bv.alarmTriggered, S.stats.flashes
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p2 })
+    check(bv.alarmTriggered == a1 and S.stats.flashes == f1 and #F.sent == 0,
+        "F5 sentry: pulling already-open broken door again -> no upgrade, no duplicate alert")
+
+    -- F5: action whose part belongs to another car -> zero events
+    local otherCar = F.vehicle({ pct = 80 })
+    local foreignOpen = false
+    local foreignPart = {
+        getId = function() return "DoorFrontRight" end,
+        getVehicle = function() return otherCar end,
+        getDoor = function() return {
+            isLocked = function() return false end, setLocked = function() end,
+            isLockBroken = function() return true end,
+            isOpen = function() return foreignOpen end,
+            setOpen = function(_, b) foreignOpen = b end,
+        } end,
+    }
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = foreignPart })
+    check(bv.alarmTriggered == a1 and S.stats.flashes == f1 and #F.sent == 0,
+        "F5 sentry: part:getVehicle() ~= a.vehicle -> zero events")
+
     -- legit owner pulls open the broken cabin door -> disarms sentry cleanly, no alarm
     d2.open = false
     ISOpenVehicleDoor.complete({ vehicle = bv, character = own, part = p2 })
@@ -907,8 +927,9 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
     local sv = F.track(F.vehicle({ pct = 80 }))
     local sOwn = F.player("sown", { keys = { [sv.keyId] = true } })
     local sCargo = F.player("scargo")
+    local sSalvage = F.player("ssalv")
     local savedOnline = F.online
-    F.online = { sOwn, sCargo, thief }
+    F.online = { sOwn, sCargo, sSalvage, thief }
     sv.locked = true
     cmds.sentryArm(sOwn, { vid = sv:getId() })
     check(md(sv).sentry ~= nil, "ruling (i): sentry armed")
@@ -918,6 +939,7 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
         asked[#asked + 1] = { who = p, code = code, query = ctx and ctx.query }
         if p == sOwn then return true, "OWNER" end
         if p == sCargo and grants[code] then return true, "MEMBER" end
+        if p == sSalvage and code == "SALVAGE" then return true, "MEMBER" end
         return false, "NOT_AUTHORIZED"
     end }
 
@@ -926,15 +948,18 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
     S.onTouch(sv, sCargo, "door", "TrunkDoor", false)
     check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
         "ruling (i): VM CARGO share opening TrunkDoor -> no flash, no alert, sentry stays armed")
+    S.onTouch(sv, sCargo, "unlock", "TrunkDoor")
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i) M21: VM CARGO share unlocking TrunkDoor -> no flash, no alert, sentry stays armed")
     S.onTouch(sv, sCargo, "door", "EngineDoor", false)
     check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
         "ruling (i): VM REPAIR share opening EngineDoor -> no flash, no alert, sentry stays armed")
 
-    -- Same CARGO/REPAIR sharer touching a cabin door (requires PASSENGER) -> still flashes & alerts
+    -- Path without VM outer ActionGuards: in real MP/SP with VM installed, VM blocks cabin door touches before sentry sees them (sentry-camp.md:28)
     S.onTouch(sv, sCargo, "door", "DoorFrontLeft", false)
     check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.part == "DoorFrontLeft"
         and md(sv).sentry ~= nil,
-        "ruling (i): VM CARGO/REPAIR share touching cabin DoorFrontLeft -> still flashes & alerts")
+        "ruling (i): without VM outer guard, CARGO/REPAIR share touching cabin DoorFrontLeft -> still flashes & alerts")
     F.runTicks(100, 100)
 
     -- Stranger touching TrunkDoor when VM grants nothing -> flashes
@@ -967,7 +992,33 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
     check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "hitch",
         "ruling (i): stranger unhitching immediately after TOW sharer -> still flashes & alerts")
     F.runTicks(100, 100)
+
+    -- F3: TOW share attaching trailer -> quiet, sentry stays armed, no cooldown eaten before stranger hitch
+    unhook(sv)
+    F.sent = {}
+    local ta0 = sv.alarmTriggered
+    F.vanillaTow = function() hook(sv, trailer) end
+    F.fire("OnClientCommand", "vehicle", "attachTrailer", sCargo, { vehicleA = sv:getId(), vehicleB = trailer:getId() })
+    check(sv.alarmTriggered == ta0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "F3 ruling (i): VM TOW share attaching trailer -> no alarm, no alert, sentry stays armed")
+    unhook(sv)
+    F.vanillaTow = function() hook(sv, trailer) end
+    F.fire("OnClientCommand", "vehicle", "attachTrailer", thief, { vehicleA = sv:getId(), vehicleB = trailer:getId() })
+    check(sv.alarmTriggered == ta0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "tow",
+        "F3 ruling (i): stranger attaching trailer immediately after TOW sharer -> alarm & tow alert")
+    unhook(sv)
     S.beforeVehicleCommand = before0
+
+    -- F4: SALVAGE share uninstalling part -> quiet, sentry stays armed; stranger uninstall -> alarm & part alert
+    F.sent = {}
+    local ua0 = sv.alarmTriggered
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = sSalvage, part = sv.parts.Battery })
+    check(sv.alarmTriggered == ua0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "F4 ruling (i): VM SALVAGE share uninstalling part -> no alarm, no alert, sentry stays armed")
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = thief, part = sv.parts.Battery })
+    check(sv.alarmTriggered == ua0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.kind == "break"
+        and F.lastSent("alert").args.what == "part",
+        "F4 ruling (i): stranger uninstalling part -> break/part alarm & alert")
 
     -- UNCLAIMED and no-VM -> strangers still flash
     MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
@@ -1025,16 +1076,49 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
         check(not hasCamp and #opts == 1 and opts[1].label == "ContextMenu_MinidoracatTesla_SentryOff",
             "ruling (iii): ParkModesUI.fillMenu outside omits CampOn row (SentryOff only)")
 
-        -- Verify shared helpers accept optional query=true while default stays nil (server enforcement)
-        queryCalls, nonQueryCalls = 0, 0
-        T.Camp.canEnable(adm, sv, true)
-        T.Camp.canDisable(adm, sv, true)
+        -- Verify each shared helper pre-check asks its exact permission with query=true (and 0 non-query calls)
+        local calls = {}
+        MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+            calls[#calls + 1] = { perm = perm, query = ctx and ctx.query }
+            return true, "ADMIN"
+        end }
+        md(sv).sentry = nil
+        adm.vehicle = nil
         T.Sentry.canArm(adm, sv, false, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Sentry.canArm pre-check asks PASSENGER with query=true (1 call)")
+        calls = {}
+        md(sv).sentry = { by = "sown", at = F.hours }
+        T.Sentry.canDisarm(adm, sv, false, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Sentry.canDisarm pre-check asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = sv
+        md(sv).camp = nil
+        T.Camp.canEnable(adm, sv, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Camp.canEnable pre-check (seated, camp off) asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = nil
+        md(sv).camp = { by = "sown", at = F.hours }
+        T.Camp.canDisable(adm, sv, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Camp.canDisable pre-check (outside, camp on) asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = sv
+        local disIn = T.Camp.canDisable(adm, sv, true)
+        check(disIn == true and #calls == 0,
+            "ruling (ii): Camp.canDisable while seated returns true without asking VM")
+        calls = {}
+        adm.vehicle = nil
+        md(sv).camp = nil
         T.mayUseCable(adm, sv, true)
-        check(queryCalls > 0 and nonQueryCalls == 0, "ruling (ii): pre-check calls with query=true pass query=true and zero non-query calls")
-        queryCalls, nonQueryCalls = 0, 0
+        check(#calls == 1 and calls[1].perm == "FUEL" and calls[1].query == true,
+            "ruling (ii): mayUseCable pre-check asks FUEL with query=true (1 call)")
+        calls = {}
         T.mayUseCable(adm, sv)
-        check(nonQueryCalls > 0, "ruling (ii): server mayUseCable without query keeps query=nil")
+        check(#calls == 1 and calls[1].perm == "FUEL" and calls[1].query == nil,
+            "ruling (ii): server mayUseCable without query asks FUEL with query=nil (1 call)")
 
         IsoObjectPicker, ISWorldObjectContextMenu = oldPick, oldTooltip
         getMouseXScaled, getMouseYScaled, getSpecificPlayer = oldMX, oldMY, oldGSP
