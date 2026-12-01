@@ -81,7 +81,7 @@ getCell = function() return {
 -- level and kmh: on a floor above, moving
 local function otherCar(x, y, x0, y0, x1, y1, script, level, kmh)
     return { asked = 0, getX = function() return x end, getY = function() return y end,
-        getZ = function() return level or 0 end, getCurrentSpeedKmHour = function() return kmh or 0 end,
+        getZ = function() return level or 0 end, getDebugZ = function() return level or 0 end, getCurrentSpeedKmHour = function() return kmh or 0 end,
         getScriptName = function() return script or "Base.CarNormal" end,
         isIntersectingSquare = function(self, sx, sy, sz)
             self.asked = self.asked + 1

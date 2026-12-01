@@ -100,6 +100,7 @@ local function car(script)
     function v:getScriptName() return self.script end
     function v:getId() return self.id end
     function v:getZ() return self.z end
+    function v:getDebugZ() return self.dz or self.z end
     function v:getX() return self.x end
     function v:getY() return self.y end
     function v:getVehicleTowing() return self.towing end

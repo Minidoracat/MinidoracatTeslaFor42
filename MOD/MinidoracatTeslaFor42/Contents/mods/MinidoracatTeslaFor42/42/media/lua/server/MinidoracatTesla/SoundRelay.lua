@@ -16,8 +16,6 @@ local T = MinidoracatTesla
 local R = { RELAY_TILES = 120, stats = { relayed = 0, refused = 0 } } -- 120: a car on its way is known before it is heard
 T.SoundRelay = R
 
-local function isInt(n) return type(n) == "number" and n == n and math.floor(n) == n end
-
 T.ServerCommands = T.ServerCommands or {}
 
 -- every client with an online player within RELAY_TILES of car v but `except`'s: `motor` msg, once per client
@@ -52,7 +50,7 @@ end
 
 -- returns how many players it told (the E2E counts it; the dispatcher ignores it)
 T.ServerCommands.motor = function(player, args)
-    local v = isInt(args.vid) and getVehicleById(args.vid) or nil
+    local v = T.vehicleById(args.vid)
     local on = args.on == true
     local drv = v and v:getDriver()
     if not v or not T.isTesla(v) or (drv ~= player and (on or drv ~= nil or summoned(v))) then

@@ -69,6 +69,22 @@ local function car(o)
     end
     function v:transmitPartDoor() self.doorTx = self.doorTx + 1 end
     v.cabinLocked = false -- areAllDoorsLocked: the cabin doors only (BaseVehicle.java:9332-9335)
+    local cabinDoorObj = {
+        isLocked = function() return v.cabinLocked == true end,
+        setLocked = function(_, b) v.cabinLocked = b end,
+        isLockBroken = function() return v.cabinBroken == true end,
+        isOpen = function() return v.cabinOpen == true end,
+    }
+    v._cabinDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function() return cabinDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getMaxPassengers() return 4 end
+    function v:getPassengerDoor(seat)
+        if self.cabinDoors then return self.cabinDoors[seat + 1] end
+        return seat == 0 and self._cabinDoor or nil
+    end
     function v:areAllDoorsLocked() return self.cabinLocked end
     function v:playPartAnim(part, anim) self.anims[#self.anims + 1] = part.id .. ":" .. anim end
     function v:playPartSound(part, p, anim) self.sound = anim end
@@ -392,6 +408,8 @@ do
         x.parts[id] = setmetatable({ id = id, door = door, item = {} }, { __index = d0 })
     end
     local CABIN = { "DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight" }
+    function x:getMaxPassengers() return 4 end
+    function x:getPassengerDoor(seat) return self.parts[CABIN[seat + 1]] end
     function x:areAllDoorsLocked()
         for _, id in ipairs(CABIN) do if not self.parts[id].door.locked then return false end end
         return true
@@ -407,6 +425,187 @@ do
     ISCloseVehicleDoor.complete({ vehicle = x, part = x.parts.DoorRearRight, character = passenger })
     check(wr.locked and gate.locked and x.parts.EngineDoor.door.locked,
         "by hand: wings open -> liftgate open, shut -> wings shut: wings and liftgate locked")
+end
+do -- #8 broken lock: closing liftgate relocks; ISLockVehicleDoor locking last unbroken door locks lids
+    local bv = car({})
+    local d1 = { door = setmetatable({ open = false, locked = true, broken = false }, { __index = bv.parts.DoorFrontLeft.door }),
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function(self) return self.door end, getInventoryItem = function() return {} end }
+    local d2 = { door = setmetatable({ open = false, locked = false, broken = true }, { __index = bv.parts.DoorFrontLeft.door }),
+        getId = function() return "DoorFrontRight" end,
+        getDoor = function(self) return self.door end, getInventoryItem = function() return {} end }
+    bv.cabinDoors = { d1, d2 }
+    local btg = bv.parts.TrunkDoor
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == true, "broken lock: closing liftgate relocks it")
+    d1.door.locked = false
+    btg.door.locked, bv.parts.EngineDoor.door.locked = false, false
+    ISLockVehicleDoor.complete({ vehicle = bv, part = d1, character = driver })
+    check(btg.door.locked and bv.parts.EngineDoor.door.locked, "broken lock: ISLockVehicleDoor on last unbroken door locks lids")
+
+    -- G1: all seat doors lock-broken + EngineDoor locked + TrunkDoor already shut & unlocked:
+    -- skip applies only to cabin/seatless doors, never lids -> neither L.onLoad nor closing TrunkDoor locks TrunkDoor
+    d1.door.broken, d1.door.locked = true, false
+    d2.door.broken, d2.door.locked = true, false
+    bv.parts.EngineDoor.door.locked = true
+    btg.door.open, btg.door.locked = false, false
+    T.Liftgate.onLoad(bv)
+    check(btg.door.locked == false,
+        "G1 all cabin locks broken + EngineDoor locked + TrunkDoor unlocked: L.onLoad keeps TrunkDoor unlocked")
+
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == false,
+        "G1 all cabin locks broken + EngineDoor locked + TrunkDoor unlocked: closing TrunkDoor keeps it unlocked")
+end
+do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
+    local mv = car({})
+    mv.cabinDoors = { mv.parts.DoorFrontLeft, mv.parts.DoorRearLeft }
+    function mv:getMaxPassengers() return 2 end
+    mv.driver = driver
+    driver.vehicle = mv
+    mv.parts.TrunkDoor.door.open, mv.parts.TrunkDoor.door.locked = false, true
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
+    mv.parts.DoorRearLeft.door.open, mv.parts.DoorRearLeft.door.locked = false, true
+    mv.parts.DoorFrontLeft.door.open, mv.parts.DoorFrontLeft.door.locked = false, true
+
+    local grant, seen = { DRIVE = true }, {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        -- VM bitsAllow: DRIVE => PASSENGER (MinidoracatVehicleManager_API.lua:113-118)
+        if grant[perm] or (perm == "PASSENGER" and grant.DRIVE) then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+
+    -- DRIVE only (implies PASSENGER): EngineDoor -> NOT_OWNER, TrunkDoor -> NOT_OWNER, DoorRearLeft -> opens, DoorFrontLeft -> opens
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    check(not mv.parts.EngineDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate EngineDoor -> NOT_OWNER, stays closed")
+    cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
+    check(not mv.parts.TrunkDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate TrunkDoor -> NOT_OWNER")
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(mv.parts.DoorRearLeft.door.open, "F10 VM DRIVE-only (implies PASSENGER): liftgate DoorRearLeft opens")
+    cmd(driver, { vid = mv:getId(), part = "DoorFrontLeft" })
+    check(mv.parts.DoorFrontLeft.door.open, "VM DRIVE-only: own seat door (DoorFrontLeft) still opens")
+
+    -- F10: RENT_LOCKED refusing PASSENGER -> DoorRearLeft refused (RENT_LOCKED), own seat DoorFrontLeft still opens
+    mv.parts.DoorRearLeft.door.open = false
+    mv.parts.DoorFrontLeft.door.open = false
+    local prevVM = MinidoracatVehicleManagerAPI
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        return false, "RENT_LOCKED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(not mv.parts.DoorRearLeft.door.open and denied("RENT_LOCKED"),
+        "F10 VM RENT_LOCKED: liftgate DoorRearLeft refused -> RENT_LOCKED, stays closed")
+    cmd(driver, { vid = mv:getId(), part = "DoorFrontLeft" })
+    check(mv.parts.DoorFrontLeft.door.open, "F10 VM RENT_LOCKED: own seat door (DoorFrontLeft) still opens")
+    MinidoracatVehicleManagerAPI = prevVM
+
+    -- CARGO granted: TrunkDoor opens; SALVAGE-only (F9) opens EngineDoor with zero non-query REPAIR calls
+    grant.CARGO = true
+    cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
+    check(mv.parts.TrunkDoor.door.open, "VM CARGO granted: liftgate TrunkDoor opens")
+    grant = { DRIVE = true, CARGO = true, SALVAGE = true }
+    seen = {}
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    local repairNonQuery, salvageFormal = 0, 0
+    for _, e in ipairs(seen) do
+        if e.perm == "REPAIR" and e.query ~= true then repairNonQuery = repairNonQuery + 1 end
+        if e.perm == "SALVAGE" and e.query ~= true then salvageFormal = salvageFormal + 1 end
+    end
+    check(mv.parts.EngineDoor.door.open and repairNonQuery == 0 and salvageFormal == 1,
+        "F9 VM SALVAGE-only: EngineDoor opens with zero non-query REPAIR calls and 1 formal SALVAGE call")
+
+    -- F9 / G5: all codes denied -> preserves T.VM_REASONS reason and formally denies the adopted code (SALVAGE)
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "SALVAGE" then return false, "RENT_LOCKED" end
+        return false, "NOT_SHARED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    local formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(not mv.parts.EngineDoor.door.open and denied("RENT_LOCKED") and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "F9/G5 VM all codes denied: returns T.VM_REASONS reason (RENT_LOCKED) with 1 formal DENY on adopted code (SALVAGE)")
+
+    -- G5 case 1: REPAIR=NOT_AUTHORIZED, SALVAGE=FACTION_PAUSED -> formally denies SALVAGE and returns FACTION_PAUSED
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "SALVAGE" then return false, "FACTION_PAUSED" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(not mv.parts.EngineDoor.door.open and denied("FACTION_PAUSED") and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "G5 VM REPAIR=NOT_AUTHORIZED, SALVAGE=FACTION_PAUSED: formally denies SALVAGE and returns FACTION_PAUSED")
+
+    -- G5 case 2: REPAIR=ADMIN, SALVAGE=MEMBER -> prefers non-ADMIN SALVAGE without logging REPAIR ADMIN_BYPASS
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "REPAIR" then return true, "ADMIN" end
+        if perm == "SALVAGE" then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(mv.parts.EngineDoor.door.open and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "G5 VM REPAIR=ADMIN, SALVAGE=MEMBER: opens hood with 1 formal check on SALVAGE (no REPAIR ADMIN_BYPASS)")
+
+    -- G5 case 3: REPAIR=MEMBER is enough -> SALVAGE is never asked (a VehicleManager without query would log a DENY)
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "REPAIR" then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    local askedSalvage = false
+    for _, e in ipairs(seen) do if e.perm == "SALVAGE" then askedSalvage = true end end
+    check(mv.parts.EngineDoor.door.open and not askedSalvage,
+        "G5 VM REPAIR=MEMBER: opens hood without asking SALVAGE at all")
+
+    -- UNCLAIMED allows lids/doors
+    MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+    mv.parts.DoorRearLeft.door.open = false
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(mv.parts.DoorRearLeft.door.open, "VM UNCLAIMED: liftgate DoorRearLeft opens")
+
+    -- ISLockDoors unlock with PASSENGER-only: cabin unlocks, lids stay locked (query == true)
+    grant = { PASSENGER = true }
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if grant[perm] then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    mv.parts.DoorFrontLeft.door.locked, mv.parts.DoorRearLeft.door.locked = true, true
+    mv.parts.TrunkDoor.door.open, mv.parts.TrunkDoor.door.locked = false, true
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
+    ISLockDoors.complete({ vehicle = mv, locked = false, character = driver })
+    local allQuery = #seen > 0
+    for _, e in ipairs(seen) do if e.query ~= true then allQuery = false end end
+    check(not mv.parts.DoorFrontLeft.door.locked and not mv.parts.DoorRearLeft.door.locked
+        and mv.parts.TrunkDoor.door.locked and mv.parts.EngineDoor.door.locked and allQuery,
+        "ISLockDoors unlock with PASSENGER-only: cabin unlocked, TrunkDoor/EngineDoor kept locked, VM asked as query")
+    ISLockDoors.complete({ vehicle = mv, locked = true, character = driver })
+    check(mv.parts.DoorFrontLeft.door.locked and mv.parts.TrunkDoor.door.locked and mv.parts.EngineDoor.door.locked,
+        "ISLockDoors lock: locks lids too")
+
+    MinidoracatVehicleManagerAPI = nil
+    driver.vehicle = v
+    settle()
 end
 local gas = car({ script = "Base.CarNormal" })
 n = #H.sent
@@ -677,6 +876,28 @@ rr.cabinLocked, rd.open = true, false
 check(L.relock(rr, rr.parts.DoorFrontRight) and rd.locked, "right door shut on a locked car: locked again")
 check(not L.relock(rr, rr.parts.TeslaWing) and not wing.locked, "wing shut on a locked car: stays unlocked")
 rr.cabinLocked, rd.locked = false, false
+do -- G2: Roadster Rocket L.onLoad when seatless DoorFrontRight is the last door locked -> lids lock too
+    local rr2 = car({ script = "Base.MinidoracatTesla_Roadster2" })
+    rr2.cabinDoors = { rr2.parts.DoorFrontLeft }
+    function rr2:getMaxPassengers() return 1 end
+    local rdoor = { open = false, locked = false, broken = false }
+    function rdoor:isOpen() return self.open end
+    function rdoor:setOpen(b) self.open = b end
+    function rdoor:isLocked() return self.locked end
+    function rdoor:setLocked(b) self.locked = b end
+    function rdoor:isLockBroken() return self.broken end
+    rr2.parts.DoorFrontRight = { id = "DoorFrontRight", door = rdoor, item = newItem(),
+        getId = function(self) return self.id end, getDoor = function(self) return self.door end,
+        getInventoryItem = function(self) return self.item end, getVehicle = function() return rr2 end,
+        getScriptPart = function() return { getModelCount = function() return 1 end } end }
+    rr2.parts.DoorFrontLeft.door.locked = true
+    rr2.parts.TrunkDoor.door.open, rr2.parts.TrunkDoor.door.locked = false, false
+    rr2.parts.EngineDoor.door.open, rr2.parts.EngineDoor.door.locked = false, false
+    L.onLoad(rr2)
+    check(rr2.parts.DoorFrontLeft.door:isLocked() and rr2.parts.DoorFrontRight.door:isLocked()
+        and rr2.parts.TrunkDoor.door:isLocked() and rr2.parts.EngineDoor.door:isLocked(),
+        "G2 Roadster Rocket L.onLoad: seatless right door locking last also locks TrunkDoor & EngineDoor")
+end
 check(L.chargeWing(rr, true) and wing.open and not L.chargeWing(rr, true), "cable in: the lowered wing rises (true); already up: false")
 check(L.chargeWing(rr, false) and not wing.open, "cable out: the wing it raised lowers")
 -- E2: up while a cable is in (the port is behind it): the in-car switch can't lower it (the app's: test_phone_app)

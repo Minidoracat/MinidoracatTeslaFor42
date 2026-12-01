@@ -46,6 +46,10 @@ check(answer(car(SEMI):getId()) == 0 and answer(car(TRAILER):getId()) == 0, "a t
 local logs = #H.logLines
 check(answer(987654) == 0 and answer("7") == 0 and answer(nil) == 0 and answer(trailer:getId() + 0.5) == 0
     and #H.logLines == logs, "an id no car has, a string, none at all, a fraction: no answer, no error")
+local realById = getVehicleById
+getVehicleById = function(id) if type(id) == "number" then return realById(id % 65536) end end
+check(answer(65536 + trailer:getId()) == 0, "towAsk ignores 65536 + id (short truncation)")
+getVehicleById = realById
 -- the check a client sends after hooking on an answer: told only when that answer has gone stale
 local loose = car(TRAILER)
 local n, m = answer(loose:getId(), semi:getId())

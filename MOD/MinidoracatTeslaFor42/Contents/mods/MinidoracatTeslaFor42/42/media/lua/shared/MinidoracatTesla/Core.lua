@@ -49,7 +49,7 @@ T.DRIVE_SCALE = 10
 -- Model X only: falcon (the app's falcon wing doors button). Model X and Cybercab: doorWait (clip seconds into a door's
 -- opening swing the climb starts at, per door part, on T.clipStep's clock; EnterDoor.lua, else its E.WAIT).
 -- Roadster only: softTop (the soft top part SoftTop, opened and closed like a door: the HUD car picture, the app's
--- soft top button; Liftgate.lua L.PARTS / L.LIDS, Remote.lua ACT.softtop, HatHide.lua). Open = top down.
+-- soft top button; Liftgate.lua L.PARTS / T.LIDS, Remote.lua ACT.softtop, HatHide.lua). Open = top down.
 -- Cybercab only: butterfly (the app's doors button opens both front doors, which swing up and out: rider guide p.5;
 -- Remote.lua ACT.butterfly).
 -- frunk = false: no front trunk (Cybercab, rider guide: "not equipped with a front trunk. The hood cannot be opened"):
@@ -451,7 +451,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubLid",
     },
     -- Cybertruck owner's manual: Tailgate, Cargo Bed (the tonneau cover is its own part, IGUI_VehiclePartTrunkTonneau);
-    -- the app's lock texts name the tonneau too (it locks with the car, Liftgate.lua L.LIDS)
+    -- the app's lock texts name the tonneau too (it locks with the car, Core.lua T.LIDS)
     ["Base.MinidoracatTesla_Cybertruck"] = {
         IGUI_VehiclePartTrunkDoor = "IGUI_MinidoracatTesla_Part_Tailgate",
         IGUI_VehiclePartTruckBed = "IGUI_MinidoracatTesla_Part_CargoBed",
@@ -471,7 +471,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubModelX",
     },
     -- Roadster 2.5 owner's manual: Trunk (4-6), Hood (8-3), Removable roof (7-9; the part's own name,
-    -- IGUI_VehiclePartSoftTop); the app's lock texts name the soft top too (it locks with the car, Liftgate.lua L.LIDS)
+    -- IGUI_VehiclePartSoftTop); the app's lock texts name the soft top too (it locks with the car, Core.lua T.LIDS)
     ["Base.MinidoracatTesla_Roadster"] = {
         IGUI_VehiclePartTrunkDoor = "IGUI_MinidoracatTesla_Part_TrunkLid",
         IGUI_MinidoracatTesla_App_Trunk = "IGUI_MinidoracatTesla_App_TrunkLid",
@@ -794,6 +794,56 @@ end
 -- Rocket's wing (it is up while charging and when the player raises it). The HUD's "close before driving" and
 -- Walk-Away Door Lock (Keys.lua K.canAutoLock) skip them.
 T.OPEN_OK = { SoftTop = true, TeslaWing = true }
+T.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = true } -- lock with the car (Liftgate.lua)
+
+-- Locked as the player means it: every cabin door that can lock is locked. A door that stands unlocked with a broken
+-- lock cannot lock (K.setLocked skips it), so it does not hold the car at "unlocked" (vanilla areAllDoorsLocked asks
+-- isLocked alone, BaseVehicle.java:9381-9390). No cabin door can lock (the Roadster Rocket's one seat door): the lids tell.
+-- Returns locked, the first fitted door that cannot lock, the first of those standing open. No table: the HUD asks at 10 Hz.
+-- Optional 2nd arg `skip`: the cabin/seatless door currently being closed in L.relock, so we do not count it as
+-- unlocked against itself. Lids are never skipped (HUD asks at 10 Hz -> file-level helper, zero allocations).
+local function checkDoor(part, skip, locked, any, broken, ajar)
+    if not part or part == skip then return locked, any, broken, ajar end
+    local door = part:getDoor()
+    if door then
+        if door:isLocked() then any = true
+        elseif not door:isLockBroken() then locked = false
+        elseif part:getInventoryItem() then
+            broken = broken or part
+            if door:isOpen() then ajar = ajar or part end
+        end
+    end
+    return locked, any, broken, ajar
+end
+
+function T.lockState(vehicle, ...)
+    local skip = ...
+    local locked, any, broken, ajar = true, false, nil, nil
+    for seat = 0, vehicle:getMaxPassengers() - 1 do
+        locked, any, broken, ajar = checkDoor(vehicle:getPassengerDoor(seat), skip, locked, any, broken, ajar)
+    end
+    local spec = T.spec(vehicle)
+    if spec and spec.seatless then
+        for id in pairs(spec.seatless) do
+            local p = vehicle:getPartById(id)
+            if p and p:getInventoryItem() then
+                locked, any, broken, ajar = checkDoor(p, skip, locked, any, broken, ajar)
+            end
+        end
+    end
+    if locked and not any then
+        locked = false
+        for id in pairs(T.LIDS) do
+            local p = vehicle:getPartById(id)
+            local d = p and p:getInventoryItem() and p:getDoor()
+            if d and not d:isLockBroken() then
+                if not d:isLocked() then return false, broken, ajar end
+                locked = true
+            end
+        end
+    end
+    return locked, broken, ajar
+end
 
 -- Cybertruck bed, the vault (owner's manual p.60-61): from the rear (the bed's area) with the tailgate or the
 -- tonneau open; from either side (area BedSide) with the tonneau open.
@@ -817,6 +867,11 @@ function T.Init.SemiCargo(vehicle, part)
         item:setMaxCapacity(T.SEMI_CARGO_CAP)
         part:setContainerCapacity(T.SEMI_CARGO_CAP)
     end
+end
+
+-- Same Z floor for outside commands: use getDebugZ() + 0.05 (BaseVehicle.java:3398-3410, 4207-4209) instead of getZ() (grounded at 0 even mid-air) or getSquare() (nil mid-air/unloaded).
+function T.sameFloor(player, vehicle)
+    return math.floor(player:getZ()) == math.floor(vehicle:getDebugZ() + 0.05)
 end
 
 -- ---- authorization ----
@@ -850,15 +905,31 @@ T.VM_REASONS = { RENT_LOCKED = true, FACTION_PAUSED = true, QUARANTINED = true }
 -- faction / quarantine locks keep theirs, any other is NOT_OWNER); nil when one is granted, without VehicleManager, or on
 -- an unclaimed car (canUse true, "UNCLAIMED"). MP client: its projection, so a pre-check; its server guard decides.
 -- query: as T.authorized.
-function T.vmRefusal(player, vehicle, codes, query)
+function T.vmRefusal(player, vehicle, codes, ...)
+    local query = ...
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return nil end
-    local why
+    local allow, adminAllow, denyCode, why
     for _, code in ipairs(codes) do
-        local ok, w = T.authorized(player, vehicle, code, query)
-        if ok then return nil end
-        why = w
+        local ok, w = T.authorized(player, vehicle, code, true)
+        if ok then
+            -- a grant of its own ends the search, as VehicleManager's canUseAny (ActionGuards.lua:104-118): asking
+            -- the rest would log a DENY on a VehicleManager without query (before 0.15.0)
+            if w ~= "ADMIN" then
+                allow = code
+                break
+            end
+            adminAllow = adminAllow or code
+        elseif not why or (T.VM_REASONS[w] and not T.VM_REASONS[why]) then
+            denyCode, why = code, w
+        end
     end
+    local pick = allow or adminAllow
+    if pick then
+        if not query then T.authorized(player, vehicle, pick) end
+        return nil
+    end
+    if not query and denyCode then T.authorized(player, vehicle, denyCode) end
     return T.VM_REASONS[why] and why or "NOT_OWNER"
 end
 
@@ -904,20 +975,27 @@ end
 -- `pn`: the player's split-screen slot on its machine (IsoPlayer getPlayerNum; on a server the index its client sent
 -- when it connected, GameServer.java:2833,2858 <- ConnectPacket.java:43), so the client shows it over that player
 function T.deny(player, reason, ...)
-    local vid = ...
-    T.send(player, "deny", { reason = reason, vid = vid, pn = player:getPlayerNum() })
+    local vid, part = ...
+    T.send(player, "deny", { reason = reason, vid = vid, part = part, pn = player:getPlayerNum() })
+end
+function T.partText(vehicle, id)
+    local key = "IGUI_VehiclePart" .. id
+    return getTextOrNull(vehicle and T.partNameKey(vehicle:getScriptName(), key) or key) or getText(key)
 end
 -- Text of IGUI_MinidoracatTesla_Deny_<reason>; CAMP_LOW_BATTERY carries the sandbox limit as %1, NO_LINK the Bluetooth
--- range (Keys.btRange, this side's SandboxVars: the server sends the code only). A summon refused by
--- AutoDrive (Remote.lua ACT.summon) carries a whole translation key instead: AutoDrive's "UI_MinidoracatAutoDrive_...",
--- or VehicleManager's "IGUI_MVM_..." from its wrapper around startSummon. Tesla's own reasons are bare CODES.
-function T.denyText(reason)
+-- range (Keys.btRange, this side's SandboxVars: the server sends the code only), BROKEN_LOCK the part name. A summon
+-- refused by AutoDrive (Remote.lua ACT.summon) carries a whole translation key instead: AutoDrive's
+-- "UI_MinidoracatAutoDrive_...", or VehicleManager's "IGUI_MVM_..." from its wrapper around startSummon. Tesla's own
+-- reasons are bare CODES.
+function T.denyText(reason, ...)
+    local arg = ...
     if type(reason) == "string" and (reason:find("UI_", 1, true) == 1 or reason:find("IGUI_", 1, true) == 1) then
         return getText(reason)
     end
     local key = "IGUI_MinidoracatTesla_Deny_" .. tostring(reason)
     if reason == "CAMP_LOW_BATTERY" then return getText(key, tostring(T.Camp.minPct())) end
     if reason == "NO_LINK" then return getText(key, tostring(T.Keys.btRange())) end
+    if reason == "BROKEN_LOCK" then return getText(key, arg or "") end
     return getText(key)
 end
 

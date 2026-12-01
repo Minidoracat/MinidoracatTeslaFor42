@@ -5,6 +5,7 @@
 -- when the cabin is empty, the motor runs, or the pack drops below the sandbox limit (C.minPct).
 if isClient() then return end
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/Commands"
 require "MinidoracatTesla/ParkModes"
 require "MinidoracatTesla/CampPower"
 require "MinidoracatTesla/Inbox"
@@ -192,10 +193,7 @@ function T.Update.Battery12V(vehicle, part, elapsedMinutes)
 end
 
 -- ------------------------------------------------------------------ commands
-local function vehicleOf(args)
-    local vid = args and tonumber(args.vid)
-    return vid and getVehicleById(vid) or nil
-end
+local function vehicleOf(args) return args and T.vehicleById(args.vid) or nil end
 
 T.ServerCommands.campOn = function(player, args)
     local v = vehicleOf(args)

@@ -8,6 +8,7 @@
 -- The only OnTick is the flash, added for its 2.4 s and removed when the last flash ends.
 if isClient() then return end
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/Commands"
 require "MinidoracatTesla/ParkModes"
 require "MinidoracatTesla/Inbox"
 
@@ -79,6 +80,7 @@ function S.arm(player, vehicle, ...)
     S.forget(vehicle:getId())
     T.Battery.topUp12V(vehicle)
     vehicle:transmitPartModData(part)
+    if T.Keys and T.Keys.warnBroken then T.Keys.warnBroken(player, vehicle) end
     T.log("sentry armed vid=" .. vehicle:getId() .. " by " .. player:getUsername())
 end
 
@@ -174,8 +176,28 @@ function S.markWindows(vehicle)
     s.win = win
 end
 
+local function vmSharedTouch(actor, vehicle, what, partId)
+    local api = MinidoracatVehicleManagerAPI
+    if not (api and api.canUse) then return false end
+    local codes
+    if what == "hitch" then
+        codes = { "TOW" }
+    elseif what == "part" then
+        codes = { "SALVAGE" }
+    elseif (what == "door" or what == "unlock") and partId and T.LIDS[partId] and T.Liftgate and T.Liftgate.vmCodes then
+        codes = T.Liftgate.vmCodes(partId)
+    else
+        return false
+    end
+    for _, code in ipairs(codes) do
+        local ok, why = T.authorized(actor, vehicle, code, true)
+        if ok == true and why ~= "UNCLAIMED" then return true end
+    end
+    return false
+end
+
 function S.onTouch(vehicle, actor, what, ...)
-    local partId = ...
+    local partId, opened = ...
     if not armedState(vehicle) or not actor then return end
     S.settle(vehicle)
     local s = armedState(vehicle)
@@ -184,6 +206,8 @@ function S.onTouch(vehicle, actor, what, ...)
         S.disarm(vehicle, actor:getUsername())
         return
     end
+    if vmSharedTouch(actor, vehicle, what, partId) then return end
+    if opened then return S.onBreak(vehicle, actor, what, partId) end
     -- the vanilla menu queues unlock then open (ISVehicleMenu.lua:1223-1232): one event per flash
     if S.isFlashing(vehicle) then return end
     S.flash(vehicle)
@@ -214,15 +238,21 @@ end
 -- Wrap vanilla timed action complete() at load time; it runs on the server in MP
 -- (NetTimedAction.java:132-134) and locally in SP. Loading now keeps VehicleManager's
 -- OnServerStarted wrappers outside ours (R7 A3). A hook error must never break the vanilla action.
-local function hook(cls, name, fn)
+local function hook(cls, name, fn, ...)
+    local before = ...
     if not cls or not cls.complete then
         T.log("sentry hook missing " .. name)
         return
     end
     local orig = cls.complete
     cls.complete = function(self)
+        local pre
+        if before then
+            local okB, resB = pcall(before, self)
+            if okB then pre = resB else T.log("sentry hook " .. name .. " before error " .. tostring(resB)) end
+        end
         local r = orig(self)
-        local ok, err = pcall(fn, self)
+        local ok, err = pcall(fn, self, pre)
         if not ok then T.log("sentry hook " .. name .. " error " .. tostring(err)) end
         return r
     end
@@ -232,7 +262,15 @@ local function partId(part) return part and part:getId() or nil end
 
 -- ISOpenVehicleDoor.lua:61, ISUnlockVehicleDoor.lua:55, ISHotwireVehicle.lua:32, ISUninstallVehiclePart.lua:40
 -- (media/lua/shared/Vehicles/TimedActions/), ISSmashWindow.lua:46 (media/lua/shared/TimedActions/)
-hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a) S.onTouch(a.vehicle, a.character, "door", partId(a.part)) end)
+hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a, wasOpen)
+    local p = a.part
+    if not p or p:getVehicle() ~= a.vehicle or wasOpen then return end
+    local id, door = partId(p), p.getDoor and p:getDoor()
+    S.onTouch(a.vehicle, a.character, "door", id, door ~= nil and door:isOpen() and not T.LIDS[id] and not T.OPEN_OK[id])
+end, function(a)
+    local d = a.part and a.part.getDoor and a.part:getDoor()
+    return d ~= nil and d:isOpen() == true
+end)
 hook(ISUnlockVehicleDoor, "ISUnlockVehicleDoor", function(a) S.onTouch(a.vehicle, a.character, "unlock", partId(a.part)) end)
 -- Smashing a car window is ISSmashWindow(player, window, part): ISVehiclePartMenu.onSmashWindow (:367-378), from the
 -- outside radial (ISVehicleMenu.lua:343-351) and the mechanics window (ISVehicleMechanics.lua:286). Vanilla never queues
@@ -252,11 +290,27 @@ hook(ISHotwireVehicle, "ISHotwireVehicle", function(a) S.onBreak(a.character:get
 -- Semi's trailer has no sentry of its own. The Tesla's rules decide who is legit; the card says trailer part (what
 -- trailerPart). A towed Tesla with its sentry off counts too; the card then shows vanilla's name for its part
 -- (sentry-camp.md). A car armed itself: its own break, as before.
-hook(ISUninstallVehiclePart, "ISUninstallVehiclePart", function(a)
+hook(ISUninstallVehiclePart, "ISUninstallVehiclePart", function(a, preCond)
     local v = a.vehicle
-    if armedState(v) then return S.onBreak(v, a.character, "part", partId(a.part)) end
+    local s = armedState(v)
+    if s then
+        local id = partId(a.part)
+        if vmSharedTouch(a.character, v, "part", id) then
+            if preCond and s.win and id and s.win[id] then
+                local drop = preCond - a.part:getCondition()
+                if drop > 0 then s.win[id] = s.win[id] - drop end
+            end
+            return
+        end
+        return S.onBreak(v, a.character, "part", id)
+    end
     local tractor = v and v:getVehicleTowedBy()
     if tractor then S.onBreak(tractor, a.character, "trailerPart", partId(a.part)) end
+end, function(a)
+    local p = a.part
+    if p and p.getVehicle and p:getVehicle() == a.vehicle and p.getWindow and p:getWindow() then
+        return p:getCondition()
+    end
 end)
 -- Fitting glass is no break, whoever does it: the installed part takes the item's condition (VehiclePart.java:202;
 -- uninstalling left the old one, :215-222), so a worse pane would read as a hit on the next scan. That window only, and
@@ -406,6 +460,7 @@ local function onTow(vehicle, player)
     local s = armedState(vehicle)
     if not s then return end
     if T.legit(player, vehicle, s.by, true) then return S.disarm(vehicle, player:getUsername()) end
+    if vmSharedTouch(player, vehicle, "hitch", nil) then return end
     local id, t = vehicle:getId(), now()
     if S.tow[id] and t - S.tow[id] < S.towHours() then return end
     S.tow[id] = t
@@ -422,6 +477,7 @@ local function onUnhook(vehicle, player)
     if not s or T.legit(player, vehicle, s.by, true) or S.isFlashing(vehicle) then return end
     local id, t = vehicle:getId(), now()
     if S.unhook[id] and t - S.unhook[id] < S.towHours() then return end
+    if vmSharedTouch(player, vehicle, "hitch", nil) then return end
     S.unhook[id] = t
     S.onTouch(vehicle, player, "hitch")
 end
@@ -512,10 +568,7 @@ Events.OnClientCommand.Add(function(module, command, player, args)
 end)
 
 -- ------------------------------------------------------------------ commands
-local function vehicleOf(args)
-    local vid = args and tonumber(args.vid)
-    return vid and getVehicleById(vid) or nil
-end
+local function vehicleOf(args) return args and T.vehicleById(args.vid) or nil end
 
 T.ServerCommands.sentryArm = function(player, args)
     local v = vehicleOf(args)

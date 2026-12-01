@@ -821,6 +821,15 @@ wait(250)
 check(entryOf(v) == nil and near(gas(part), 1) and last().args.why == "THRUST_NO_LIFT" and v.npid == -1
     and v.shut == 1 and part:getModData().thr.busy == nil,
     "A2: never off the ground in the looks' window: the air back, the physics back, the motor the server started off")
+-- F2: outside app-show caller upstairs (z=1) sends thrustEnd (passes explicit maxDist -> skips sameFloor)
+v.startsOk, v.starts, v.shut, v.running = true, 0, 0, false
+part:getModData().thr = { gas = 1, at = H.hours() }
+show(caller, "kickflip", 82)
+wait(2000)
+caller.z = 1
+cmds.thrustEnd(caller, { vid = v:getId(), act = "kickflip", done = true, sec = 0, n = 82 })
+check(entryOf(v) == nil and part:getModData().thr.busy == nil, "thrustEnd: outside cross-floor caller still finishes the action")
+caller.z = 0
 -- the show its caller's machine would not start by a safehouse (client go: thrustEnd says why): the app is told that, not
 -- "no lift"; nothing else a client names is passed on
 show(caller, "kickflip", 78)

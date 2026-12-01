@@ -17,6 +17,10 @@ T.Liftgate = L
 L.PARTS = { DoorFrontLeft = true, DoorFrontRight = true, DoorRearLeft = true, DoorRearRight = true, TrunkDoor = true,
     EngineDoor = true, TrunkTonneau = true, SoftTop = true, TeslaWing = true }
 
+local LID_CODES = { EngineDoor = { "REPAIR", "SALVAGE" }, TrunkDoor = { "CARGO" }, TrunkTonneau = { "CARGO" } }
+local CABIN_CODES = { "PASSENGER" }
+function L.vmCodes(id) return LID_CODES[id] or CABIN_CODES end
+
 -- Returns the installed door part `id` (one of L.PARTS), or nil and an IGUI_MinidoracatTesla_Deny_<reason> suffix.
 -- A car without a front trunk (Specs frunk = false: Cybercab, "the hood cannot be opened") has no hood here. The
 -- Roadster Rocket's wing stays up while a charge cable is in (the port is behind it, L.chargeWing; Remote.lua wing).
@@ -354,17 +358,18 @@ if not isClient() then
     -- locked car (locking never closes it, so arming Sentry, which asks for locked doors, works with the top down too).
     -- A cabin door no seat gets in through (L.seatless) locks with the car too. The Roadster Rocket's wing never locks
     -- (it covers no cargo).
-    L.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = true }
-    local function lockOne(v, part, locked)
+    local function lockOne(v, part, locked, who)
         local door = part and part:getInventoryItem() and part:getDoor()
-        if door and door:isLocked() ~= locked and not (locked and door:isLockBroken()) then
+        if door and door:isLocked() ~= locked and not (locked and door:isLockBroken())
+            and not (who and not locked and T.vmRefusal(who, v, L.vmCodes(part:getId()), true)) then
             door:setLocked(locked)
             v:transmitPartDoor(part) -- BaseVehicle.java:8247-8256
         end
     end
-    function L.lockLids(v, locked)
-        for id in pairs(L.LIDS) do lockOne(v, v:getPartById(id), locked) end
-        for id in pairs(L.seatless(v)) do lockOne(v, v:getPartById(id), locked) end
+    function L.lockLids(v, locked, ...)
+        local who = ...
+        for id in pairs(T.LIDS) do lockOne(v, v:getPartById(id), locked, who) end
+        for id in pairs(L.seatless(v)) do lockOne(v, v:getPartById(id), locked, who) end
     end
 
     -- A lid that shuts on a locked car locks again, however it was opened or shut (the app, the dashboard, by hand,
@@ -384,15 +389,15 @@ if not isClient() then
     function L.relock(v, part)
         local door, id = part:getDoor(), part:getId()
         if not part:getInventoryItem() or door:isOpen() or door:isLocked() or door:isLockBroken() then return false end
-        if L.LIDS[id] or L.seatless(v)[id] then
-            if not v:areAllDoorsLocked() then return false end
+        if T.LIDS[id] or L.seatless(v)[id] then
+            if not T.lockState(v, part) then return false end
         elseif not (WINGS[id] and T.spec(v) and T.spec(v).falcon and frontsLocked(v)) then
             return false
         end
         door:setLocked(true)
         -- a wing that was the last unlocked cabin door: a lid shut while it stood unlocked stayed unlocked
-        -- (areAllDoorsLocked false above), so lock the lids now, as the vanilla per-door lock does (ISLockVehicleDoor below)
-        if WINGS[id] and v:areAllDoorsLocked() then L.lockLids(v, true) end
+        -- (T.lockState false above), so lock the lids now, as the vanilla per-door lock does (ISLockVehicleDoor below)
+        if (WINGS[id] or L.seatless(v)[id]) and T.lockState(v) then L.lockLids(v, true) end
         return true
     end
 
@@ -432,6 +437,10 @@ if not isClient() then
         local vid = v:getId()
         local part, why = L.check(player, v, args.part)
         if not part then return T.deny(player, why, vid) end
+        if part ~= v:getPassengerDoor(v:getSeat(player)) then -- one's own seat's door is free, as VehicleManager has it
+            why = T.vmRefusal(player, v, L.vmCodes(args.part))
+            if why then return T.deny(player, why, vid) end
+        end
         local door = part:getDoor()
         if door:isLocked() then
             v:toggleLockedDoor(part, player, false) -- anyone seated may unlock (BaseVehicle.java:1275-1289)
@@ -473,14 +482,14 @@ if not isClient() then
     local lockDoors = ISLockDoors.complete
     ISLockDoors.complete = function(self)
         local ok = lockDoors(self)
-        if ok and self.vehicle and T.isTesla(self.vehicle) then L.lockLids(self.vehicle, self.locked == true) end
+        if ok and self.vehicle and T.isTesla(self.vehicle) then L.lockLids(self.vehicle, self.locked == true, self.character) end
         return ok
     end
     local lockDoor = ISLockVehicleDoor.complete
     ISLockVehicleDoor.complete = function(self)
         local ok = lockDoor(self)
         local v = self.vehicle
-        if ok and v and T.isTesla(v) and v:areAllDoorsLocked() then L.lockLids(v, true) end
+        if ok and v and T.isTesla(v) and T.lockState(v) then L.lockLids(v, true) end
         return ok
     end
 
@@ -541,7 +550,7 @@ if not isClient() then
     -- handler alone.
     function L.onLoad(v)
         if not T.isTesla(v) then return end
-        for _, ids in ipairs({ L.LIDS, L.seatless(v) }) do
+        for _, ids in ipairs({ T.LIDS, L.seatless(v) }) do
             for id in pairs(ids) do
                 local part = v:getPartById(id)
                 if part and part:getInventoryItem() and part:getDoor() and L.relock(v, part) then v:transmitPartDoor(part) end

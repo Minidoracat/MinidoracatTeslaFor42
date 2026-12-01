@@ -49,7 +49,7 @@ local function onSwitch(player, vehicle, cmd, on)
 end
 local function addSwitch(menu, player, vehicle, id, cmd, on, note)
     local label = getText("IGUI_MinidoracatTesla_Radial_" .. id .. (on and "Off" or "On"))
-    local ok, why = T.mayUseCable(player, vehicle)
+    local ok, why = T.mayUseCable(player, vehicle, true)
     local icon = TEX .. "radial_" .. id:lower()
     if ok then
         local desc = on and (note and line2(note) or "") or line2(getText("IGUI_MinidoracatTesla_HUD_" .. id .. "Sub"))
@@ -85,7 +85,7 @@ local function addSlices(menu, player, vehicle)
     local ok, why = true, nil
     local Camp = T.Camp
     if Camp and Camp.canEnable then
-        if on then ok, why = Camp.canDisable(player, vehicle) else ok, why = Camp.canEnable(player, vehicle) end
+        if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
     end
     -- the menu shows the hovered slice's text in its centre, one line per \n (RadialMenu.java:157-198):
     -- second line = what turning it on does, or why it is greyed
@@ -143,7 +143,7 @@ local function addSlices(menu, player, vehicle)
         local f = fp:getModData().fridge
         local mode = not f and "cool" or f.mode == "cool" and "freeze" or false
         local label = getText(FRIDGE_KEY[mode] or "IGUI_MinidoracatTesla_Radial_FridgeOff")
-        local ok, why = T.Fridge.canSet(player, vehicle, mode)
+        local ok, why = T.Fridge.canSet(player, vehicle, mode, true)
         -- one icon for every mode like the other switches (the centre text names the mode); _off only when greyed
         if ok then
             menu:addSlice(label, getTexture(TEX .. "radial_fridge.png"), onFridge, player, vehicle, mode)

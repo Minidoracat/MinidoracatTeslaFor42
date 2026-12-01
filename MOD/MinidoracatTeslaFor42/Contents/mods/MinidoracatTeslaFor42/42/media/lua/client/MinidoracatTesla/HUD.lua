@@ -410,7 +410,7 @@ function HUD:readSlow()
     -- Read every time, not once per car: an admin's sandbox window changes it mid-drive (drive-range-ui-mp).
     local kpk = T.kmPerKwh(v)
     st.range = kpk and math.floor(kwh * kpk + 0.5) or (kwh <= 0 and 0 or nil)
-    st.locked = v:areAllDoorsLocked()
+    st.locked = T.lockState(v)
     local bits, avail, warn = 0, 0, 0 -- open doors; installed doors (a car-picture zone dims without one); open, to close
     for i = 1, #self.doors do
         local d = self.doors[i]
@@ -905,7 +905,7 @@ function HUD.toggleCamp(player, vehicle)
     local on = part and part:getModData().camp ~= nil
     local ok, why
     if Camp and Camp.canEnable then
-        if on then ok, why = Camp.canDisable(player, vehicle) else ok, why = Camp.canEnable(player, vehicle) end
+        if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
     else
         ok = true
     end

@@ -88,7 +88,7 @@ Vehicles.Update.Battery = Vehicles.Update.Battery or function() end
 -- Vanilla timed action classes (Sentry.lua wraps complete() at load time).
 local function action(name)
     local cls = _G[name] or {}
-    cls.complete = cls.complete or function() return true end
+    cls.complete = cls.complete or function(self) if self and self.onComplete then self:onComplete() end return true end
     _G[name] = cls
 end
 for _, n in ipairs({ "ISOpenVehicleDoor", "ISUnlockVehicleDoor", "ISSmashWindow", "ISHotwireVehicle",
@@ -123,6 +123,7 @@ local function part(id, opts)
     local p = { id = id, md = {}, amount = opts.amount or 0, cap = opts.cap or 0, ctype = opts.ctype,
         item = opts.item, lightActive = false, hasLight = opts.light, cond = 100, window = opts.window }
     function p:getId() return self.id end
+    function p:getVehicle() return self.veh end
     function p:getModData() return self.md end
     function p:getContainerContentType() return self.ctype end
     function p:getContainerContentAmount() return self.amount end
@@ -131,6 +132,7 @@ local function part(id, opts)
     function p:getInventoryItem() return self.item end
     function p:setLightActive(on) self.lightActive = on end
     function p:getWindow() return self.window and {} or nil end -- VehicleWindow: its health is the part condition
+    function p:getDoor() return nil end
     function p:getCondition() return self.cond end
     -- the part script: no models (the fakes' parts are glass, batteries, containers; Liftgate's install wrap asks)
     function p:getScriptPart() return { getModelCount = function() return 0 end } end
@@ -169,7 +171,10 @@ function F.vehicle(o)
     v.lights = { v.parts.HeadlightLeft, v.parts.HeadlightRight }
     v.order = {} -- getPartByIndex order
     for _, id in ipairs({ "GasTank", "Battery", "Heater", "PassengerCompartment", "HeadlightLeft", "HeadlightRight",
-        "Windshield", "WindowFrontLeft" }) do v.order[#v.order + 1] = v.parts[id] end
+        "Windshield", "WindowFrontLeft" }) do
+        v.parts[id].veh = v
+        v.order[#v.order + 1] = v.parts[id]
+    end
     function v:getPartCount() return #self.order end
     function v:getPartByIndex(i) return self.order[i + 1] end
     function v:getVehicleTowing() return self.towing end -- set by a test (a towed fake)
@@ -188,7 +193,7 @@ function F.vehicle(o)
     function v:getCurrentSpeedKmHour() return self.kmh or 0 end
     function v:getDriver() return self.driver end
     v.seats = {} -- seat index -> fake player
-    function v:getSquare() return { isInARoom = function() return v.inRoom == true end } end
+    function v:getSquare() return { getZ = function() return v.z or 0 end, isInARoom = function() return v.inRoom == true end } end
     function v:getInsideTemperature() return tonumber(self.parts.PassengerCompartment:getModData().temperature) or 0 end
     function v:getMaxPassengers() return 4 end
     function v:getCharacter(i) return self.seats[i] end
@@ -202,6 +207,19 @@ function F.vehicle(o)
         self.parts.Heater:getModData().active = false
     end
     function v:hasPassenger() return self.passengers > 0 end
+    local fakeDoorObj = {
+        isLocked = function() return v.locked == true end,
+        setLocked = function(_, b) v.locked = b end,
+        isLockBroken = function() return v.lockBroken == true end,
+        isOpen = function() return v.doorOpen == true end,
+    }
+    v._fakeDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getVehicle = function() return v end,
+        getDoor = function() return fakeDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getPassengerDoor(seat) return seat == 0 and self._fakeDoor or nil end
     function v:areAllDoorsLocked() return self.locked end
     function v:getKeyId() return self.keyId end
     function v:isKeysInIgnition() return self.ignition == true end
@@ -209,7 +227,8 @@ function F.vehicle(o)
     function v:isAnyDoorLocked() return self.locked == true end
     function v:getX() return self.x end
     function v:getY() return self.y end
-    function v:getZ() return 0 end
+    function v:getZ() return self.z or 0 end
+    function v:getDebugZ() return self.dz or self.z or 0 end
     function v:setAlarmed(b) self.alarmed = b end
     function v:isAlarmed() return self.alarmed == true end
     function v:isPreviouslyEntered() return self.entered == true end
@@ -260,6 +279,7 @@ function F.player(name, o)
     function p:getX() return self.x or (1000 + self.dist) end
     function p:getY() return self.y or 2000 end
     function p:getZ() return self.z or 0 end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     function p:getInventory()
         local keys = self.keys
         return { haveThisKeyId = function(_, id) return keys[id] and {} or nil end }

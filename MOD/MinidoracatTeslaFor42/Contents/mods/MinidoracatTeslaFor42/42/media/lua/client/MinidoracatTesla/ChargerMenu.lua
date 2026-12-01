@@ -107,7 +107,7 @@ end
 -- Chargers.lua, which lists the reasons; unplug: T.mayUnplug, the charger's owner too)
 local function notOwner(option, player, vehicle, ...)
     local rule = ...
-    local ok, deny = (rule or T.mayUseCable)(player, vehicle)
+    local ok, deny = (rule or T.mayUseCable)(player, vehicle, true)
     if ok then return false end
     disable(option, "IGUI_MinidoracatTesla_Deny_" .. deny)
     return true
@@ -175,7 +175,7 @@ function C.guardMoveCursor()
         local r = isValid(self, square)
         local mode = ISMoveableCursor.mode[self.player]
         local refused = (self.canCreate and (mode == "pickup" or mode == "rotate") and self.origMoveProps
-            and not T.mayMoveCharger(self.character, square, self.origMoveProps.spriteName)) == true
+            and not T.mayMoveCharger(self.character, square, self.origMoveProps.spriteName, true)) == true
         local was = self.teslaRefused == true
         self.teslaRefused = refused
         if refused then

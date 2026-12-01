@@ -11,7 +11,9 @@ T.ClientCommands.deny = T.ClientCommands.deny or function(args)
     local pn = type(args) == "table" and args.pn
     local p = type(pn) == "number" and getSpecificPlayer(pn) or getSpecificPlayer(0)
     local reason = type(args) == "table" and tostring(args.reason) or "?"
-    if p then HaloTextHelper.addBadText(p, T.denyText(reason)) end
+    local part = type(args) == "table" and type(args.part) == "string"
+        and T.partText(type(args.vid) == "number" and getVehicleById(args.vid) or nil, args.part) or nil
+    if p then HaloTextHelper.addBadText(p, T.denyText(reason, part)) end
 end
 
 if not T.clientDispatch then

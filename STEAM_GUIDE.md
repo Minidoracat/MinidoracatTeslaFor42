@@ -2,7 +2,7 @@
 <!-- Steam 指南稿源（繁中）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Tesla Collection MOD 完整說明：車、充電、鑰匙與 App -->
 <!-- 摘要：Minidoracat Tesla Collection 的圖文說明：Model Y 與 Model 3 Performance、Model Y L（六座）、Model S 與 Model X Plaid（鷹翼門與 6 座）、初代 Roadster 2.5 Sport（敞篷軟頂篷）、Roadster Rocket（單座、尾翼、推進器：Kickflip 側翻、後空翻、推進起步與飛行）、Cybertruck Cyberbeast（車斗、Powershare 住宅備援與車斗插座）、Cybercab（兩座無人計程車：上掀門、沒有方向盤、充電口在車尾）、Tesla Semi（電動半掛卡車：中置駕駛座、1,200 kW 超充、掛接 53 呎廂式半拖車）、電池與拖車耗電、壁掛式充電座、行動充電器與加油站的 V4 超級充電座、特斯拉風格儀表、卡片鑰匙與手機鑰匙、手機 Tesla App 與召喚、哨兵與露營模式、生物武器防禦模式與舒適模式、驅動單元零件、升級件（車用冰箱與防護件），以及和 Vehicle Manager、小地圖、AutoDrive、Project Viewpoint 一起用的規則與沙盒選項。 -->
-<!-- 截圖：docs/screenshots/steam/zh/，拍法見家族庫 e2e/MinidoracatTeslaFor42 的 guide-shots-sp（生物武器防禦與舒適模式只跑那段用 --define part=feat，圓盤停留文字要另開 hover.py；Cybertruck 圖用 guide-ct-sp、Model S／X 圖用 guide-sx-sp、Model Y L 的圖（33、34）用 guide-yl-sp、Roadster 的圖（35、36）用 guide-rd-sp（只跑 CH 一輪、中英同一張；35 是四台車頭朝 S、縮放 1.0 裁 (210,622,1710,967)，36 是同一台 Radiant Red 軟頂篷蓋著與收起、縮放 0.5 各裁 (284,320,854,880) 左右拼、間隔 16）、Cybercab 的圖（37、38、39）用 guide-cc-sp（只跑 CH 一輪、中英同一張；37 是 gcc-line-075，左台朝 S、右台朝 N、縮放 0.75 裁 (330,340,1590,710)；38 是同一台朝 S、縮放 0.5，左 gcc-doors-open-050（App 車門鍵兩門全開）、右 gcc-doors-trunk-050（門關、行李廂蓋全開），各裁 (220,260,935,820) 左右拼、間隔 16；39 是 gcc-charge-050，車頭朝 W、車尾對 V4 超級充電座插著線、縮放 0.5 裁 (150,320,1110,800)）、Cybercab 坐進兩個人那張（40）用 seated2-mp 跑 --clients 3 --define cam=1（多人、兩個帳號坐同一台、兩扇門全開，第三台客戶端當鏡頭，畫面沒有名字與座位號），JPG 用它資料夾裡的 make_jpg.py 做（cam-seated2-open-SW 與 cam-seated2-open-SE 依車在畫面上的座標各裁 715×560，左右拼、間隔 16，中英同一張）、召喚圖用 phone-summon-sp、FSD 圖用 fsd-shot-sp（01c 是 01b 裁 (350,370,1090,977)，指南不用，給 Workshop 簡介引用：重拍 01b 要一起重裁，並照 release.md 換簡介裡的圖片網址）、「和其他 MOD 一起用」用 guide-mods-sp；Project Viewpoint 那張（31）是本 repo 一次性情境 temp/oneoff/vp-detail-sp 的 vd-first-ModelS 裁 (80,40,1660,1080)，中英同一張，要裝 ZombieBuddy 才拍得到；V4 超級充電座那張（32）是 supercharger-sp 的 sc-CH-card／sc-EN-card 裁 (480,160,1480,990)；Semi 的圖（41、42、43）用 guide-semi-sp，JPG 用它資料夾裡的 make_jpg.py 壓（41 是 CH 那輪的 gsm-truck-side-125，Semi 掛著拖車、旁邊一台 Model Y 比大小、縮放 1.25 裁 (400,0,1540,800)，中英同一張；42 是 gsm-hitch-075，站在鞍座旁按 V 的掛接圓盤、縮放 0.75 裁 (280,70,1350,790)，CH／EN 各一輪；43 要另跑 --define only=charge：整輪拍完才充電會超過 1,200 kW 那段，gsm-charge-075 是單車頭插著 V4 超級充電座、縮放 0.75 裁 (140,100,1230,970)，CH／EN 各一輪）；升級件的圖（44、45、46）用 guide-upg-sp，CH 一輪、EN 一輪（EN 加 --define parts=a,c），兩輪都要開 hover.py，JPG 用它資料夾裡的 make_jpg.py 壓（44 是 gu-CH／EN-mech-armor，Model Y 裝好防撞桿套件與冰箱，維修視窗捲到最下面選「防護件」，只裁視窗 (550,230,1370,850)，CH／EN 各一輪；45 是 CH 那輪的 gu-CH-line3-075，Model 3、Model X、Cybertruck 朝 S 裝著防撞桿套件、縮放 0.75 裁 (150,290,1770,700)，中英同一張；46 是 gu-CH／EN-fridge-100，站在車尾、尾門開著、附近欄選冰箱，車外右鍵選單展開「車用冰箱」子選單（冷藏打勾），乘客門要上鎖，哨兵那列才是白字；露營在車外一律紅字，縮放 1.0 裁 (586,0,1610,854)，CH／EN 各一輪；只重拍 46 時兩輪都用 --define parts=c，make_jpg.py 加 --only 46-upg-fridge）；Roadster Rocket 與推進器的圖（47～52）用 r2ui-sp，驅動 r2ui_drv.py 跑 CH、EN 各一輪（--lang CH／EN --font 1 --no-debug --define lang=ch／en --define parts=guide,radial,fly），JPG 用它資料夾裡的 make_jpg.py 做（--run <collect> --lang ch／en，CH／EN 各一輪）：47 是 g47-car-050，車停在 guide-shots-sp 院子充電座北邊 4 格、朝 E，縮放 0.5，玩家站在畫面右邊、裁 (170,330,900,880)；48 是同一處的 g48-wing-050，插著線、App 開兩扇門、尾翼自己升起，同樣裁；49 是 g49-radial，院子北邊路上 V 鍵圓盤第一層、推進器那格寫「空氣 100%」，51 是同一輪的 g51-deny，氣罐只剩一點、Kickflip 那格變灰寫原因，都裁 (640,300,1280,780)；50 是 g50-fly，同一條路上飛行中、兩扇門關著、縮放 0.75 裁 (560,330,1360,1080)，下緣是儀表的飛行膠囊；52 是 g52-flip-c，指南段最後拔線、用 App 叫空車 Kickflip（側翻會把車往前滑出充電線範圍，所以排最後），起跳約 1.7 秒車子倒過來、App 開著時拍，裁 (1100,150,1900,830)） -->
+<!-- 截圖：docs/screenshots/steam/zh/，拍法見家族庫 e2e/MinidoracatTeslaFor42 的 guide-shots-sp（生物武器防禦與舒適模式只跑那段用 --define part=feat，圓盤停留文字要另開 hover.py；Cybertruck 圖用 guide-ct-sp、Model S／X 圖用 guide-sx-sp、Model Y L 的圖（33、34）用 guide-yl-sp、Roadster 的圖（35、36）用 guide-rd-sp（只跑 CH 一輪、中英同一張；35 是四台車頭朝 S、縮放 1.0 裁 (210,622,1710,967)，36 是同一台 Radiant Red 軟頂篷蓋著與收起、縮放 0.5 各裁 (284,320,854,880) 左右拼、間隔 16）、Cybercab 的圖（37、38、39）用 guide-cc-sp（只跑 CH 一輪、中英同一張；37 是 gcc-line-075，左台朝 S、右台朝 N、縮放 0.75 裁 (330,340,1590,710)；38 是同一台朝 S、縮放 0.5，左 gcc-doors-open-050（App 車門鍵兩門全開）、右 gcc-doors-trunk-050（門關、行李廂蓋全開），各裁 (220,260,935,820) 左右拼、間隔 16；39 是 gcc-charge-050，車頭朝 W、車尾對 V4 超級充電座插著線、縮放 0.5 裁 (150,320,1110,800)）、Cybercab 坐進兩個人那張（40）用 seated2-mp 跑 --clients 3 --define cam=1（多人、兩個帳號坐同一台、兩扇門全開，第三台客戶端當鏡頭，畫面沒有名字與座位號），JPG 用它資料夾裡的 make_jpg.py 做（cam-seated2-open-SW 與 cam-seated2-open-SE 依車在畫面上的座標各裁 715×560，左右拼、間隔 16，中英同一張）、召喚圖用 phone-summon-sp、FSD 圖用 fsd-shot-sp（01c 是 01b 裁 (350,370,1090,977)，指南不用，給 Workshop 簡介引用：重拍 01b 要一起重裁，並照 release.md 換簡介裡的圖片網址）、「和其他 MOD 一起用」用 guide-mods-sp；Project Viewpoint 那張（31）是本 repo 一次性情境 temp/oneoff/vp-detail-sp 的 vd-first-ModelS 裁 (80,40,1660,1080)，中英同一張，要裝 ZombieBuddy 才拍得到；V4 超級充電座那張（32）是 supercharger-sp 的 sc-CH-card／sc-EN-card 裁 (480,160,1480,990)；Semi 的圖（41、42、43）用 guide-semi-sp，JPG 用它資料夾裡的 make_jpg.py 壓（41 是 CH 那輪的 gsm-truck-side-125，Semi 掛著拖車、旁邊一台 Model Y 比大小、縮放 1.25 裁 (400,0,1540,800)，中英同一張；42 是 gsm-hitch-075，站在鞍座旁按 V 的掛接圓盤、縮放 0.75 裁 (280,70,1350,790)，CH／EN 各一輪；43 要另跑 --define only=charge：整輪拍完才充電會超過 1,200 kW 那段，gsm-charge-075 是單車頭插著 V4 超級充電座、縮放 0.75 裁 (140,100,1230,970)，CH／EN 各一輪）；升級件的圖（44、45、46）用 guide-upg-sp，CH 一輪、EN 一輪（EN 加 --define parts=a,c），兩輪都要開 hover.py，JPG 用它資料夾裡的 make_jpg.py 壓（44 是 gu-CH／EN-mech-armor，Model Y 裝好防撞桿套件與冰箱，維修視窗捲到最下面選「防護件」，只裁視窗 (550,230,1370,850)，CH／EN 各一輪；45 是 CH 那輪的 gu-CH-line3-075，Model 3、Model X、Cybertruck 朝 S 裝著防撞桿套件、縮放 0.75 裁 (150,290,1770,700)，中英同一張；46 是 gu-CH／EN-fridge-100，站在車尾、尾門開著、附近欄選冰箱，車外右鍵選單展開「車用冰箱」子選單（冷藏打勾），乘客門要上鎖，哨兵那列才是白字，縮放 1.0 裁 (586,0,1610,854)，CH／EN 各一輪；只重拍 46 時兩輪都用 --define parts=c，make_jpg.py 加 --only 46-upg-fridge）；Roadster Rocket 與推進器的圖（47～52）用 r2ui-sp，驅動 r2ui_drv.py 跑 CH、EN 各一輪（--lang CH／EN --font 1 --no-debug --define lang=ch／en --define parts=guide,radial,fly），JPG 用它資料夾裡的 make_jpg.py 做（--run <collect> --lang ch／en，CH／EN 各一輪）：47 是 g47-car-050，車停在 guide-shots-sp 院子充電座北邊 4 格、朝 E，縮放 0.5，玩家站在畫面右邊、裁 (170,330,900,880)；48 是同一處的 g48-wing-050，插著線、App 開兩扇門、尾翼自己升起，同樣裁；49 是 g49-radial，院子北邊路上 V 鍵圓盤第一層、推進器那格寫「空氣 100%」，51 是同一輪的 g51-deny，氣罐只剩一點、Kickflip 那格變灰寫原因，都裁 (640,300,1280,780)；50 是 g50-fly，同一條路上飛行中、兩扇門關著、縮放 0.75 裁 (560,330,1360,1080)，下緣是儀表的飛行膠囊；52 是 g52-flip-c，指南段最後拔線、用 App 叫空車 Kickflip（側翻會把車往前滑出充電線範圍，所以排最後），起跳約 1.7 秒車子倒過來、App 開著時拍，裁 (1100,150,1900,830)） -->
 === 🚀 快速上手
 [b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]
 
@@ -469,7 +469,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]怎麼拿到[/b]：拿到特斯拉的車鑰匙時，它會變成這台車的「卡片鑰匙」，名稱帶車名；坐在車上拿到也一樣。插在點火孔裡的鑰匙要熄火拔出、回到身上才會變。
 [*] [b]感應上鎖解鎖[/b]：在車外右鍵特斯拉選「感應卡片鑰匙：上鎖／解鎖」，角色走到駕駛座車門感應一下，全車門、尾門與前蓋一起上鎖或解鎖。
-[*] [b]燈號與聲音[/b]：上鎖閃燈一次、喇叭短鳴一聲（不會引來殭屍）；解鎖閃燈兩次。
+[*] [b]燈號與聲音[/b]：上鎖閃燈一次、喇叭短鳴一聲（不會引來殭屍，可在 App 控制頁關掉上鎖確認音）；解鎖閃燈兩次。
 [*] [b]放皮包也行[/b]：卡片放在皮包或袋子裡也能感應，也能發動。車鎖著時要打開「車輛資訊」（維修介面）、裝拆要鑰匙的零件，卡片或手機鑰匙放在袋子裡也算有鑰匙。
 [*] [b]發動[/b]：卡片直接帶在身上或掛在鑰匙圈時，會和原版鑰匙一樣放進點火孔（中控台讀卡區）；放在皮包或袋子裡就留在原處。
 [/list]
@@ -478,7 +478,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]手機哪裡來[/b]：「智慧型手機」是新物品，電器行最常見，商場電器區、辦公桌、床頭櫃偶爾找得到；新生成的特斯拉有四分之一的機率在手套箱放一支（還沒配對；Semi 沒有手套箱，放在駕駛座）。
 [*] [b]設定[/b]：坐在特斯拉上、身上帶著這台車的卡片鑰匙（或卡片在點火孔上），右鍵手機選「設為手機鑰匙」；手機在手套箱裡也行，會先拿到身上。沒裝綁車 MOD 時，坐在短接發動過的車上也能設定，不用卡片。
-[*] [b]走近就解鎖[/b]：帶著手機鑰匙拉車門把手就自動解鎖開門，手機放背包、腰包裡也行。
+[*] [b]走近就解鎖[/b]：帶著手機鑰匙在車外拉車門把手就自動解鎖全車（跳過鎖壞的門；裝了綁車 MOD 且車已綁定時，只解有權限的車門與行李廂／前蓋）並開門，手機放背包、腰包裡也行。
 [*] [b]發動[/b]：坐上駕駛座就能發動，手機放在袋子裡也行。發動後手機留在你身上，不會放進點火孔。
 [*] [b]離車後自動上鎖[/b]：帶著手機下車走遠約 6 格，車門自動上鎖、閃燈一次、短鳴一聲。
 [*] [b]不會自動上鎖的情況[/b]：車上還有人、有車門或行李廂沒關時會告訴你原因；卡片鑰匙不會自動上鎖（實車也是）。
@@ -501,7 +501,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [/list]
 [table]
 [tr][th]頁面[/th][th]能做什麼[/th][/tr]
-[tr][td]控制[/td][td]閃燈找車、鳴喇叭一秒（和車上喇叭一樣，附近的殭屍聽得到）、開關前行李廂與尾門；Model X 另有鷹翼門（一次開關兩扇）；Cybertruck 另有車斗蓋與 Powershare（見「Powershare 與車斗插座」）；Roadster 另有軟頂篷（只能停車時切換）；Cybercab 沒有前行李廂，另有「車門」（一次開關兩扇）；Roadster Rocket 沒有前行李廂，另有「車門」（一次開關兩扇）、「尾翼」（只能停車時切換）與「Kickflip 側翻」「後空翻」（見「推進器」）；Semi 只有閃燈與鳴喇叭[/td][/tr]
+[tr][td]控制[/td][td]閃燈找車、鳴喇叭一秒（和車上喇叭一樣，附近的殭屍聽得到）、開關「上鎖確認音」（預設開，關掉後感應、App 與離車自動上鎖改為靜音）、開關前行李廂與尾門；Model X 另有鷹翼門（一次開關兩扇）；Cybertruck 另有車斗蓋與 Powershare（見「Powershare 與車斗插座」）；Roadster 另有軟頂篷（只能停車時切換）；Cybercab 沒有前行李廂，另有「車門」（一次開關兩扇）；Roadster Rocket 沒有前行李廂，另有「車門」（一次開關兩扇）、「尾翼」（只能停車時切換）與「Kickflip 側翻」「後空翻」（見「推進器」）；Semi 只有閃燈、鳴喇叭與上鎖確認音[/td][/tr]
 [tr][td]地點[/td][td]方向箭頭、距離、方位；「在地圖上看」打開世界地圖；裝了小地圖時多「導航到車」[/td][/tr]
 [tr][td]召喚[/td][td]裝了 AutoDrive 才有，見「召喚」[/td][/tr]
 [tr][td]安全性[/td][td]開關哨兵模式、看這台車的哨兵警報紀錄[/td][/tr]
@@ -546,10 +546,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 === 🧰 哨兵模式
 {{img:12-sentry-alert-zh.jpg}}
 [list]
-[*] [b]開啟[/b]：鎖好所有車門、熄火、車上沒人，在車外 10 格內右鍵特斯拉選「開啟哨兵模式」，或在 App 的安全性頁開。
+[*] [b]開啟[/b]：鎖好所有沒壞鎖的車門（鎖壞的門只要關著也能開，開啟時會提示哪扇鎖壞）、熄火、車上沒人，在車外 10 格內右鍵特斯拉選「開啟哨兵模式」，或在 App 的安全性頁開。
 [*] [b]電量[/b]：要 20% 以上；開著時每小時約 0.25 kWh，低於 20% 會自動關閉並通知你（插著有電的充電座時不扣也不關）。
 [*] [b]碰車[/b]：有人拉車門或試著解鎖，大燈閃 3 次並通知車主。
-[*] [b]破壞[/b]：砸窗、短接發動、拆零件會響原版警報並通知車主。Cybertruck 的車窗要砸 3 下才破，每一下都會響警報並通知車主（前兩下寫「車窗遭到敲擊」）。
+[*] [b]破壞[/b]：砸窗、短接發動、拆零件，或陌生人拉開鎖壞的座艙門，會響原版警報並通知車主。Cybertruck 的車窗要砸 3 下才破，每一下都會響警報並通知車主（前兩下寫「車窗遭到敲擊」）。
 [*] [b]車窗怎麼壞都算[/b]：殭屍、撞車、拿武器打壞車窗，約遊戲一分鐘內會響原版警報並通知車主；多人模式拿武器打會立刻響。換上車況比較差的新車窗不算破壞。
 [*] [b]通知寫出是誰[/b]：用「打破車窗」動作砸窗時寫出是誰；多人模式拿武器打窗時，動手的人要是車旁唯一的玩家（同一層、約 4 格內沒有別的玩家或殭屍，不是分割畫面，帳號已驗證）才寫出是誰。殭屍、撞車和其他情況的通知不寫是誰，以免指錯人。
 [*] [b]被掛上拖車[/b]：別人用原版的拖車掛鉤（V 鍵圓盤「將…連結至…」）把車掛上拖車、或掛在別的車後面，會響原版警報並通知車主「車子被掛上拖車」。
@@ -557,7 +557,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]自己人掛車[/b]：下面「自己人」去掛車時，哨兵直接關掉、不會響。
 [*] [b]拖車被卸下[/b]：特斯拉拖著的拖車被陌生人卸下（V 鍵圓盤「分離…」），或被人拿別台車把拖車掛走，會和碰車一樣閃燈並通知車主是誰，不響警報；警報響的這段時間內同一台車只通知一次。自己人卸下不會觸發，也不會關掉哨兵；拖車自己脫鉤不算。
 [*] [b]拆拖車的零件[/b]：陌生人拆特斯拉拖著的拖車上的零件，車頭響原版警報並通知車主。
-[*] [b]自己人[/b]：開啟哨兵的人、身上帶著這台車鑰匙、卡片或手機鑰匙的人不算闖入；裝了綁車 MOD 而且車已綁定時，只看綁車 MOD 的搭乘權限。
+[*] [b]自己人[/b]：開啟哨兵的人、身上帶著這台車鑰匙、卡片或手機鑰匙的人不算闖入；裝了綁車 MOD 而且車已綁定時，只有綁車 MOD 的搭乘權限算自己人（會解除哨兵），只擁有後車廂、修理、拆零件或拖車等部分分享權限的人操作授權範圍內的蓋子、拆零件或拖鉤時不會解除哨兵，也不會閃燈或通知。
 [*] [b]離線通知[/b]：車主不在線時，事件會在下次上線時補送。
 [*] [b]關閉[/b]：用卡片、手機鑰匙或 App 解鎖會一起關掉哨兵。
 [*] [b]多人模式被撞[/b]：別的車撞上停著的車時，原版只算駕駛自己那台的撞擊，停著的車不會受損，所以不會響。
@@ -663,10 +663,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:20-vm-app-zh.jpg}}
 [table]
 [tr][th]動作[/th][th]需要的綁車權限[/th][/tr]
-[tr][td]刷卡上鎖／解鎖、App 上鎖解鎖、閃燈、喇叭、哨兵開關、App 開關鷹翼門、Cybercab 的車門與軟頂篷、Roadster Rocket 的 App 尾翼、生物武器防禦模式[/td][td]搭乘[/td][/tr]
-[tr][td]App 開關尾門[/td][td]後車廂[/td][/tr]
+[tr][td]刷卡上鎖／解鎖、App 上鎖解鎖／確認音開關、閃燈、喇叭、哨兵開關、App 開關鷹翼門、Cybercab 的車門與軟頂篷、Roadster Rocket 的 App 尾翼、儀表開關他人座位的車門／軟頂篷／尾翼、生物武器防禦模式[/td][td]搭乘[/td][/tr]
+[tr][td]App 或儀表開關尾門／車斗蓋、車外拉門或車內鍵順帶解鎖尾門／車斗蓋[/td][td]後車廂[/td][/tr]
 [tr][td]切換車用冰箱（車外右鍵或 V 鍵圓盤）[/td][td]後車廂[/td][/tr]
-[tr][td]App 開關前行李廂[/td][td]安裝修理或拆零件[/td][/tr]
+[tr][td]App 或儀表開關前行李廂／引擎蓋、車外拉門或車內鍵順帶解鎖前蓋[/td][td]安裝修理或拆零件[/td][/tr]
 [tr][td]拆下防護件或車用冰箱[/td][td]拆零件[/td][/tr]
 [tr][td]插拔線、充電卡、撿起或轉向插著車的充電座、App 停止／開始充電[/td][td]加油（充電座主人的拔線、充電卡停止、撿起與轉向除外，見常見問題；App 不算）[/td][/tr]
 [tr][td]App 看位置與車況[/td][td]查看位置[/td][/tr]

@@ -69,6 +69,11 @@ MinidoracatVehicleManagerAPI = { canUse = function() return false, "NO_RIGHTS" e
 cmds.campOn(driver, { vid = driven:getId() })
 check(md(driven).camp == nil and F.lastSent("deny").args.reason == "NOT_OWNER",
     "camp: VehicleManager refusal wins over a key in the ignition")
+-- Commit 7: VM UNCLAIMED falls back to T.ownRule (key in ignition / locked key rules)
+MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+check(not C.canEnable(stranger, v) and select(2, C.canEnable(stranger, v)) == "NOT_OWNER",
+    "camp VM UNCLAIMED, no key -> NOT_OWNER")
+check(C.canEnable(driver, driven) == true, "camp VM UNCLAIMED, key in ignition -> allowed")
 MinidoracatVehicleManagerAPI = nil
 cmds.campOn(driver, { vid = driven:getId() })
 check(md(driven).camp ~= nil and driven.shutOffs == 1,
@@ -335,5 +340,44 @@ local wo = F.player("wo", { keys = { [w.keyId] = true } })
 md(w).camp = { by = "wo", at = F.hours }
 cmds.sentryArm(wo, { vid = w:getId() })
 check(md(w).sentry ~= nil and md(w).camp == nil, "sentry: arming clears camp")
+
+-- turning camp off from outside: the owner within S.RANGE on the same floor, else TOO_FAR
+do
+    md(w).sentry, md(w).camp = nil, { by = "wo", at = F.hours }
+    wo.dist = T.Sentry.RANGE + 5
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny").args.reason == "TOO_FAR", "campOff: owner 15 tiles away -> TOO_FAR")
+    wo.dist, wo.z = 3, 1
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny").args.reason == "TOO_FAR", "campOff: owner upstairs -> TOO_FAR")
+    wo.z = nil
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp == nil, "campOff: owner 3 tiles away, same floor -> off")
+    -- M99: stranger outside within range & same floor -> NOT_OWNER
+    md(w).camp = { by = "wo", at = F.hours }
+    local cstr = F.player("cstr")
+    F.sent = {}
+    cmds.campOff(cstr, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny") and F.lastSent("deny").args.reason == "NOT_OWNER",
+        "M99 campOff: stranger outside 3 tiles away -> NOT_OWNER")
+    md(w).camp = nil
+end
+
+do -- Commit 8: campOn / campOff ignore 65536 + id short truncation & invalid ids
+    local realById = getVehicleById
+    local cv = F.track(F.vehicle({ pct = 60 }))
+    local co = F.player("cowner", { keys = { [cv.keyId] = true }, vehicle = cv })
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end
+    end
+    cmds.campOn(co, { vid = 65536 + cv:getId() })
+    check(md(cv).camp == nil, "campOn ignores 65536 + id (short truncation)")
+    cmds.campOn(co, { vid = cv:getId() })
+    check(md(cv).camp ~= nil, "campOn: valid id succeeds")
+    cmds.campOff(co, { vid = 65536 + cv:getId() })
+    check(md(cv).camp ~= nil, "campOff ignores 65536 + id")
+    F.vehicles[cv.id] = nil
+    getVehicleById = realById
+end
 
 F.done()

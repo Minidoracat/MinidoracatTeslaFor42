@@ -235,11 +235,26 @@ function H.vehicle(o)
     function v:getX() return self.x end
     function v:getY() return self.y end
     function v:getZ() return self.z end
-    function v:getSquare() return vehicles[self.id] == self and {} or nil end -- removed (H.removeVehicle): no square
+    function v:getDebugZ() return self.dz or self.z end
+    function v:getSquare() return vehicles[self.id] == self and { getZ = function() return self.z or 0 end } or nil end -- removed (H.removeVehicle): no square
     function v:getKeyId() return self.keyId end
     function v:isKeysInIgnition() return false end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
     function v:isHotwired() return self.hotwired == true end -- H.vehicle(...).hotwired = true
+    local fakeDoorObj = {
+        isLocked = function() return v.locked == true end,
+        setLocked = function(_, b) v.locked = b end,
+        isLockBroken = function() return v.lockBroken == true end,
+        isOpen = function() return v.doorOpen == true end,
+    }
+    v._fakeDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function() return fakeDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getMaxPassengers() return 4 end
+    function v:getPassengerDoor(seat) return seat == 0 and self._fakeDoor or nil end
+    function v:getSeat(p) return self.driver == p and 0 or -1 end
     function v:isAnyDoorLocked() return self.locked == true end -- H.vehicle(...).locked = true (BaseVehicle.java:9343)
     function v:setEngineFeature(q, l, f) self.feature = { q, l, f } end
     function v:setColorHSV(h, s, val) self.hsv = { h, s, val } end
@@ -276,6 +291,7 @@ function H.player(o)
     function p:getX() return self.x end
     function p:getY() return self.y end
     function p:getZ() return self.z end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     -- the engine's: Manhattan (IsoUtils.java:43-45). An object: both floats (IsoMovingObject.java:605-607); x, y: the
     -- DistTo(int, int) overload (:601-603), Lua's numbers cut toward zero (KahluaNumberConverter.java:28-30 intValue)
     function p:DistTo(a, b)
@@ -336,7 +352,7 @@ ISLockVehicleDoor = { complete = function(self) -- ISLockVehicleDoor.lua:28-46
 end }
 -- vanilla part install (ISInstallVehiclePart.lua:93-95, fits the item); Liftgate.lua wraps complete()
 ISInstallVehiclePart = { complete = function() return true end }
-ISUninstallVehiclePart = { complete = function() return true end }
+ISUninstallVehiclePart = { complete = function(self) if self and self.onComplete then self:onComplete() end return true end }
 ContainerButtonIcons = { TrailerTrunk = "trunk" } -- shared/Definitions/ContainerButtonIcons.lua:102
 -- vanilla floor / wall placement check (ISMoveableSpriteProps.lua:1736); Chargers.lua wraps it. `free` stands in for
 -- everything vanilla checks. The cursor panel text (:577) and vanilla's red line helper (:519-527) for the move guard.

@@ -53,6 +53,7 @@ local function tesla(keyId)
     for _, d in ipairs(v.doors) do v.parts[d.id] = d end
     v.hue = 0.6
     function v:getZ() return self.z end
+    function v:getDebugZ() return self.dz or self.z end
     function v:getPassengerDoor(seat) return self.doors[seat + 1] end
     function v:areAllDoorsLocked()
         for _, d in ipairs(self.doors) do if not d.d.locked then return false end end
@@ -235,6 +236,77 @@ local s0, a0 = v.parts.GasTank:getModData().sentry, R.stats.actions
 d = act(owner, "sentry", true)
 check(d.why == nil and d.on == true and v.parts.GasTank:getModData().sentry == s0 and R.stats.actions == a0,
     "sentry on again (a 2 s old view, a double tap): nothing changes, not counted as an action")
+do -- #8 broken lock: app lock sets appState.locked = true and warns BROKEN_LOCK
+    local bv = tesla(9002)
+    bv.doors[2].d.broken = true
+    F.fire("OnSpawnVehicleEnd", bv)
+    local bp = player("bapp", container(phoneKey(9002)), bv.x + 1, bv.y)
+    local savedOnline = F.online
+    F.online = { owner, stranger, bp }
+    F.sent = {}
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    local st = last("appState")
+    local den = F.lastSent("deny")
+    check(st and st.locked == true and den and den.args.reason == "BROKEN_LOCK" and den.args.part == "DoorFrontRight",
+        "broken lock: app lock -> appState.locked == true and BROKEN_LOCK DoorFrontRight")
+    F.runTicks(50, 450)
+    -- Commit 3: ACT.unlock with PASSENGER-only unlocks cabin, keeps lids locked
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm)
+        if perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    bv.doors[2].d.broken = false
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    F.runTicks(50, 450)
+    cmds.appAction(bp, { key = 9002, act = "unlock" })
+    F.runTicks(50, 450)
+    check(not bv.doors[1].d.locked and bv.parts.TrunkDoor.d.locked and bv.parts.EngineDoor.d.locked,
+        "app unlock PASSENGER-only: cabin unlocked, TrunkDoor & EngineDoor kept locked")
+    MinidoracatVehicleManagerAPI = nil
+    -- Commit 5: lock confirmation chirp toggle (default on -> off -> noop -> on, VM/link/holder guards)
+    local bmd = bv.parts.GasTank:getModData()
+    local r0 = R.remember(bv, true)
+    check(r0 and r0.chirp == true, "chirp: default appState.chirp == true when noChirp unset")
+    local tx0, acts0 = bv.transmits, R.stats.actions
+    F.sent = {}
+    cmds.appAction(bp, { key = 9002, act = "chirp", on = false })
+    local cd = last("appDone")
+    local cs = last("appState")
+    check(cd and cd.why == nil and cd.on == false and bmd.noChirp == true and bv.transmits == tx0 + 1
+        and cs and cs.chirp == false and R.stats.actions == acts0 + 1,
+        "chirp off: noChirp true, transmitted, appDone.on=false, appState.chirp=false")
+    -- repeat off -> noop
+    cmds.appAction(bp, { key = 9002, act = "chirp", on = false })
+    check(R.stats.actions == acts0 + 1 and bv.transmits == tx0 + 1, "chirp off again: noop")
+    -- lock while quiet does not emit chirp and sends chirp=false in appDone
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    check(last("appDone") and last("appDone").chirp == false, "appAction lock with noChirp -> appDone.chirp=false")
+    F.runTicks(50, 450)
+    -- stranger / VM refuse
+    MinidoracatVehicleManagerAPI = { canUse = function() return false, "NOT_SHARED" end }
+    cmds.appAction(bp, { key = 9002, act = "chirp", on = true })
+    check(last("appDone").why == "NOT_OWNER" and bmd.noChirp == true, "chirp VM refused -> NOT_OWNER, modData unchanged")
+    MinidoracatVehicleManagerAPI = nil
+    cmds.appAction(stranger, { key = 9002, act = "chirp", on = true })
+    check(last("appDone").why == "NO_PHONE_KEY" and bmd.noChirp == true, "chirp without phone key -> NO_PHONE_KEY")
+    -- no link -> NO_LINK
+    local gSaved = grid
+    grid = false
+    bp.x = bv.x + 500
+    cmds.appAction(bp, { key = 9002, act = "chirp", on = true })
+    check(last("appDone").why == "NO_LINK" and bmd.noChirp == true, "chirp with no link -> NO_LINK")
+    grid = gSaved
+    bp.x = bv.x + 1
+    -- chirp on clears modData field
+    cmds.appAction(bp, { key = 9002, act = "chirp", on = true })
+    cd = last("appDone")
+    check(cd and cd.why == nil and cd.on == true and bmd.noChirp == nil, "chirp on: noChirp cleared (nil)")
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    check(last("appDone") and last("appDone").chirp == true, "appAction lock with chirp on -> appDone.chirp=true")
+    F.runTicks(50, 450)
+    F.online = savedOnline
+    F.vehicles[bv.id] = nil
+end
 d = act(owner, "sentry", false)
 check(d.why == nil and v.parts.GasTank:getModData().sentry == nil, "sentry off remotely")
 d = act(owner, "sentry", false)
@@ -1089,7 +1161,7 @@ local function state(t)
     local s = { key = 9001, link = "net", grid = true, car = "MinidoracatTesla_ModelY", x = 1000, y = 2000, pct = 80, km = 600,
         locked = true, skin = 4, h = H.hours() }
     for k, val in pairs(t or {}) do s[k] = val end
-    for k, val in pairs(t or {}) do if val == false and k ~= "locked" then s[k] = nil end end -- false = not sent
+    for k, val in pairs(t or {}) do if val == false and k ~= "locked" and k ~= "chirp" then s[k] = nil end end -- false = not sent (except locked, chirp)
     H.advanceMs(1) -- a new state time: the app's change signature
     T.ClientCommands.appState(s)
     if a:read() then a:layout() end
@@ -1202,7 +1274,7 @@ check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_trunkLid_off", "Model 3: '
 state({ car = "MinidoracatTesla_Cybertruck", skin = 0, tonneau = true })
 a.b.controls:forceClick()
 local cells = table.concat(a.cells, ",")
-check(cells == "flash,horn,frunk,trunk,tonneau,powershare" and a.b.tonneau.shown and a.b.tonneau.on
+check(cells == "flash,horn,chirp,frunk,trunk,tonneau,powershare" and a.b.tonneau.shown and a.b.tonneau.on
     and a.b.tonneau.icon == "i_tonneau" and a.b.tonneau.tipKey == "IGUI_MinidoracatTesla_Tip_AppTonneau"
     and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTailgate", "Cybertruck: cells " .. cells .. ", tonneau open and lit")
 check(a.b.lock.tipKey == "IGUI_MinidoracatTesla_Tip_AppUnlockCybertruck"
@@ -1295,7 +1367,7 @@ for _, c in ipairs(cs) do
 end
 check(#cs == 8 and #missing == 0, "Model S: a car picture for each of its 8 paints (" .. table.concat(missing, ",") .. ")")
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,frunk,trunk" and not a.b.tonneau.shown, "Model S: no tonneau or Powershare cell")
+check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown, "Model S: no tonneau or Powershare cell")
 a.b.back:forceClick()
 -- Model X: a falcon wing cell after the liftgate (Specs falcon), its title and tip through carKey, the controls line
 -- naming the falcon wings (T.CarPartNames); one press asks for both wings (Remote.lua ACT.falcon)
@@ -1304,7 +1376,7 @@ getText = function(k, ...) if k == "IGUI_MinidoracatTesla_App_Falcon" then retur
 state({ car = "MinidoracatTesla_ModelX", skin = 0, falcon = false })
 a.b.controls:forceClick()
 local xc = table.concat(a.cells, ",")
-check(xc == "flash,horn,frunk,trunk,falcon" and a.b.falcon.shown and not a.b.falcon.on and not a.b.tonneau.shown
+check(xc == "flash,horn,chirp,frunk,trunk,falcon" and a.b.falcon.shown and not a.b.falcon.on and not a.b.tonneau.shown
     and a.b.falcon.icon == "i_falcon" and a.b.falcon.tipKey == "IGUI_MinidoracatTesla_Tip_AppFalcon"
     and a.b.falcon.sTitle == "WINGS" and T.HUDAtlas[2].i_falcon ~= nil, "Model X: cells " .. xc .. ", the falcon wing cell, shut")
 getText = realGT
@@ -1327,7 +1399,7 @@ do -- Roadster (Specs softTop): a soft top cell after the trunk; the trunk's and
 state({ car = "MinidoracatTesla_Roadster", skin = 0, softtop = false })
 a.b.controls:forceClick()
 local rc = table.concat(a.cells, ",")
-check(rc == "flash,horn,frunk,trunk,softtop" and a.b.softtop.shown and not a.b.softtop.on and not a.b.tonneau.shown
+check(rc == "flash,horn,chirp,frunk,trunk,softtop" and a.b.softtop.shown and not a.b.softtop.on and not a.b.tonneau.shown
     and not a.b.falcon.shown and a.b.softtop.icon == "i_softtop" and T.HUDAtlas[1].i_softtop ~= nil and T.HUDAtlas[2].i_softtop ~= nil
     and a.b.softtop.tipKey == "IGUI_MinidoracatTesla_Tip_AppSofttop" and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTrunkLid",
     "Roadster: cells " .. rc .. ", the soft top cell (shut), the trunk lid's words")
@@ -1355,7 +1427,7 @@ do -- Cybercab (Specs butterfly, frunk = false): a doors cell, no frunk cell, no
 state({ car = "MinidoracatTesla_Cybercab", skin = 0, butterfly = false })
 a.b.controls:forceClick()
 local cc = table.concat(a.cells, ",")
-check(cc == "flash,horn,trunk,butterfly" and a.b.butterfly.shown and not a.b.frunk.shown and not a.b.butterfly.on
+check(cc == "flash,horn,chirp,trunk,butterfly" and a.b.butterfly.shown and not a.b.frunk.shown and not a.b.butterfly.on
     and not a.b.falcon.shown and a.b.butterfly.icon == "i_butterfly" and T.HUDAtlas[1].i_butterfly ~= nil
     and T.HUDAtlas[2].i_butterfly ~= nil and a.b.butterfly.tipKey == "IGUI_MinidoracatTesla_Tip_AppButterfly"
     and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTrunkLid", "Cybercab: cells " .. cc .. ", the doors cell (shut), no frunk")
@@ -1366,7 +1438,7 @@ local ccmd, cargs = sentLast()
 check(ccmd == "appAction" and cargs.act == "butterfly" and cargs.on == true, "doors cell, doors shut -> appAction butterfly, on = true")
 state({ car = "MinidoracatTesla_Cybercab", skin = 0, butterfly = true })
 check(a.b.butterfly.on, "Cybercab: a door open -> the doors cell lit")
--- review cc-2: the joypad rows are the cells as drawn, two to a row (no frunk cell here: trunk moves up beside horn)
+-- joypad rows match cells as drawn, two to a row
 local function navShown()
     local out = {}
     for _, row in ipairs(a:navRows()) do
@@ -1378,11 +1450,11 @@ local function navShown()
 end
 a:focusFirst("horn")
 a:onJoypadDirDown()
-check(a.b.butterfly.joypadFocused, "Cybercab joypad: down from Horn -> the doors cell drawn under it")
+check(a.b.trunk.joypadFocused, "Cybercab joypad: down from Horn -> Trunk drawn under it")
 a:onJoypadDirLeft()
-check(a.b.trunk.joypadFocused, "Cybercab joypad: left from the doors cell -> Trunk")
-a:onJoypadDirRight()
-check(a.b.butterfly.joypadFocused, "Cybercab joypad: right from Trunk -> the doors cell")
+check(a.b.chirp.joypadFocused, "Cybercab joypad: left from Trunk -> Chirp")
+a:onJoypadDirDown()
+check(a.b.butterfly.joypadFocused, "Cybercab joypad: down from Chirp -> the doors cell")
 a:setFocus(nil)
 a.b.back:forceClick()
 check(table.concat(a.quick, ",") == "lock,qcharge,qtrunk" and not a.b.qfrunk.shown and a.b.qtrunk.shown,
@@ -1393,42 +1465,68 @@ check(App.carLabel(nil, "MinidoracatTesla_Cybercab") == "Cybercab" and a.model =
     and T.HUDAtlas[2].wm_Cybercab ~= nil and T.HUDAtlas[2].trim_Cybercab ~= nil, "Cybercab: named 'Cybercab', its own top view and wordmark")
 state({ car = "MinidoracatTesla_ModelY", skin = 0, butterfly = true })
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,frunk,trunk", "Model Y: frunk cell, no doors cell (a stray butterfly field in its record too)")
+check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk", "Model Y: frunk cell, no doors cell (a stray butterfly field in its record too)")
 a.b.back:forceClick()
 check(table.concat(a.quick, ",") == "lock,qcharge,qfrunk,qtrunk" and a.b.qfrunk.shown, "Model Y home: its frunk quick button")
--- every car's controls joypad rows match its cells as drawn (the other seven: the same rows as before review cc-2)
-for car, want in pairs({ ModelY = "back|flash,horn|frunk,trunk", ModelYL = "back|flash,horn|frunk,trunk",
-    Model3 = "back|flash,horn|frunk,trunk", ModelS = "back|flash,horn|frunk,trunk",
-    ModelX = "back|flash,horn|frunk,trunk|falcon", Cybertruck = "back|flash,horn|frunk,trunk|tonneau,powershare",
-    Roadster = "back|flash,horn|frunk,trunk|softtop", Cybercab = "back|flash,horn|trunk,butterfly" }) do
+-- every car's controls joypad rows match its cells as drawn
+for car, want in pairs({ ModelY = "back|flash,horn|chirp,frunk|trunk", ModelYL = "back|flash,horn|chirp,frunk|trunk",
+    Model3 = "back|flash,horn|chirp,frunk|trunk", ModelS = "back|flash,horn|chirp,frunk|trunk",
+    ModelX = "back|flash,horn|chirp,frunk|trunk,falcon", Cybertruck = "back|flash,horn|chirp,frunk|trunk,tonneau|powershare",
+    Roadster = "back|flash,horn|chirp,frunk|trunk,softtop", Cybercab = "back|flash,horn|chirp,trunk|butterfly" }) do
     state({ car = "MinidoracatTesla_" .. car, skin = 0 })
     a.b.controls:forceClick()
     local got = navShown()
     check(got == want, car .. ": controls joypad rows " .. got)
     a.b.back:forceClick()
 end
-state({ car = "MinidoracatTesla_ModelY", skin = 0 })
+state({ car = "MinidoracatTesla_ModelY", skin = 0, chirp = true })
+a.b.controls:forceClick()
+check(a.b.chirp.shown and a.b.chirp.on and a.b.chirp.sub == "IGUI_MinidoracatTesla_App_ChirpOn",
+    "Model Y chirp cell: shown, lit, sub ChirpOn")
+a.b.chirp:forceClick()
+local chcmd, chargs = sentLast()
+check(chcmd == "appAction" and chargs.act == "chirp" and chargs.on == false, "chirp on -> press asks chirp false")
+state({ car = "MinidoracatTesla_ModelY", skin = 0, chirp = false })
+check(not a.b.chirp.on and a.b.chirp.sub == "IGUI_MinidoracatTesla_App_ChirpOff", "chirp off -> dimmed, sub ChirpOff")
+a.b.chirp:forceClick()
+chcmd, chargs = sentLast()
+check(chcmd == "appAction" and chargs.act == "chirp" and chargs.on == true, "chirp off -> press asks chirp true")
+T.ClientCommands.appDone({ key = 9001, act = "chirp", on = false })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_chirp_off", "appDone chirp off -> App_Done_chirp_off toast")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = true })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock",
+    "F8 appDone lock: server chirp=true overrides stale cache chirp=false -> App_Done_lock")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = false })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet", "appDone lock with chirp=false -> App_Done_lock_quiet")
+state({ car = "MinidoracatTesla_ModelY", skin = 0, chirp = true })
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = false })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet",
+    "F8 appDone lock: server chirp=false overrides stale cache chirp=true -> App_Done_lock_quiet")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = true })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock", "appDone lock while chirp on -> App_Done_lock")
 a.b.controls:forceClick()
 a:focusFirst("horn")
 a:onJoypadDirDown()
-check(a.b.trunk.joypadFocused, "Model Y joypad: down from Horn -> Liftgate (unchanged)")
+check(a.b.frunk.joypadFocused, "Model Y joypad: down from Horn -> Frunk")
 a:onJoypadDirLeft()
-check(a.b.frunk.joypadFocused, "Model Y joypad: left -> Frunk")
+check(a.b.chirp.joypadFocused, "Model Y joypad: left -> Chirp")
+a:onJoypadDirDown()
+check(a.b.trunk.joypadFocused, "Model Y joypad: down from Chirp -> Liftgate")
 a:setFocus(nil)
 a.b.back:forceClick()
 end
-do -- Semi (frunk, trunk = false): flash and honk only; the controls line and the lock tip name only those and two doors
+do -- Semi (frunk, trunk = false): flash, honk and chirp; the controls line and the lock tip name only those and two doors
 state({ car = "MinidoracatTesla_Semi", skin = 0 })
 a.b.controls:forceClick()
 local sc = table.concat(a.cells, ",")
-check(sc == "flash,horn" and not a.b.frunk.shown and not a.b.trunk.shown and a.rowSub.controls == "IGUI_MinidoracatTesla_App_ControlsSubSemi"
+check(sc == "flash,horn,chirp" and not a.b.frunk.shown and not a.b.trunk.shown and a.rowSub.controls == "IGUI_MinidoracatTesla_App_ControlsSubSemi"
     and a.b.lock.tipKey == "IGUI_MinidoracatTesla_Tip_AppUnlockSemi",
     "Semi: cells " .. sc .. ", its controls line, the (locked) lock tip names its two doors, no liftgate")
 a.b.back:forceClick()
 end
 state({ car = "MinidoracatTesla_Model3", skin = 5 })
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,frunk,trunk" and not a.b.tonneau.shown and not a.b.falcon.shown,
+check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown and not a.b.falcon.shown,
     "Model 3: no tonneau or falcon wing cell")
 a.b.back:forceClick()
 a:onMap()
@@ -1542,8 +1640,8 @@ a:onJoypadDirDown(); a:onJoypadDirDown()
 check(a.b.controls.joypadFocused, "joypad: down twice -> Controls row")
 a:onJoypadDown(Joypad.AButton)
 check(a.page == "controls" and a.b.flash.joypadFocused, "joypad: A opens Controls, focus on Flash")
-a:onJoypadDirRight(); a:onJoypadDirDown()
-check(a.b.trunk.joypadFocused, "joypad: right, down -> Liftgate")
+a:onJoypadDirRight(); a:onJoypadDirDown(); a:onJoypadDirDown()
+check(a.b.trunk.joypadFocused, "joypad: right, down twice -> Liftgate")
 a:onJoypadDown(Joypad.AButton)
 cmd, args = sentLast()
 check(args.act == "trunk" and args.on == true, "joypad: A on Liftgate -> open it")

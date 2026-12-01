@@ -125,10 +125,11 @@ end
 -- (STEAM_GUIDE.md "車沒綁定"). Switching on needs sentry's 20 % or a charger.
 -- Returns true, or false and the deny reason (nil for a mode no client sends).
 F.MODES = { cool = true, freeze = true }
-function F.canSet(player, vehicle, mode)
+function F.canSet(player, vehicle, mode, ...)
+    local query = ...
     if mode ~= false and not F.MODES[mode] then return false end
     if not F.part(vehicle) then return false, "NO_FRIDGE" end
-    local ok, why = T.authorized(player, vehicle, "CARGO")
+    local ok, why = T.authorized(player, vehicle, "CARGO", query)
     local api = MinidoracatVehicleManagerAPI
     local vm = api and api.canUse and why ~= "UNCLAIMED"
     if why == "UNCLAIMED" then ok = T.ownRule(player, vehicle) end

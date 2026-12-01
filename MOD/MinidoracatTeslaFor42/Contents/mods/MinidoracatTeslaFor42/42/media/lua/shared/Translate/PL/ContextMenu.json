@@ -1,7 +1,6 @@
 {
     "ContextMenu_MinidoracatTesla_SentryOn": "Włącz tryb Sentry",
     "ContextMenu_MinidoracatTesla_SentryOff": "Wyłącz tryb Sentry",
-    "ContextMenu_MinidoracatTesla_CampOn": "Włącz tryb kempingowy",
     "ContextMenu_MinidoracatTesla_Plug": "Podłącz kabel ładowania",
     "ContextMenu_MinidoracatTesla_PlugInto": "Podłącz kabel ładowania: %1",
     "ContextMenu_MinidoracatTesla_Unplug": "Odłącz kabel ładowania",

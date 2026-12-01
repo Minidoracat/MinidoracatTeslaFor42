@@ -772,8 +772,378 @@ if H and H.stub and H.clientSent then
     check(tp and tp.title:find("Sentry_BreakTrailerPart", 1, true) and tp.detail:find("IGUI_VehiclePartTireRearLeft", 1, true)
         and tp.detail:find("Sentry_ByPlayer", 1, true) and sp and sp.title:find("Sentry_BreakPart", 1, true),
         "client card: a trailer's part has its title, vanilla's part name and the intruder")
+    local bcard = T.ParkUI.card({ kind = "break", what = "door", part = "DoorFrontRight", by = "thief",
+        car = "MinidoracatTesla_ModelY" })
+    check(bcard and bcard.title:find("Sentry_BreakDoor", 1, true),
+        "client card: broken cabin door pulled open has Sentry_BreakDoor title")
     getTextManager, getTexture = oldTM, oldTex
     getSpecificPlayer = oldGSP
+end
+
+do -- #8 broken lock door + sentry: canArm / arm warnBroken / break/door upgrade
+    local bv = F.track(F.vehicle({ pct = 80 }))
+    local d1 = { open = false, locked = true, broken = false }
+    local d2 = { open = false, locked = false, broken = true }
+    local function mkDoor(id, st)
+        local obj = {
+            isLocked = function() return st.locked end,
+            setLocked = function(_, b) st.locked = b end,
+            isLockBroken = function() return st.broken end,
+            isOpen = function() return st.open end,
+            setOpen = function(_, b) st.open = b end,
+        }
+        return { getId = function() return id end, getVehicle = function() return bv end,
+            getDoor = function() return obj end, getInventoryItem = function() return {} end }
+    end
+    local p1, p2 = mkDoor("DoorFrontLeft", d1), mkDoor("DoorFrontRight", d2)
+    local dt = { open = false, locked = false, broken = false }
+    local trunk = mkDoor("TrunkDoor", dt)
+    bv.parts.DoorFrontLeft, bv.parts.DoorFrontRight, bv.parts.TrunkDoor = p1, p2, trunk
+    function bv:getMaxPassengers() return 2 end
+    function bv:getPassengerDoor(seat) return seat == 0 and p1 or (seat == 1 and p2 or nil) end
+    local own = F.player("bown", { keys = { [bv.keyId] = true } })
+    local str = F.player("bstr")
+    local savedOnline = F.online
+    F.online = { own, str }
+
+    d1.locked, d2.locked, d2.open = false, false, false
+    local ok1, w1 = S.canArm(own, bv)
+    check(not ok1 and w1 == "UNLOCKED", "sentry canArm: unbroken unlocked + broken closed -> UNLOCKED")
+
+    d1.locked, d2.open = true, true
+    local ok2, w2 = S.canArm(own, bv)
+    check(not ok2 and w2 == "BROKEN_LOCK_OPEN", "sentry canArm: broken lock door standing open -> BROKEN_LOCK_OPEN")
+
+    d2.open = false
+    check(S.canArm(own, bv) == true, "sentry canArm: all unbroken locked + broken closed -> allowed")
+
+    -- arm emits BROKEN_LOCK warning (uses T.Keys.warnBroken when loaded, spy in standalone)
+    local warned
+    local hadWarn = T.Keys and T.Keys.warnBroken
+    if not hadWarn then
+        T.Keys = T.Keys or {}
+        T.Keys.warnBroken = function(pl, car)
+            local _, brk = T.lockState(car)
+            if brk then T.deny(pl, "BROKEN_LOCK", car:getId(), brk:getId()); warned = true end
+        end
+    end
+    F.sent = {}
+    cmds.sentryArm(own, { vid = bv:getId() })
+    local den = F.lastSent("deny")
+    check(md(bv).sentry ~= nil and den and den.args.reason == "BROKEN_LOCK" and den.args.part == "DoorFrontRight",
+        "sentry arm with broken closed door: armed + BROKEN_LOCK DoorFrontRight warning")
+    if not hadWarn then T.Keys.warnBroken = nil end
+
+    -- stranger pulls locked unbroken door -> still touch (flash, no alarm)
+    F.sent = {}
+    local a0, f0 = bv.alarmTriggered, S.stats.flashes
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p1 })
+    check(bv.alarmTriggered == a0 and S.stats.flashes == f0 + 1 and F.lastSent("alert").args.kind == "touch",
+        "sentry: locked door open fails -> stays touch flash")
+    F.runTicks(100, 100)
+
+    -- stranger opens unlocked trunk lid -> stays touch (not T.LIDS upgrade)
+    F.sent = {}
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = trunk })
+    check(bv.alarmTriggered == a0 and S.stats.flashes == f0 + 2 and F.lastSent("alert").args.kind == "touch",
+        "sentry: unlocked trunk lid opened by stranger -> stays touch (not cabin door)")
+    F.runTicks(100, 100)
+
+    -- stranger pulls open the broken cabin door -> upgrades to break/door alarm
+    F.sent = {}
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p2 })
+    local al = F.lastSent("alert")
+    check(bv.alarmTriggered == a0 + 1 and al and al.args.kind == "break" and al.args.what == "door"
+        and al.args.part == "DoorFrontRight" and md(bv).sentry ~= nil,
+        "sentry: broken cabin door pulled open by stranger -> break/door alarm, sentry stays armed")
+
+    -- F5: pulling an already-open broken door again -> no upgrade, no duplicate alert
+    F.runTicks(100, 100)
+    F.sent = {}
+    local a1, f1 = bv.alarmTriggered, S.stats.flashes
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p2 })
+    check(bv.alarmTriggered == a1 and S.stats.flashes == f1 and #F.sent == 0,
+        "F5 sentry: pulling already-open broken door again -> no upgrade, no duplicate alert")
+
+    -- F5: action whose part belongs to another car -> zero events
+    local otherCar = F.vehicle({ pct = 80 })
+    local foreignOpen = false
+    local foreignPart = {
+        getId = function() return "DoorFrontRight" end,
+        getVehicle = function() return otherCar end,
+        getDoor = function() return {
+            isLocked = function() return false end, setLocked = function() end,
+            isLockBroken = function() return true end,
+            isOpen = function() return foreignOpen end,
+            setOpen = function(_, b) foreignOpen = b end,
+        } end,
+    }
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = foreignPart })
+    check(bv.alarmTriggered == a1 and S.stats.flashes == f1 and #F.sent == 0,
+        "F5 sentry: part:getVehicle() ~= a.vehicle -> zero events")
+
+    -- legit owner pulls open the broken cabin door -> disarms sentry cleanly, no alarm
+    d2.open = false
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = own, part = p2 })
+    check(bv.alarmTriggered == a0 + 1 and md(bv).sentry == nil,
+        "sentry: broken cabin door pulled open by legit owner -> disarms, no alarm")
+
+    F.online = savedOnline
+    F.vehicles[bv.id] = nil
+end
+
+do -- Commit 8: sentryArm / sentryDisarm short truncation id + cross-floor TOO_FAR
+    local realById = getVehicleById
+    local hv = F.track(F.vehicle({ pct = 80 }))
+    local ho = F.player("howner", { keys = { [hv.keyId] = true } })
+    local savedOnline = F.online
+    F.online = { ho }
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end
+    end
+    F.sent = {}
+    cmds.sentryArm(ho, { vid = 65536 + hv:getId() })
+    check(md(hv).sentry == nil and #F.sent == 0, "sentryArm ignores 65536 + id (short truncation)")
+    ho.z = 1
+    F.sent = {}
+    cmds.sentryArm(ho, { vid = hv:getId() })
+    check(md(hv).sentry == nil and F.lastSent("deny").args.reason == "TOO_FAR",
+        "sentryArm: upstairs (z=1 vs z=0) -> TOO_FAR")
+    ho.z = 0
+    cmds.sentryArm(ho, { vid = hv:getId() })
+    check(md(hv).sentry ~= nil, "sentryArm: same floor arms")
+    ho.z = 1
+    F.sent = {}
+    cmds.sentryDisarm(ho, { vid = hv:getId() })
+    check(md(hv).sentry ~= nil and F.lastSent("deny").args.reason == "TOO_FAR",
+        "sentryDisarm: upstairs -> TOO_FAR")
+    ho.z = 0
+    F.vehicles[hv.id] = nil
+    F.online = savedOnline
+    getVehicleById = realById
+end
+
+do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true / no admin audit + no outside CampOn
+    local sv = F.track(F.vehicle({ pct = 80 }))
+    local sOwn = F.player("sown", { keys = { [sv.keyId] = true } })
+    local sCargo = F.player("scargo")
+    local sSalvage = F.player("ssalv")
+    local savedOnline = F.online
+    F.online = { sOwn, sCargo, sSalvage, thief }
+    sv.locked = true
+    cmds.sentryArm(sOwn, { vid = sv:getId() })
+    check(md(sv).sentry ~= nil, "ruling (i): sentry armed")
+
+    local asked, grants = {}, { CARGO = true, REPAIR = true, TOW = true }
+    MinidoracatVehicleManagerAPI = { canUse = function(p, _, code, ctx)
+        asked[#asked + 1] = { who = p, code = code, query = ctx and ctx.query }
+        if p == sOwn then return true, "OWNER" end
+        if p == sCargo and grants[code] then return true, "MEMBER" end
+        if p == sSalvage and code == "SALVAGE" then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+
+    F.sent = {}
+    local fl0 = S.stats.flashes
+    S.onTouch(sv, sCargo, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM CARGO share opening TrunkDoor -> no flash, no alert, sentry stays armed")
+    S.onTouch(sv, sCargo, "unlock", "TrunkDoor")
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i) M21: VM CARGO share unlocking TrunkDoor -> no flash, no alert, sentry stays armed")
+    S.onTouch(sv, sCargo, "door", "EngineDoor", false)
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM REPAIR share opening EngineDoor -> no flash, no alert, sentry stays armed")
+
+    -- Path without VM outer ActionGuards: in real MP/SP with VM installed, VM blocks cabin door touches before sentry sees them (sentry-camp.md:28)
+    S.onTouch(sv, sCargo, "door", "DoorFrontLeft", false)
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.part == "DoorFrontLeft"
+        and md(sv).sentry ~= nil,
+        "ruling (i): without VM outer guard, CARGO/REPAIR share touching cabin DoorFrontLeft -> still flashes & alerts")
+    F.runTicks(100, 100)
+
+    -- Stranger touching TrunkDoor when VM grants nothing -> flashes
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") ~= nil,
+        "ruling (i): VM stranger touching TrunkDoor -> flashes & alerts")
+    F.runTicks(100, 100)
+
+    -- TOW share unhitching trailer -> quiet, sentry armed, and does not eat cooldown before a stranger unhooks
+    local trailer = F.track(F.vehicle({ pct = 80 }))
+    local function hook(a, b) a.towing, b.towedBy = b, a end
+    local function unhook(a) local b = a.towing; a.towing = nil; if b then b.towedBy = nil end end
+    local before0 = S.beforeVehicleCommand
+    S.beforeVehicleCommand = function(...)
+        before0(...)
+        if F.vanillaTow then local f = F.vanillaTow; F.vanillaTow = nil; f() end
+    end
+    hook(sv, trailer)
+    F.sent = {}
+    fl0 = S.stats.flashes
+    F.vanillaTow = function() unhook(sv) end
+    F.fire("OnClientCommand", "vehicle", "detachTrailer", sCargo, { vehicle = sv:getId() })
+    check(S.stats.flashes == fl0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "ruling (i): VM TOW share unhitching -> no flash, no alert, sentry stays armed")
+    hook(sv, trailer)
+    F.vanillaTow = function() unhook(sv) end
+    F.fire("OnClientCommand", "vehicle", "detachTrailer", thief, { vehicle = sv:getId() })
+    check(S.stats.flashes == fl0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "hitch",
+        "ruling (i): stranger unhitching immediately after TOW sharer -> still flashes & alerts")
+    F.runTicks(100, 100)
+
+    -- F3: TOW share attaching trailer -> quiet, sentry stays armed, no cooldown eaten before stranger hitch
+    unhook(sv)
+    F.sent = {}
+    local ta0 = sv.alarmTriggered
+    F.vanillaTow = function() hook(sv, trailer) end
+    F.fire("OnClientCommand", "vehicle", "attachTrailer", sCargo, { vehicleA = sv:getId(), vehicleB = trailer:getId() })
+    check(sv.alarmTriggered == ta0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "F3 ruling (i): VM TOW share attaching trailer -> no alarm, no alert, sentry stays armed")
+    unhook(sv)
+    F.vanillaTow = function() hook(sv, trailer) end
+    F.fire("OnClientCommand", "vehicle", "attachTrailer", thief, { vehicleA = sv:getId(), vehicleB = trailer:getId() })
+    check(sv.alarmTriggered == ta0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "tow",
+        "F3 ruling (i): stranger attaching trailer immediately after TOW sharer -> alarm & tow alert")
+    unhook(sv)
+    S.beforeVehicleCommand = before0
+
+    -- F4: SALVAGE share uninstalling part -> quiet, sentry stays armed; stranger uninstall -> alarm & part alert
+    F.sent = {}
+    local ua0 = sv.alarmTriggered
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = sSalvage, part = sv.parts.Battery })
+    check(sv.alarmTriggered == ua0 and #F.sent == 0 and md(sv).sentry ~= nil,
+        "F4 ruling (i): VM SALVAGE share uninstalling part -> no alarm, no alert, sentry stays armed")
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = thief, part = sv.parts.Battery })
+    check(sv.alarmTriggered == ua0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.kind == "break"
+        and F.lastSent("alert").args.what == "part",
+        "F4 ruling (i): stranger uninstalling part -> break/part alarm & alert")
+
+    -- G3: SALVAGE share failed glass uninstall drops condition (100 -> 85): deduct only that drop from s.win[id], no scan alarm; subsequent real hit (85 -> 60) still rings
+    F.sent = {}
+    local ga0 = sv.alarmTriggered
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = sSalvage, part = sv.parts.Windshield,
+        onComplete = function(self) self.part.cond = self.part.cond - 15 end })
+    S.scan()
+    check(sv.alarmTriggered == ga0 and #F.sent == 0 and md(sv).sentry.win.Windshield == 85,
+        "G3 SALVAGE sharer failed glass uninstall (100 -> 85): next S.scan does not ring")
+    sv.parts.Windshield.cond = 60
+    S.scan()
+    check(sv.alarmTriggered == ga0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "windowHit"
+        and F.lastSent("alert").args.part == "Windshield",
+        "G3 real hit after failed uninstall (85 -> 60): S.scan rings windowHit")
+    sv.parts.Windshield.cond = 100
+    S.markWindows(sv)
+
+    -- UNCLAIMED and no-VM -> strangers still flash
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
+        asked[#asked + 1] = { query = ctx and ctx.query }
+        return true, "UNCLAIMED"
+    end }
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1, "ruling (i): VM UNCLAIMED stranger on TrunkDoor -> still flashes")
+    F.runTicks(100, 100)
+
+    MinidoracatVehicleManagerAPI = nil
+    F.sent = {}
+    fl0 = S.stats.flashes
+    S.onTouch(sv, thief, "door", "TrunkDoor", false)
+    check(S.stats.flashes == fl0 + 1, "ruling (i): no VM stranger on TrunkDoor -> still flashes")
+    F.runTicks(100, 100)
+
+    -- Verify every vmSharedTouch VM call used query = true
+    local allQ = #asked > 0
+    for _, a in ipairs(asked) do if a.query ~= true then allQ = false end end
+    check(allQ, "ruling (i): vmSharedTouch checks VM with query = true")
+
+    -- (ii) & (iii) ParkModesUI.fillMenu pre-checks use query=true, trigger no ADMIN_BYPASS audit, and omit CampOn
+    if T.ParkUI and T.ParkUI.fillMenu then
+        local nonQueryCalls, queryCalls = 0, 0
+        local adm = F.player("adminP")
+        MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
+            if ctx and ctx.query == true then queryCalls = queryCalls + 1
+            else nonQueryCalls = nonQueryCalls + 1 end
+            return true, "ADMIN"
+        end }
+        local opts = {}
+        local fakeCtx = {
+            addOption = function(_, label) local o = { label = label }; opts[#opts + 1] = o; return o end,
+            getNew = function() return { addOption = function() return {} end, setOptionChecked = function() end } end,
+            addSubMenu = function() end,
+        }
+        local oldPick = IsoObjectPicker
+        local oldTooltip = ISWorldObjectContextMenu
+        local oldMX, oldMY, oldGSP = getMouseXScaled, getMouseYScaled, getSpecificPlayer
+        local oldGT, oldTFridge = getText, T.Fridge
+        IsoObjectPicker = { Instance = { PickVehicle = function() return sv end } }
+        ISWorldObjectContextMenu = { addToolTip = function() return {} end }
+        getMouseXScaled, getMouseYScaled = function() return 0 end, function() return 0 end
+        getSpecificPlayer = function() return adm end
+        getText = function(k) return k end
+        T.Fridge = nil
+        T.ParkUI.fillMenu(0, fakeCtx, {}, false)
+        check(queryCalls > 0 and nonQueryCalls == 0,
+            "ruling (ii): ParkModesUI.fillMenu queries VM with query=true and zero ADMIN audit calls")
+        local hasCamp = false
+        for _, o in ipairs(opts) do if o.label == "ContextMenu_MinidoracatTesla_CampOn" then hasCamp = true end end
+        check(not hasCamp and #opts == 1 and opts[1].label == "ContextMenu_MinidoracatTesla_SentryOff",
+            "ruling (iii): ParkModesUI.fillMenu outside omits CampOn row (SentryOff only)")
+
+        -- Verify each shared helper pre-check asks its exact permission with query=true (and 0 non-query calls)
+        local calls = {}
+        MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+            calls[#calls + 1] = { perm = perm, query = ctx and ctx.query }
+            return true, "ADMIN"
+        end }
+        md(sv).sentry = nil
+        adm.vehicle = nil
+        T.Sentry.canArm(adm, sv, false, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Sentry.canArm pre-check asks PASSENGER with query=true (1 call)")
+        calls = {}
+        md(sv).sentry = { by = "sown", at = F.hours }
+        T.Sentry.canDisarm(adm, sv, false, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Sentry.canDisarm pre-check asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = sv
+        md(sv).camp = nil
+        T.Camp.canEnable(adm, sv, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Camp.canEnable pre-check (seated, camp off) asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = nil
+        md(sv).camp = { by = "sown", at = F.hours }
+        T.Camp.canDisable(adm, sv, true)
+        check(#calls == 1 and calls[1].perm == "PASSENGER" and calls[1].query == true,
+            "ruling (ii): Camp.canDisable pre-check (outside, camp on) asks PASSENGER with query=true (1 call)")
+        calls = {}
+        adm.vehicle = sv
+        local disIn = T.Camp.canDisable(adm, sv, true)
+        check(disIn == true and #calls == 0,
+            "ruling (ii): Camp.canDisable while seated returns true without asking VM")
+        calls = {}
+        adm.vehicle = nil
+        md(sv).camp = nil
+        T.mayUseCable(adm, sv, true)
+        check(#calls == 1 and calls[1].perm == "FUEL" and calls[1].query == true,
+            "ruling (ii): mayUseCable pre-check asks FUEL with query=true (1 call)")
+        calls = {}
+        T.mayUseCable(adm, sv)
+        check(#calls == 1 and calls[1].perm == "FUEL" and calls[1].query == nil,
+            "ruling (ii): server mayUseCable without query asks FUEL with query=nil (1 call)")
+
+        IsoObjectPicker, ISWorldObjectContextMenu = oldPick, oldTooltip
+        getMouseXScaled, getMouseYScaled, getSpecificPlayer = oldMX, oldMY, oldGSP
+        getText, T.Fridge = oldGT, oldTFridge
+    end
+
+    MinidoracatVehicleManagerAPI = nil
+    F.vehicles[sv.id], F.vehicles[trailer.id] = nil, nil
+    F.online = savedOnline
 end
 
 F.done()

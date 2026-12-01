@@ -210,7 +210,7 @@ local function watchTick()
         if now >= w.at then
             w.at = now + K.WATCH_MS
             local v = getVehicleById(w.vid)
-            if not v or w.p:getVehicle() or w.p:isDead() or v:areAllDoorsLocked() or w.tries >= K.LOCK_TRIES then
+            if not v or w.p:getVehicle() or w.p:isDead() or T.lockState(v) or w.tries >= K.LOCK_TRIES then
                 table.remove(watching, i)
             elseif w.p:DistTo(v) >= K.LOCK_DIST then
                 w.tries = w.tries + 1
@@ -334,6 +334,8 @@ end
 
 -- ------------------------------------------------------------------ key card tap (client-only action: no
 -- complete(), so it is not a NetTimedAction, LuaTimedActionNew.java:78-80; the server checks the keyTap command)
+local function unreachable(player) HaloTextHelper.addBadText(player, T.denyText("TAP_UNREACHABLE")) end
+
 ISMinidoracatTeslaKeyTap = ISBaseTimedAction:derive("ISMinidoracatTeslaKeyTap")
 
 function ISMinidoracatTeslaKeyTap:isValid()
@@ -343,7 +345,8 @@ function ISMinidoracatTeslaKeyTap:start()
     self.character:faceThisObject(self.vehicle)
 end
 function ISMinidoracatTeslaKeyTap:perform()
-    T.request(self.character, "keyTap", { vid = self.vehicle:getId() })
+    if K.readerDist(self.character, self.vehicle) > K.TAP_RANGE then unreachable(self.character) -- the walk ended short
+    else T.request(self.character, "keyTap", { vid = self.vehicle:getId() }) end
     ISBaseTimedAction.perform(self)
 end
 function ISMinidoracatTeslaKeyTap:new(character, vehicle)
@@ -357,14 +360,16 @@ function UI.tap(player, vehicle)
     local door = vehicle:getPassengerDoor(0)
     local area = door and door:getArea()
     if area and K.readerDist(player, vehicle) > K.TAP_RANGE then
-        ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(player, vehicle, area))
+        local walk = ISPathFindAction:pathToVehicleArea(player, vehicle, area)
+        walk:setOnFail(unreachable, player, nil, nil, nil) -- a failed path stops the queue without a word (ISPathFindAction.lua:22-33)
+        ISTimedActionQueue.add(walk)
     end
     ISTimedActionQueue.add(ISMinidoracatTeslaKeyTap:new(player, vehicle))
 end
 
 function UI.vehicleOptions(player, context, vehicle)
     if not K.card(player, vehicle) then return end -- strangers see nothing
-    local key = vehicle:areAllDoorsLocked() and "ContextMenu_MinidoracatTesla_TapUnlock" or "ContextMenu_MinidoracatTesla_TapLock"
+    local key = T.lockState(vehicle) and "ContextMenu_MinidoracatTesla_TapUnlock" or "ContextMenu_MinidoracatTesla_TapLock"
     local opt = context:addOption(getText(key), player, UI.tap, vehicle)
     tip(opt, getText("Tooltip_MinidoracatTesla_TapCard"))
     return opt
@@ -419,7 +424,7 @@ function UI.phoneOption(player, context, phone)
     end
     local opt = context:addOption(label, player, onPair, v, phone)
     -- MP client: VehicleManager's fleet projection says who owns the car (UX only; the server asks it again)
-    local ok, why = K.canPair(player, v, phone)
+    local ok, why = K.canPair(player, v, phone, true)
     local okTip = why == "VM" and "Tooltip_MinidoracatTesla_PairPhoneOwner"
         or (why == "HOTWIRED" and "Tooltip_MinidoracatTesla_PairPhoneHotwired" or "Tooltip_MinidoracatTesla_PairPhone")
     tip(opt, ok and getText(okTip) or denyText(why), not ok)
@@ -485,7 +490,12 @@ local function good(key, args)
     T.log("halo " .. key .. " vid=" .. tostring(args.vid))
     if p then HaloTextHelper.addGoodText(p, text) end
 end
-T.ClientCommands.autoLocked = function(args) good("IGUI_MinidoracatTesla_AutoLocked", args) end
+T.ClientCommands.autoLocked = function(args)
+    for _, w in ipairs(watching) do
+        if w.vid == args.vid then w.tries = K.LOCK_TRIES end
+    end
+    good("IGUI_MinidoracatTesla_AutoLocked", args)
+end
 T.ClientCommands.phonePaired = function(args)
     good((args.n or 1) > 1 and "IGUI_MinidoracatTesla_PhoneAdded" or "IGUI_MinidoracatTesla_PhonePaired", args)
 end

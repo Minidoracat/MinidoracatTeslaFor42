@@ -218,9 +218,10 @@ Events.OnClientCommand.Add(function(module, command, player, args)
 end)
 
 -- ------------------------------------------------------------------ lock, flash, beep
--- every passenger door like vanilla ISLockDoors:complete (ISLockDoors.lua), then the liftgate and the frunk lid
--- (Liftgate.lockLids): a Tesla locks as a whole
-function K.setLocked(vehicle, locked)
+-- every passenger door like vanilla ISLockDoors:complete (ISLockDoors.lua: a missing door still locks its door flag),
+-- then the liftgate and the frunk lid (Liftgate.lockLids): a Tesla locks as a whole
+function K.setLocked(vehicle, locked, ...)
+    local who = ...
     for seat = 0, vehicle:getMaxPassengers() - 1 do
         local part = vehicle:getPassengerDoor(seat)
         local door = part and part:getDoor()
@@ -229,8 +230,12 @@ function K.setLocked(vehicle, locked)
             vehicle:transmitPartDoor(part)
         end
     end
-    T.Liftgate.lockLids(vehicle, locked)
+    T.Liftgate.lockLids(vehicle, locked, who)
     T.Remote.remember(vehicle) -- the phone app's last record (Remote.lua)
+end
+function K.warnBroken(player, vehicle)
+    local _, broken = T.lockState(vehicle)
+    if broken then T.deny(player, "BROKEN_LOCK", vehicle:getId(), broken:getId()) end
 end
 
 -- one flash to lock, two to unlock (Sentry's flash: headlights + light parts, synced to every client).
@@ -240,17 +245,20 @@ end
 function K.signal(vehicle, locked)
     S.flash(vehicle, locked and 2 or 4)
     if locked then
+        local part = T.Battery.part(vehicle)
+        if part and part:getModData().noChirp then return false end -- Lock Confirmation Sound off (Remote.lua ACT.chirp): lights only
         local out = { vid = vehicle:getId() }
         if not isServer() then
             local fn = T.ClientCommands and T.ClientCommands.keyChirp -- SP: the client handler directly
             if fn then fn(out); K.stats.chirps = K.stats.chirps + 1 end
-            return
+            return true
         end
         local x, y, r2 = vehicle:getX(), vehicle:getY(), K.CHIRP_TILES * K.CHIRP_TILES
         K.stats.chirps = K.stats.chirps + T.sendClients(function(p)
             local dx, dy = p:getX() - x, p:getY() - y
             return dx * dx + dy * dy <= r2
         end, "keyChirp", out)
+        return true
     elseif isServer() then
         playServerSound(K.SOUND, vehicle:getSquare()) -- players within 10 tiles (GameServer.java:2136-2156)
     else
@@ -272,9 +280,10 @@ T.ServerCommands.keyTap = function(player, args)
     -- actions VehicleManager guards. Unclaimed cars and no VehicleManager: the card is enough.
     if ok then ok, why = T.Remote.vmAllows(player, v, { "PASSENGER" }) end
     if not ok then return T.deny(player, why, v:getId()) end
-    local lock = not v:areAllDoorsLocked()
-    K.setLocked(v, lock)
+    local lock = not T.lockState(v)
+    K.setLocked(v, lock, player)
     K.signal(v, lock)
+    if lock then K.warnBroken(player, v) end
     -- an authenticated unlock is the owner coming back, not a stranger at the door
     local part = not lock and T.Battery.part(v)
     if part and part:getModData().sentry then S.disarm(v, player:getUsername()) end
@@ -342,6 +351,7 @@ T.ServerCommands.autoLock = function(player, args)
     K.stats.autoLocks = K.stats.autoLocks + 1
     T.log("walk-away lock vid=" .. v:getId() .. " by " .. player:getUsername())
     T.send(player, "autoLocked", { vid = v:getId(), car = carName(v) })
+    K.warnBroken(player, v)
 end
 
 -- ------------------------------------------------------------------ phone loot

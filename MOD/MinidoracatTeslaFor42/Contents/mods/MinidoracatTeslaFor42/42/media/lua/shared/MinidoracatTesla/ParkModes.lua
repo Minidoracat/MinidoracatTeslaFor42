@@ -57,16 +57,16 @@ end
 -- UNCLAIMED, EASY_USE (sandbox VehicleEasyUse), a key left in the ignition and a hotwired car (HOTWIRED) would let any
 -- stranger pulling the door handle disarm sentry. Hotwiring alone never disarms it; whoever then sets up a phone key
 -- in the hotwired car (Keys.lua canPair, user 2026-10-28 "得到") holds a key like any owner and counts from then on.
--- query: as T.authorized; sentry sorting out a touch VehicleManager already let through (server Sentry.lua). Sentry is
--- a decision of its own (VehicleManager may not have checked PASSENGER on this car for that touch), so an admin's
--- override deciding it is asked again, for the record.
+-- query: true avoids VM DENY logs on UI pre-checks / sentry touch filtering; sentry is a decision of its own
+-- (VehicleManager may not have checked PASSENGER on this car for that touch), so an admin's override deciding it is
+-- asked again without query for the ADMIN_BYPASS record unless noAudit = true (client menu pre-checks).
 function T.legit(player, vehicle, ...)
-    local by, query = ...
+    local by, query, noAudit = ...
     if by and T.account(player) == by then return true end -- a split-screen guest's name proves nothing (Core.lua)
     local api = MinidoracatVehicleManagerAPI
     if api and api.canUse then
         local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
-        if query and ok and why == "ADMIN" then T.authorized(player, vehicle, "PASSENGER") end
+        if query and not noAudit and ok and why == "ADMIN" then T.authorized(player, vehicle, "PASSENGER") end
         if why ~= "UNCLAIMED" then return ok == true end
     end
     if player:getInventory():haveThisKeyId(vehicle:getKeyId()) then return true end -- ISOpenVehicleDoor.lua:86
@@ -77,40 +77,46 @@ end
 -- remote: from the phone app (server/MinidoracatTesla/Remote.lua already checked the app's reach, Keys.appReach), so
 -- the 10-tile range and "be outside" do not apply; every other condition does.
 function S.canArm(player, vehicle, ...)
-    local remote = ...
+    local remote, query = ...
     local part = T.Battery.part(vehicle)
     if not part then return false end
     if not remote and player:getVehicle() then return false, "OCCUPIED" end
-    if not remote and player:DistTo(vehicle) > S.RANGE then return false, "TOO_FAR" end
+    if not remote and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
     -- a key left in the ignition is in nobody's hand: say so instead of NOT_OWNER (the owner's own key ends up there,
     -- see C.canEnable)
-    if not T.legit(player, vehicle) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
+    if not T.legit(player, vehicle, nil, query, query) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
     if vehicle:isEngineRunning() then return false, "ENGINE_ON" end
     if vehicle:hasPassenger() then return false, "OCCUPIED" end
-    if not vehicle:areAllDoorsLocked() then return false, "UNLOCKED" end
+    local locked, _, ajar = T.lockState(vehicle)
+    if not locked then return false, "UNLOCKED" end
+    if ajar then return false, "BROKEN_LOCK_OPEN" end
     if T.Battery.pct(part) < S.MIN_PCT and not T.Battery.onCharger(part) then return false, "LOW_BATTERY" end
     return true
 end
 
 function S.canDisarm(player, vehicle, ...)
-    local remote = ...
+    local remote, query = ...
     local part = T.Battery.part(vehicle)
     local s = part and part:getModData().sentry
     if not s then return false end
-    if not remote and player:getVehicle() ~= vehicle and player:DistTo(vehicle) > S.RANGE then return false, "TOO_FAR" end
-    if not T.legit(player, vehicle, s.by) then return false, "NOT_OWNER" end
+    if not remote and player:getVehicle() ~= vehicle and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
+    if not T.legit(player, vehicle, s.by, query, query) then return false, "NOT_OWNER" end
     return true
 end
 
-function C.canEnable(player, vehicle)
+function C.canEnable(player, vehicle, ...)
+    local query = ...
     local part = T.Battery.part(vehicle)
     if not part then return false end
     if player:getVehicle() ~= vehicle then return false, "NOT_INSIDE" end
     -- seated: whoever may ride this car may run its climate. Not T.legit: starting the motor moves the driver's key from
     -- the inventory into the ignition (BaseVehicle.java:7484,7503 -> setKeysInIgnition :8647-8675) and the "leave key
     -- in ignition" option keeps it there after shutdown (:7556-7558), so the owner held no key and got NOT_OWNER
-    -- (user 2026-10-25 playtest). VehicleManager's canUse still decides when it is installed.
-    if not T.authorized(player, vehicle, "PASSENGER") then return false, "NOT_OWNER" end
+    -- (user 2026-10-25 playtest). VehicleManager's canUse decides when claimed; UNCLAIMED falls back to T.ownRule.
+    -- Optional 3rd arg `query`: true for client menu pre-checks so VM does not record DENY/ADMIN_BYPASS audit logs.
+    local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
+    if why == "UNCLAIMED" then ok = T.ownRule(player, vehicle) end
+    if not ok then return false, "NOT_OWNER" end
     -- the real car offers Camp Mode only in Park (owner's manual, "Keep Climate On, Pet Mode, and Camp Mode"): a running
     -- motor is fine (C.start shuts it off in the same tap), a moving car is not
     if not T.stopped(vehicle) then return false, "MOVING" end
@@ -123,11 +129,16 @@ function C.canEnable(player, vehicle)
     return true
 end
 
-function C.canDisable(player, vehicle)
+function C.canDisable(player, vehicle, ...)
+    local query = ...
     local part = T.Battery.part(vehicle)
     local c = part and part:getModData().camp
     if not c then return false end
-    if player:getVehicle() ~= vehicle and not T.legit(player, vehicle, c.by) then return false, "NOT_OWNER" end
+    if player:getVehicle() ~= vehicle then
+        -- from outside: within reach like disarming sentry (no menu offers it there; the server still checks)
+        if player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle) then return false, "TOO_FAR" end
+        if not T.legit(player, vehicle, c.by, query, query) then return false, "NOT_OWNER" end
+    end
     return true
 end
 

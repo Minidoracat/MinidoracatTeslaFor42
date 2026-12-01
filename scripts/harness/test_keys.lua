@@ -127,13 +127,18 @@ local function tesla(o)
         if not locked and self:canUnlockDoor(part, chr) then part:getDoor():setLocked(false) end
     end
     function v:getColorHue() return 0.6 end -- Liftgate's shell bits: no door open in these checks
+    function v:getColorSaturation() return 0.5 end
+    function v:getColorValue() return 0.5 end
+    function v:setColorHSV() end
     function v:getAreaCenter(area)
         if area ~= "SeatFrontLeft" then return nil end
         return { getX = function() return self.x - 1 end, getY = function() return self.y end }
     end
     function v:getCurrentKey() return self.ignitionKey end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
-    function v:getSquare() return {} end
+    function v:getZ() return self.z or 0 end
+    function v:getDebugZ() return self.dz or self.z or 0 end
+    function v:getSquare() return { getZ = function() return self.z or 0 end } end
     return v
 end
 
@@ -149,6 +154,8 @@ local function player(name, inv, x, y, num)
     function p:getInventory() return self.inv end
     function p:getX() return self.x end
     function p:getY() return self.y end
+    function p:getZ() return self.z or 0 end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
     return p
 end
@@ -645,6 +652,131 @@ F.runTicks(50, 450)
 F.sent = {}
 cmds.autoLock(owner, { vid = v:getId() })
 check(F.lastSent("autoLocked") == nil and F.lastSent("autoLockSkip").args.reason == nil, "autoLock again: already locked, silent skip")
+-- F2: autoLock passes maxDist explicitly, so an owner upstairs (z=1, within 30 tiles) still locks cleanly
+K.setLocked(v, false)
+owner.x, owner.z = v.x - K.LOCK_DIST, 1
+F.sent = {}
+cmds.autoLock(owner, { vid = v:getId() })
+check(v:areAllDoorsLocked() and F.lastSent("autoLocked") ~= nil and F.lastSent("deny") == nil,
+    "autoLock command: owner upstairs (z=1) within range -> autoLocked, no deny")
+owner.z = nil
+K.setLocked(v, true)
+
+do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction + warnBroken, K.setLocked missing door
+    local bv = tesla({ pct = 80 })
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked = true, true, true
+    bv.doors[2].d.broken = true -- DoorFrontRight broken & unlocked
+    bv.trunk.d.locked, bv.frunk.d.locked = true, true
+    local p = player("brk", container(item(K.CARD, bv.keyId), key(K.PHONE_KEY, bv.keyId)), bv.x - K.LOCK_DIST, bv.y)
+    F.online = { p }
+    check(K.canAutoLock(p, bv) == false, "broken lock, rest locked: K.canAutoLock is false")
+    local ch0 = K.stats.chirps
+    F.sent = {}
+    for _ = 1, 6 do cmds.autoLock(p, { vid = bv:getId() }) end
+    check(K.stats.chirps == ch0 and F.lastSent("autoLocked") == nil, "broken lock, already locked otherwise: autoLock x6 chirps 0 times")
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked, bv.trunk.d.locked, bv.frunk.d.locked = false, false, false, false, false
+    F.sent = {}
+    cmds.autoLock(p, { vid = bv:getId() })
+    check(K.stats.chirps == ch0 + 1 and F.lastSent("autoLocked") ~= nil and lastDeny() == "BROKEN_LOCK"
+        and F.lastSent("deny").args.part == "DoorFrontRight",
+        "broken lock, unlocked -> autoLock locks the rest (1 chirp) and warns BROKEN_LOCK DoorFrontRight")
+    for _ = 1, 5 do cmds.autoLock(p, { vid = bv:getId() }) end
+    check(K.stats.chirps == ch0 + 1, "broken lock: 5 more autoLock requests do not chirp again (1 total, not 6)")
+    p.x = bv.x - 1
+    F.sent = {}
+    cmds.keyTap(p, { vid = bv:getId() }) -- locked (except broken door): taps unlock
+    check(not bv.doors[1].d.locked and not bv.trunk.d.locked and not bv.frunk.d.locked and lastDeny() == nil,
+        "broken lock: keyTap on locked-except-broken unlocks, no BROKEN_LOCK warn")
+    F.runTicks(50, 450)
+    F.sent = {}
+    cmds.keyTap(p, { vid = bv:getId() }) -- unlocked: taps lock, warns BROKEN_LOCK
+    check(bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked and not bv.doors[2].d.locked
+        and lastDeny() == "BROKEN_LOCK" and F.lastSent("deny").args.part == "DoorFrontRight",
+        "broken lock: keyTap lock locks the rest and warns BROKEN_LOCK with part DoorFrontRight")
+    -- K.setLocked: missing door still locks flag (matches vanilla ISLockDoors), broken door untouched & no transmit
+    K.setLocked(bv, false)
+    local origItem = bv.doors[4].getInventoryItem
+    bv.doors[4].getInventoryItem = function() return nil end
+    local txBefore = bv.doorTx
+    K.setLocked(bv, true)
+    check(bv.doors[4].d.locked == true and not bv.doors[2].d.locked and bv.doorTx == txBefore + 5,
+        "K.setLocked: missing door still locks flag, broken door untouched & not transmitted")
+    -- Commit 3: K.setLocked / keyTap unlock checks VM per lid (query == true)
+    local vmSeen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        vmSeen[#vmSeen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    bv.doors[2].d.broken = false
+    K.setLocked(bv, true)
+    check(bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked, "VM lock: all doors & lids lock")
+    vmSeen = {}
+    K.setLocked(bv, false, p)
+    local onlyQuery = #vmSeen > 0
+    for _, e in ipairs(vmSeen) do if e.query ~= true then onlyQuery = false end end
+    check(not bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked and onlyQuery,
+        "K.setLocked unlock PASSENGER-only: cabin unlocked, trunk/frunk stay locked, lid checks use query")
+    K.setLocked(bv, true)
+    vmSeen = {}
+    cmds.keyTap(p, { vid = bv:getId() })
+    check(not bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked,
+        "keyTap unlock PASSENGER-only: cabin unlocked, lids stay locked")
+    MinidoracatVehicleManagerAPI = nil
+    bv.doors[4].getInventoryItem = origItem
+    F.runTicks(50, 450)
+    F.online = onlineBefore
+    -- T.lockState truth table
+    check(type(T.lockState) == "function", "T.lockState exists")
+    local tv = tesla({ pct = 80 })
+    local function setAll(b)
+        for _, d in ipairs(tv.doors) do d.d.locked = b; d.d.broken = false; d.d.open = false end
+        tv.trunk.d.locked, tv.frunk.d.locked = b, b
+        tv.trunk.d.broken, tv.frunk.d.broken = false, false
+    end
+    setAll(true)
+    local lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: all locked -> true, nil, nil")
+    tv.doors[2].d.locked = false
+    lk, br, aj = T.lockState(tv)
+    check(lk == false and br == nil and aj == nil, "lockState: one unlocked unbroken -> false, nil, nil")
+    tv.doors[2].d.broken = true
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == tv.doors[2] and aj == nil, "lockState: broken closed -> true, broken, nil")
+    tv.doors[2].d.open = true
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == tv.doors[2] and aj == tv.doors[2], "lockState: broken open -> true, broken, ajar")
+    tv.doors[2].d.locked, tv.doors[2].d.open = true, false
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: jammed locked (broken+locked) -> true, nil, nil")
+    tv.doors[2].d.locked = false
+    local invFn = tv.doors[2].getInventoryItem
+    tv.doors[2].getInventoryItem = function() return nil end
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: missing broken door -> true, nil, nil")
+    tv.doors[2].getInventoryItem = invFn
+    setAll(false)
+    for _, d in ipairs(tv.doors) do d.d.broken = true end
+    tv.trunk.d.locked, tv.frunk.d.locked = true, true
+    lk, br = T.lockState(tv)
+    check(lk == true and br == tv.doors[1], "lockState: all cabin broken, lids locked -> true (lids fallback)")
+    tv.trunk.d.locked = false
+    lk = T.lockState(tv)
+    check(lk == false, "lockState: all cabin broken, a lid unlocked -> false")
+    -- Commit 5: noChirp suppresses lock chirp while keeping headlight flash
+    local savedOnline = F.online
+    F.online = { player("nearChirp", container(), tv.x + 1, tv.y) }
+    local chBase, flBase = K.stats.chirps, S.stats.flashes
+    tv.parts.GasTank:getModData().noChirp = true
+    K.signal(tv, true)
+    check(K.stats.chirps == chBase and S.stats.flashes == flBase + 1, "noChirp: lock flashes lights, no chirp")
+    F.runTicks(50, 450)
+    tv.parts.GasTank:getModData().noChirp = nil
+    K.signal(tv, true)
+    check(K.stats.chirps == chBase + 1 and S.stats.flashes == flBase + 2, "chirp restored: lock chirps again")
+    F.runTicks(50, 450)
+    F.online = savedOnline
+end
 
 -- ------------------------------------------------------------------ pulling the handle with the phone key in a bag
 ownerInv:Remove(pk)
@@ -656,9 +788,15 @@ v.parts.GasTank:getModData().sentry = { by = "someoneElse", at = F.hours, kwh = 
 local tx, fl = v.doorTx, S.stats.flashes
 local unlock = { vehicle = v, part = v.doors[1], character = owner }
 ISUnlockVehicleDoor.complete(unlock)
-check(not v.doors[1].d.locked and v.doors[2].d.locked and v.doorTx == tx + 2, "handle (server complete): that door unlocked and synced (ours, then vanilla's), the others stay locked")
+check(not v.doors[1].d.locked and v.doors[2].d.locked and v.doorTx == tx + 2,
+    "handle unlock only: pulled door unlocked and synced")
 check(v.parts.GasTank:getModData().sentry == nil and S.stats.flashes == fl, "handle: phone key in a bag counts as the owner -> sentry disarmed, no flash")
-v.doors[1].d.locked = true
+ISOpenVehicleDoor.complete({ vehicle = v, part = v.doors[1], character = owner })
+check(not v.doors[1].d.locked and not v.doors[2].d.locked and not v.doors[3].d.locked and not v.doors[4].d.locked
+    and not v.trunk.d.locked and not v.frunk.d.locked and v.doorTx == tx + 8,
+    "handle (server open after unlock, outside): phone key in a bag unlocks whole car and syncs")
+v.doors[1].d.open = false
+K.setLocked(v, true)
 local stranger = player("stranger", container(), v.x - 1, v.y)
 ISUnlockVehicleDoor.complete({ vehicle = v, part = v.doors[1], character = stranger })
 check(v.doors[1].d.locked, "handle: no key -> stays locked")
@@ -701,7 +839,7 @@ do
         return as(false, true, function()
             local n = car.doorTx
             complete({ vehicle = car, part = part, character = chr })
-            return car.doorTx == n + 2
+            return car.doorTx > n + 1
         end)
     end
 end
@@ -1138,7 +1276,7 @@ check(nr.locked and not nr.open and not K.lidKey(v, v.frunk, owner), "VM not rea
 v.doors[1].d.locked = true
 check(run(false, { unlockAct(owner, v.doors[1]) }) and not v.doors[1].d.locked,
     "VM not ready: a phone key in a bag unlocks the cabin door, as the key in hand would")
-v.doors[1].d.locked = true
+K.setLocked(v, true)
 vm({})
 local r10 = scenario(false, "mechanics", stranger)
 check(as(true, false, function() return not ignored(stranger, v.frunk) end) and kept(r10) and r10.said == 0 and not r10.win,
@@ -1148,6 +1286,142 @@ for _, q in ipairs(vmQ) do queries = queries and q end
 check(queries, "the hood: every question of ours to VehicleManager is a query (its guard records the action itself)")
 MinidoracatVehicleManagerAPI = nil
 v.frunk.d.locked, v.frunk.d.open = true, false
+do -- #3 phone key handle pull unlocks whole car on open complete (F1: 4-matrix VM VirtualKey on/off x SP/MP + bounds)
+    local function openDoorAct(car, part, chr) local a = ISOpenVehicleDoor:new(chr, car, part); a.kind = "open"; return a end
+    local pv = tesla({ pct = 80 })
+    local pBag = player("p3bag", container(bag("Base.Bag_Schoolbag", key(K.PHONE_KEY, pv.keyId))), pv.x - 1, pv.y)
+    local pLoose = player("p3loose", container(key(K.PHONE_KEY, pv.keyId)), pv.x - 1, pv.y)
+    local pCard = player("p3card", container(key(K.CARD, pv.keyId)), pv.x - 1, pv.y)
+    local function resetLocks(car)
+        K.setLocked(car, true)
+        for _, d in ipairs(car.doors) do d.d.open = false end
+        car.trunk.d.open, car.frunk.d.open = false, false
+    end
+    local function allLocked(car)
+        return car.doors[1].d.locked and car.doors[2].d.locked and car.doors[3].d.locked
+            and car.doors[4].d.locked and car.trunk.d.locked and car.frunk.d.locked
+    end
+    local function allUnlocked(car)
+        return not car.doors[1].d.locked and not car.doors[2].d.locked and not car.doors[3].d.locked
+            and not car.doors[4].d.locked and not car.trunk.d.locked and not car.frunk.d.locked
+    end
+    local function pull(sp, part, chr)
+        local q = as(not sp, false, function()
+            local u = ISUnlockVehicleDoor:new(chr, part); u.kind = "unlock"
+            return { u, openDoorAct(pv, part, chr) }
+        end)
+        return run(sp, q)
+    end
+    for _, mode in ipairs({ { "SP", true }, { "MP", false } }) do
+        local label, sp = mode[1], mode[2]
+        resetLocks(pv)
+        pull(sp, pv.doors[1], pBag)
+        check(allUnlocked(pv), "#3 " .. label .. " (no VM): bag phone key outside unlocks cabin + trunk + frunk")
+
+        resetLocks(pv)
+        pull(sp, pv.doors[1], pLoose)
+        check(allUnlocked(pv), "#3 " .. label .. " (no VM): loose phone key outside unlocks cabin + trunk + frunk")
+
+        resetLocks(pv)
+        pBag.vehicle = pv
+        pull(sp, pv.doors[1], pBag)
+        check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked and pv.frunk.d.locked,
+            "#3 " .. label .. ": seated inside unlocks only pulled door")
+        pBag.vehicle = nil
+
+        resetLocks(pv)
+        pBag.x = pv.x - 12
+        pull(sp, pv.doors[1], pBag)
+        check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked and pv.frunk.d.locked,
+            "#3 " .. label .. ": beyond T.NEAR (>10 tiles) does not unlock whole car")
+        pBag.x = pv.x - 1
+
+        resetLocks(pv)
+        pBag.z = 1
+        pull(sp, pv.doors[1], pBag)
+        check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked and pv.frunk.d.locked,
+            "#3 " .. label .. ": different floor (z=1) does not unlock whole car")
+        pBag.z = 0
+
+        resetLocks(pv)
+        pull(sp, pv.doors[1], pCard)
+        check(pv.doors[1].d.open and not pv.doors[1].d.locked
+            and pv.doors[2].d.locked and pv.doors[3].d.locked and pv.doors[4].d.locked
+            and pv.trunk.d.locked and pv.frunk.d.locked,
+            "#3 " .. label .. ": loose key card (no phone) opens pulled door only; other cabin doors and lids stay locked")
+
+        resetLocks(pv)
+        pull(sp, pv.frunk, pBag)
+        check(pv.doors[1].d.locked and not pv.frunk.d.locked, "#3 " .. label .. ": frunk open unlocks only frunk (K.lidKey)")
+    end
+
+    -- F1 4-matrix: VirtualKey (on=nil/true, off=false) x (SP, MP server) via guardedStart / guarded
+    for _, vk in ipairs({ true, false }) do
+        SandboxVars.MinidoracatVehicleManager = { VirtualKey = vk }
+        for _, mode in ipairs({ { "SP", true }, { "MP", false } }) do
+            local label, sp = (vk and "VK on " or "VK off ") .. mode[1], mode[2]
+            local grant = { PASSENGER = true }
+            local asked = {}
+            MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+                asked[#asked + 1] = ctx and ctx.query == true
+                if grant[perm] then return true, "SHARED" end
+                return false, "NOT_AUTHORIZED"
+            end }
+
+            resetLocks(pv)
+            asked = {}
+            pull(sp, pv.doors[1], pBag)
+            local allQ = #asked > 0
+            for _, q in ipairs(asked) do if not q then allQ = false end end
+            check(not pv.doors[1].d.locked and not pv.doors[2].d.locked and not pv.doors[3].d.locked and not pv.doors[4].d.locked
+                and pv.trunk.d.locked and pv.frunk.d.locked and allQ,
+                "#3 VM " .. label .. " PASSENGER-only: cabin unlocked on open, trunk & frunk kept locked")
+
+            grant = { PASSENGER = true, CARGO = true }
+            resetLocks(pv)
+            pull(sp, pv.doors[1], pBag)
+            check(not pv.doors[2].d.locked and not pv.trunk.d.locked and pv.frunk.d.locked,
+                "#3 VM " .. label .. " PASSENGER+CARGO: cabin & trunk unlocked, frunk kept locked")
+
+            grant = { PASSENGER = true, REPAIR = true }
+            resetLocks(pv)
+            pull(sp, pv.doors[1], pBag)
+            check(not pv.doors[2].d.locked and pv.trunk.d.locked and not pv.frunk.d.locked,
+                "#3 VM " .. label .. " PASSENGER+REPAIR: cabin & frunk unlocked, trunk kept locked")
+
+            -- distance > T.NEAR, different floor, seated -> pulled door opens, other doors stay locked
+            resetLocks(pv)
+            pBag.x = pv.x - 12
+            pull(sp, pv.doors[1], pBag)
+            check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked,
+                "#3 VM " .. label .. " too far (>T.NEAR): no whole-car unlock")
+            pBag.x = pv.x - 1
+
+            resetLocks(pv)
+            pBag.z = 1
+            pull(sp, pv.doors[1], pBag)
+            check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked,
+                "#3 VM " .. label .. " different floor (z=1): no whole-car unlock")
+            pBag.z = 0
+
+            resetLocks(pv)
+            pBag.vehicle = pv
+            pull(sp, pv.doors[1], pBag)
+            check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked,
+                "#3 VM " .. label .. " seated inside: no whole-car unlock")
+            pBag.vehicle = nil
+
+            -- pulling trunk lid with CARGO: trunk unlocks & opens, cabin stays locked
+            grant = { CARGO = true }
+            resetLocks(pv)
+            pull(sp, pv.trunk, pBag)
+            check(pv.doors[1].d.locked and not pv.trunk.d.locked and pv.frunk.d.locked,
+                "#3 VM " .. label .. " CARGO-only pulling trunk: trunk unlocked, cabin & frunk kept locked")
+            MinidoracatVehicleManagerAPI = nil
+        end
+    end
+    SandboxVars.MinidoracatVehicleManager = nil
+end
 HaloTextHelper, T.ClientCommands.deny = haloBefore, denyBefore
 end
 -- the action's vehicle and part are separate arguments: this car's key must not unlock another car's lid or door
@@ -1258,9 +1532,14 @@ check(mInv:haveThisKeyId(carA.keyId) == nil and K.phoneKey(multi, carA) == ph an
     "loose phone key: vanilla lookup misses A, Keys.phoneKey finds it for A and B")
 carA.doors[1].d.locked = true
 check(phoneUnlocks(carA, carA.doors[1], multi) and not carA.doors[1].d.locked, "handle on A with the loose two-car phone: unlocked")
-carB.doors[1].d.locked = true
-check(not phoneUnlocks(carB, carB.doors[1], multi) and not carB.doors[1].d.locked,
-    "handle on B: vanilla's own unlocks it (the item's keyId is B), Tesla's does not double up")
+K.setLocked(carB, true)
+multi.x = carB.x - 1
+local unlockedB = phoneUnlocks(carB, carB.doors[1], multi)
+ISOpenVehicleDoor.complete({ vehicle = carB, part = carB.doors[1], character = multi })
+check(unlockedB and not carB.doors[1].d.locked and not carB.doors[2].d.locked
+    and not carB.trunk.d.locked and not carB.frunk.d.locked,
+    "handle on B with the loose phone key: whole car unlocked after door open")
+carB.doors[1].d.open = false
 carB.doors[1].d.locked = false
 local startsA = {}
 function carA:tryStartEngine(h) startsA[#startsA + 1] = h end
@@ -1372,6 +1651,32 @@ reg[tostring(carB.keyId)] = "MinidoracatTesla_ModelY"
 cmds.phoneUnpair(multi, { id = ph.id, key = carC.keyId })
 ph = mInv.items[#mInv.items]
 check(ph.ft == K.PHONE, "remove the Model 3: a plain phone again")
+
+do -- F6 Roadster Rocket: seatless cabin door (DoorFrontRight) in T.lockState
+    local rocket = tesla({ pct = 80, script = "Base.MinidoracatTesla_Roadster2" })
+    function rocket:getMaxPassengers() return 1 end
+    rocket.parts.DoorFrontRight = rocket.doors[2]
+    rocket.doors[1].d.broken, rocket.doors[1].d.locked = true, false
+    rocket.doors[2].d.broken, rocket.doors[2].d.open, rocket.doors[2].d.locked = true, true, false
+    rocket.trunk.d.locked, rocket.frunk.d.locked = true, true
+    local ro = F.player("ro", { keys = { [rocket.keyId] = true } })
+    local ok, why = T.Sentry.canArm(ro, rocket)
+    check(not ok and why == "BROKEN_LOCK_OPEN",
+        "F6 Rocket: seatless DoorFrontRight broken lock open -> Sentry.canArm BROKEN_LOCK_OPEN")
+
+    rocket.doors[2].d.broken, rocket.doors[2].d.open, rocket.doors[2].d.locked = false, false, true
+    local rPass = F.player("rpass")
+    MinidoracatVehicleManagerAPI = { canUse = function(who, _, perm)
+        if who == rPass and perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    check(T.lockState(rocket) == true, "F6 Rocket: DoorFrontLeft broken, seatless DoorFrontRight & lids locked -> locked")
+    K.setLocked(rocket, false, rPass)
+    check(not rocket.doors[2].d.locked and rocket.trunk.d.locked and rocket.frunk.d.locked and T.lockState(rocket) == false,
+        "F6 Rocket PASSENGER-only unlock: DoorFrontRight unlocked, lids still locked -> lockState false")
+    MinidoracatVehicleManagerAPI = nil
+    F.vehicles[rocket.id] = nil
+end
 
 -- ------------------------------------------------------------------ phone loot
 ProceduralDistributions = { list = { ElectronicStorePhones = { items = { "CordlessPhone", 50 } } } }
@@ -1858,6 +2163,70 @@ do
     for _, fn in ipairs(hooks.OnGameStart or {}) do fn() end
     tickFor(100)
     check(sweeps(from) == 2, "login: the first tick asks again for a CarKey the pre-ingame list refresh already asked about")
+end
+do -- #8 broken lock client: watchTick stops, autoLocked stops watch, TapUnlock label, Net deny BROKEN_LOCK part text
+    local realGT, realGTN, realHalo = getText, getTextOrNull, HaloTextHelper
+    local halos = {}
+    HaloTextHelper = { addBadText = function(_, txt) halos[#halos + 1] = txt end, addGoodText = function() end }
+    local bv = tesla({ pct = 80 })
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked = true, true, true
+    bv.doors[2].d.broken = true
+    local p = player("brkcli", container(item(K.CARD, bv.keyId), key(K.PHONE_KEY, bv.keyId)), bv.x - K.LOCK_DIST - 1, bv.y)
+    function p:isDead() return false end
+    getSpecificPlayer = function(n) return n == 0 and p or nil end
+    local menu = { addOption = function(self, label) self.last = label; return {} end }
+    UI.vehicleOptions(p, menu, bv)
+    check(menu.last == "ContextMenu_MinidoracatTesla_TapUnlock", "broken lock client: menu says TapUnlock")
+    local from = #H.clientSent
+    UI.watch(p, bv)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from and UI.watchCount() == 0, "broken lock client: watchTick stops on T.lockState without asking")
+    bv.doors[1].d.locked = false
+    UI.watch(p, bv)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from + 1, "unlocked broken-lock car: watchTick asks once")
+    T.ClientCommands.autoLocked({ vid = bv:getId(), car = "MinidoracatTesla_ModelY" })
+    H.advanceMs(K.WATCH_MS + 10)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from + 1 and UI.watchCount() == 0, "autoLocked stops watchTick without further requests")
+    local deny0, disp0 = T.ClientCommands.deny, T.clientDispatch
+    T.ClientCommands.deny, T.clientDispatch = nil, true
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/Net.lua")
+    local netDeny = T.ClientCommands.deny
+    T.ClientCommands.deny, T.clientDispatch = deny0, disp0
+    getTextOrNull = function(k) if k == "IGUI_VehiclePartDoorFrontRight" then return "Front Right Door" end return nil end
+    getText = function(k, a) return a and (k .. ":" .. a) or k end
+    netDeny({ reason = "BROKEN_LOCK", vid = bv:getId(), part = "DoorFrontRight", pn = 0 })
+    check(halos[1] == "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK:Front Right Door", "Net deny BROKEN_LOCK names the broken door")
+    getText, getTextOrNull, HaloTextHelper = realGT, realGTN, realHalo
+end
+do -- #4 key card tap unreachable: path setOnFail + perform range check
+    local realHalo, realPF, realAdd = HaloTextHelper, ISPathFindAction, ISTimedActionQueue.add
+    local halos, failFn, failArg, q = {}, nil, nil, {}
+    HaloTextHelper = { addBadText = function(_, txt) halos[#halos + 1] = txt end }
+    ISPathFindAction = { pathToVehicleArea = function(_, _, _, area)
+        return { area = area, setOnFail = function(_, fn, arg) failFn, failArg = fn, arg end }
+    end }
+    ISTimedActionQueue.add = function(a) q[#q + 1] = a end
+    local tv = tesla({ pct = 80 })
+    local p = player("farTap", container(item(K.CARD, tv.keyId)), tv.x - 1 - 3, tv.y)
+    function p:isTimedActionInstant() return false end
+    UI.tap(p, tv)
+    check(type(failFn) == "function" and failArg == p and #q == 2 and q[2].Type == "ISMinidoracatTeslaKeyTap",
+        "UI.tap: queued walk with setOnFail(unreachable, player) and tap action")
+    failFn(failArg)
+    check(halos[1] == "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE",
+        "path failure callback emits TAP_UNREACHABLE halo")
+    local sent0 = #H.clientSent
+    local act = ISMinidoracatTeslaKeyTap:new(p, tv)
+    act:perform()
+    check(#H.clientSent == sent0 and halos[2] == "IGUI_MinidoracatTesla_Deny_TAP_UNREACHABLE",
+        "keyTap perform beyond TAP_RANGE -> TAP_UNREACHABLE halo, no request sent")
+    p.x = tv.x - 1.5
+    act:perform()
+    check(#H.clientSent == sent0 + 1 and H.clientSent[#H.clientSent].command == "keyTap",
+        "keyTap perform within TAP_RANGE -> sends keyTap request")
+    HaloTextHelper, ISPathFindAction, ISTimedActionQueue.add = realHalo, realPF, realAdd
 end
 Events = realEvents
 H.side(false, true)

@@ -41,18 +41,15 @@ function UI.fillMenu(playerNum, context, worldobjects, test)
     local s = part:getModData().sentry
     if s then
         local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_SentryOff"), player, onSentry, vehicle, "sentryDisarm")
-        local ok, why = S.canDisarm(player, vehicle)
+        local ok, why = S.canDisarm(player, vehicle, false, true)
         local hours = math.floor(getGameTime():getWorldAgeHours() - (tonumber(s.since) or tonumber(s.at) or 0))
         tip(opt, ok and getText("Tooltip_MinidoracatTesla_SentryOnFor", tostring(hours > 0 and hours or 0)) or denyText(why), not ok)
     else
         local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_SentryOn"), player, onSentry, vehicle, "sentryArm")
-        local ok, why = S.canArm(player, vehicle)
+        local ok, why = S.canArm(player, vehicle, false, true)
         local pct = math.floor(T.Battery.pct(part))
         tip(opt, ok and getText("Tooltip_MinidoracatTesla_Battery", tostring(pct)) or denyText(why), not ok)
     end
-    -- camp is switched from the seat (V radial menu); shown here greyed so players know where it is
-    local camp = context:addOption(getText("ContextMenu_MinidoracatTesla_CampOn"), nil, nil)
-    tip(camp, denyText("NOT_INSIDE"), true)
     -- the car fridge (Upgrades.lua, server Fridge.lua), once fitted: off / cool / freeze, the current one ticked
     local fp = T.Fridge and T.Fridge.part(vehicle) -- shared Upgrades.lua (shared loads before client)
     if not fp then return end
@@ -63,7 +60,7 @@ function UI.fillMenu(playerNum, context, worldobjects, test)
     for _, m in ipairs(FRIDGE_MODES) do
         local opt = sub:addOption(getText("ContextMenu_MinidoracatTesla_" .. m[2]), player, onFridge, vehicle, m[1])
         sub:setOptionChecked(opt, (f and f.mode or false) == m[1])
-        local ok, why = T.Fridge.canSet(player, vehicle, m[1])
+        local ok, why = T.Fridge.canSet(player, vehicle, m[1], true)
         if far then ok, why = false, "TOO_FAR" end
         if not ok then tip(opt, denyText(why), true) end
     end
@@ -158,7 +155,7 @@ end
 local TITLE = {
     touch = { door = "IGUI_MinidoracatTesla_Sentry_TouchDoor", unlock = "IGUI_MinidoracatTesla_Sentry_TouchUnlock",
         hitch = "IGUI_MinidoracatTesla_Sentry_TouchHitch" },
-    ["break"] = { window = "IGUI_MinidoracatTesla_Sentry_BreakWindow", windowHit = "IGUI_MinidoracatTesla_Sentry_BreakWindowHit",
+    ["break"] = { door = "IGUI_MinidoracatTesla_Sentry_BreakDoor", window = "IGUI_MinidoracatTesla_Sentry_BreakWindow", windowHit = "IGUI_MinidoracatTesla_Sentry_BreakWindowHit",
         hotwire = "IGUI_MinidoracatTesla_Sentry_BreakHotwire", part = "IGUI_MinidoracatTesla_Sentry_BreakPart",
         trailerPart = "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart", tow = "IGUI_MinidoracatTesla_Sentry_BreakTow" },
     lowBattery = { sentry = "IGUI_MinidoracatTesla_Sentry_LowBattery", camp = "IGUI_MinidoracatTesla_Camp_LowBattery",

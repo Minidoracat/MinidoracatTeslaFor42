@@ -106,3 +106,45 @@ H.side(false, true)
 
 for _, c in ipairs(names) do cmds[c] = saved[c] end
 H.advanceMs(G.ms) -- later tests start with fresh windows
+
+do -- Commit 8: T.vehicleById bounds (Java short truncation) + T.sameFloor on T.commandVehicle
+    local realById = getVehicleById
+    local cv = H.vehicle({})
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end -- mimic Java (short) id truncation
+    end
+    local p = H.player({ name = "hard", x = cv.x + 1, y = cv.y, z = 0 })
+    check(T.vehicleById(cv:getId()) == cv, "vehicleById: valid id returns car")
+    for _, bad in ipairs({ 65536 + cv:getId(), -1, 32767, 1.5, 0 / 0, "1" }) do
+        H.sent = {}
+        check(T.vehicleById(bad) == nil and T.commandVehicle(p, { vid = bad }) == nil
+            and H.sent[#H.sent].command == "deny" and H.sent[#H.sent].args.reason == "NO_VEHICLE",
+            "commandVehicle rejects bad vid (" .. tostring(bad) .. ") -> NO_VEHICLE")
+    end
+    H.sent = {}
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv, "commandVehicle: same floor near -> allowed")
+    p.z = 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == nil
+        and H.sent[#H.sent].args.reason == "TOO_FAR", "commandVehicle: upstairs (different z) -> TOO_FAR")
+    p.vehicle = cv
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv, "commandVehicle: seated ignores z check")
+    p.vehicle, p.z = nil, 0
+    cv.dz = 2.5
+    H.sent = {}
+    check(T.commandVehicle(p, { vid = cv:getId() }) == nil
+        and H.sent[#H.sent].args.reason == "TOO_FAR",
+        "G4 sameFloor: mid-air car (getZ=0, getDebugZ=2.5) -> TOO_FAR")
+    cv.dz, p.z = 1.2, 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: upstairs matches getDebugZ -> allowed")
+    cv.dz, p.z = 0.3, 0
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: grounded margin (getDebugZ=0.3) -> allowed")
+    cv.dz, p.z = 0.97, 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: getDebugZ 0.97 rounds up to floor 1 (the engine's +0.05) -> allowed")
+    p.z = 0
+    cv.dz = nil
+    H.removeVehicle(cv)
+    getVehicleById = realById
+end

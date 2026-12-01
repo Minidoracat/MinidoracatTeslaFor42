@@ -84,8 +84,9 @@ function R.remember(v, ...)
     r.pct = math.floor(math.min(100, kwh * 100 / math.max(1, cap)) + 0.5)
     local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0), the app shows "--"; an empty pack is 0
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
-    r.locked = v:areAllDoorsLocked()
+    r.locked = T.lockState(v)
     r.sentry = md.sentry ~= nil
+    r.chirp = md.noChirp ~= true
     r.drive = v:isEngineRunning() and not chg -- plugged in = Park, as the HUD gear (HUD.lua:276)
     local s = T.spec(v)
     -- no front trunk (Specs frunk = false, Cybercab): nil, the app has no frunk cell
@@ -197,7 +198,7 @@ end
 -- act -> the VehicleManager codes for the same thing in person. Sentry: PASSENGER, the code T.legit (ParkModes.lua)
 -- asks in person on a claimed car (the card tap, KeyActions keyTap, too).
 local VM_CODES = {
-    lock = { "PASSENGER" }, unlock = { "PASSENGER" }, flash = { "PASSENGER" }, horn = { "PASSENGER" },
+    lock = { "PASSENGER" }, unlock = { "PASSENGER" }, flash = { "PASSENGER" }, horn = { "PASSENGER" }, chirp = { "PASSENGER" },
     sentry = { "PASSENGER" }, trunk = { "CARGO" }, tonneau = { "CARGO" }, frunk = { "REPAIR", "SALVAGE" },
     falcon = { "PASSENGER" }, -- rear doors in person: PASSENGER (MinidoracatVehicleManager_Actions.lua:20-24 doorAction)
     butterfly = { "PASSENGER" }, -- the Cybercab's doors in person: PASSENGER, as the falcon wings
@@ -406,9 +407,9 @@ end
 
 local ACT = {
     -- same as the key card tap (KeyActions.lua keyTap): flash, chirp / beep; an unlock by the owner disarms sentry
-    lock = function(_, v) K.setLocked(v, true); K.signal(v, true) end,
+    lock = function(player, v) K.setLocked(v, true); local chirped = K.signal(v, true); K.warnBroken(player, v); return nil, nil, nil, chirped end,
     unlock = function(player, v)
-        K.setLocked(v, false)
+        K.setLocked(v, false, player)
         K.signal(v, false)
         local part = T.Battery.part(v)
         if part and part:getModData().sentry then S.disarm(v, player:getUsername()) end
@@ -417,6 +418,14 @@ local ACT = {
     horn = function(_, v) -- the vanilla horn needs 12 V too (ISVehicleMenu.lua:143, 1703-1706)
         if v:getBatteryCharge() <= 0 then return "NO_12V" end
         R.horn(v)
+    end,
+    chirp = function(_, v, on)
+        local part = T.Battery.part(v)
+        if not part then return "NO_PACK" end
+        local md = part:getModData()
+        if (md.noChirp ~= true) == on then return nil, on, true end
+        md.noChirp = not on or nil
+        v:transmitPartModData(part)
     end,
     sentry = function(player, v, on)
         local part = T.Battery.part(v)
@@ -528,13 +537,13 @@ T.ServerCommands.appAction = function(player, args)
     if not fn or not player then return end
     local key = holder(player, args)
     local function done(why, ...)
-        local on = ...
+        local on, chirp = ...
         if why then
             R.stats.denied = R.stats.denied + 1
             -- not a holder: counted, not logged (anyone can send these; a log line each would flood the console)
             if why ~= "NO_PHONE_KEY" then T.log("app " .. act .. " denied " .. why .. " key=" .. tostring(key) .. " by " .. player:getUsername()) end
         end
-        T.send(player, "appDone", { key = key, act = act, why = why, on = on })
+        T.send(player, "appDone", { key = key, act = act, why = why, on = on, chirp = chirp })
     end
     if not key then return done("NO_PHONE_KEY") end
     local v = R.loadedCar(key)
@@ -552,22 +561,22 @@ T.ServerCommands.appAction = function(player, args)
             if not ok then return done(why) end
         end
     end
-    local why, result, noop = fn(player, v, args.on == true, args)
+    local why, result, noop, chirp = fn(player, v, args.on == true, args)
     if why then return done(why) end
     if noop then -- already as asked: nothing changed, nothing to log or touch
-        done(nil, result)
+        done(nil, result, chirp)
         return T.send(player, "appState", R.state(player, key))
     end
     R.stats.actions = R.stats.actions + 1
     local mvm = MinidoracatVehicleManager -- AGENTS.md: touch after changing the car (ParkedGuard.lua:258-261)
     if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(v) end
-    local switch = act == "sentry" or act == "charge" or act == "powershare" or act == "outlet"
+    local switch = act == "sentry" or act == "charge" or act == "powershare" or act == "outlet" or act == "chirp"
     local onOff = (switch or act == "summon") and (args.on == true and " on" or " off") or ""
     if act == "psFloor" then onOff = " " .. tostring(args.pct) end
     if act == "summon" and args.on == true then onOff = onOff .. " " .. tostring(args.mode or "come") end
     T.log("app " .. act .. onOff .. " vid=" .. v:getId() .. " by " .. player:getUsername())
     if result == nil and switch then result = args.on == true end
-    done(nil, result)
+    done(nil, result, chirp)
     T.send(player, "appState", R.state(player, key)) -- creates the record over the live link
 end
 
