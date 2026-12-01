@@ -79,6 +79,7 @@ function S.arm(player, vehicle, ...)
     S.forget(vehicle:getId())
     T.Battery.topUp12V(vehicle)
     vehicle:transmitPartModData(part)
+    if T.Keys and T.Keys.warnBroken then T.Keys.warnBroken(player, vehicle) end
     T.log("sentry armed vid=" .. vehicle:getId() .. " by " .. player:getUsername())
 end
 
@@ -175,7 +176,7 @@ function S.markWindows(vehicle)
 end
 
 function S.onTouch(vehicle, actor, what, ...)
-    local partId = ...
+    local partId, opened = ...
     if not armedState(vehicle) or not actor then return end
     S.settle(vehicle)
     local s = armedState(vehicle)
@@ -184,6 +185,7 @@ function S.onTouch(vehicle, actor, what, ...)
         S.disarm(vehicle, actor:getUsername())
         return
     end
+    if opened then return S.onBreak(vehicle, actor, what, partId) end
     -- the vanilla menu queues unlock then open (ISVehicleMenu.lua:1223-1232): one event per flash
     if S.isFlashing(vehicle) then return end
     S.flash(vehicle)
@@ -232,7 +234,10 @@ local function partId(part) return part and part:getId() or nil end
 
 -- ISOpenVehicleDoor.lua:61, ISUnlockVehicleDoor.lua:55, ISHotwireVehicle.lua:32, ISUninstallVehiclePart.lua:40
 -- (media/lua/shared/Vehicles/TimedActions/), ISSmashWindow.lua:46 (media/lua/shared/TimedActions/)
-hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a) S.onTouch(a.vehicle, a.character, "door", partId(a.part)) end)
+hook(ISOpenVehicleDoor, "ISOpenVehicleDoor", function(a)
+    local id, door = partId(a.part), a.part and a.part.getDoor and a.part:getDoor()
+    S.onTouch(a.vehicle, a.character, "door", id, door ~= nil and door:isOpen() and not T.LIDS[id] and not T.OPEN_OK[id])
+end)
 hook(ISUnlockVehicleDoor, "ISUnlockVehicleDoor", function(a) S.onTouch(a.vehicle, a.character, "unlock", partId(a.part)) end)
 -- Smashing a car window is ISSmashWindow(player, window, part): ISVehiclePartMenu.onSmashWindow (:367-378), from the
 -- outside radial (ISVehicleMenu.lua:343-351) and the mechanics window (ISVehicleMechanics.lua:286). Vanilla never queues

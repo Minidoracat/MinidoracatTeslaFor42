@@ -87,7 +87,9 @@ function S.canArm(player, vehicle, ...)
     if not T.legit(player, vehicle) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
     if vehicle:isEngineRunning() then return false, "ENGINE_ON" end
     if vehicle:hasPassenger() then return false, "OCCUPIED" end
-    if not vehicle:areAllDoorsLocked() then return false, "UNLOCKED" end
+    local locked, _, ajar = T.lockState(vehicle)
+    if not locked then return false, "UNLOCKED" end
+    if ajar then return false, "BROKEN_LOCK_OPEN" end
     if T.Battery.pct(part) < S.MIN_PCT and not T.Battery.onCharger(part) then return false, "LOW_BATTERY" end
     return true
 end

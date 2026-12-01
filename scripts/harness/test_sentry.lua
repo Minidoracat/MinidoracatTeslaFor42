@@ -772,8 +772,104 @@ if H and H.stub and H.clientSent then
     check(tp and tp.title:find("Sentry_BreakTrailerPart", 1, true) and tp.detail:find("IGUI_VehiclePartTireRearLeft", 1, true)
         and tp.detail:find("Sentry_ByPlayer", 1, true) and sp and sp.title:find("Sentry_BreakPart", 1, true),
         "client card: a trailer's part has its title, vanilla's part name and the intruder")
+    local bcard = T.ParkUI.card({ kind = "break", what = "door", part = "DoorFrontRight", by = "thief",
+        car = "MinidoracatTesla_ModelY" })
+    check(bcard and bcard.title:find("Sentry_BreakDoor", 1, true),
+        "client card: broken cabin door pulled open has Sentry_BreakDoor title")
     getTextManager, getTexture = oldTM, oldTex
     getSpecificPlayer = oldGSP
+end
+
+do -- #8 broken lock door + sentry: canArm / arm warnBroken / break/door upgrade
+    local bv = F.track(F.vehicle({ pct = 80 }))
+    local d1 = { open = false, locked = true, broken = false }
+    local d2 = { open = false, locked = false, broken = true }
+    local function mkDoor(id, st)
+        local obj = {
+            isLocked = function() return st.locked end,
+            setLocked = function(_, b) st.locked = b end,
+            isLockBroken = function() return st.broken end,
+            isOpen = function() return st.open end,
+            setOpen = function(_, b) st.open = b end,
+        }
+        return { getId = function() return id end, getDoor = function() return obj end,
+            getInventoryItem = function() return {} end }
+    end
+    local p1, p2 = mkDoor("DoorFrontLeft", d1), mkDoor("DoorFrontRight", d2)
+    local trunkObj = {
+        isLocked = function() return false end, setLocked = function() end,
+        isLockBroken = function() return false end,
+        isOpen = function() return true end, setOpen = function(_, b) end,
+    }
+    local trunk = { getId = function() return "TrunkDoor" end, getDoor = function() return trunkObj end,
+        getInventoryItem = function() return {} end }
+    bv.parts.DoorFrontLeft, bv.parts.DoorFrontRight, bv.parts.TrunkDoor = p1, p2, trunk
+    function bv:getMaxPassengers() return 2 end
+    function bv:getPassengerDoor(seat) return seat == 0 and p1 or (seat == 1 and p2 or nil) end
+    local own = F.player("bown", { keys = { [bv.keyId] = true } })
+    local str = F.player("bstr")
+    local savedOnline = F.online
+    F.online = { own, str }
+
+    d1.locked, d2.locked, d2.open = false, false, false
+    local ok1, w1 = S.canArm(own, bv)
+    check(not ok1 and w1 == "UNLOCKED", "sentry canArm: unbroken unlocked + broken closed -> UNLOCKED")
+
+    d1.locked, d2.open = true, true
+    local ok2, w2 = S.canArm(own, bv)
+    check(not ok2 and w2 == "BROKEN_LOCK_OPEN", "sentry canArm: broken lock door standing open -> BROKEN_LOCK_OPEN")
+
+    d2.open = false
+    check(S.canArm(own, bv) == true, "sentry canArm: all unbroken locked + broken closed -> allowed")
+
+    -- arm emits BROKEN_LOCK warning (uses T.Keys.warnBroken when loaded, spy in standalone)
+    local warned
+    local hadWarn = T.Keys and T.Keys.warnBroken
+    if not hadWarn then
+        T.Keys = T.Keys or {}
+        T.Keys.warnBroken = function(pl, car)
+            local _, brk = T.lockState(car)
+            if brk then T.deny(pl, "BROKEN_LOCK", car:getId(), brk:getId()); warned = true end
+        end
+    end
+    F.sent = {}
+    cmds.sentryArm(own, { vid = bv:getId() })
+    local den = F.lastSent("deny")
+    check(md(bv).sentry ~= nil and den and den.args.reason == "BROKEN_LOCK" and den.args.part == "DoorFrontRight",
+        "sentry arm with broken closed door: armed + BROKEN_LOCK DoorFrontRight warning")
+    if not hadWarn then T.Keys.warnBroken = nil end
+
+    -- stranger pulls locked unbroken door -> still touch (flash, no alarm)
+    F.sent = {}
+    local a0, f0 = bv.alarmTriggered, S.stats.flashes
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p1 })
+    check(bv.alarmTriggered == a0 and S.stats.flashes == f0 + 1 and F.lastSent("alert").args.kind == "touch",
+        "sentry: locked door open fails -> stays touch flash")
+    F.runTicks(100, 100)
+
+    -- stranger opens unlocked trunk lid -> stays touch (not T.LIDS upgrade)
+    F.sent = {}
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = trunk })
+    check(bv.alarmTriggered == a0 and S.stats.flashes == f0 + 2 and F.lastSent("alert").args.kind == "touch",
+        "sentry: unlocked trunk lid opened by stranger -> stays touch (not cabin door)")
+    F.runTicks(100, 100)
+
+    -- stranger pulls open the broken cabin door -> upgrades to break/door alarm
+    F.sent = {}
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = str, part = p2 })
+    local al = F.lastSent("alert")
+    check(bv.alarmTriggered == a0 + 1 and al and al.args.kind == "break" and al.args.what == "door"
+        and al.args.part == "DoorFrontRight" and md(bv).sentry ~= nil,
+        "sentry: broken cabin door pulled open by stranger -> break/door alarm, sentry stays armed")
+
+    -- legit owner pulls open the broken cabin door -> disarms sentry cleanly, no alarm
+    d2.open = false
+    ISOpenVehicleDoor.complete({ vehicle = bv, character = own, part = p2 })
+    check(bv.alarmTriggered == a0 + 1 and md(bv).sentry == nil,
+        "sentry: broken cabin door pulled open by legit owner -> disarms, no alarm")
+
+    F.online = savedOnline
+    F.vehicles[bv.id] = nil
 end
 
 F.done()

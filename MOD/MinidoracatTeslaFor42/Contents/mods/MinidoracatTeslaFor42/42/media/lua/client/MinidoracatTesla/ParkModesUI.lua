@@ -158,7 +158,7 @@ end
 local TITLE = {
     touch = { door = "IGUI_MinidoracatTesla_Sentry_TouchDoor", unlock = "IGUI_MinidoracatTesla_Sentry_TouchUnlock",
         hitch = "IGUI_MinidoracatTesla_Sentry_TouchHitch" },
-    ["break"] = { window = "IGUI_MinidoracatTesla_Sentry_BreakWindow", windowHit = "IGUI_MinidoracatTesla_Sentry_BreakWindowHit",
+    ["break"] = { door = "IGUI_MinidoracatTesla_Sentry_BreakDoor", window = "IGUI_MinidoracatTesla_Sentry_BreakWindow", windowHit = "IGUI_MinidoracatTesla_Sentry_BreakWindowHit",
         hotwire = "IGUI_MinidoracatTesla_Sentry_BreakHotwire", part = "IGUI_MinidoracatTesla_Sentry_BreakPart",
         trailerPart = "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart", tow = "IGUI_MinidoracatTesla_Sentry_BreakTow" },
     lowBattery = { sentry = "IGUI_MinidoracatTesla_Sentry_LowBattery", camp = "IGUI_MinidoracatTesla_Camp_LowBattery",
