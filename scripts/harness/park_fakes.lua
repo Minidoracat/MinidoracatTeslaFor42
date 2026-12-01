@@ -202,6 +202,18 @@ function F.vehicle(o)
         self.parts.Heater:getModData().active = false
     end
     function v:hasPassenger() return self.passengers > 0 end
+    local fakeDoorObj = {
+        isLocked = function() return v.locked == true end,
+        setLocked = function(_, b) v.locked = b end,
+        isLockBroken = function() return v.lockBroken == true end,
+        isOpen = function() return v.doorOpen == true end,
+    }
+    v._fakeDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function() return fakeDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getPassengerDoor(seat) return seat == 0 and self._fakeDoor or nil end
     function v:areAllDoorsLocked() return self.locked end
     function v:getKeyId() return self.keyId end
     function v:isKeysInIgnition() return self.ignition == true end

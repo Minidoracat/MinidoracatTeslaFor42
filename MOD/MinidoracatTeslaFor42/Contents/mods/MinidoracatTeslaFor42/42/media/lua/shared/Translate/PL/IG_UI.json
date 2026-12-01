@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Lodówka: mrożenie",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Lodówka wyłączona: akumulator poniżej 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Brak zamontowanej lodówki",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Wyłącz gniazda na pace"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Wyłącz gniazda na pace",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

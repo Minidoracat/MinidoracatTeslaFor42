@@ -240,6 +240,19 @@ function H.vehicle(o)
     function v:isKeysInIgnition() return false end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
     function v:isHotwired() return self.hotwired == true end -- H.vehicle(...).hotwired = true
+    local fakeDoorObj = {
+        isLocked = function() return v.locked == true end,
+        setLocked = function(_, b) v.locked = b end,
+        isLockBroken = function() return v.lockBroken == true end,
+        isOpen = function() return v.doorOpen == true end,
+    }
+    v._fakeDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function() return fakeDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getMaxPassengers() return 4 end
+    function v:getPassengerDoor(seat) return seat == 0 and self._fakeDoor or nil end
     function v:isAnyDoorLocked() return self.locked == true end -- H.vehicle(...).locked = true (BaseVehicle.java:9343)
     function v:setEngineFeature(q, l, f) self.feature = { q, l, f } end
     function v:setColorHSV(h, s, val) self.hsv = { h, s, val } end

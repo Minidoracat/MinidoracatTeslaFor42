@@ -69,6 +69,22 @@ local function car(o)
     end
     function v:transmitPartDoor() self.doorTx = self.doorTx + 1 end
     v.cabinLocked = false -- areAllDoorsLocked: the cabin doors only (BaseVehicle.java:9332-9335)
+    local cabinDoorObj = {
+        isLocked = function() return v.cabinLocked == true end,
+        setLocked = function(_, b) v.cabinLocked = b end,
+        isLockBroken = function() return v.cabinBroken == true end,
+        isOpen = function() return v.cabinOpen == true end,
+    }
+    v._cabinDoor = {
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function() return cabinDoorObj end,
+        getInventoryItem = function() return {} end,
+    }
+    function v:getMaxPassengers() return 4 end
+    function v:getPassengerDoor(seat)
+        if self.cabinDoors then return self.cabinDoors[seat + 1] end
+        return seat == 0 and self._cabinDoor or nil
+    end
     function v:areAllDoorsLocked() return self.cabinLocked end
     function v:playPartAnim(part, anim) self.anims[#self.anims + 1] = part.id .. ":" .. anim end
     function v:playPartSound(part, p, anim) self.sound = anim end
@@ -392,6 +408,8 @@ do
         x.parts[id] = setmetatable({ id = id, door = door, item = {} }, { __index = d0 })
     end
     local CABIN = { "DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight" }
+    function x:getMaxPassengers() return 4 end
+    function x:getPassengerDoor(seat) return self.parts[CABIN[seat + 1]] end
     function x:areAllDoorsLocked()
         for _, id in ipairs(CABIN) do if not self.parts[id].door.locked then return false end end
         return true
@@ -407,6 +425,24 @@ do
     ISCloseVehicleDoor.complete({ vehicle = x, part = x.parts.DoorRearRight, character = passenger })
     check(wr.locked and gate.locked and x.parts.EngineDoor.door.locked,
         "by hand: wings open -> liftgate open, shut -> wings shut: wings and liftgate locked")
+end
+do -- #8 broken lock: closing liftgate relocks; ISLockVehicleDoor locking last unbroken door locks lids
+    local bv = car({})
+    local d1 = { door = setmetatable({ open = false, locked = true, broken = false }, { __index = bv.parts.DoorFrontLeft.door }),
+        getId = function() return "DoorFrontLeft" end,
+        getDoor = function(self) return self.door end, getInventoryItem = function() return {} end }
+    local d2 = { door = setmetatable({ open = false, locked = false, broken = true }, { __index = bv.parts.DoorFrontLeft.door }),
+        getId = function() return "DoorFrontRight" end,
+        getDoor = function(self) return self.door end, getInventoryItem = function() return {} end }
+    bv.cabinDoors = { d1, d2 }
+    local btg = bv.parts.TrunkDoor
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == true, "broken lock: closing liftgate relocks it")
+    d1.door.locked = false
+    btg.door.locked, bv.parts.EngineDoor.door.locked = false, false
+    ISLockVehicleDoor.complete({ vehicle = bv, part = d1, character = driver })
+    check(btg.door.locked and bv.parts.EngineDoor.door.locked, "broken lock: ISLockVehicleDoor on last unbroken door locks lids")
 end
 local gas = car({ script = "Base.CarNormal" })
 n = #H.sent

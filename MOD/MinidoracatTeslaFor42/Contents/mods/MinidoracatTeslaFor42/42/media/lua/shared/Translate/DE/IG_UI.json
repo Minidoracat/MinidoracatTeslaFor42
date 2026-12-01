@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Kühlschrank: Gefrieren",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Kühlschrank aus: Batterie unter 20 %%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Kein Kühlschrank eingebaut",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Steckdosen der Ladefläche aus"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Steckdosen der Ladefläche aus",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

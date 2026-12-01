@@ -200,7 +200,7 @@ function K.canAutoLock(player, vehicle)
     if not vehicle or not T.isTesla(vehicle) or player:getVehicle() then return false end
     if not K.phoneKey(player, vehicle) then return false end
     if player:DistTo(vehicle) < K.LOCK_DIST - K.LOCK_SLACK then return false end
-    if vehicle:areAllDoorsLocked() then return false end
+    if T.lockState(vehicle) then return false end
     if vehicle:hasPassenger() then
         local part = T.Battery.part(vehicle)
         return false, (part and part:getModData().camp) and "AUTOLOCK_CAMP" or "AUTOLOCK_OCCUPIED"

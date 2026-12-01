@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "冷蔵庫：冷凍",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "冷蔵庫をオフにしました：バッテリー残量20%%未満",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "冷蔵庫が付いていません",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "荷台コンセントをオフ"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "荷台コンセントをオフ",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

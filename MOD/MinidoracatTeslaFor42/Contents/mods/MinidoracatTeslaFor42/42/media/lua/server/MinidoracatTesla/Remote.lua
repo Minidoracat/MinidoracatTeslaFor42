@@ -84,7 +84,7 @@ function R.remember(v, ...)
     r.pct = math.floor(math.min(100, kwh * 100 / math.max(1, cap)) + 0.5)
     local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0), the app shows "--"; an empty pack is 0
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
-    r.locked = v:areAllDoorsLocked()
+    r.locked = T.lockState(v)
     r.sentry = md.sentry ~= nil
     r.drive = v:isEngineRunning() and not chg -- plugged in = Park, as the HUD gear (HUD.lua:276)
     local s = T.spec(v)
@@ -406,7 +406,7 @@ end
 
 local ACT = {
     -- same as the key card tap (KeyActions.lua keyTap): flash, chirp / beep; an unlock by the owner disarms sentry
-    lock = function(_, v) K.setLocked(v, true); K.signal(v, true) end,
+    lock = function(player, v) K.setLocked(v, true); K.signal(v, true); K.warnBroken(player, v) end,
     unlock = function(player, v)
         K.setLocked(v, false)
         K.signal(v, false)

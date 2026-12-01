@@ -646,6 +646,87 @@ F.sent = {}
 cmds.autoLock(owner, { vid = v:getId() })
 check(F.lastSent("autoLocked") == nil and F.lastSent("autoLockSkip").args.reason == nil, "autoLock again: already locked, silent skip")
 
+do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction + warnBroken, K.setLocked missing door
+    local bv = tesla({ pct = 80 })
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked = true, true, true
+    bv.doors[2].d.broken = true -- DoorFrontRight broken & unlocked
+    bv.trunk.d.locked, bv.frunk.d.locked = true, true
+    local p = player("brk", container(item(K.CARD, bv.keyId), key(K.PHONE_KEY, bv.keyId)), bv.x - K.LOCK_DIST, bv.y)
+    F.online = { p }
+    check(K.canAutoLock(p, bv) == false, "broken lock, rest locked: K.canAutoLock is false")
+    local ch0 = K.stats.chirps
+    F.sent = {}
+    for _ = 1, 6 do cmds.autoLock(p, { vid = bv:getId() }) end
+    check(K.stats.chirps == ch0 and F.lastSent("autoLocked") == nil, "broken lock, already locked otherwise: autoLock x6 chirps 0 times")
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked, bv.trunk.d.locked, bv.frunk.d.locked = false, false, false, false, false
+    F.sent = {}
+    cmds.autoLock(p, { vid = bv:getId() })
+    check(K.stats.chirps == ch0 + 1 and F.lastSent("autoLocked") ~= nil and lastDeny() == "BROKEN_LOCK"
+        and F.lastSent("deny").args.part == "DoorFrontRight",
+        "broken lock, unlocked -> autoLock locks the rest (1 chirp) and warns BROKEN_LOCK DoorFrontRight")
+    for _ = 1, 5 do cmds.autoLock(p, { vid = bv:getId() }) end
+    check(K.stats.chirps == ch0 + 1, "broken lock: 5 more autoLock requests do not chirp again (1 total, not 6)")
+    p.x = bv.x - 1
+    F.sent = {}
+    cmds.keyTap(p, { vid = bv:getId() }) -- locked (except broken door): taps unlock
+    check(not bv.doors[1].d.locked and not bv.trunk.d.locked and not bv.frunk.d.locked and lastDeny() == nil,
+        "broken lock: keyTap on locked-except-broken unlocks, no BROKEN_LOCK warn")
+    F.runTicks(50, 450)
+    F.sent = {}
+    cmds.keyTap(p, { vid = bv:getId() }) -- unlocked: taps lock, warns BROKEN_LOCK
+    check(bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked and not bv.doors[2].d.locked
+        and lastDeny() == "BROKEN_LOCK" and F.lastSent("deny").args.part == "DoorFrontRight",
+        "broken lock: keyTap lock locks the rest and warns BROKEN_LOCK with part DoorFrontRight")
+    -- K.setLocked: missing door still locks flag (matches vanilla ISLockDoors), broken door untouched & no transmit
+    K.setLocked(bv, false)
+    local origItem = bv.doors[4].getInventoryItem
+    bv.doors[4].getInventoryItem = function() return nil end
+    local txBefore = bv.doorTx
+    K.setLocked(bv, true)
+    check(bv.doors[4].d.locked == true and not bv.doors[2].d.locked and bv.doorTx == txBefore + 5,
+        "K.setLocked: missing door still locks flag, broken door untouched & not transmitted")
+    bv.doors[4].getInventoryItem = origItem
+    F.runTicks(50, 450)
+    F.online = onlineBefore
+    -- T.lockState truth table
+    check(type(T.lockState) == "function", "T.lockState exists")
+    local tv = tesla({ pct = 80 })
+    local function setAll(b)
+        for _, d in ipairs(tv.doors) do d.d.locked = b; d.d.broken = false; d.d.open = false end
+        tv.trunk.d.locked, tv.frunk.d.locked = b, b
+        tv.trunk.d.broken, tv.frunk.d.broken = false, false
+    end
+    setAll(true)
+    local lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: all locked -> true, nil, nil")
+    tv.doors[2].d.locked = false
+    lk, br, aj = T.lockState(tv)
+    check(lk == false and br == nil and aj == nil, "lockState: one unlocked unbroken -> false, nil, nil")
+    tv.doors[2].d.broken = true
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == tv.doors[2] and aj == nil, "lockState: broken closed -> true, broken, nil")
+    tv.doors[2].d.open = true
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == tv.doors[2] and aj == tv.doors[2], "lockState: broken open -> true, broken, ajar")
+    tv.doors[2].d.locked, tv.doors[2].d.open = true, false
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: jammed locked (broken+locked) -> true, nil, nil")
+    tv.doors[2].d.locked = false
+    local invFn = tv.doors[2].getInventoryItem
+    tv.doors[2].getInventoryItem = function() return nil end
+    lk, br, aj = T.lockState(tv)
+    check(lk == true and br == nil and aj == nil, "lockState: missing broken door -> true, nil, nil")
+    tv.doors[2].getInventoryItem = invFn
+    setAll(false)
+    for _, d in ipairs(tv.doors) do d.d.broken = true end
+    tv.trunk.d.locked, tv.frunk.d.locked = true, true
+    lk, br = T.lockState(tv)
+    check(lk == true and br == tv.doors[1], "lockState: all cabin broken, lids locked -> true (lids fallback)")
+    tv.trunk.d.locked = false
+    lk = T.lockState(tv)
+    check(lk == false, "lockState: all cabin broken, a lid unlocked -> false")
+end
+
 -- ------------------------------------------------------------------ pulling the handle with the phone key in a bag
 ownerInv:Remove(pk)
 local backpack = bag("Base.Bag_Schoolbag", pk)
@@ -1858,6 +1939,42 @@ do
     for _, fn in ipairs(hooks.OnGameStart or {}) do fn() end
     tickFor(100)
     check(sweeps(from) == 2, "login: the first tick asks again for a CarKey the pre-ingame list refresh already asked about")
+end
+do -- #8 broken lock client: watchTick stops, autoLocked stops watch, TapUnlock label, Net deny BROKEN_LOCK part text
+    local realGT, realGTN, realHalo = getText, getTextOrNull, HaloTextHelper
+    local halos = {}
+    HaloTextHelper = { addBadText = function(_, txt) halos[#halos + 1] = txt end, addGoodText = function() end }
+    local bv = tesla({ pct = 80 })
+    bv.doors[1].d.locked, bv.doors[3].d.locked, bv.doors[4].d.locked = true, true, true
+    bv.doors[2].d.broken = true
+    local p = player("brkcli", container(item(K.CARD, bv.keyId), key(K.PHONE_KEY, bv.keyId)), bv.x - K.LOCK_DIST - 1, bv.y)
+    function p:isDead() return false end
+    getSpecificPlayer = function(n) return n == 0 and p or nil end
+    local menu = { addOption = function(self, label) self.last = label; return {} end }
+    UI.vehicleOptions(p, menu, bv)
+    check(menu.last == "ContextMenu_MinidoracatTesla_TapUnlock", "broken lock client: menu says TapUnlock")
+    local from = #H.clientSent
+    UI.watch(p, bv)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from and UI.watchCount() == 0, "broken lock client: watchTick stops on T.lockState without asking")
+    bv.doors[1].d.locked = false
+    UI.watch(p, bv)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from + 1, "unlocked broken-lock car: watchTick asks once")
+    T.ClientCommands.autoLocked({ vid = bv:getId(), car = "MinidoracatTesla_ModelY" })
+    H.advanceMs(K.WATCH_MS + 10)
+    for fn in pairs(ticks) do fn() end
+    check(#H.clientSent == from + 1 and UI.watchCount() == 0, "autoLocked stops watchTick without further requests")
+    local deny0, disp0 = T.ClientCommands.deny, T.clientDispatch
+    T.ClientCommands.deny, T.clientDispatch = nil, true
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/Net.lua")
+    local netDeny = T.ClientCommands.deny
+    T.ClientCommands.deny, T.clientDispatch = deny0, disp0
+    getTextOrNull = function(k) if k == "IGUI_VehiclePartDoorFrontRight" then return "Front Right Door" end return nil end
+    getText = function(k, a) return a and (k .. ":" .. a) or k end
+    netDeny({ reason = "BROKEN_LOCK", vid = bv:getId(), part = "DoorFrontRight", pn = 0 })
+    check(halos[1] == "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK:Front Right Door", "Net deny BROKEN_LOCK names the broken door")
+    getText, getTextOrNull, HaloTextHelper = realGT, realGTN, realHalo
 end
 Events = realEvents
 H.side(false, true)

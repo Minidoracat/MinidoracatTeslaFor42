@@ -794,6 +794,39 @@ end
 -- Rocket's wing (it is up while charging and when the player raises it). The HUD's "close before driving" and
 -- Walk-Away Door Lock (Keys.lua K.canAutoLock) skip them.
 T.OPEN_OK = { SoftTop = true, TeslaWing = true }
+T.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = true } -- lock with the car (Liftgate.lua)
+
+-- Locked as the player means it: every cabin door that can lock is locked. A door that stands unlocked with a broken
+-- lock cannot lock (K.setLocked skips it), so it does not hold the car at "unlocked" (vanilla areAllDoorsLocked asks
+-- isLocked alone, BaseVehicle.java:9381-9390). No cabin door can lock (the Roadster Rocket's one seat door): the lids tell.
+-- Returns locked, the first fitted door that cannot lock, the first of those standing open. No table: the HUD asks at 10 Hz.
+function T.lockState(vehicle)
+    local locked, any, broken, ajar = true, false, nil, nil
+    for seat = 0, vehicle:getMaxPassengers() - 1 do
+        local part = vehicle:getPassengerDoor(seat)
+        local door = part and part:getDoor()
+        if door then
+            if door:isLocked() then any = true
+            elseif not door:isLockBroken() then locked = false
+            elseif part:getInventoryItem() then
+                broken = broken or part
+                if door:isOpen() then ajar = ajar or part end
+            end
+        end
+    end
+    if locked and not any then
+        locked = false
+        for id in pairs(T.LIDS) do
+            local p = vehicle:getPartById(id)
+            local d = p and p:getInventoryItem() and p:getDoor()
+            if d and not d:isLockBroken() then
+                if not d:isLocked() then return false, broken, ajar end
+                locked = true
+            end
+        end
+    end
+    return locked, broken, ajar
+end
 
 -- Cybertruck bed, the vault (owner's manual p.60-61): from the rear (the bed's area) with the tailgate or the
 -- tonneau open; from either side (area BedSide) with the tonneau open.
@@ -904,20 +937,27 @@ end
 -- `pn`: the player's split-screen slot on its machine (IsoPlayer getPlayerNum; on a server the index its client sent
 -- when it connected, GameServer.java:2833,2858 <- ConnectPacket.java:43), so the client shows it over that player
 function T.deny(player, reason, ...)
-    local vid = ...
-    T.send(player, "deny", { reason = reason, vid = vid, pn = player:getPlayerNum() })
+    local vid, part = ...
+    T.send(player, "deny", { reason = reason, vid = vid, part = part, pn = player:getPlayerNum() })
+end
+function T.partText(vehicle, id)
+    local key = "IGUI_VehiclePart" .. id
+    return getTextOrNull(vehicle and T.partNameKey(vehicle:getScriptName(), key) or key) or getText(key)
 end
 -- Text of IGUI_MinidoracatTesla_Deny_<reason>; CAMP_LOW_BATTERY carries the sandbox limit as %1, NO_LINK the Bluetooth
--- range (Keys.btRange, this side's SandboxVars: the server sends the code only). A summon refused by
--- AutoDrive (Remote.lua ACT.summon) carries a whole translation key instead: AutoDrive's "UI_MinidoracatAutoDrive_...",
--- or VehicleManager's "IGUI_MVM_..." from its wrapper around startSummon. Tesla's own reasons are bare CODES.
-function T.denyText(reason)
+-- range (Keys.btRange, this side's SandboxVars: the server sends the code only), BROKEN_LOCK the part name. A summon
+-- refused by AutoDrive (Remote.lua ACT.summon) carries a whole translation key instead: AutoDrive's
+-- "UI_MinidoracatAutoDrive_...", or VehicleManager's "IGUI_MVM_..." from its wrapper around startSummon. Tesla's own
+-- reasons are bare CODES.
+function T.denyText(reason, ...)
+    local arg = ...
     if type(reason) == "string" and (reason:find("UI_", 1, true) == 1 or reason:find("IGUI_", 1, true) == 1) then
         return getText(reason)
     end
     local key = "IGUI_MinidoracatTesla_Deny_" .. tostring(reason)
     if reason == "CAMP_LOW_BATTERY" then return getText(key, tostring(T.Camp.minPct())) end
     if reason == "NO_LINK" then return getText(key, tostring(T.Keys.btRange())) end
+    if reason == "BROKEN_LOCK" then return getText(key, arg or "") end
     return getText(key)
 end
 

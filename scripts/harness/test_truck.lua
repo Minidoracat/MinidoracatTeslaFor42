@@ -54,6 +54,14 @@ local function truck(o)
     v.area = {} -- areas the test stands the player in
     function v:isInArea(id, chr) return chr.areas and chr.areas[id] == true end
     function v:transmitPartDoor() self.doorTx = (self.doorTx or 0) + 1 end
+    local cabinDoorObj = {
+        isLocked = function() return v.cabinLocked == true end,
+        setLocked = function(_, b) v.cabinLocked = b end,
+        isLockBroken = function() return false end,
+        isOpen = function() return false end,
+    }
+    local cabinDoorPart = { getId = function() return "DoorFrontLeft" end, getDoor = function() return cabinDoorObj end, getInventoryItem = function() return {} end }
+    function v:getPassengerDoor(seat) return seat == 0 and cabinDoorPart or nil end
     function v:areAllDoorsLocked() return self.cabinLocked == true end
     function v:toggleLockedDoor(part) if not part.door.broken then part.door.locked = false end end
     function v:playPartAnim() end

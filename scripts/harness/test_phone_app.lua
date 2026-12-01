@@ -235,6 +235,23 @@ local s0, a0 = v.parts.GasTank:getModData().sentry, R.stats.actions
 d = act(owner, "sentry", true)
 check(d.why == nil and d.on == true and v.parts.GasTank:getModData().sentry == s0 and R.stats.actions == a0,
     "sentry on again (a 2 s old view, a double tap): nothing changes, not counted as an action")
+do -- #8 broken lock: app lock sets appState.locked = true and warns BROKEN_LOCK
+    local bv = tesla(9002)
+    bv.doors[2].d.broken = true
+    F.fire("OnSpawnVehicleEnd", bv)
+    local bp = player("bapp", container(phoneKey(9002)), bv.x + 1, bv.y)
+    local savedOnline = F.online
+    F.online = { owner, stranger, bp }
+    F.sent = {}
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    local st = last("appState")
+    local den = F.lastSent("deny")
+    check(st and st.locked == true and den and den.args.reason == "BROKEN_LOCK" and den.args.part == "DoorFrontRight",
+        "broken lock: app lock -> appState.locked == true and BROKEN_LOCK DoorFrontRight")
+    F.runTicks(50, 450)
+    F.online = savedOnline
+    F.vehicles[bv.id] = nil
+end
 d = act(owner, "sentry", false)
 check(d.why == nil and v.parts.GasTank:getModData().sentry == nil, "sentry off remotely")
 d = act(owner, "sentry", false)

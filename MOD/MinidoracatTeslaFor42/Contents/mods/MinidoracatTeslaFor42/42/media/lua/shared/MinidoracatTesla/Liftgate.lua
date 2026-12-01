@@ -354,7 +354,7 @@ if not isClient() then
     -- locked car (locking never closes it, so arming Sentry, which asks for locked doors, works with the top down too).
     -- A cabin door no seat gets in through (L.seatless) locks with the car too. The Roadster Rocket's wing never locks
     -- (it covers no cargo).
-    L.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = true }
+    L.LIDS = T.LIDS
     local function lockOne(v, part, locked)
         local door = part and part:getInventoryItem() and part:getDoor()
         if door and door:isLocked() ~= locked and not (locked and door:isLockBroken()) then
@@ -385,14 +385,14 @@ if not isClient() then
         local door, id = part:getDoor(), part:getId()
         if not part:getInventoryItem() or door:isOpen() or door:isLocked() or door:isLockBroken() then return false end
         if L.LIDS[id] or L.seatless(v)[id] then
-            if not v:areAllDoorsLocked() then return false end
+            if not T.lockState(v) then return false end
         elseif not (WINGS[id] and T.spec(v) and T.spec(v).falcon and frontsLocked(v)) then
             return false
         end
         door:setLocked(true)
         -- a wing that was the last unlocked cabin door: a lid shut while it stood unlocked stayed unlocked
-        -- (areAllDoorsLocked false above), so lock the lids now, as the vanilla per-door lock does (ISLockVehicleDoor below)
-        if WINGS[id] and v:areAllDoorsLocked() then L.lockLids(v, true) end
+        -- (T.lockState false above), so lock the lids now, as the vanilla per-door lock does (ISLockVehicleDoor below)
+        if WINGS[id] and T.lockState(v) then L.lockLids(v, true) end
         return true
     end
 
@@ -480,7 +480,7 @@ if not isClient() then
     ISLockVehicleDoor.complete = function(self)
         local ok = lockDoor(self)
         local v = self.vehicle
-        if ok and v and T.isTesla(v) and v:areAllDoorsLocked() then L.lockLids(v, true) end
+        if ok and v and T.isTesla(v) and T.lockState(v) then L.lockLids(v, true) end
         return ok
     end
 

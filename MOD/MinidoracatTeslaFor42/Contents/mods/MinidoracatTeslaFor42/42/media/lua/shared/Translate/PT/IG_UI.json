@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Frigorífico: congelar",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Frigorífico desligado: bateria abaixo de 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Não há nenhum frigorífico instalado",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desligar tomadas da caixa"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desligar tomadas da caixa",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

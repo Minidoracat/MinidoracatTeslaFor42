@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "냉장고: 냉동",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "냉장고가 꺼졌습니다: 배터리 20%% 미만",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "냉장고가 장착되어 있지 않습니다",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "적재함 콘센트 끄기"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "적재함 콘센트 끄기",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Холодильник: заморозка",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Холодильник выключен: заряд ниже 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Холодильник не установлен",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Выключить розетки кузова"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Выключить розетки кузова",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

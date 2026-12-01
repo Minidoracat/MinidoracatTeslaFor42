@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Fridge: Freeze",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Fridge off: battery below 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "No fridge is installed",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Turn off bed outlets"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Turn off bed outlets",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

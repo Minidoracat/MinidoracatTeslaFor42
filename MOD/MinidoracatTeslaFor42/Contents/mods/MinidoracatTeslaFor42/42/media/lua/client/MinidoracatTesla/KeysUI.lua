@@ -210,7 +210,7 @@ local function watchTick()
         if now >= w.at then
             w.at = now + K.WATCH_MS
             local v = getVehicleById(w.vid)
-            if not v or w.p:getVehicle() or w.p:isDead() or v:areAllDoorsLocked() or w.tries >= K.LOCK_TRIES then
+            if not v or w.p:getVehicle() or w.p:isDead() or T.lockState(v) or w.tries >= K.LOCK_TRIES then
                 table.remove(watching, i)
             elseif w.p:DistTo(v) >= K.LOCK_DIST then
                 w.tries = w.tries + 1
@@ -364,7 +364,7 @@ end
 
 function UI.vehicleOptions(player, context, vehicle)
     if not K.card(player, vehicle) then return end -- strangers see nothing
-    local key = vehicle:areAllDoorsLocked() and "ContextMenu_MinidoracatTesla_TapUnlock" or "ContextMenu_MinidoracatTesla_TapLock"
+    local key = T.lockState(vehicle) and "ContextMenu_MinidoracatTesla_TapUnlock" or "ContextMenu_MinidoracatTesla_TapLock"
     local opt = context:addOption(getText(key), player, UI.tap, vehicle)
     tip(opt, getText("Tooltip_MinidoracatTesla_TapCard"))
     return opt
@@ -485,7 +485,12 @@ local function good(key, args)
     T.log("halo " .. key .. " vid=" .. tostring(args.vid))
     if p then HaloTextHelper.addGoodText(p, text) end
 end
-T.ClientCommands.autoLocked = function(args) good("IGUI_MinidoracatTesla_AutoLocked", args) end
+T.ClientCommands.autoLocked = function(args)
+    for _, w in ipairs(watching) do
+        if w.vid == args.vid then w.tries = K.LOCK_TRIES end
+    end
+    good("IGUI_MinidoracatTesla_AutoLocked", args)
+end
 T.ClientCommands.phonePaired = function(args)
     good((args.n or 1) > 1 and "IGUI_MinidoracatTesla_PhoneAdded" or "IGUI_MinidoracatTesla_PhonePaired", args)
 end

@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Geladeira: congelar",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Geladeira desligada: bateria abaixo de 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Nenhuma geladeira instalada",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desligar tomadas da caçamba"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desligar tomadas da caçamba",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }

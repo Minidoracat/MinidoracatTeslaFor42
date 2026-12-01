@@ -218,8 +218,8 @@ Events.OnClientCommand.Add(function(module, command, player, args)
 end)
 
 -- ------------------------------------------------------------------ lock, flash, beep
--- every passenger door like vanilla ISLockDoors:complete (ISLockDoors.lua), then the liftgate and the frunk lid
--- (Liftgate.lockLids): a Tesla locks as a whole
+-- every passenger door like vanilla ISLockDoors:complete (ISLockDoors.lua: a missing door still locks its door flag),
+-- then the liftgate and the frunk lid (Liftgate.lockLids): a Tesla locks as a whole
 function K.setLocked(vehicle, locked)
     for seat = 0, vehicle:getMaxPassengers() - 1 do
         local part = vehicle:getPassengerDoor(seat)
@@ -231,6 +231,10 @@ function K.setLocked(vehicle, locked)
     end
     T.Liftgate.lockLids(vehicle, locked)
     T.Remote.remember(vehicle) -- the phone app's last record (Remote.lua)
+end
+function K.warnBroken(player, vehicle)
+    local _, broken = T.lockState(vehicle)
+    if broken then T.deny(player, "BROKEN_LOCK", vehicle:getId(), broken:getId()) end
 end
 
 -- one flash to lock, two to unlock (Sentry's flash: headlights + light parts, synced to every client).
@@ -272,9 +276,10 @@ T.ServerCommands.keyTap = function(player, args)
     -- actions VehicleManager guards. Unclaimed cars and no VehicleManager: the card is enough.
     if ok then ok, why = T.Remote.vmAllows(player, v, { "PASSENGER" }) end
     if not ok then return T.deny(player, why, v:getId()) end
-    local lock = not v:areAllDoorsLocked()
+    local lock = not T.lockState(v)
     K.setLocked(v, lock)
     K.signal(v, lock)
+    if lock then K.warnBroken(player, v) end
     -- an authenticated unlock is the owner coming back, not a stranger at the door
     local part = not lock and T.Battery.part(v)
     if part and part:getModData().sentry then S.disarm(v, player:getUsername()) end
@@ -342,6 +347,7 @@ T.ServerCommands.autoLock = function(player, args)
     K.stats.autoLocks = K.stats.autoLocks + 1
     T.log("walk-away lock vid=" .. v:getId() .. " by " .. player:getUsername())
     T.send(player, "autoLocked", { vid = v:getId(), car = carName(v) })
+    K.warnBroken(player, v)
 end
 
 -- ------------------------------------------------------------------ phone loot

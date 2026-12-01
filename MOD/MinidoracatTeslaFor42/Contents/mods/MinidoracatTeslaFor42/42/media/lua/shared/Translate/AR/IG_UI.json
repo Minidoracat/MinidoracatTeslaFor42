@@ -486,5 +486,6 @@
     "IGUI_MinidoracatTesla_Radial_FridgeFreeze": "Heladera: congelar",
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Heladera apagada: batería por debajo del 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "No hay ninguna heladera instalada",
-    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desactivar tomas de la caja"
+    "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desactivar tomas de la caja",
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
 }
