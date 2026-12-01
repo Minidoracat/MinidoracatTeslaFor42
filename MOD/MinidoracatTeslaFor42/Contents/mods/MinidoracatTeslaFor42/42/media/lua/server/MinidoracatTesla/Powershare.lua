@@ -148,12 +148,27 @@ local function book(v, part, ps, g)
     ps.t = now
 end
 
+-- LG Extended Electricity (Charging.lua C.lg) files a generator only when its chunk loads or the vanilla switch action
+-- runs (LGEEHook.lua:63-80); ours is switched by code, so tell it the way that hook does, or under its range takeover
+-- the house lights one tile round it (issue #4). LG bills the house as the generator's power use (setTotalPowerUsing,
+-- LGEEGrid.lua:3267), which book() reads. An LG error never stops ours.
+local function tellLG(g)
+    local L = C.lg()
+    if not (L and L.noticeGenerator and L.rebuild) then return end
+    local ok, err = pcall(function()
+        if g then L.noticeGenerator(g) end
+        L.rebuild()
+    end)
+    if not ok then T.log("powershare: telling LG failed: " .. tostring(err)) end
+end
+
 -- Fuel = kWh above the limit, at most a full tank and CAP_HOURS of the house's load; condition kept new. GFC 0: vanilla's
 -- free generators, a full tank and no charge taken (CHANGELOG).
 local function fill(v, part, ps, g)
     if not g:isActivated() then
         g:setFuel(10)
         g:setActivated(true) -- works out the house's load (setSurroundingElectricity, IsoGenerator.java:545)
+        tellLG(g)
     end
     local r = r0()
     local fuel = 10
@@ -178,7 +193,8 @@ function PS.settleFed(v)
     local part = B.part(v)
     local ps = part and part:getModData().ps
     if ps and ps.gx then
-        C.settleAround(ps.gx, ps.gy, ps.gz, SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3, v)
+        local r, vr = C.reach()
+        C.settleAround(ps.gx, ps.gy, ps.gz, r, vr, v)
     end
 end
 
@@ -191,6 +207,7 @@ local function unsupply(v, ps, g)
     if g then
         g:setActivated(false)
         g:getSquare():transmitRemoveItemFromSquare(g)
+        tellLG(nil)
     end
     byGen[key(ps.gx, ps.gy, ps.gz)] = nil
     T.log("powershare generator removed at " .. key(ps.gx, ps.gy, ps.gz))
@@ -253,8 +270,9 @@ local function update(v, part, ps, o, other)
         if not spot then e.pct = T.psFloor(part) end
         T.Inbox.notify(ps.by, e)
     end
-    if placed then -- the chargers in its range take it from now on (IsoGenerator.isPoweringSquare: the sandbox range)
-        C.settleAround(ps.gx, ps.gy, ps.gz, SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3, v)
+    if placed then -- the chargers in its range take it from now on (IsoGenerator.isPoweringSquare: the sandbox range; C.reach)
+        local r, vr = C.reach()
+        C.settleAround(ps.gx, ps.gy, ps.gz, r, vr, v)
     end
 end
 function PS.update(v, part, o, other)

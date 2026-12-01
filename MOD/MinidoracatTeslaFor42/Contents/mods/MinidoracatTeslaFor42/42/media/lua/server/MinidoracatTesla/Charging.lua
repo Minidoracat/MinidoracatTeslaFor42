@@ -63,12 +63,37 @@ local function gridUntil(kind, sq)
     return T.gridReaches(kind, sq) and C.gridOffHour() or -HUGE
 end
 
+-- LG Extended Electricity (Workshop 3779562002) when it is on, else nil. It lights whole buildings from a generator in
+-- reach of them and through cords, and its range takeover sets GeneratorTileRange to 1 (LGEEGrid.lua:8552-8596), so a
+-- charger on its power has no generator in the sandbox range (issue #4).
+local function lg()
+    local L = LGEE
+    return L and L.eachKnownGenerator and L.isForeignGenerator and L.getOption and L.getOption("Enabled") == true and L or nil
+end
+C.lg = lg
+
+-- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
+-- the nearest running one, not a solar mod's battery bank (LGEE.isForeignGenerator, LGEECore.lua:2021-2056).
+-- shortcut: the nearest, not the one LG's circuit bills (LG keeps that internal); upgrade if LG exposes square -> generator
+local function lgGenerator(L, o, skip)
+    local best, bx, by, bz, bd
+    L.eachKnownGenerator(function(_, p)
+        local dx, dy, dz = p.x - o.x, p.y - o.y, p.z - o.z
+        local d = dx * dx + dy * dy + dz * dz
+        if bd and d >= bd then return end
+        local g = T.generatorAt(p.x, p.y, p.z, skip)
+        if g and not L.isForeignGenerator(g) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
+    end)
+    if best then o.gx, o.gy, o.gz = bx, by, bz end
+    return best
+end
+
 -- The generator the charger runs on, cached square first. On the wiring with generator power (T.wiredPower) one scan
--- of the generator range, the circle vanilla powers (IsoGenerator.isPoweringSquare, IsoGenerator.java:713-719), so the
--- fuel comes from a generator that can be powering it; otherwise only one plugged straight in: a running generator
--- within genTiles of a Mobile Connector or a Supercharger (T.directGenerator, decisions.md 2026-10-28; sc-contract).
--- A cached generator outside genTiles only counts while the square is on wired power. skip: the plugged car's own
--- Powershare record (Chargers.lua T.generatorAt).
+-- of the generator range, the circle vanilla powers (IsoGenerator.isPoweringSquare, IsoGenerator.java:713-719), then
+-- with LG on its registry (lgGenerator), so the fuel comes from a generator that can be powering it; otherwise only one
+-- plugged straight in: a running generator within genTiles of a Mobile Connector or a Supercharger (T.directGenerator,
+-- decisions.md 2026-10-28; sc-contract). A cached generator outside genTiles only counts while the square is on wired
+-- power. skip: the plugged car's own Powershare record (Chargers.lua T.generatorAt).
 -- ponytail: square scan (41x41x7 at defaults) only when the cache misses; keep a generator index if it shows up in profiles
 function C.findGenerator(o, sq, skip)
     local wired = T.wiredPower(o.kind, sq)
@@ -91,6 +116,9 @@ function C.findGenerator(o, sq, skip)
                 end
             end
         end
+        local L = lg()
+        local g = L and lgGenerator(L, o, skip)
+        if g then return g end
     end
     local g, x, y = T.directGenerator(o.kind, o.x, o.y, o.z, skip)
     if g then o.gx, o.gy, o.gz = x, y, o.z end
@@ -766,18 +794,20 @@ end)
 -- A generator switched on or off (ISActivateGenerator) by hand: the chargers in its reach settle up to now under the
 -- old state (its fuel billed), then again from now under the new one (rescheduled). Without this a Supercharger that
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
--- review 2026-11-09). Reach: the sandbox generator range, or a charger plugged straight in (genTiles, fixed 2) when
--- that is wider (GeneratorTileRange may be 1, SandboxOptions.java:253). ISPlugGenerator is not wrapped: connected only
+-- review 2026-11-09). Reach (C.reach): the sandbox generator range, or a charger plugged straight in (genTiles, fixed 2)
+-- when that is wider (GeneratorTileRange may be 1, SandboxOptions.java:253); with LG on, every charging charger (its
+-- buildings and cords reach past any range, lg above). ISPlugGenerator is not wrapped: connected only
 -- sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare, haveElectricity)
 -- never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
 -- (NetTimedAction.java:132-134); Powershare.lua refuses it on its own generator on top of this. A hook error never
 -- breaks the vanilla action.
-local function reach()
+function C.reach()
+    if lg() then return HUGE, HUGE end
     local r = SandboxVars.GeneratorTileRange or 20
     for _, c in pairs(T.Chargers) do
         if type(c) == "table" and c.genTiles and c.genTiles > r then r = c.genTiles end
     end
-    return r
+    return r, SandboxVars.GeneratorVerticalPowerRange or 3
 end
 function C.aroundGenerator(cls, name)
     local orig = cls and cls.complete
@@ -790,7 +820,8 @@ function C.aroundGenerator(cls, name)
             local ok, err = pcall(function()
                 local g = self.generator
                 if activeCount == 0 or not g then return end
-                C.settleAround(g:getX(), g:getY(), g:getZ(), reach(), SandboxVars.GeneratorVerticalPowerRange or 3)
+                local r, vr = C.reach()
+                C.settleAround(g:getX(), g:getY(), g:getZ(), r, vr)
             end)
             if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
         end

@@ -254,6 +254,54 @@ H.setHours(125)
 C.settle(lo3, H.hours())
 check(chg3.paused == "nopower" and B.kwh(B.part(v3)) == 5, "outdoor wall connector without generator does not charge")
 
+H.section("LG Extended Electricity (issue #4)")
+do -- its range takeover sets GeneratorTileRange to 1 and lights the building from a generator 30 tiles off
+local range0 = SandboxVars.GeneratorTileRange
+SandboxVars.GeneratorTileRange = 1
+local loL, isoL = charger(1500, 1500, { room = {}, elec = true })
+local function genAt(x, foreign)
+    local s = square(x, 1500, 0)
+    s.gen = generator(10, true)
+    s.gen.foreign = foreign
+    return s.gen
+end
+local solar, near30, far60 = genAt(1510, true), genAt(1530), genAt(1560)
+local lgOn = true
+local fakeLG = {
+    getOption = function(name) return name == "Enabled" and lgOn end,
+    isForeignGenerator = function(g) return g.foreign == true end,
+    eachKnownGenerator = function(visit)
+        for _, x in ipairs({ 1560, 1510, 1530 }) do visit(x, { x = x, y = 1500, z = 0 }) end
+    end,
+}
+local vL = car(5, 1502.5, 1503.5)
+H.setHours(400)
+C.plug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL, isoL)
+local chgL = B.part(vL):getModData().chg
+H.setHours(401)
+C.settle(loL, H.hours())
+check(chgL.paused == "nopower" and B.kwh(B.part(vL)) == 5, "without LG: no generator within GeneratorTileRange 1, no charge")
+LGEE = fakeLG
+lgOn = false
+H.setHours(402)
+C.settle(loL, H.hours())
+check(chgL.paused == "nopower" and B.kwh(B.part(vL)) == 5, "LG installed but switched off: its registry is not read")
+lgOn = true
+H.setHours(403)
+C.settle(loL, H.hours())
+local kL, fL = B.kwh(B.part(vL)), near30.fuel
+H.setHours(404)
+C.settle(loL, H.hours())
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kL, 11.5, 1e-6), "LG on: charges from a generator in its registry")
+check(near(fL - near30.fuel, 11.5 * T.fuelPerKwh(), 1e-6) and far60.fuel == 10 and solar.fuel == 10,
+    "the nearest running one pays, not a farther one or a solar bank (LGEE.isForeignGenerator)")
+check(select(1, C.reach()) > 1e6, "LG on: a generator switch settles every charging charger")
+LGEE = nil
+check(C.reach() == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
+C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)
+SandboxVars.GeneratorTileRange = range0
+end
+
 H.section("cable length")
 v3.x, v3.y = 400.5 + 7, 400.5
 H.setHours(126)
