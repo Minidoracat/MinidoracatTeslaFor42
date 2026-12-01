@@ -407,7 +407,7 @@ end
 
 local ACT = {
     -- same as the key card tap (KeyActions.lua keyTap): flash, chirp / beep; an unlock by the owner disarms sentry
-    lock = function(player, v) K.setLocked(v, true); K.signal(v, true); K.warnBroken(player, v) end,
+    lock = function(player, v) K.setLocked(v, true); local chirped = K.signal(v, true); K.warnBroken(player, v); return nil, nil, nil, chirped end,
     unlock = function(player, v)
         K.setLocked(v, false, player)
         K.signal(v, false)
@@ -537,13 +537,13 @@ T.ServerCommands.appAction = function(player, args)
     if not fn or not player then return end
     local key = holder(player, args)
     local function done(why, ...)
-        local on = ...
+        local on, chirp = ...
         if why then
             R.stats.denied = R.stats.denied + 1
             -- not a holder: counted, not logged (anyone can send these; a log line each would flood the console)
             if why ~= "NO_PHONE_KEY" then T.log("app " .. act .. " denied " .. why .. " key=" .. tostring(key) .. " by " .. player:getUsername()) end
         end
-        T.send(player, "appDone", { key = key, act = act, why = why, on = on })
+        T.send(player, "appDone", { key = key, act = act, why = why, on = on, chirp = chirp })
     end
     if not key then return done("NO_PHONE_KEY") end
     local v = R.loadedCar(key)
@@ -561,10 +561,10 @@ T.ServerCommands.appAction = function(player, args)
             if not ok then return done(why) end
         end
     end
-    local why, result, noop = fn(player, v, args.on == true, args)
+    local why, result, noop, chirp = fn(player, v, args.on == true, args)
     if why then return done(why) end
     if noop then -- already as asked: nothing changed, nothing to log or touch
-        done(nil, result)
+        done(nil, result, chirp)
         return T.send(player, "appState", R.state(player, key))
     end
     R.stats.actions = R.stats.actions + 1
@@ -576,7 +576,7 @@ T.ServerCommands.appAction = function(player, args)
     if act == "summon" and args.on == true then onOff = onOff .. " " .. tostring(args.mode or "come") end
     T.log("app " .. act .. onOff .. " vid=" .. v:getId() .. " by " .. player:getUsername())
     if result == nil and switch then result = args.on == true end
-    done(nil, result)
+    done(nil, result, chirp)
     T.send(player, "appState", R.state(player, key)) -- creates the record over the live link
 end
 

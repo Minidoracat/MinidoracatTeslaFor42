@@ -660,7 +660,7 @@ T.ClientCommands.appDone = function(args)
     local ended = args.act == "summonEnd"
     local seen = args.key ~= nil and App.seen[args.key]
     local script = seen and seen.car and "Base." .. seen.car -- lid texts name this car's lid (carKey)
-    local doneAct = (args.act == "lock" and seen and seen.chirp == false) and "lock_quiet" or args.act
+    local doneAct = (args.act == "lock" and args.chirp == false) and "lock_quiet" or args.act
     if ended then
         text, ok = App.summonText(args.why), args.why == "ARRIVED"
     elseif args.why then

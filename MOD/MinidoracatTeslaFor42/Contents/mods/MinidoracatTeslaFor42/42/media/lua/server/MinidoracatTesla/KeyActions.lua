@@ -246,18 +246,19 @@ function K.signal(vehicle, locked)
     S.flash(vehicle, locked and 2 or 4)
     if locked then
         local part = T.Battery.part(vehicle)
-        if part and part:getModData().noChirp then return end -- Lock Confirmation Sound off (Remote.lua ACT.chirp): lights only
+        if part and part:getModData().noChirp then return false end -- Lock Confirmation Sound off (Remote.lua ACT.chirp): lights only
         local out = { vid = vehicle:getId() }
         if not isServer() then
             local fn = T.ClientCommands and T.ClientCommands.keyChirp -- SP: the client handler directly
             if fn then fn(out); K.stats.chirps = K.stats.chirps + 1 end
-            return
+            return true
         end
         local x, y, r2 = vehicle:getX(), vehicle:getY(), K.CHIRP_TILES * K.CHIRP_TILES
         K.stats.chirps = K.stats.chirps + T.sendClients(function(p)
             local dx, dy = p:getX() - x, p:getY() - y
             return dx * dx + dy * dy <= r2
         end, "keyChirp", out)
+        return true
     elseif isServer() then
         playServerSound(K.SOUND, vehicle:getSquare()) -- players within 10 tiles (GameServer.java:2136-2156)
     else

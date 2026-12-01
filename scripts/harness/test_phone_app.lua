@@ -277,8 +277,9 @@ do -- #8 broken lock: app lock sets appState.locked = true and warns BROKEN_LOCK
     -- repeat off -> noop
     cmds.appAction(bp, { key = 9002, act = "chirp", on = false })
     check(R.stats.actions == acts0 + 1 and bv.transmits == tx0 + 1, "chirp off again: noop")
-    -- lock while quiet does not emit chirp
+    -- lock while quiet does not emit chirp and sends chirp=false in appDone
     cmds.appAction(bp, { key = 9002, act = "lock" })
+    check(last("appDone") and last("appDone").chirp == false, "appAction lock with noChirp -> appDone.chirp=false")
     F.runTicks(50, 450)
     -- stranger / VM refuse
     MinidoracatVehicleManagerAPI = { canUse = function() return false, "NOT_SHARED" end }
@@ -299,6 +300,9 @@ do -- #8 broken lock: app lock sets appState.locked = true and warns BROKEN_LOCK
     cmds.appAction(bp, { key = 9002, act = "chirp", on = true })
     cd = last("appDone")
     check(cd and cd.why == nil and cd.on == true and bmd.noChirp == nil, "chirp on: noChirp cleared (nil)")
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    check(last("appDone") and last("appDone").chirp == true, "appAction lock with chirp on -> appDone.chirp=true")
+    F.runTicks(50, 450)
     F.online = savedOnline
     F.vehicles[bv.id] = nil
 end
@@ -1488,10 +1492,16 @@ chcmd, chargs = sentLast()
 check(chcmd == "appAction" and chargs.act == "chirp" and chargs.on == true, "chirp off -> press asks chirp true")
 T.ClientCommands.appDone({ key = 9001, act = "chirp", on = false })
 check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_chirp_off", "appDone chirp off -> App_Done_chirp_off toast")
-T.ClientCommands.appDone({ key = 9001, act = "lock" })
-check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet", "appDone lock while chirp off -> App_Done_lock_quiet")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = true })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock",
+    "F8 appDone lock: server chirp=true overrides stale cache chirp=false -> App_Done_lock")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = false })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet", "appDone lock with chirp=false -> App_Done_lock_quiet")
 state({ car = "MinidoracatTesla_ModelY", skin = 0, chirp = true })
-T.ClientCommands.appDone({ key = 9001, act = "lock" })
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = false })
+check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet",
+    "F8 appDone lock: server chirp=false overrides stale cache chirp=true -> App_Done_lock_quiet")
+T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = true })
 check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock", "appDone lock while chirp on -> App_Done_lock")
 a.b.controls:forceClick()
 a:focusFirst("horn")
