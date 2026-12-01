@@ -148,12 +148,44 @@ local function book(v, part, ps, g)
     ps.t = now
 end
 
+-- LG Extended Electricity (Charging.lua C.lg) files a generator when its chunk loads or a vanilla action switches or
+-- plugs it (LGEEHook.lua:63-80); ours is switched by code, so tell it the way that hook does, or under its range
+-- takeover the house lights one tile round it (issue #4); filed, it lights its own circle, LG's GeneratorRange
+-- (LGEEGrid.lua:5925-5970; C.reach(false)), and a server with ExtendByDefault wires it into the house (LGEECore.lua:
+-- 2362-2403): so every plugged-in charger settles again once LG has applied it (C.lgSwitched). LG bills the house as
+-- the generator's power use (setTotalPowerUsing, LGEEGrid.lua:3267), which book() reads. An LG error never stops ours.
+local function tellLG(g)
+    local L = C.lg()
+    if not (L and L.noticeGenerator and L.rebuild) then return end
+    local ok, err = pcall(function()
+        if g then L.noticeGenerator(g) end
+        L.rebuild()
+    end)
+    if not ok then T.log("powershare: telling LG failed: " .. tostring(err)) end
+    C.lgSwitched()
+end
+
+-- LG's fuel line tops up a plugged-in generator from a barrel piped beside it (LGEEGrid.lua:3486-3516, the debt it
+-- settles after a chunk comes back :3385-3390; LGEEFuel.lua:414-416). Ours holds the pack's kWh, set again at every
+-- fill, so that petrol would be gone for nothing: no barrel ever feeds it. Wrapped once every mod's Lua has loaded.
+local feedsWrapped = false
+Events.OnInitGlobalModData.Add(function()
+    local L = LGEE
+    if feedsWrapped or not (L and type(L.vesselFeeds) == "function") then return end
+    feedsWrapped = true
+    local feeds = L.vesselFeeds
+    L.vesselFeeds = function(vessel, g)
+        return feeds(vessel, g) and not (g and g.generator and T.isPowershare(g.generator))
+    end
+end)
+
 -- Fuel = kWh above the limit, at most a full tank and CAP_HOURS of the house's load; condition kept new. GFC 0: vanilla's
 -- free generators, a full tank and no charge taken (CHANGELOG).
 local function fill(v, part, ps, g)
     if not g:isActivated() then
         g:setFuel(10)
         g:setActivated(true) -- works out the house's load (setSurroundingElectricity, IsoGenerator.java:545)
+        tellLG(g)
     end
     local r = r0()
     local fuel = 10
@@ -178,7 +210,8 @@ function PS.settleFed(v)
     local part = B.part(v)
     local ps = part and part:getModData().ps
     if ps and ps.gx then
-        C.settleAround(ps.gx, ps.gy, ps.gz, SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3, v)
+        local r, vr = C.reach(false)
+        C.settleAround(ps.gx, ps.gy, ps.gz, r, vr, v)
     end
 end
 
@@ -191,6 +224,7 @@ local function unsupply(v, ps, g)
     if g then
         g:setActivated(false)
         g:getSquare():transmitRemoveItemFromSquare(g)
+        tellLG(nil)
     end
     byGen[key(ps.gx, ps.gy, ps.gz)] = nil
     T.log("powershare generator removed at " .. key(ps.gx, ps.gy, ps.gz))
@@ -253,8 +287,9 @@ local function update(v, part, ps, o, other)
         if not spot then e.pct = T.psFloor(part) end
         T.Inbox.notify(ps.by, e)
     end
-    if placed then -- the chargers in its range take it from now on (IsoGenerator.isPoweringSquare: the sandbox range)
-        C.settleAround(ps.gx, ps.gy, ps.gz, SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3, v)
+    if placed then -- the chargers in its range take it from now on (IsoGenerator.isPoweringSquare: C.reach)
+        local r, vr = C.reach(false)
+        C.settleAround(ps.gx, ps.gy, ps.gz, r, vr, v)
     end
 end
 function PS.update(v, part, o, other)

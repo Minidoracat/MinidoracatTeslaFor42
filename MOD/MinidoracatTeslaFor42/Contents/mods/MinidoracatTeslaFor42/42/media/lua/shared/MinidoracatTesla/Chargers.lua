@@ -102,13 +102,17 @@ end
 -- ---- power at a charger square: Charging.lua's settle and the charger menu's no-power hint share these ----
 
 -- a running generator with fuel on that square, else nil. skip: a Cybertruck's `ps` record (gx, gy, gz), whose own
--- Powershare generator never counts for it (it never charges itself, Charging.lua C.source)
+-- Powershare generator never counts for it (it never charges itself, Charging.lua C.source). A solar mod's battery bank
+-- is an IsoGenerator too; with LG Extended Electricity loaded its list of them says which (LGEE.isForeignGenerator,
+-- LGEECore.lua:2021-2056), and it never pays: its fuel is not petrol (issue #4)
 function T.generatorAt(x, y, z, skip)
     if skip and skip.gx == x and skip.gy == y and skip.gz == z then return nil end
     local sq = getCell():getGridSquare(x, y, z)
     local g = sq and sq:getGenerator() -- IsoGridSquare.java:9713
-    if g and g:isActivated() and g:getFuel() > 0 then return g end -- IsoGenerator.java:497-520
-    return nil
+    if not (g and g:isActivated() and g:getFuel() > 0) then return nil end -- IsoGenerator.java:497-520
+    local L = LGEE
+    if L and L.isForeignGenerator and L.isForeignGenerator(g) then return nil end
+    return g
 end
 
 -- The charger is on the building wiring. A Wall Connector always is (it hangs on a wall), and so is a Supercharger
