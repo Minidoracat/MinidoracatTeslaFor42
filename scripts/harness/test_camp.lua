@@ -341,6 +341,20 @@ md(w).camp = { by = "wo", at = F.hours }
 cmds.sentryArm(wo, { vid = w:getId() })
 check(md(w).sentry ~= nil and md(w).camp == nil, "sentry: arming clears camp")
 
+-- turning camp off from outside: the owner within S.RANGE on the same floor, else TOO_FAR
+do
+    md(w).sentry, md(w).camp = nil, { by = "wo", at = F.hours }
+    wo.dist = T.Sentry.RANGE + 5
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny").args.reason == "TOO_FAR", "campOff: owner 15 tiles away -> TOO_FAR")
+    wo.dist, wo.z = 3, 1
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp ~= nil and F.lastSent("deny").args.reason == "TOO_FAR", "campOff: owner upstairs -> TOO_FAR")
+    wo.z = nil
+    cmds.campOff(wo, { vid = w:getId() })
+    check(md(w).camp == nil, "campOff: owner 3 tiles away, same floor -> off")
+end
+
 do -- Commit 8: campOn / campOff ignore 65536 + id short truncation & invalid ids
     local realById = getVehicleById
     local cv = F.track(F.vehicle({ pct = 60 }))

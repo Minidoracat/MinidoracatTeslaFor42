@@ -133,7 +133,11 @@ function C.canDisable(player, vehicle, ...)
     local part = T.Battery.part(vehicle)
     local c = part and part:getModData().camp
     if not c then return false end
-    if player:getVehicle() ~= vehicle and not T.legit(player, vehicle, c.by, query, query) then return false, "NOT_OWNER" end
+    if player:getVehicle() ~= vehicle then
+        -- from outside: within reach like disarming sentry (no menu offers it there; the server still checks)
+        if player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle) then return false, "TOO_FAR" end
+        if not T.legit(player, vehicle, c.by, query, query) then return false, "NOT_OWNER" end
+    end
     return true
 end
 
