@@ -358,17 +358,26 @@ C.settle(loL, H.hours())
 check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kc, 11.5, 1e-6),
     "a charger on the diagonal of a wired house (the apron): it pays")
 corner.building = nil -- a player-built base: no BuildingDef, LG wires its sealed, roofed region
-local regions0 = IsoRegions
-IsoRegions = { getIsoWorldRegion = function(x, y)
+local regions0, asked = IsoRegions, 0
+IsoRegions = { getIsoWorldRegion = function(x, y, z)
+    assert(z >= 0 and z < 32, "IsoRegions indexes levels 0..31 (IsoRegions.java:245-246)")
+    asked = asked + 1
     if x ~= 1500 or y ~= 1500 then return nil end
     return { isEnclosed = function() return true end, getRoofedPercentage = function() return 1 end,
         getID = function() return 7 end }
 end }
+idle25.extended = true -- a second wired candidate, its base elsewhere
+loL.gx = nil -- a fresh search over every candidate
 local ks = B.kwh(B.part(vL))
 H.setHours(413)
 C.settle(loL, H.hours())
 check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - ks, 11.5, 1e-6),
     "in a player-built base the generator is wired into: it pays")
+check(asked == 9, "the apron (ExteriorReach 1: 3x3 squares) read once for all the candidates: " .. asked)
+local bsq = square(1500, 1500, -1, { room = {}, elec = true })
+check(C.findGenerator({ kind = loL.kind, x = 1500, y = 1500, z = -1 }, bsq, nil) == nil,
+    "a basement charger: the region graph is not asked below level 0, no generator")
+idle25.extended = false
 IsoRegions = regions0
 check(select(1, C.reach(true)) > 1e6 and C.reach(false) == 20,
     "LG on: a player's generator switch settles every plugged-in charger, ours its own circle")

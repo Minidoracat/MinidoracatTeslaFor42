@@ -81,45 +81,58 @@ function C.lgSwitched()
     if lg() then lgPending = true end
 end
 
--- Does LG wire generator g at (x, y, z) into a structure charger square sq is in, or within its ExteriorReach apron of
--- (LGEECore.lua:1689-1693; LGEEGrid.lua:2824): a map building's def with any room in its range (every level,
--- LGEECore.lua:2245-2265), or, with no def, a sealed, roofed player-built region (LGEERegions.lua:276-312, the circle's
--- levels). Every building round the square is asked, not the first found (two in reach of one corner).
-local function lgWired(L, x, y, z, sq, r)
+-- What LG may wire round charger square sq, gathered once per search (every candidate asks the same): the BuildingDefs
+-- of the squares within its ExteriorReach apron (LGEECore.lua:1689-1693; LGEEGrid.lua:2824), and for squares no def
+-- covers the sealed, roofed player-built regions (the engine's rule, LGEERegions.lua:39-45), asked of the region graph,
+-- which keeps a square whose chunk is not loaded too (:141-159). It holds levels 0..31 only (IsoRegions.java:245-246
+-- indexes by z, DataChunk.java:124-126): a basement asks the defs alone.
+local function lgAround(L, sq)
     local a = L.exteriorReach and L.exteriorReach() or 1
     local sx, sy, sz, cell = sq:getX(), sq:getY(), sq:getZ(), getCell()
-    local seen, structures = {}, nil
+    local regions = L.structuresReached and IsoRegions and sz >= 0 and sz < 32
+    local defs, ids, seen, any = {}, {}, {}, false
     for dx = -a, a do
         for dy = -a, a do
             local s = cell:getGridSquare(sx + dx, sy + dy, sz)
             local b = s and s:getBuilding()
             local def = b and b:getDef()
             if def then
-                if not seen[def] then
-                    seen[def] = true
-                    if L.buildingReached(def, x, y, z, r * r, nil) then return true end
-                end
-            elseif s and L.structuresReached and IsoRegions then
+                if not seen[def] then seen[def] = true; defs[#defs + 1] = def end
+            elseif regions then
                 local region = IsoRegions.getIsoWorldRegion(sx + dx, sy + dy, sz)
                 local id = region and region:isEnclosed() and region:getRoofedPercentage() >= 0.5 and region:getID()
-                if id then
-                    structures = structures or L.structuresReached(x, y, z, {}, r, nil)
-                    if structures[id] then return true end
-                end
+                if id then ids[id], any = true, true end
             end
         end
+    end
+    return { defs = defs, ids = ids, any = any }
+end
+
+-- Does LG wire generator g at (x, y, z) into a structure round the charger (lgAround): a map building with any room in
+-- its range (every level, LGEECore.lua:2245-2265), or a player-built region it reaches (LGEERegions.lua:276-312, the
+-- circle's levels). Every one round the square is asked, not the first found (two in reach of one corner).
+local function lgWired(L, x, y, z, around, r)
+    for i = 1, #around.defs do
+        if L.buildingReached(around.defs[i], x, y, z, r * r, nil) then return true end
+    end
+    if not around.any then return false end
+    for id in pairs(L.structuresReached(x, y, z, {}, r, nil)) do
+        if around.ids[id] then return true end
     end
     return false
 end
 
--- Does LG light charger square sq from running generator g at (x, y, z): its own circle (GeneratorRange, vertical
--- GeneratorVerticalRange; LG draws it round every running machine it knows, a tripped one too, LGEEGrid.lua:5925-5970),
--- or the structure the charger is in when g is wired into it and its breaker is not tripped (lgWired). Cords are not
--- followed: a charger lit only through one finds no generator (nopower).
-local function lgPowers(L, g, x, y, z, sq)
-    local r = L.generatorRange()
+-- Does LG light the charger square (ctx.sq) from running generator g at (x, y, z): its own circle (GeneratorRange,
+-- vertical GeneratorVerticalRange; LG draws it round every running machine it knows, a tripped one too,
+-- LGEEGrid.lua:5925-5970), or the structure the charger is in when g is wired into it and its breaker is not tripped
+-- (lgWired; ctx.around gathered on the first such ask). Cords are not followed: a charger lit only through one finds
+-- no generator (nopower).
+local function lgPowers(L, g, x, y, z, ctx)
+    local sq, r = ctx.sq, L.generatorRange()
     if L.reaches(x, y, z, sq:getX(), sq:getY(), sq:getZ(), r * r, L.generatorVertical()) then return true end
-    return L.isExtended(g) and not (L.isTripped and L.isTripped(g)) and lgWired(L, x, y, z, sq, r) or false
+    if not L.isExtended(g) or (L.isTripped and L.isTripped(g)) then return false end
+    ctx.around = ctx.around or lgAround(L, sq)
+    return lgWired(L, x, y, z, ctx.around, r)
 end
 
 -- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
@@ -127,14 +140,14 @@ end
 -- whose chunk is not loaded (no object to take fuel from): then nopower, as before.
 -- shortcut: of the ones that light it, the nearest when found; it keeps paying while it lights the charger, as vanilla
 -- keeps the first it found (findGenerator's cache), not the one LG's circuit bills (LG keeps that internal)
-local function lgGenerator(L, o, sq, skip)
+local function lgGenerator(L, o, ctx, skip)
     local best, bx, by, bz, bd
     L.eachKnownGenerator(function(_, p)
         local dx, dy, dz = p.x - o.x, p.y - o.y, p.z - o.z
         local d = dx * dx + dy * dy + dz * dz
         if bd and d >= bd then return end
         local g = T.generatorAt(p.x, p.y, p.z, skip)
-        if g and lgPowers(L, g, p.x, p.y, p.z, sq) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
+        if g and lgPowers(L, g, p.x, p.y, p.z, ctx) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
     end)
     if best then o.gx, o.gy, o.gz = bx, by, bz end
     return best
@@ -151,11 +164,12 @@ end
 function C.findGenerator(o, sq, skip)
     local wired = T.wiredPower(o.kind, sq)
     local L = wired and lg()
+    local ctx = L and { sq = sq }
     if o.gx then
         local r = T.Chargers[o.kind].genTiles
         local direct = r and o.gz == o.z and math.abs(o.gx - o.x) <= r and math.abs(o.gy - o.y) <= r
         local g = (wired or direct) and T.generatorAt(o.gx, o.gy, o.gz, skip)
-        if g and (direct or not L or lgPowers(L, g, o.gx, o.gy, o.gz, sq)) then return g end
+        if g and (direct or not L or lgPowers(L, g, o.gx, o.gy, o.gz, ctx)) then return g end
         o.gx, o.gy, o.gz = nil, nil, nil
     end
     if wired then
@@ -170,7 +184,7 @@ function C.findGenerator(o, sq, skip)
                 end
             end
         end
-        local g = L and lgGenerator(L, o, sq, skip)
+        local g = L and lgGenerator(L, o, ctx, skip)
         if g then return g end
     end
     local g, x, y = T.directGenerator(o.kind, o.x, o.y, o.z, skip)
