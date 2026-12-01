@@ -358,7 +358,6 @@ if not isClient() then
     -- locked car (locking never closes it, so arming Sentry, which asks for locked doors, works with the top down too).
     -- A cabin door no seat gets in through (L.seatless) locks with the car too. The Roadster Rocket's wing never locks
     -- (it covers no cargo).
-    L.LIDS = T.LIDS
     local function lockOne(v, part, locked, who)
         local door = part and part:getInventoryItem() and part:getDoor()
         if door and door:isLocked() ~= locked and not (locked and door:isLockBroken())
@@ -369,7 +368,7 @@ if not isClient() then
     end
     function L.lockLids(v, locked, ...)
         local who = ...
-        for id in pairs(L.LIDS) do lockOne(v, v:getPartById(id), locked, who) end
+        for id in pairs(T.LIDS) do lockOne(v, v:getPartById(id), locked, who) end
         for id in pairs(L.seatless(v)) do lockOne(v, v:getPartById(id), locked, who) end
     end
 
@@ -390,8 +389,8 @@ if not isClient() then
     function L.relock(v, part)
         local door, id = part:getDoor(), part:getId()
         if not part:getInventoryItem() or door:isOpen() or door:isLocked() or door:isLockBroken() then return false end
-        if L.LIDS[id] or L.seatless(v)[id] then
-            if not T.lockState(v) then return false end
+        if T.LIDS[id] or L.seatless(v)[id] then
+            if not T.lockState(v, part) then return false end
         elseif not (WINGS[id] and T.spec(v) and T.spec(v).falcon and frontsLocked(v)) then
             return false
         end
@@ -551,7 +550,7 @@ if not isClient() then
     -- handler alone.
     function L.onLoad(v)
         if not T.isTesla(v) then return end
-        for _, ids in ipairs({ L.LIDS, L.seatless(v) }) do
+        for _, ids in ipairs({ T.LIDS, L.seatless(v) }) do
             for id in pairs(ids) do
                 local part = v:getPartById(id)
                 if part and part:getInventoryItem() and part:getDoor() and L.relock(v, part) then v:transmitPartDoor(part) end

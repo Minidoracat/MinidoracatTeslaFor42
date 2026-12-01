@@ -1648,6 +1648,32 @@ cmds.phoneUnpair(multi, { id = ph.id, key = carC.keyId })
 ph = mInv.items[#mInv.items]
 check(ph.ft == K.PHONE, "remove the Model 3: a plain phone again")
 
+do -- F6 Roadster Rocket: seatless cabin door (DoorFrontRight) in T.lockState
+    local rocket = tesla({ pct = 80, script = "Base.MinidoracatTesla_Roadster2" })
+    function rocket:getMaxPassengers() return 1 end
+    rocket.parts.DoorFrontRight = rocket.doors[2]
+    rocket.doors[1].d.broken, rocket.doors[1].d.locked = true, false
+    rocket.doors[2].d.broken, rocket.doors[2].d.open, rocket.doors[2].d.locked = true, true, false
+    rocket.trunk.d.locked, rocket.frunk.d.locked = true, true
+    local ro = F.player("ro", { keys = { [rocket.keyId] = true } })
+    local ok, why = T.Sentry.canArm(ro, rocket)
+    check(not ok and why == "BROKEN_LOCK_OPEN",
+        "F6 Rocket: seatless DoorFrontRight broken lock open -> Sentry.canArm BROKEN_LOCK_OPEN")
+
+    rocket.doors[2].d.broken, rocket.doors[2].d.open, rocket.doors[2].d.locked = false, false, true
+    local rPass = F.player("rpass")
+    MinidoracatVehicleManagerAPI = { canUse = function(who, _, perm)
+        if who == rPass and perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    check(T.lockState(rocket) == true, "F6 Rocket: DoorFrontLeft broken, seatless DoorFrontRight & lids locked -> locked")
+    K.setLocked(rocket, false, rPass)
+    check(not rocket.doors[2].d.locked and rocket.trunk.d.locked and rocket.frunk.d.locked and T.lockState(rocket) == false,
+        "F6 Rocket PASSENGER-only unlock: DoorFrontRight unlocked, lids still locked -> lockState false")
+    MinidoracatVehicleManagerAPI = nil
+    F.vehicles[rocket.id] = nil
+end
+
 -- ------------------------------------------------------------------ phone loot
 ProceduralDistributions = { list = { ElectronicStorePhones = { items = { "CordlessPhone", 50 } } } }
 F.fire("OnPostDistributionMerge")

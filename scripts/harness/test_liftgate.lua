@@ -443,6 +443,24 @@ do -- #8 broken lock: closing liftgate relocks; ISLockVehicleDoor locking last u
     btg.door.locked, bv.parts.EngineDoor.door.locked = false, false
     ISLockVehicleDoor.complete({ vehicle = bv, part = d1, character = driver })
     check(btg.door.locked and bv.parts.EngineDoor.door.locked, "broken lock: ISLockVehicleDoor on last unbroken door locks lids")
+
+    -- F7: all seat doors lock-broken + 2 lids: relock skips the closing lid and checks the remaining lid(s)
+    d1.door.broken, d1.door.locked = true, false
+    d2.door.broken, d2.door.locked = true, false
+    btg.door.locked, bv.parts.EngineDoor.door.locked = true, true
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == true, "F7 all cabin locks broken + EngineDoor locked: closing TrunkDoor relocks")
+
+    bv.parts.EngineDoor.door.locked = false
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == false, "F7 all cabin locks broken + EngineDoor unlocked: closing TrunkDoor stays unlocked")
+
+    bv.parts.EngineDoor.door.broken = true
+    btg.door.open, btg.door.locked = true, false
+    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
+    check(btg.door.locked == false, "F7 all cabin locks broken + only one lockable lid: closing TrunkDoor stays unlocked")
 end
 do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     local mv = car({})

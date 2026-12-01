@@ -116,7 +116,7 @@ ISOpenVehicleDoor = { complete = function(self) self.part:getDoor():setOpen(true
 ISCloseVehicleDoor = { complete = function(self) self.part:getDoor():setOpen(false); return true end }
 dofile(MEDIA .. "Liftgate.lua")
 local L = T.Liftgate
-check(L.PARTS.TrunkTonneau and L.LIDS.TrunkTonneau, "tonneau is a dashboard door and a lid that locks with the car")
+check(L.PARTS.TrunkTonneau and T.LIDS.TrunkTonneau, "tonneau is a dashboard door and a lid that locks with the car")
 local bl = light(v, "BedLight")
 local driver = H.player({})
 driver.vehicle, v.driver = v, driver

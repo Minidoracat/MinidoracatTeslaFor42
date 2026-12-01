@@ -49,7 +49,7 @@ T.DRIVE_SCALE = 10
 -- Model X only: falcon (the app's falcon wing doors button). Model X and Cybercab: doorWait (clip seconds into a door's
 -- opening swing the climb starts at, per door part, on T.clipStep's clock; EnterDoor.lua, else its E.WAIT).
 -- Roadster only: softTop (the soft top part SoftTop, opened and closed like a door: the HUD car picture, the app's
--- soft top button; Liftgate.lua L.PARTS / L.LIDS, Remote.lua ACT.softtop, HatHide.lua). Open = top down.
+-- soft top button; Liftgate.lua L.PARTS / T.LIDS, Remote.lua ACT.softtop, HatHide.lua). Open = top down.
 -- Cybercab only: butterfly (the app's doors button opens both front doors, which swing up and out: rider guide p.5;
 -- Remote.lua ACT.butterfly).
 -- frunk = false: no front trunk (Cybercab, rider guide: "not equipped with a front trunk. The hood cannot be opened"):
@@ -451,7 +451,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubLid",
     },
     -- Cybertruck owner's manual: Tailgate, Cargo Bed (the tonneau cover is its own part, IGUI_VehiclePartTrunkTonneau);
-    -- the app's lock texts name the tonneau too (it locks with the car, Liftgate.lua L.LIDS)
+    -- the app's lock texts name the tonneau too (it locks with the car, Core.lua T.LIDS)
     ["Base.MinidoracatTesla_Cybertruck"] = {
         IGUI_VehiclePartTrunkDoor = "IGUI_MinidoracatTesla_Part_Tailgate",
         IGUI_VehiclePartTruckBed = "IGUI_MinidoracatTesla_Part_CargoBed",
@@ -471,7 +471,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubModelX",
     },
     -- Roadster 2.5 owner's manual: Trunk (4-6), Hood (8-3), Removable roof (7-9; the part's own name,
-    -- IGUI_VehiclePartSoftTop); the app's lock texts name the soft top too (it locks with the car, Liftgate.lua L.LIDS)
+    -- IGUI_VehiclePartSoftTop); the app's lock texts name the soft top too (it locks with the car, Core.lua T.LIDS)
     ["Base.MinidoracatTesla_Roadster"] = {
         IGUI_VehiclePartTrunkDoor = "IGUI_MinidoracatTesla_Part_TrunkLid",
         IGUI_MinidoracatTesla_App_Trunk = "IGUI_MinidoracatTesla_App_TrunkLid",
@@ -800,11 +800,14 @@ T.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = t
 -- lock cannot lock (K.setLocked skips it), so it does not hold the car at "unlocked" (vanilla areAllDoorsLocked asks
 -- isLocked alone, BaseVehicle.java:9381-9390). No cabin door can lock (the Roadster Rocket's one seat door): the lids tell.
 -- Returns locked, the first fitted door that cannot lock, the first of those standing open. No table: the HUD asks at 10 Hz.
-function T.lockState(vehicle)
+-- Optional 2nd arg `skip`: the lid/seatless part currently being closed in L.relock, so we do not let it count against itself
+-- or act as evidence that the car is locked.
+function T.lockState(vehicle, ...)
+    local skip = ...
     local locked, any, broken, ajar = true, false, nil, nil
-    for seat = 0, vehicle:getMaxPassengers() - 1 do
-        local part = vehicle:getPassengerDoor(seat)
-        local door = part and part:getDoor()
+    local function checkDoor(part)
+        if not part or part == skip then return end
+        local door = part:getDoor()
         if door then
             if door:isLocked() then any = true
             elseif not door:isLockBroken() then locked = false
@@ -814,11 +817,21 @@ function T.lockState(vehicle)
             end
         end
     end
+    for seat = 0, vehicle:getMaxPassengers() - 1 do
+        checkDoor(vehicle:getPassengerDoor(seat))
+    end
+    local spec = T.spec(vehicle)
+    if spec and spec.seatless then
+        for id in pairs(spec.seatless) do
+            local p = vehicle:getPartById(id)
+            if p and p:getInventoryItem() then checkDoor(p) end
+        end
+    end
     if locked and not any then
         locked = false
         for id in pairs(T.LIDS) do
             local p = vehicle:getPartById(id)
-            local d = p and p:getInventoryItem() and p:getDoor()
+            local d = p and p ~= skip and p:getInventoryItem() and p:getDoor()
             if d and not d:isLockBroken() then
                 if not d:isLocked() then return false, broken, ajar end
                 locked = true
