@@ -56,7 +56,7 @@ T.Chargers = {
     Supercharger = {
         kind = "Supercharger",
         kw = 1200,
-        cableTiles = 2.5, -- 3 m x 6 / 7.3 = 2.47: half a tile, so parking need not be exact
+        cableTiles = 5, -- 3 m would be 2.47 tiles; 5 so a car need not be parked just so (user 2026-12-01, issue #1)
         item = "Base.MinidoracatTesla_Supercharger",
         sprites = { S = "minidoracat_tesla_01_16", E = "minidoracat_tesla_01_17", N = "minidoracat_tesla_01_18", W = "minidoracat_tesla_01_19" },
         busy = { S = "minidoracat_tesla_01_20", E = "minidoracat_tesla_01_21", N = "minidoracat_tesla_01_22", W = "minidoracat_tesla_01_23" },

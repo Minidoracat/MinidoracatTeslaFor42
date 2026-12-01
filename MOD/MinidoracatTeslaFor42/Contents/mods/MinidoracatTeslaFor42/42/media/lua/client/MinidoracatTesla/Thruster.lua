@@ -1247,19 +1247,22 @@ function H.radialSlice(menu, player, v)
 end
 
 -- ---- key binds (keyboard; the mod's options page; ids are in players' ModOptions.ini: never rename them) ----
+-- the name is the translated text, not its key: vanilla finds the row to rebind by its label text (MainOptions.lua:3804,
+-- the label getText(option.name) :2985, the button option.name :2992); a key left there made binding throw (issue #9).
+-- ModOptions.ini keeps the id (ModOptions.lua:264), so saved keys stay
 if PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.getOptions then
     local o = PZAPI.ModOptions:getOptions(T.MODULE)
     if o then
         o:addTitle("IGUI_MinidoracatTesla_Radial_Thrusters")
-        KEYS.kickflip = o:addKeyBind("ThrustKickflip", "IGUI_MinidoracatTesla_Radial_ThrustKickflip", Keyboard.KEY_NONE)
-        KEYS.backflip = o:addKeyBind("ThrustBackflip", "IGUI_MinidoracatTesla_Radial_ThrustBackflip", Keyboard.KEY_NONE)
-        KEYS.boost = o:addKeyBind("ThrustBoost", "IGUI_MinidoracatTesla_Radial_ThrustBoost", Keyboard.KEY_NONE)
-        KEYS.fly = o:addKeyBind("ThrustFly", "IGUI_MinidoracatTesla_Key_ThrustFly", Keyboard.KEY_NONE)
+        KEYS.kickflip = o:addKeyBind("ThrustKickflip", getText("IGUI_MinidoracatTesla_Radial_ThrustKickflip"), Keyboard.KEY_NONE)
+        KEYS.backflip = o:addKeyBind("ThrustBackflip", getText("IGUI_MinidoracatTesla_Radial_ThrustBackflip"), Keyboard.KEY_NONE)
+        KEYS.boost = o:addKeyBind("ThrustBoost", getText("IGUI_MinidoracatTesla_Radial_ThrustBoost"), Keyboard.KEY_NONE)
+        KEYS.fly = o:addKeyBind("ThrustFly", getText("IGUI_MinidoracatTesla_Key_ThrustFly"), Keyboard.KEY_NONE)
         -- left hand on the drive keys: Space up, C down (C's crouch toggle undone while flying, H.tick). Not Left Ctrl:
         -- vanilla's aim key turns the seated driver to the mouse and, a gun in hand, skips the car's controls
         -- (IsoPlayer.java:4359-4428). Unreleased binds before 2026-11-25 (Page Up / Page Down): no saved key to keep
-        KEYS.up = o:addKeyBind("ThrustUp", "IGUI_MinidoracatTesla_Key_ThrustUp", Keyboard.KEY_SPACE)
-        KEYS.down = o:addKeyBind("ThrustDown", "IGUI_MinidoracatTesla_Key_ThrustDown", Keyboard.KEY_C)
+        KEYS.up = o:addKeyBind("ThrustUp", getText("IGUI_MinidoracatTesla_Key_ThrustUp"), Keyboard.KEY_SPACE)
+        KEYS.down = o:addKeyBind("ThrustDown", getText("IGUI_MinidoracatTesla_Key_ThrustDown"), Keyboard.KEY_C)
     end
 end
 H.KEYS = KEYS
