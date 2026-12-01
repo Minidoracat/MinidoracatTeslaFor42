@@ -417,7 +417,7 @@ fakeLG.resetBreaker(1545, 1500, 0) -- single player: LG's generator menu passes 
 check(switched == 4 and chgL.last == H.hours(), "a single-player breaker reset (three arguments): settled up to now first")
 H.setHours(414 + 6 / 60)
 fakeLG.resetBreaker(1545, 1500, 0, nil) -- LG's bank watcher, from inside its walk of the registry
-check(switched == 5 and chgL.last == H.hours() and not C.lgHold, "LG's bank watcher reset: settled up to now first too")
+check(switched == 5 and chgL.last == 414 + 4 / 60, "LG's bank watcher reset (an explicit nil player): not settled in its walk")
 LGEE = nil
 check(C.reach(false) == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
 C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)

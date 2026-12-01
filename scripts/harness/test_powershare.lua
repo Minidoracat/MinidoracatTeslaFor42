@@ -313,13 +313,8 @@ LGEE = {
 H.fire("OnInitGlobalModData")
 local far = newGen(square(360, 300, 0), "appliances_misc_01_0") -- 60 tiles off: runs, its circle misses the house
 far.on, far.fuel = true, 10
-local n0 = #calls
-C.lgHold = true -- a settle inside an LG switch (its bank watcher walks the registry): LG is told the next game minute
 unplug(ct)
-C.lgHold = false
-check(#calls == n0, "inside an LG switch's settle: ours removed, LG not told yet")
-H.fire("EveryOneMinute")
-check(calls[#calls] == "rebuild", "unplugged: ours removed, LG rebuilt without it (the next game minute)")
+check(calls[#calls] == "rebuild", "unplugged: ours removed, LG rebuilt without it")
 plug(ct, wo)
 C.settle(wo, H.hours())
 local g2 = gen(ct)
