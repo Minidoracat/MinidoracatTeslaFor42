@@ -84,13 +84,14 @@ end
 -- What LG may wire round charger square sq, gathered once per search (every candidate asks the same): the BuildingDefs
 -- of the squares within its ExteriorReach apron (LGEECore.lua:1689-1693; LGEEGrid.lua:2824), and for squares no def
 -- covers the sealed, roofed player-built regions (the engine's rule, LGEERegions.lua:39-45), asked of the region graph,
--- which keeps a square whose chunk is not loaded too (:141-159). It holds levels 0..31 only (IsoRegions.java:245-246
--- indexes by z, DataChunk.java:124-126): a basement asks the defs alone.
+-- which keeps a square whose chunk is not loaded too (:141-159), as the 8x8 boxes of their chunk regions (one z layer
+-- each). The graph holds levels 0..31 only (IsoRegions.java:245-246 indexes by z, DataChunk.java:124-126): a basement
+-- asks the defs alone.
 local function lgAround(L, sq)
     local a = L.exteriorReach and L.exteriorReach() or 1
     local sx, sy, sz, cell = sq:getX(), sq:getY(), sq:getZ(), getCell()
-    local regions = L.structuresReached and IsoRegions and sz >= 0 and sz < 32
-    local defs, ids, seen, any = {}, {}, {}, false
+    local regions = L.rectReaches and IsoRegions and sz >= 0 and sz < 32
+    local defs, boxes, seen = {}, {}, {}
     for dx = -a, a do
         for dy = -a, a do
             local s = cell:getGridSquare(sx + dx, sy + dy, sz)
@@ -101,23 +102,32 @@ local function lgAround(L, sq)
             elseif regions then
                 local region = IsoRegions.getIsoWorldRegion(sx + dx, sy + dy, sz)
                 local id = region and region:isEnclosed() and region:getRoofedPercentage() >= 0.5 and region:getID()
-                if id then ids[id], any = true, true end
+                local crs = id and not seen[id] and region:getChunkRegions()
+                if id then seen[id] = true end
+                for j = 0, (crs and crs:size() or 0) - 1 do
+                    local cr = crs:get(j)
+                    local dc = cr and cr:getDataChunk()
+                    if dc then boxes[#boxes + 1] = { cr:getzLayer(), dc:getChunkX() * 8, dc:getChunkY() * 8 } end
+                end
             end
         end
     end
-    return { defs = defs, ids = ids, any = any }
+    return { defs = defs, boxes = boxes }
 end
 
 -- Does LG wire generator g at (x, y, z) into a structure round the charger (lgAround): a map building with any room in
--- its range (every level, LGEECore.lua:2245-2265), or a player-built region it reaches (LGEERegions.lua:276-312, the
--- circle's levels). Every one round the square is asked, not the first found (two in reach of one corner).
+-- its range (every level, LGEECore.lua:2245-2265), or a player-built region with a chunk box in its circle on its
+-- levels (LG's own test, LGEERegions.lua:106-118, without listing every region round g). Every one round the square is
+-- asked, not the first found (two in reach of one corner).
 local function lgWired(L, x, y, z, around, r)
+    local r2 = r * r
     for i = 1, #around.defs do
-        if L.buildingReached(around.defs[i], x, y, z, r * r, nil) then return true end
+        if L.buildingReached(around.defs[i], x, y, z, r2, nil) then return true end
     end
-    if not around.any then return false end
-    for id in pairs(L.structuresReached(x, y, z, {}, r, nil)) do
-        if around.ids[id] then return true end
+    local v = L.generatorVertical()
+    for i = 1, #around.boxes do
+        local b = around.boxes[i]
+        if math.abs(b[1] - z) <= v and L.rectReaches(b[2], b[3], 8, 8, x, y, r2) then return true end
     end
     return false
 end
@@ -897,10 +907,11 @@ function C.aroundGenerator(cls, name)
         local function settle()
             local ok, err = pcall(function()
                 local g = self.generator
-                if activeCount == 0 or not g then return end
+                if not g then return end
+                C.lgSwitched()
+                if activeCount == 0 then return end
                 local r, vr = C.reach(true)
                 C.settleAround(g:getX(), g:getY(), g:getZ(), r, vr)
-                C.lgSwitched()
             end)
             if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
         end
@@ -914,7 +925,8 @@ C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 
 -- LG's own switches change what chargers run on: wiring a generator into its buildings, a cord, a breaker reset (its
 -- timed actions and command handler call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:153-181,
--- LGEEGrid.lua:12073-12086; its bank watcher resets breakers itself, :4771-4779, inside its registry walk). A player's
+-- LGEEGrid.lua:12073-12086; its single-player generator menu, LGEEClient.lua:710, with no player argument; its bank
+-- watcher resets breakers itself with an explicit nil player, :4771-4779, inside its registry walk). A player's
 -- switch: every plugged-in charger books up to now under the old power first, at most once a game minute (a client can
 -- send these as fast as LG's floor lets it, :11792-11803, and LG checks them only after this). Every switch: all settle
 -- again once LG has applied it (C.lgSwitched). Wrapped once every mod's Lua has loaded (load order is not ours); a
@@ -928,10 +940,13 @@ Events.OnInitGlobalModData.Add(function()
         local orig = L[name]
         if type(orig) == "function" then
             L[name] = function(...)
-                local byLG = name == "resetBreaker" and select(4, ...) == nil -- no player: the bank watcher's
+                -- LG's bank watcher passes a fourth, nil player; the single-player menu passes three (Kahlua's select
+                -- counts arguments as passed, BaseLib.java:294-299)
+                local byLG = name == "resetBreaker" and select("#", ...) >= 4 and select(4, ...) == nil
                 local ok, err = pcall(function()
-                    if activeCount == 0 or not lg() then return end
+                    if not lg() then return end
                     C.lgSwitched()
+                    if activeCount == 0 then return end
                     local now = T.hours()
                     if byLG or now - lgBookedAt < 1 / 60 then return end
                     lgBookedAt = now

@@ -289,9 +289,9 @@ local fakeLG = {
     isTripped = function(g) return g.tripped == true end,
     exteriorReach = function() return 1 end,
     buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
-    structuresReached = function(gx, _, _, out) -- player-built region 7 is wired from 1545
-        if gx == 1545 then out[7] = true end
-        return out
+    rectReaches = function(rx, ry, rw, rh, gx, gy, r2) -- LGEEPlan.lua:56-67
+        local x, y = math.max(rx, math.min(gx, rx + rw - 1)), math.max(ry, math.min(gy, ry + rh - 1))
+        return (x - gx) ^ 2 + (y - gy) ^ 2 <= r2
     end,
     sweepPending = function() return sweeping end,
     setExtended = function() switched = switched + 1 end,
@@ -359,20 +359,26 @@ check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kc, 11.5, 1e-6),
     "a charger on the diagonal of a wired house (the apron): it pays")
 corner.building = nil -- a player-built base: no BuildingDef, LG wires its sealed, roofed region
 local regions0, asked = IsoRegions, 0
+local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end } end
+local function chunkRegion(cx, cy) -- one z-0 layer of an 8x8 chunk
+    return { getzLayer = function() return 0 end,
+        getDataChunk = function() return { getChunkX = function() return cx end, getChunkY = function() return cy end } end }
+end
+-- player-built region 7: the charger's chunk (x 1496-1503) and one 1552-1559 that 1545's circle reaches, 1525's not
+local base7 = { isEnclosed = function() return true end, getRoofedPercentage = function() return 1 end,
+    getID = function() return 7 end, getChunkRegions = function() return list({ chunkRegion(187, 187), chunkRegion(194, 187) }) end }
 IsoRegions = { getIsoWorldRegion = function(x, y, z)
     assert(z >= 0 and z < 32, "IsoRegions indexes levels 0..31 (IsoRegions.java:245-246)")
     asked = asked + 1
-    if x ~= 1500 or y ~= 1500 then return nil end
-    return { isEnclosed = function() return true end, getRoofedPercentage = function() return 1 end,
-        getID = function() return 7 end }
+    return x == 1500 and y == 1500 and base7 or nil
 end }
 idle25.extended = true -- a second wired candidate, its base elsewhere
 loL.gx = nil -- a fresh search over every candidate
 local ks = B.kwh(B.part(vL))
 H.setHours(413)
 C.settle(loL, H.hours())
-check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - ks, 11.5, 1e-6),
-    "in a player-built base the generator is wired into: it pays")
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - ks, 11.5, 1e-6) and loL.gx == 1545,
+    "in a player-built base the generator is wired into: it pays, not the nearer one whose circle misses the base")
 check(asked == 9, "the apron (ExteriorReach 1: 3x3 squares) read once for all the candidates: " .. asked)
 local bsq = square(1500, 1500, -1, { room = {}, elec = true })
 check(C.findGenerator({ kind = loL.kind, x = 1500, y = 1500, z = -1 }, bsq, nil) == nil,
@@ -398,6 +404,12 @@ sweeping = false
 H.setHours(414 + 2 / 60)
 H.fire("EveryOneMinute")
 check(chgL.last == H.hours(), "the sweep done: every plugged-in charger settles under the new power")
+H.setHours(414 + 4 / 60)
+fakeLG.resetBreaker(1545, 1500, 0) -- single player: LG's generator menu passes no player (LGEEClient.lua:710)
+check(switched == 4 and chgL.last == H.hours(), "a single-player breaker reset (three arguments): settled up to now first")
+H.setHours(414 + 6 / 60)
+fakeLG.resetBreaker(1545, 1500, 0, nil)
+check(switched == 5 and chgL.last == 414 + 4 / 60, "LG's bank watcher (an explicit nil player): not settled inside its walk")
 LGEE = nil
 check(C.reach(false) == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
 C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)
