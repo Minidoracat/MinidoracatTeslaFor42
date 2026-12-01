@@ -1049,6 +1049,7 @@ DOOR_T, JAMB_T = 0.06, 0.08       # grid: door slab thickness (inner panel offse
 # DOORS (cars/<car>.py): part -> side (-1 = left, x < 0; 0 = tailgate), hinge axis, open angle (deg), clip seconds;
 # GATE_IN: the tailgate's inward direction (its inner panel's offset)
 CLIP_FPS = 30
+DOOR_RATE = 2.5                  # default part-anim playback rate (Core.lua T.DOOR_RATE); per-part overrides in CAR["DOOR_RATE"]
 
 
 def soup(ob, shift):
@@ -1509,15 +1510,16 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
     # Closed pose track (animate = false, never finishes) made every loaded car compute 6 skeletons every frame
     # (models.md 9). The pose of a shut door is the mesh's own (bind pose = shut) or Close's last frame.
     # One model per door, its window in the door mesh: each door's AnimationPlayer advances once a frame (postupdate,
-    # BaseVehicle.java:3777-3780), so every clip runs at rate 1 with or without its window
+    # BaseVehicle.java:3932-3938), playing Open / Close at DOOR_RATE or CAR["DOOR_RATE"] (default 2.5)
     for part in DOORS:
         clip = part + "_closing"
+        rate = float(CAR.get("DOOR_RATE", {}).get(part, DOOR_RATE))
         out += [f"        part {part}", "        {", "            model Default", "            {",
                 f"                file = {NAME}_{part},", "            }"]
         for anim, rev, live in (("Close", False, True), ("Open", True, True), ("Opened", False, False)):
             out += [f"            anim {anim}", "            {", f"                anim = {clip},"]
             out += ["                reverse = true,"] * rev
-            out += ["                rate = 1.0,"] if live else ["                animate = false,"]
+            out += [f"                rate = {rate},"] if live else ["                animate = false,"]
             out += ["            }"]
         out += ["        }"]
     # every window in one static model drawn after the doors (template part CabinGlass, Liftgate.lua)

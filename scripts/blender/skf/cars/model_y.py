@@ -157,7 +157,7 @@ CAR = dict(
     # clip seconds. Hinge points come from the cut (front edge on the outer skin; the gate's top edge; the frunk lid's
     # rear edge at the cowl, front rising like the real lid). The clips run open -> closed ("<Part>_closing", vanilla's
     # naming; Open plays it reversed). updateAnimationPlayer advances the clip 0.8 x real time x rate
-    # (BaseVehicle.java:3901-3904): doors ~1 s, the gate ~4.5 s like an electric tailgate, the lid ~1.25 s
+    # (BaseVehicle.java:3932-3938): at pzveh.DOOR_RATE = 2.5, doors ~0.4 s, the gate ~1.8 s, the lid ~0.5 s
     DOORS={
         "DoorFrontLeft": (-1, (0, 0, 1), -65, 0.8), "DoorFrontRight": (1, (0, 0, 1), 65, 0.8),
         "DoorRearLeft": (-1, (0, 0, 1), -65, 0.8), "DoorRearRight": (1, (0, 0, 1), 65, 0.8),
