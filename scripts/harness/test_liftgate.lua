@@ -562,6 +562,20 @@ do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     check(mv.parts.EngineDoor.door.open and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
         "G5 VM REPAIR=ADMIN, SALVAGE=MEMBER: opens hood with 1 formal check on SALVAGE (no REPAIR ADMIN_BYPASS)")
 
+    -- G5 case 3: REPAIR=MEMBER is enough -> SALVAGE is never asked (a VehicleManager without query would log a DENY)
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "REPAIR" then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    local askedSalvage = false
+    for _, e in ipairs(seen) do if e.perm == "SALVAGE" then askedSalvage = true end end
+    check(mv.parts.EngineDoor.door.open and not askedSalvage,
+        "G5 VM REPAIR=MEMBER: opens hood without asking SALVAGE at all")
+
     -- UNCLAIMED allows lids/doors
     MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
     mv.parts.DoorRearLeft.door.open = false

@@ -913,11 +913,13 @@ function T.vmRefusal(player, vehicle, codes, ...)
     for _, code in ipairs(codes) do
         local ok, w = T.authorized(player, vehicle, code, true)
         if ok then
-            if w == "ADMIN" then
-                if not adminAllow then adminAllow = code end
-            elseif not allow then
+            -- a grant of its own ends the search, as VehicleManager's canUseAny (ActionGuards.lua:104-118): asking
+            -- the rest would log a DENY on a VehicleManager without query (before 0.15.0)
+            if w ~= "ADMIN" then
                 allow = code
+                break
             end
+            adminAllow = adminAllow or code
         elseif not why or (T.VM_REASONS[w] and not T.VM_REASONS[why]) then
             denyCode, why = code, w
         end

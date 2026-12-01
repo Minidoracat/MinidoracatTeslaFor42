@@ -140,6 +140,10 @@ do -- Commit 8: T.vehicleById bounds (Java short truncation) + T.sameFloor on T.
     cv.dz, p.z = 0.3, 0
     check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
         "G4 sameFloor: grounded margin (getDebugZ=0.3) -> allowed")
+    cv.dz, p.z = 0.97, 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: getDebugZ 0.97 rounds up to floor 1 (the engine's +0.05) -> allowed")
+    p.z = 0
     cv.dz = nil
     H.removeVehicle(cv)
     getVehicleById = realById
