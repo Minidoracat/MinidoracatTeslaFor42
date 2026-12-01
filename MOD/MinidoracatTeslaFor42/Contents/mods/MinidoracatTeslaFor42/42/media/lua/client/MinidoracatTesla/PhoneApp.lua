@@ -71,7 +71,7 @@ local BTN = {
     close = { "home" }, cars = { "home" }, lock = { "home", "lock" }, qcharge = { "home", "charge" },
     qfrunk = { "home", "frunk" }, qtrunk = { "home", "trunk" }, controls = { "home" }, location = { "home" },
     security = { "home" }, charging = { "home" }, summon = { "home" },
-    back = {}, flash = { "controls", "flash" }, horn = { "controls", "horn" }, frunk = { "controls", "frunk" },
+    back = {}, flash = { "controls", "flash" }, horn = { "controls", "horn" }, chirp = { "controls", "chirp" }, frunk = { "controls", "frunk" },
     trunk = { "controls", "trunk" }, tonneau = { "controls", "tonneau" }, falcon = { "controls", "falcon" },
     butterfly = { "controls", "butterfly" }, softtop = { "controls", "softtop" }, wing = { "controls", "wing" },
     kickflip = { "controls", "kickflip" }, backflip = { "controls", "backflip" },
@@ -85,7 +85,7 @@ local BTN = {
     finish = { "summon" }, cancel = { "pick" }, go = { "pick" },
 }
 local BTN_ORDER = { "close", "cars", "lock", "qcharge", "qfrunk", "qtrunk", "controls", "location", "summon", "security",
-    "charging", "back", "flash", "horn", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "map", "navcar", "sentry",
+    "charging", "back", "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "map", "navcar", "sentry",
     "charge", "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go", "powershare", "psToggle", "floorDown",
     "floorUp", "outlet", "kickflip", "backflip" }
 -- the joypad's rows per page, top to bottom (buttons not shown are skipped); "cars" and "controls" are built (navRows)
@@ -102,7 +102,7 @@ local NAV = {
     powershare = { { "back" }, { "floorDown", "floorUp" }, { "psToggle" }, { "outlet" } },
 }
 -- the server actions: dimmed but pressable for a car this phone is not paired with (they say how to add it)
-local REMOTE = { "lock", "qcharge", "qfrunk", "qtrunk", "flash", "horn", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing",
+local REMOTE = { "lock", "qcharge", "qfrunk", "qtrunk", "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing",
     "sentry", "charge", "psToggle", "floorDown", "floorUp", "outlet", "kickflip", "backflip" }
 local QUICK = { "lock", "qcharge", "qfrunk", "qtrunk" }
 -- a car without a front trunk (Core.lua T.hasFrunk) has no qfrunk, one without a rear trunk (T.hasTrunk) no qtrunk
@@ -113,13 +113,13 @@ local TITLE = { controls = "Controls", location = "Location", security = "Securi
 -- the summon pages' buttons (drawn as the mock's buttons: blue main, white stop, 1 px frame) and the summon each starts
 local SUM_BTNS = { "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go" }
 local SUM_ID = { come = "come", target = "pick" } -- a running summon's button (dumb: fwd / rev by dir)
-local GRID = { "flash", "horn", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip",
+local GRID = { "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip",
     "backflip" }
 -- a control cell only for cars whose Specs entry (Core.lua T.Specs) has this field; the page shows self.cells (read).
 -- The frunk cell: not on a car without a front trunk (T.hasFrunk)
 local GRID_NEED = { tonneau = "tonneau", falcon = "falcon", butterfly = "butterfly", softtop = "softTop", wing = "wing",
     powershare = "powershare", kickflip = "thruster", backflip = "thruster" }
-local GRID_ICON = { flash = "i_headlight", horn = "i_horn", frunk = "i_frunk", trunk = "i_trunk", tonneau = "i_tonneau",
+local GRID_ICON = { flash = "i_headlight", horn = "i_horn", chirp = "i_horn", frunk = "i_frunk", trunk = "i_trunk", tonneau = "i_tonneau",
     falcon = "i_falcon", butterfly = "i_butterfly", softtop = "i_softtop", wing = "i_wing", powershare = "i_powershare" }
 -- the thruster shows (Thruster.lua H.APP) draw the radial ring's icons (build_atlas.py radial_icons), tinted: no i_*
 -- icons of their own in the app's set
@@ -554,6 +554,7 @@ function App:onButton(b)
     end
     if act == "lock" then act = st.locked and "unlock" or "lock"
     elseif act == "sentry" then on = not st.sentry
+    elseif act == "chirp" then on = st.chirp == false
     elseif act == "frunk" or act == "trunk" or act == "tonneau" or act == "falcon" or act == "butterfly" or act == "softtop"
         or act == "wing" then on = not st[act]
     elseif act == "charge" then on = st.chg == "stopped"
@@ -659,19 +660,20 @@ T.ClientCommands.appDone = function(args)
     local ended = args.act == "summonEnd"
     local seen = args.key ~= nil and App.seen[args.key]
     local script = seen and seen.car and "Base." .. seen.car -- lid texts name this car's lid (carKey)
+    local doneAct = (args.act == "lock" and seen and seen.chirp == false) and "lock_quiet" or args.act
     if ended then
         text, ok = App.summonText(args.why), args.why == "ARRIVED"
     elseif args.why then
         text, ok = denyText(args.why), false
+    elseif args.on ~= nil then
+        text, ok = getText(carKey(script, "IGUI_MinidoracatTesla_App_Done_" .. tostring(doneAct) .. (args.on and "_on" or "_off"))), true
     else
-        text, ok = getText(carKey(script, "IGUI_MinidoracatTesla_App_Done_" .. tostring(args.act))), true
+        text, ok = getText(carKey(script, "IGUI_MinidoracatTesla_App_Done_" .. tostring(doneAct))), true
     end
     local shown = args.key ~= nil and each(args.key, function(a)
         if ended then a:summonEnded(args.why)
         elseif args.act == "summon" then a:summonDone(args) end
-        if not args.why and args.on ~= nil then -- what the server did (a lid toggles what is there now)
-            text = getText(carKey(script, "IGUI_MinidoracatTesla_App_Done_" .. args.act .. (args.on and "_on" or "_off")))
-        elseif args.why and GRID_TEX[args.act] then text = denyText(args.why, a:summonCar()) end -- the show's: its car here
+        if args.why and GRID_TEX[args.act] then text = denyText(args.why, a:summonCar()) end -- the show's: its car here
         a:showToast(text, ok)
     end)
     App.lastDone = args
@@ -1118,6 +1120,9 @@ function App:read()
     b.flash.sub = txt("FlashSub")
     enable(b.horn, live, false, GRID_ICON.horn, TIP .. "Horn")
     b.horn.sub = txt("HornSub")
+    local chirpOn = rec and st.chirp ~= false
+    enable(b.chirp, live, chirpOn, GRID_ICON.chirp, TIP .. "Chirp")
+    b.chirp.sub = txt(chirpOn and "ChirpOn" or "ChirpOff")
     for id in pairs(GRID_TEX) do -- the thruster shows (Remote.lua ACT.kickflip / backflip)
         enable(b[id], live, false, nil, TIP .. id:sub(1, 1):upper() .. id:sub(2))
         b[id].sub = txt("ShowSub")

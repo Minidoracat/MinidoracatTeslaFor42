@@ -86,6 +86,7 @@ function R.remember(v, ...)
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
     r.locked = T.lockState(v)
     r.sentry = md.sentry ~= nil
+    r.chirp = md.noChirp ~= true
     r.drive = v:isEngineRunning() and not chg -- plugged in = Park, as the HUD gear (HUD.lua:276)
     local s = T.spec(v)
     -- no front trunk (Specs frunk = false, Cybercab): nil, the app has no frunk cell
@@ -197,7 +198,7 @@ end
 -- act -> the VehicleManager codes for the same thing in person. Sentry: PASSENGER, the code T.legit (ParkModes.lua)
 -- asks in person on a claimed car (the card tap, KeyActions keyTap, too).
 local VM_CODES = {
-    lock = { "PASSENGER" }, unlock = { "PASSENGER" }, flash = { "PASSENGER" }, horn = { "PASSENGER" },
+    lock = { "PASSENGER" }, unlock = { "PASSENGER" }, flash = { "PASSENGER" }, horn = { "PASSENGER" }, chirp = { "PASSENGER" },
     sentry = { "PASSENGER" }, trunk = { "CARGO" }, tonneau = { "CARGO" }, frunk = { "REPAIR", "SALVAGE" },
     falcon = { "PASSENGER" }, -- rear doors in person: PASSENGER (MinidoracatVehicleManager_Actions.lua:20-24 doorAction)
     butterfly = { "PASSENGER" }, -- the Cybercab's doors in person: PASSENGER, as the falcon wings
@@ -418,6 +419,14 @@ local ACT = {
         if v:getBatteryCharge() <= 0 then return "NO_12V" end
         R.horn(v)
     end,
+    chirp = function(_, v, on)
+        local part = T.Battery.part(v)
+        if not part then return "NO_PACK" end
+        local md = part:getModData()
+        if (md.noChirp ~= true) == on then return nil, on, true end
+        md.noChirp = not on or nil
+        v:transmitPartModData(part)
+    end,
     sentry = function(player, v, on)
         local part = T.Battery.part(v)
         if on and part and part:getModData().sentry then return nil, true, true end -- already on: S.arm would keep it
@@ -561,7 +570,7 @@ T.ServerCommands.appAction = function(player, args)
     R.stats.actions = R.stats.actions + 1
     local mvm = MinidoracatVehicleManager -- AGENTS.md: touch after changing the car (ParkedGuard.lua:258-261)
     if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(v) end
-    local switch = act == "sentry" or act == "charge" or act == "powershare" or act == "outlet"
+    local switch = act == "sentry" or act == "charge" or act == "powershare" or act == "outlet" or act == "chirp"
     local onOff = (switch or act == "summon") and (args.on == true and " on" or " off") or ""
     if act == "psFloor" then onOff = " " .. tostring(args.pct) end
     if act == "summon" and args.on == true then onOff = onOff .. " " .. tostring(args.mode or "come") end

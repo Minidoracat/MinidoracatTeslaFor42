@@ -747,6 +747,19 @@ do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction +
     tv.trunk.d.locked = false
     lk = T.lockState(tv)
     check(lk == false, "lockState: all cabin broken, a lid unlocked -> false")
+    -- Commit 5: noChirp suppresses lock chirp while keeping headlight flash
+    local savedOnline = F.online
+    F.online = { player("nearChirp", container(), tv.x + 1, tv.y) }
+    local chBase, flBase = K.stats.chirps, S.stats.flashes
+    tv.parts.GasTank:getModData().noChirp = true
+    K.signal(tv, true)
+    check(K.stats.chirps == chBase and S.stats.flashes == flBase + 1, "noChirp: lock flashes lights, no chirp")
+    F.runTicks(50, 450)
+    tv.parts.GasTank:getModData().noChirp = nil
+    K.signal(tv, true)
+    check(K.stats.chirps == chBase + 1 and S.stats.flashes == flBase + 2, "chirp restored: lock chirps again")
+    F.runTicks(50, 450)
+    F.online = savedOnline
 end
 
 -- ------------------------------------------------------------------ pulling the handle with the phone key in a bag

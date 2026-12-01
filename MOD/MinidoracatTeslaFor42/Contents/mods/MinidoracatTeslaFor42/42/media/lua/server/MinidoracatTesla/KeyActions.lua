@@ -245,6 +245,8 @@ end
 function K.signal(vehicle, locked)
     S.flash(vehicle, locked and 2 or 4)
     if locked then
+        local part = T.Battery.part(vehicle)
+        if part and part:getModData().noChirp then return end -- Lock Confirmation Sound off (Remote.lua ACT.chirp): lights only
         local out = { vid = vehicle:getId() }
         if not isServer() then
             local fn = T.ClientCommands and T.ClientCommands.keyChirp -- SP: the client handler directly
