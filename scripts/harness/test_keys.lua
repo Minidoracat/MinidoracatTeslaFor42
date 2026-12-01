@@ -1291,7 +1291,7 @@ do -- #3 phone key handle pull unlocks whole car on open complete (F1: 4-matrix 
     local pv = tesla({ pct = 80 })
     local pBag = player("p3bag", container(bag("Base.Bag_Schoolbag", key(K.PHONE_KEY, pv.keyId))), pv.x - 1, pv.y)
     local pLoose = player("p3loose", container(key(K.PHONE_KEY, pv.keyId)), pv.x - 1, pv.y)
-    local pCard = player("p3card", container(item(K.CARD, pv.keyId)), pv.x - 1, pv.y)
+    local pCard = player("p3card", container(key(K.CARD, pv.keyId)), pv.x - 1, pv.y)
     local function resetLocks(car)
         K.setLocked(car, true)
         for _, d in ipairs(car.doors) do d.d.open = false end
@@ -1345,7 +1345,10 @@ do -- #3 phone key handle pull unlocks whole car on open complete (F1: 4-matrix 
 
         resetLocks(pv)
         pull(sp, pv.doors[1], pCard)
-        check(allLocked(pv), "#3 " .. label .. ": key card handle pull stays locked")
+        check(pv.doors[1].d.open and not pv.doors[1].d.locked
+            and pv.doors[2].d.locked and pv.doors[3].d.locked and pv.doors[4].d.locked
+            and pv.trunk.d.locked and pv.frunk.d.locked,
+            "#3 " .. label .. ": loose key card (no phone) opens pulled door only; other cabin doors and lids stay locked")
 
         resetLocks(pv)
         pull(sp, pv.frunk, pBag)
