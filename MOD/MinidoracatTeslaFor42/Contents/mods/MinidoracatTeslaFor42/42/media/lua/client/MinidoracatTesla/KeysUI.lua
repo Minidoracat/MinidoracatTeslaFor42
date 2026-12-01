@@ -361,7 +361,7 @@ function UI.tap(player, vehicle)
     local area = door and door:getArea()
     if area and K.readerDist(player, vehicle) > K.TAP_RANGE then
         local walk = ISPathFindAction:pathToVehicleArea(player, vehicle, area)
-        walk:setOnFail(unreachable, player) -- a failed path stops the queue without a word (ISPathFindAction.lua:22-33)
+        walk:setOnFail(unreachable, player, nil, nil, nil) -- a failed path stops the queue without a word (ISPathFindAction.lua:22-33)
         ISTimedActionQueue.add(walk)
     end
     ISTimedActionQueue.add(ISMinidoracatTeslaKeyTap:new(player, vehicle))

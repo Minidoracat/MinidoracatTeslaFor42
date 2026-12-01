@@ -219,11 +219,12 @@ local function vmRefuses(chr, vehicle)
 end
 
 -- Phone key in a bag or belt bag, or one whose item keyId is another car (a phone paired with several, K.pairedWith):
--- pulling a locked door's handle unlocks it, as the real car does with the phone in a pocket or bag. Vanilla
+-- pulling a locked door's handle unlocks that door, as the real car does with the phone in a pocket or bag. Vanilla
 -- canUnlockDoor only sees loose keys and keyrings with this keyId (BaseVehicle.java:1287-1314 ->
--- ItemContainer.java:3290-3304), so the vanilla unlock action (queued by ISVehicleMenu.onOpenDoor / onEnter) would fail.
--- Runs right before that action toggles the lock: in start() in SP (ISUnlockVehicleDoor.lua:22-36), in complete() on
--- the server (:55-76); never on an MP client. The key card keeps vanilla rules (loose: auto; in the wallet: tap the reader).
+-- ItemContainer.java:3290-3304), so without VehicleManager the vanilla unlock action would fail; whole-car unlock runs
+-- after ISOpenVehicleDoor:complete below so VirtualKey mode (where VM unlocks or skips complete) shares the same rule.
+-- Runs right before the unlock action toggles the lock: in start() in SP (ISUnlockVehicleDoor.lua:22-36), in complete()
+-- on the server (:55-76); never on an MP client. Key cards keep vanilla rules (loose: auto; in wallet: tap reader).
 -- VehicleManager is not asked: its guard, outside the two wraps below, has let this unlock through by its own door
 -- rule (0.15.0 on). Local for that: nothing else may call it.
 local function phoneUnlock(vehicle, part, chr)
@@ -232,18 +233,8 @@ local function phoneUnlock(vehicle, part, chr)
     if part:getVehicle() ~= vehicle then return false end -- vehicle and part travel apart (see K.lidKey)
     if part:getId() == "EngineDoor" then return false end -- the lid: a phone key unlocks it as it opens (below)
     if not K.phoneKey(chr, vehicle) then return false end
-    -- outside, the phone key unlocks the whole car as a handle is pulled (user 2026-12-01; the real car's default):
-    -- the cabin doors with VehicleManager's PASSENGER, each lid with its own right (L.lockLids). Queries: its guard
-    -- outside has let this door through and recorded it.
-    local all = K.setLocked -- server KeyActions.lua: SP and the MP server, the only sides that get here
-    if all and not chr:getVehicle() then
-        if T.vmRefusal(chr, vehicle, { "PASSENGER" }, true) then T.Liftgate.lockLids(vehicle, false, chr)
-        else all(vehicle, false, chr) end
-    end
-    if door:isLocked() then
-        door:setLocked(false)
-        vehicle:transmitPartDoor(part) -- no-op off the server
-    end
+    door:setLocked(false)
+    vehicle:transmitPartDoor(part) -- no-op off the server
     return true
 end
 
@@ -348,7 +339,20 @@ function ISOpenVehicleDoor:complete(...)
             v:setPreviouslyEntered(true)
         end
     end
-    return openComplete(self, ...)
+    local ok = openComplete(self, ...)
+    -- Outside, pulling a cabin door with the phone key unlocks the whole car after the pulled door opens (user
+    -- 2026-12-01): runs here rather than phoneUnlock because VehicleManager's VirtualKey mode skips our unlock complete /
+    -- pre-unlocks in SP, while ISOpenVehicleDoor SPECIAL always calls orig (ActionGuards.lua:236-239).
+    local id = part and part:getId()
+    local d = ok and not isClient() and part and chr and T.isTesla(v) and part.getVehicle and part:getVehicle() == v
+        and not T.LIDS[id] and not T.OPEN_OK[id] and not chr:getVehicle()
+        and chr:DistTo(v) <= (T.NEAR or 10) and T.sameFloor(chr, v) and part:getDoor()
+    local all = d and d:isOpen() and K.setLocked
+    if all and K.phoneKey(chr, v) then
+        if T.vmRefusal(chr, v, { "PASSENGER" }, true) then T.Liftgate.lockLids(v, false, chr)
+        else all(v, false, chr) end
+    end
+    return ok
 end
 
 -- A phone key or key card in a wallet or bag, or a phone key paired with this car but carrying another car's keyId
