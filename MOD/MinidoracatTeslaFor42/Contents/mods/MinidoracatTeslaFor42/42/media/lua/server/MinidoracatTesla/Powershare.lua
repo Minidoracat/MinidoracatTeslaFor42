@@ -154,15 +154,25 @@ end
 -- (LGEEGrid.lua:5925-5970; C.reach(false)), and a server with ExtendByDefault wires it into the house (LGEECore.lua:
 -- 2362-2403): so every plugged-in charger settles again once LG has applied it (C.lgSwitched). LG bills the house as
 -- the generator's power use (setTotalPowerUsing, LGEEGrid.lua:3267), which book() reads. An LG error never stops ours.
+-- Inside an LG switch's settle (C.lgHold, Charging.lua) it waits for PS.flushLG at the next game minute: LG may be
+-- walking the registry noticeGenerator adds to (its bank watcher, LGEEGrid.lua:4771-4779).
+local heldLG = {}
 local function tellLG(g)
     local L = C.lg()
     if not (L and L.noticeGenerator and L.rebuild) then return end
+    if C.lgHold then heldLG[#heldLG + 1] = g or false; return end
     local ok, err = pcall(function()
         if g then L.noticeGenerator(g) end
         L.rebuild()
     end)
     if not ok then T.log("powershare: telling LG failed: " .. tostring(err)) end
     C.lgSwitched()
+end
+function PS.flushLG()
+    if #heldLG == 0 then return end
+    local held = heldLG
+    heldLG = {}
+    for i = 1, #held do tellLG(held[i] or nil) end
 end
 
 -- LG's fuel line tops up a plugged-in generator from a barrel piped beside it (LGEEGrid.lua:3486-3516, the debt it

@@ -91,12 +91,17 @@ local function lgAround(L, sq)
     local a = L.exteriorReach and L.exteriorReach() or 1
     local sx, sy, sz, cell = sq:getX(), sq:getY(), sq:getZ(), getCell()
     local regions = L.rectReaches and IsoRegions and sz >= 0 and sz < 32
-    local defs, boxes, seen = {}, {}, {}
+    local defs, boxes, seen, mg = {}, {}, {}, nil
     for dx = -a, a do
         for dy = -a, a do
             local s = cell:getGridSquare(sx + dx, sy + dy, sz)
             local b = s and s:getBuilding()
             local def = b and b:getDef()
+            if not s then -- not loaded: the meta-grid still knows a map building's rooms (IsoMetaGrid.java:355-358)
+                mg = mg or getWorld():getMetaGrid()
+                local room = mg:getRoomAt(sx + dx, sy + dy, sz)
+                def = room and room:getBuilding()
+            end
             if def then
                 if not seen[def] then seen[def] = true; defs[#defs + 1] = def end
             elseif regions then
@@ -141,6 +146,9 @@ local function lgPowers(L, g, x, y, z, ctx)
     local sq, r = ctx.sq, L.generatorRange()
     if L.reaches(x, y, z, sq:getX(), sq:getY(), sq:getZ(), r * r, L.generatorVertical()) then return true end
     if not L.isExtended(g) or (L.isTripped and L.isTripped(g)) then return false end
+    local own = sq:getBuilding() -- the charger's own building first: one ask, no apron (a cached generator's usual case)
+    local def = own and own:getDef()
+    if def and L.buildingReached(def, x, y, z, r * r, nil) then return true end
     ctx.around = ctx.around or lgAround(L, sq)
     return lgWired(L, x, y, z, ctx.around, r)
 end
@@ -852,6 +860,8 @@ Events.OnSpawnVehicleEnd.Add(function(v)
 end)
 
 Events.EveryOneMinute.Add(function()
+    local PS = T.Powershare
+    if PS and PS.flushLG then PS.flushLG() end -- what it held back during an LG switch's settle (wrapper below)
     if activeCount == 0 then return end
     local now = T.hours()
     local L = lgPending and LGEE
@@ -925,12 +935,12 @@ C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 
 -- LG's own switches change what chargers run on: wiring a generator into its buildings, a cord, a breaker reset (its
 -- timed actions and command handler call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:153-181,
--- LGEEGrid.lua:12073-12086; its single-player generator menu, LGEEClient.lua:710, with no player argument; its bank
--- watcher resets breakers itself with an explicit nil player, :4771-4779, inside its registry walk). A player's
--- switch: every plugged-in charger books up to now under the old power first, at most once a game minute (a client can
--- send these as fast as LG's floor lets it, :11792-11803, and LG checks them only after this). Every switch: all settle
--- again once LG has applied it (C.lgSwitched). Wrapped once every mod's Lua has loaded (load order is not ours); a
--- breaker tripping under load is LG's sweep itself: the hourly settle covers it.
+-- LGEEGrid.lua:12073-12086; its single-player generator menu, LGEEClient.lua:710; its bank watcher, :4771-4779, from
+-- inside its walk of the registry). Every switch: every plugged-in charger books up to now under the old power first,
+-- at most once a game minute (a client can send these as fast as LG's floor lets it, :11792-11803, and LG checks them
+-- only after this); while it does, C.lgHold keeps Powershare from filing with LG (it would add to the table LG walks)
+-- till the next game minute. Then all settle again once LG has applied it (C.lgSwitched). Wrapped once every mod's Lua
+-- has loaded (load order is not ours); a breaker tripping under load is LG's sweep itself: the hourly settle covers it.
 local lgWrapped, lgBookedAt = false, -HUGE
 Events.OnInitGlobalModData.Add(function()
     local L = LGEE
@@ -940,18 +950,17 @@ Events.OnInitGlobalModData.Add(function()
         local orig = L[name]
         if type(orig) == "function" then
             L[name] = function(...)
-                -- LG's bank watcher passes a fourth, nil player; the single-player menu passes three (Kahlua's select
-                -- counts arguments as passed, BaseLib.java:294-299)
-                local byLG = name == "resetBreaker" and select("#", ...) >= 4 and select(4, ...) == nil
                 local ok, err = pcall(function()
                     if not lg() then return end
                     C.lgSwitched()
                     if activeCount == 0 then return end
                     local now = T.hours()
-                    if byLG or now - lgBookedAt < 1 / 60 then return end
+                    if now - lgBookedAt < 1 / 60 then return end
                     lgBookedAt = now
+                    C.lgHold = true
                     C.settleAround(0, 0, 0, HUGE, HUGE)
                 end)
+                C.lgHold = false
                 if not ok then T.log("settle around an LG switch failed: " .. tostring(err)) end
                 return orig(...)
             end

@@ -263,6 +263,10 @@ local loL, isoL = charger(1500, 1500, { room = {}, elec = true })
 local sqL = getCell():getGridSquare(1500, 1500, 0)
 local house = { reachedFrom = { [1545] = true } } -- the building's def: rooms in GeneratorRange of the one at 1545
 sqL.building = { getDef = function() return house end }
+local world0, rooms = getWorld, {} -- the meta-grid's map rooms where no square is loaded (IsoMetaGrid.getRoomAt)
+getWorld = function()
+    return { getMetaGrid = function() return { getRoomAt = function(_, x, y, z) return rooms[x .. "," .. y .. "," .. z] end } end }
+end
 local known = {} -- LG's registry: every generator square below
 local function genAt(x, o)
     local s = square(x, 1500, 0)
@@ -358,6 +362,10 @@ C.settle(loL, H.hours())
 check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kc, 11.5, 1e-6),
     "a charger on the diagonal of a wired house (the apron): it pays")
 corner.building = nil -- a player-built base: no BuildingDef, LG wires its sealed, roofed region
+rooms["1499,1499,0"] = { getBuilding = function() return house end } -- its square in a chunk not loaded
+loL.gx = nil
+check(C.findGenerator(loL, sqL, nil) == wired45, "the house's square in a chunk not loaded: the meta-grid's room, it pays")
+rooms["1499,1499,0"] = nil
 local regions0, asked = IsoRegions, 0
 local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end } end
 local function chunkRegion(cx, cy) -- one z-0 layer of an 8x8 chunk
@@ -395,7 +403,7 @@ check(switched == 1 and chgL.last == H.hours() and last0 < H.hours(), "an LG wir
 H.setHours(414.005)
 fakeLG.setExtended(1545, 1500, 0, false)
 fakeLG.resetBreaker(1545, 1500, 0, nil) -- LG's own bank watcher: no player
-check(switched == 3 and chgL.last == 414, "within the game minute, or LG's own reset: not settled again")
+check(switched == 3 and chgL.last == 414, "within the game minute: not settled again")
 sweeping = true
 H.setHours(414 + 1 / 60)
 H.fire("EveryOneMinute")
@@ -408,12 +416,13 @@ H.setHours(414 + 4 / 60)
 fakeLG.resetBreaker(1545, 1500, 0) -- single player: LG's generator menu passes no player (LGEEClient.lua:710)
 check(switched == 4 and chgL.last == H.hours(), "a single-player breaker reset (three arguments): settled up to now first")
 H.setHours(414 + 6 / 60)
-fakeLG.resetBreaker(1545, 1500, 0, nil)
-check(switched == 5 and chgL.last == 414 + 4 / 60, "LG's bank watcher (an explicit nil player): not settled inside its walk")
+fakeLG.resetBreaker(1545, 1500, 0, nil) -- LG's bank watcher, from inside its walk of the registry
+check(switched == 5 and chgL.last == H.hours() and not C.lgHold, "LG's bank watcher reset: settled up to now first too")
 LGEE = nil
 check(C.reach(false) == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
 C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)
 SandboxVars.GeneratorTileRange = range0
+getWorld = world0
 end
 
 H.section("cable length")
