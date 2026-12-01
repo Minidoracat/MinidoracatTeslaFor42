@@ -150,9 +150,10 @@ end
 
 -- LG Extended Electricity (Charging.lua C.lg) files a generator when its chunk loads or a vanilla action switches or
 -- plugs it (LGEEHook.lua:63-80); ours is switched by code, so tell it the way that hook does, or under its range
--- takeover the house lights one tile round it (issue #4); filed, it lights its own circle, the vanilla range
--- (LGEEGrid.lua:5925-5970). LG bills the house as the generator's power use (setTotalPowerUsing, LGEEGrid.lua:3267),
--- which book() reads. An LG error never stops ours.
+-- takeover the house lights one tile round it (issue #4); filed, it lights its own circle, LG's GeneratorRange
+-- (LGEEGrid.lua:5925-5970; C.reach(false)), and a server with ExtendByDefault wires it into the house (LGEECore.lua:
+-- 2362-2403): so every plugged-in charger settles again once LG has applied it (C.lgSwitched). LG bills the house as
+-- the generator's power use (setTotalPowerUsing, LGEEGrid.lua:3267), which book() reads. An LG error never stops ours.
 local function tellLG(g)
     local L = C.lg()
     if not (L and L.noticeGenerator and L.rebuild) then return end
@@ -161,6 +162,7 @@ local function tellLG(g)
         L.rebuild()
     end)
     if not ok then T.log("powershare: telling LG failed: " .. tostring(err)) end
+    C.lgSwitched()
 end
 
 -- LG's fuel line tops up a plugged-in generator from a barrel piped beside it (LGEEGrid.lua:3486-3516, the debt it

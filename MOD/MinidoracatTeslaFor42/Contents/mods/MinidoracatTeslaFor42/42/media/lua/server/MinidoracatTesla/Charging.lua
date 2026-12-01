@@ -68,37 +68,65 @@ end
 -- relay positions with no generator on them (LGEECore.lua:1-47), so the sandbox-range scan below finds none (issue #4).
 local function lg()
     local L = LGEE
-    return L and L.eachKnownGenerator and L.buildingReached and L.generatorVertical and L.isExtended and L.getOption
-        and L.getOption("Enabled") == true and L or nil
+    return L and L.eachKnownGenerator and L.buildingReached and L.generatorVertical and L.generatorRange and L.reaches
+        and L.isExtended and L.getOption and L.getOption("Enabled") == true and L or nil
 end
 C.lg = lg
 
-local DIRS = { "N", "S", "W", "E" }
-local function buildingDef(sq) -- the charger's building: its square's, or a neighbour's (a Wall Connector on the wall)
-    local b = sq:getBuilding()
-    for i = 1, #DIRS do
-        if b then break end
-        local a = sq:getAdjacentSquare(IsoDirections[DIRS[i]])
-        b = a and a:getBuilding()
+-- A switch changed what LG lights (a generator wired, a cord, a breaker, a machine filed or dropped): every plugged-in
+-- charger settles again once LG's sweep is done (EveryOneMinute below; LGEE.sweepPending, LGEEGrid.lua:6430-6432: on a
+-- big world a sweep runs over several ticks, :6396-6406).
+local lgPending = false
+function C.lgSwitched()
+    if lg() then lgPending = true end
+end
+
+-- Does LG wire generator g at (x, y, z) into a structure charger square sq is in, or within its ExteriorReach apron of
+-- (LGEECore.lua:1689-1693; LGEEGrid.lua:2824): a map building's def with any room in its range (every level,
+-- LGEECore.lua:2245-2265), or, with no def, a sealed, roofed player-built region (LGEERegions.lua:276-312, the circle's
+-- levels). Every building round the square is asked, not the first found (two in reach of one corner).
+local function lgWired(L, x, y, z, sq, r)
+    local a = L.exteriorReach and L.exteriorReach() or 1
+    local sx, sy, sz, cell = sq:getX(), sq:getY(), sq:getZ(), getCell()
+    local seen, structures = {}, nil
+    for dx = -a, a do
+        for dy = -a, a do
+            local s = cell:getGridSquare(sx + dx, sy + dy, sz)
+            local b = s and s:getBuilding()
+            local def = b and b:getDef()
+            if def then
+                if not seen[def] then
+                    seen[def] = true
+                    if L.buildingReached(def, x, y, z, r * r, nil) then return true end
+                end
+            elseif s and L.structuresReached and IsoRegions then
+                local region = IsoRegions.getIsoWorldRegion(sx + dx, sy + dy, sz)
+                local id = region and region:isEnclosed() and region:getRoofedPercentage() >= 0.5 and region:getID()
+                if id then
+                    structures = structures or L.structuresReached(x, y, z, {}, r, nil)
+                    if structures[id] then return true end
+                end
+            end
+        end
     end
-    return b and b:getDef()
+    return false
 end
 
 -- Does LG light charger square sq from running generator g at (x, y, z): its own circle (GeneratorRange, vertical
--- GeneratorVerticalRange; LG draws it round every running machine it knows, LGEEGrid.lua:5925-5970), or the whole of
--- the charger's building when g is wired into it (any room in that range, every level; LGEECore.lua:2245-2265, the
--- vertical nil its sweep passes). Cords are not followed: a charger lit only through one finds no generator (nopower).
+-- GeneratorVerticalRange; LG draws it round every running machine it knows, a tripped one too, LGEEGrid.lua:5925-5970),
+-- or the structure the charger is in when g is wired into it and its breaker is not tripped (lgWired). Cords are not
+-- followed: a charger lit only through one finds no generator (nopower).
 local function lgPowers(L, g, x, y, z, sq)
     local r = L.generatorRange()
     if L.reaches(x, y, z, sq:getX(), sq:getY(), sq:getZ(), r * r, L.generatorVertical()) then return true end
-    local def = L.isExtended(g) and buildingDef(sq)
-    return def and L.buildingReached(def, x, y, z, r * r, nil) or false
+    return L.isExtended(g) and not (L.isTripped and L.isTripped(g)) and lgWired(L, x, y, z, sq, r) or false
 end
 
 -- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
 -- the nearest running one that lights the charger (lgPowers). A solar bank never pays (T.generatorAt), nor a generator
 -- whose chunk is not loaded (no object to take fuel from): then nopower, as before.
--- shortcut: of the ones that light it, the nearest, not the one LG's circuit bills (LG keeps that internal)
+-- shortcut: of the ones that light it, the nearest when found; it keeps paying while it lights the charger, as vanilla
+-- keeps the first it found (findGenerator's cache), not the one LG's circuit bills (LG keeps that internal)
 local function lgGenerator(L, o, sq, skip)
     local best, bx, by, bz, bd
     L.eachKnownGenerator(function(_, p)
@@ -802,6 +830,13 @@ end)
 Events.EveryOneMinute.Add(function()
     if activeCount == 0 then return end
     local now = T.hours()
+    local L = lgPending and LGEE
+    if L and not (L.sweepPending and L.sweepPending()) then -- LG has applied a switch (C.lgSwitched): all settle now
+        lgPending = false
+        for o, d in pairs(active) do
+            if d > now then C.schedule(o, now) end
+        end
+    end
     if now < nextDueHour then return end
     local due = {}
     for o, d in pairs(active) do
@@ -830,16 +865,6 @@ function C.reach(wired)
     return r, L and L.generatorVertical() or SandboxVars.GeneratorVerticalPowerRange or 3
 end
 
--- With LG on, a change to what a charger runs on shows once LG's sweep has run, which a big world defers
--- (LGEEGrid.lua:6596-6607): every plugged-in charger settles again a game minute from now, then under the new power.
-local function settleSoon()
-    if not lg() then return end
-    local soon = T.hours() + 1 / 60
-    for o, due in pairs(active) do
-        if due > soon then C.schedule(o, soon) end
-    end
-end
-
 -- A generator switched on or off (ISActivateGenerator) by hand: the chargers in its reach settle up to now under the
 -- old state (its fuel billed), then again from now under the new one (rescheduled). Without this a Supercharger that
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
@@ -861,7 +886,7 @@ function C.aroundGenerator(cls, name)
                 if activeCount == 0 or not g then return end
                 local r, vr = C.reach(true)
                 C.settleAround(g:getX(), g:getY(), g:getZ(), r, vr)
-                settleSoon()
+                C.lgSwitched()
             end)
             if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
         end
@@ -873,12 +898,14 @@ function C.aroundGenerator(cls, name)
 end
 C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 
--- LG's own switches change what a building's chargers run on: wiring a generator into its buildings, a cord, a breaker
--- reset (its timed actions and commands call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:156-180,
--- LGEEClient.lua:710, LGEEGrid.lua:4591,9609,9695,9788,11692). Every plugged-in charger books up to now under the old
--- power, then settles again once LG has applied it (settleSoon). Wrapped once LG's server file has loaded (load order
--- between mods is not ours); a breaker tripping under load is LG's sweep itself: the hourly settle covers it.
-local lgWrapped = false
+-- LG's own switches change what chargers run on: wiring a generator into its buildings, a cord, a breaker reset (its
+-- timed actions and command handler call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:153-181,
+-- LGEEGrid.lua:12073-12086; its bank watcher resets breakers itself, :4771-4779, inside its registry walk). A player's
+-- switch: every plugged-in charger books up to now under the old power first, at most once a game minute (a client can
+-- send these as fast as LG's floor lets it, :11792-11803, and LG checks them only after this). Every switch: all settle
+-- again once LG has applied it (C.lgSwitched). Wrapped once every mod's Lua has loaded (load order is not ours); a
+-- breaker tripping under load is LG's sweep itself: the hourly settle covers it.
+local lgWrapped, lgBookedAt = false, -HUGE
 Events.OnInitGlobalModData.Add(function()
     local L = LGEE
     if lgWrapped or not L then return end
@@ -887,10 +914,14 @@ Events.OnInitGlobalModData.Add(function()
         local orig = L[name]
         if type(orig) == "function" then
             L[name] = function(...)
+                local byLG = name == "resetBreaker" and select(4, ...) == nil -- no player: the bank watcher's
                 local ok, err = pcall(function()
                     if activeCount == 0 or not lg() then return end
+                    C.lgSwitched()
+                    local now = T.hours()
+                    if byLG or now - lgBookedAt < 1 / 60 then return end
+                    lgBookedAt = now
                     C.settleAround(0, 0, 0, HUGE, HUGE)
-                    settleSoon()
                 end)
                 if not ok then T.log("settle around an LG switch failed: " .. tostring(err)) end
                 return orig(...)

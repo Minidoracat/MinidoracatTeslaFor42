@@ -273,7 +273,7 @@ local function genAt(x, o)
 end
 -- a solar bank in reach, a running generator 25 tiles off lighting nothing here, one 45 tiles off wired into the house
 local wired45, solar, idle25 = genAt(1545, "wired"), genAt(1510, "solar"), genAt(1525)
-local lgOn, switched = true, 0
+local lgOn, switched, sweeping = true, 0, false
 local fakeLG = {
     getOption = function(name) return name == "Enabled" and lgOn end,
     isForeignGenerator = function(g) return g.foreign == true end,
@@ -286,8 +286,16 @@ local fakeLG = {
         return math.abs(z - pz) <= v and (x - px) ^ 2 + (y - py) ^ 2 <= r2
     end,
     isExtended = function(g) return g.extended end,
+    isTripped = function(g) return g.tripped == true end,
+    exteriorReach = function() return 1 end,
     buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
+    structuresReached = function(gx, _, _, out) -- player-built region 7 is wired from 1545
+        if gx == 1545 then out[7] = true end
+        return out
+    end,
+    sweepPending = function() return sweeping end,
     setExtended = function() switched = switched + 1 end,
+    resetBreaker = function() switched = switched + 1 end,
 }
 local vL = car(5, 1502.5, 1503.5)
 H.setHours(400)
@@ -329,16 +337,58 @@ H.setHours(408)
 C.settle(loL, H.hours())
 check(chgL.paused == "nopower" and near12.fuel == f12, "LG on, the square unlit: nopower, nobody's fuel taken")
 sqL.elec = true
+near12.on = false
+B.part(vL):setContainerContentAmount(5) -- room to charge for the cases below
+wired45.extended, wired45.tripped = true, true -- wired in, its breaker tripped: it lights only its own circle
+H.setHours(409)
+C.settle(loL, H.hours())
+local f45t = wired45.fuel
+H.setHours(410)
+C.settle(loL, H.hours())
+check(chgL.paused == "nopower" and wired45.fuel == f45t, "wired in, breaker tripped: nopower, it does not pay")
+wired45.tripped = false
+sqL.building = nil -- the charger just outside, the house on its diagonal: LG's ExteriorReach apron
+local corner = square(1501, 1501, 0)
+corner.building = { getDef = function() return house end }
+H.setHours(411)
+C.settle(loL, H.hours())
+local kc = B.kwh(B.part(vL))
+H.setHours(412)
+C.settle(loL, H.hours())
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kc, 11.5, 1e-6),
+    "a charger on the diagonal of a wired house (the apron): it pays")
+corner.building = nil -- a player-built base: no BuildingDef, LG wires its sealed, roofed region
+local regions0 = IsoRegions
+IsoRegions = { getIsoWorldRegion = function(x, y)
+    if x ~= 1500 or y ~= 1500 then return nil end
+    return { isEnclosed = function() return true end, getRoofedPercentage = function() return 1 end,
+        getID = function() return 7 end }
+end }
+local ks = B.kwh(B.part(vL))
+H.setHours(413)
+C.settle(loL, H.hours())
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - ks, 11.5, 1e-6),
+    "in a player-built base the generator is wired into: it pays")
+IsoRegions = regions0
 check(select(1, C.reach(true)) > 1e6 and C.reach(false) == 20,
     "LG on: a player's generator switch settles every plugged-in charger, ours its own circle")
 H.fire("OnInitGlobalModData")
-H.setHours(409)
+H.setHours(414)
 local last0 = chgL.last
 fakeLG.setExtended(1545, 1500, 0, true)
 check(switched == 1 and chgL.last == H.hours() and last0 < H.hours(), "an LG wiring switch: the chargers settle up to now first")
-H.setHours(409 + 1 / 60)
+H.setHours(414.005)
+fakeLG.setExtended(1545, 1500, 0, false)
+fakeLG.resetBreaker(1545, 1500, 0, nil) -- LG's own bank watcher: no player
+check(switched == 3 and chgL.last == 414, "within the game minute, or LG's own reset: not settled again")
+sweeping = true
+H.setHours(414 + 1 / 60)
 H.fire("EveryOneMinute")
-check(chgL.last == H.hours(), "and again a game minute later, once LG has applied it")
+check(chgL.last == 414, "LG's sweep still running: not yet")
+sweeping = false
+H.setHours(414 + 2 / 60)
+H.fire("EveryOneMinute")
+check(chgL.last == H.hours(), "the sweep done: every plugged-in charger settles under the new power")
 LGEE = nil
 check(C.reach(false) == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
 C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)
