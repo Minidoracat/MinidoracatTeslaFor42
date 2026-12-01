@@ -800,38 +800,42 @@ T.LIDS = { TrunkDoor = true, EngineDoor = true, TrunkTonneau = true, SoftTop = t
 -- lock cannot lock (K.setLocked skips it), so it does not hold the car at "unlocked" (vanilla areAllDoorsLocked asks
 -- isLocked alone, BaseVehicle.java:9381-9390). No cabin door can lock (the Roadster Rocket's one seat door): the lids tell.
 -- Returns locked, the first fitted door that cannot lock, the first of those standing open. No table: the HUD asks at 10 Hz.
--- Optional 2nd arg `skip`: the lid/seatless part currently being closed in L.relock, so we do not let it count against itself
--- or act as evidence that the car is locked.
+-- Optional 2nd arg `skip`: the cabin/seatless door currently being closed in L.relock, so we do not count it as
+-- unlocked against itself. Lids are never skipped (HUD asks at 10 Hz -> file-level helper, zero allocations).
+local function checkDoor(part, skip, locked, any, broken, ajar)
+    if not part or part == skip then return locked, any, broken, ajar end
+    local door = part:getDoor()
+    if door then
+        if door:isLocked() then any = true
+        elseif not door:isLockBroken() then locked = false
+        elseif part:getInventoryItem() then
+            broken = broken or part
+            if door:isOpen() then ajar = ajar or part end
+        end
+    end
+    return locked, any, broken, ajar
+end
+
 function T.lockState(vehicle, ...)
     local skip = ...
     local locked, any, broken, ajar = true, false, nil, nil
-    local function checkDoor(part)
-        if not part or part == skip then return end
-        local door = part:getDoor()
-        if door then
-            if door:isLocked() then any = true
-            elseif not door:isLockBroken() then locked = false
-            elseif part:getInventoryItem() then
-                broken = broken or part
-                if door:isOpen() then ajar = ajar or part end
-            end
-        end
-    end
     for seat = 0, vehicle:getMaxPassengers() - 1 do
-        checkDoor(vehicle:getPassengerDoor(seat))
+        locked, any, broken, ajar = checkDoor(vehicle:getPassengerDoor(seat), skip, locked, any, broken, ajar)
     end
     local spec = T.spec(vehicle)
     if spec and spec.seatless then
         for id in pairs(spec.seatless) do
             local p = vehicle:getPartById(id)
-            if p and p:getInventoryItem() then checkDoor(p) end
+            if p and p:getInventoryItem() then
+                locked, any, broken, ajar = checkDoor(p, skip, locked, any, broken, ajar)
+            end
         end
     end
     if locked and not any then
         locked = false
         for id in pairs(T.LIDS) do
             local p = vehicle:getPartById(id)
-            local d = p and p ~= skip and p:getInventoryItem() and p:getDoor()
+            local d = p and p:getInventoryItem() and p:getDoor()
             if d and not d:isLockBroken() then
                 if not d:isLocked() then return false, broken, ajar end
                 locked = true

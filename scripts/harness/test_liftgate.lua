@@ -444,23 +444,20 @@ do -- #8 broken lock: closing liftgate relocks; ISLockVehicleDoor locking last u
     ISLockVehicleDoor.complete({ vehicle = bv, part = d1, character = driver })
     check(btg.door.locked and bv.parts.EngineDoor.door.locked, "broken lock: ISLockVehicleDoor on last unbroken door locks lids")
 
-    -- F7: all seat doors lock-broken + 2 lids: relock skips the closing lid and checks the remaining lid(s)
+    -- G1: all seat doors lock-broken + EngineDoor locked + TrunkDoor already shut & unlocked:
+    -- skip applies only to cabin/seatless doors, never lids -> neither L.onLoad nor closing TrunkDoor locks TrunkDoor
     d1.door.broken, d1.door.locked = true, false
     d2.door.broken, d2.door.locked = true, false
-    btg.door.locked, bv.parts.EngineDoor.door.locked = true, true
-    btg.door.open, btg.door.locked = true, false
-    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
-    check(btg.door.locked == true, "F7 all cabin locks broken + EngineDoor locked: closing TrunkDoor relocks")
+    bv.parts.EngineDoor.door.locked = true
+    btg.door.open, btg.door.locked = false, false
+    T.Liftgate.onLoad(bv)
+    check(btg.door.locked == false,
+        "G1 all cabin locks broken + EngineDoor locked + TrunkDoor unlocked: L.onLoad keeps TrunkDoor unlocked")
 
-    bv.parts.EngineDoor.door.locked = false
     btg.door.open, btg.door.locked = true, false
     ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
-    check(btg.door.locked == false, "F7 all cabin locks broken + EngineDoor unlocked: closing TrunkDoor stays unlocked")
-
-    bv.parts.EngineDoor.door.broken = true
-    btg.door.open, btg.door.locked = true, false
-    ISCloseVehicleDoor.complete({ vehicle = bv, part = btg, character = passenger })
-    check(btg.door.locked == false, "F7 all cabin locks broken + only one lockable lid: closing TrunkDoor stays unlocked")
+    check(btg.door.locked == false,
+        "G1 all cabin locks broken + EngineDoor locked + TrunkDoor unlocked: closing TrunkDoor keeps it unlocked")
 end
 do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     local mv = car({})
