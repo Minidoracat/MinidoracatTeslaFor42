@@ -397,7 +397,7 @@ if not isClient() then
         door:setLocked(true)
         -- a wing that was the last unlocked cabin door: a lid shut while it stood unlocked stayed unlocked
         -- (T.lockState false above), so lock the lids now, as the vanilla per-door lock does (ISLockVehicleDoor below)
-        if WINGS[id] and T.lockState(v) then L.lockLids(v, true) end
+        if (WINGS[id] or L.seatless(v)[id]) and T.lockState(v) then L.lockLids(v, true) end
         return true
     end
 

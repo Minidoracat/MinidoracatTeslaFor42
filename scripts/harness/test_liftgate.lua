@@ -833,6 +833,28 @@ rr.cabinLocked, rd.open = true, false
 check(L.relock(rr, rr.parts.DoorFrontRight) and rd.locked, "right door shut on a locked car: locked again")
 check(not L.relock(rr, rr.parts.TeslaWing) and not wing.locked, "wing shut on a locked car: stays unlocked")
 rr.cabinLocked, rd.locked = false, false
+do -- G2: Roadster Rocket L.onLoad when seatless DoorFrontRight is the last door locked -> lids lock too
+    local rr2 = car({ script = "Base.MinidoracatTesla_Roadster2" })
+    rr2.cabinDoors = { rr2.parts.DoorFrontLeft }
+    function rr2:getMaxPassengers() return 1 end
+    local rdoor = { open = false, locked = false, broken = false }
+    function rdoor:isOpen() return self.open end
+    function rdoor:setOpen(b) self.open = b end
+    function rdoor:isLocked() return self.locked end
+    function rdoor:setLocked(b) self.locked = b end
+    function rdoor:isLockBroken() return self.broken end
+    rr2.parts.DoorFrontRight = { id = "DoorFrontRight", door = rdoor, item = newItem(),
+        getId = function(self) return self.id end, getDoor = function(self) return self.door end,
+        getInventoryItem = function(self) return self.item end, getVehicle = function() return rr2 end,
+        getScriptPart = function() return { getModelCount = function() return 1 end } end }
+    rr2.parts.DoorFrontLeft.door.locked = true
+    rr2.parts.TrunkDoor.door.open, rr2.parts.TrunkDoor.door.locked = false, false
+    rr2.parts.EngineDoor.door.open, rr2.parts.EngineDoor.door.locked = false, false
+    L.onLoad(rr2)
+    check(rr2.parts.DoorFrontLeft.door:isLocked() and rr2.parts.DoorFrontRight.door:isLocked()
+        and rr2.parts.TrunkDoor.door:isLocked() and rr2.parts.EngineDoor.door:isLocked(),
+        "G2 Roadster Rocket L.onLoad: seatless right door locking last also locks TrunkDoor & EngineDoor")
+end
 check(L.chargeWing(rr, true) and wing.open and not L.chargeWing(rr, true), "cable in: the lowered wing rises (true); already up: false")
 check(L.chargeWing(rr, false) and not wing.open, "cable out: the wing it raised lowers")
 -- E2: up while a cable is in (the port is behind it): the in-car switch can't lower it (the app's: test_phone_app)
