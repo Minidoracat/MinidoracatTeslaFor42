@@ -852,6 +852,14 @@ function T.Init.SemiCargo(vehicle, part)
     end
 end
 
+-- Same Z floor (square:getZ()) for outside commands; missing squares pass through (unloaded / minimal harness).
+function T.sameFloor(player, vehicle)
+    local a = player.getCurrentSquare and player:getCurrentSquare() or nil
+    local b = vehicle.getSquare and vehicle:getSquare() or nil
+    if not a or not b or not a.getZ or not b.getZ then return true end
+    return a:getZ() == b:getZ()
+end
+
 -- ---- authorization ----
 -- VehicleManager present: its canUse (server authoritative, client projection; MinidoracatVehicleManager_API.lua:141).
 -- Otherwise: holds this car's key or the key is in the ignition (ISVehicleMenu.lua:96); the key card / phone key also

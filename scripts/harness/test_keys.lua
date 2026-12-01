@@ -133,7 +133,7 @@ local function tesla(o)
     end
     function v:getCurrentKey() return self.ignitionKey end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
-    function v:getSquare() return {} end
+    function v:getSquare() return { getZ = function() return self.z or 0 end } end
     return v
 end
 
@@ -149,6 +149,7 @@ local function player(name, inv, x, y, num)
     function p:getInventory() return self.inv end
     function p:getX() return self.x end
     function p:getY() return self.y end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
     return p
 end

@@ -341,4 +341,21 @@ md(w).camp = { by = "wo", at = F.hours }
 cmds.sentryArm(wo, { vid = w:getId() })
 check(md(w).sentry ~= nil and md(w).camp == nil, "sentry: arming clears camp")
 
+do -- Commit 8: campOn / campOff ignore 65536 + id short truncation & invalid ids
+    local realById = getVehicleById
+    local cv = F.track(F.vehicle({ pct = 60 }))
+    local co = F.player("cowner", { keys = { [cv.keyId] = true }, vehicle = cv })
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end
+    end
+    cmds.campOn(co, { vid = 65536 + cv:getId() })
+    check(md(cv).camp == nil, "campOn ignores 65536 + id (short truncation)")
+    cmds.campOn(co, { vid = cv:getId() })
+    check(md(cv).camp ~= nil, "campOn: valid id succeeds")
+    cmds.campOff(co, { vid = 65536 + cv:getId() })
+    check(md(cv).camp ~= nil, "campOff ignores 65536 + id")
+    F.vehicles[cv.id] = nil
+    getVehicleById = realById
+end
+
 F.done()

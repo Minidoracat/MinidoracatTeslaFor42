@@ -9,18 +9,22 @@ T.NEAR = 10 -- tiles between player and car for commands sent from outside
 
 local function isInt(n) return type(n) == "number" and n == n and math.floor(n) == n end
 
+-- getVehicleById(int) casts to short (LuaManager.java:10229-10230), so 65536 + id resolves to id; valid map slots are
+-- 0..32766 (VehicleIDMap.java:12,65-67).
+function T.vehicleById(vid) return isInt(vid) and vid >= 0 and vid < 32767 and getVehicleById(vid) or nil end
+
 -- Shared validation for handlers: player, Tesla by args.vid, distance. Denies and returns nil on failure; `quiet`:
 -- returns nil without the deny (requests a client sends by itself, not on the player's action).
 function T.commandVehicle(player, args, ...)
     local maxDist, quiet = ...
     if not player then return nil end
     local vid = args and args.vid
-    local v = isInt(vid) and getVehicleById(vid) or nil -- whole numbers only: fractions truncate to another id
+    local v = T.vehicleById(vid)
     if not v or not T.isTesla(v) then
         if not quiet then T.deny(player, "NO_VEHICLE", isInt(vid) and vid or nil) end
         return nil
     end
-    if player:getVehicle() ~= v and player:DistTo(v) > (maxDist or T.NEAR) then
+    if player:getVehicle() ~= v and (player:DistTo(v) > (maxDist or T.NEAR) or not T.sameFloor(player, v)) then
         if not quiet then T.deny(player, "TOO_FAR", vid) end
         return nil
     end

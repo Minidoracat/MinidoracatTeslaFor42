@@ -872,4 +872,35 @@ do -- #8 broken lock door + sentry: canArm / arm warnBroken / break/door upgrade
     F.vehicles[bv.id] = nil
 end
 
+do -- Commit 8: sentryArm / sentryDisarm short truncation id + cross-floor TOO_FAR
+    local realById = getVehicleById
+    local hv = F.track(F.vehicle({ pct = 80 }))
+    local ho = F.player("howner", { keys = { [hv.keyId] = true } })
+    local savedOnline = F.online
+    F.online = { ho }
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end
+    end
+    F.sent = {}
+    cmds.sentryArm(ho, { vid = 65536 + hv:getId() })
+    check(md(hv).sentry == nil and #F.sent == 0, "sentryArm ignores 65536 + id (short truncation)")
+    ho.z = 1
+    F.sent = {}
+    cmds.sentryArm(ho, { vid = hv:getId() })
+    check(md(hv).sentry == nil and F.lastSent("deny").args.reason == "TOO_FAR",
+        "sentryArm: upstairs (z=1 vs z=0) -> TOO_FAR")
+    ho.z = 0
+    cmds.sentryArm(ho, { vid = hv:getId() })
+    check(md(hv).sentry ~= nil, "sentryArm: same floor arms")
+    ho.z = 1
+    F.sent = {}
+    cmds.sentryDisarm(ho, { vid = hv:getId() })
+    check(md(hv).sentry ~= nil and F.lastSent("deny").args.reason == "TOO_FAR",
+        "sentryDisarm: upstairs -> TOO_FAR")
+    ho.z = 0
+    F.vehicles[hv.id] = nil
+    F.online = savedOnline
+    getVehicleById = realById
+end
+
 F.done()

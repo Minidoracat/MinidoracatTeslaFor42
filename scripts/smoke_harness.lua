@@ -235,7 +235,7 @@ function H.vehicle(o)
     function v:getX() return self.x end
     function v:getY() return self.y end
     function v:getZ() return self.z end
-    function v:getSquare() return vehicles[self.id] == self and {} or nil end -- removed (H.removeVehicle): no square
+    function v:getSquare() return vehicles[self.id] == self and { getZ = function() return self.z or 0 end } or nil end -- removed (H.removeVehicle): no square
     function v:getKeyId() return self.keyId end
     function v:isKeysInIgnition() return false end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
@@ -290,6 +290,7 @@ function H.player(o)
     function p:getX() return self.x end
     function p:getY() return self.y end
     function p:getZ() return self.z end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     -- the engine's: Manhattan (IsoUtils.java:43-45). An object: both floats (IsoMovingObject.java:605-607); x, y: the
     -- DistTo(int, int) overload (:601-603), Lua's numbers cut toward zero (KahluaNumberConverter.java:28-30 intValue)
     function p:DistTo(a, b)

@@ -81,7 +81,7 @@ function S.canArm(player, vehicle, ...)
     local part = T.Battery.part(vehicle)
     if not part then return false end
     if not remote and player:getVehicle() then return false, "OCCUPIED" end
-    if not remote and player:DistTo(vehicle) > S.RANGE then return false, "TOO_FAR" end
+    if not remote and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
     -- a key left in the ignition is in nobody's hand: say so instead of NOT_OWNER (the owner's own key ends up there,
     -- see C.canEnable)
     if not T.legit(player, vehicle) then return false, vehicle:isKeysInIgnition() and "KEY_IN_IGNITION" or "NOT_OWNER" end
@@ -99,7 +99,7 @@ function S.canDisarm(player, vehicle, ...)
     local part = T.Battery.part(vehicle)
     local s = part and part:getModData().sentry
     if not s then return false end
-    if not remote and player:getVehicle() ~= vehicle and player:DistTo(vehicle) > S.RANGE then return false, "TOO_FAR" end
+    if not remote and player:getVehicle() ~= vehicle and (player:DistTo(vehicle) > S.RANGE or not T.sameFloor(player, vehicle)) then return false, "TOO_FAR" end
     if not T.legit(player, vehicle, s.by) then return false, "NOT_OWNER" end
     return true
 end

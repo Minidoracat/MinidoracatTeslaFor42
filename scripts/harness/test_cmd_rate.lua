@@ -106,3 +106,29 @@ H.side(false, true)
 
 for _, c in ipairs(names) do cmds[c] = saved[c] end
 H.advanceMs(G.ms) -- later tests start with fresh windows
+
+do -- Commit 8: T.vehicleById bounds (Java short truncation) + T.sameFloor on T.commandVehicle
+    local realById = getVehicleById
+    local cv = H.vehicle({})
+    getVehicleById = function(id)
+        if type(id) == "number" then return realById(id % 65536) end -- mimic Java (short) id truncation
+    end
+    local p = H.player({ name = "hard", x = cv.x + 1, y = cv.y, z = 0 })
+    check(T.vehicleById(cv:getId()) == cv, "vehicleById: valid id returns car")
+    for _, bad in ipairs({ 65536 + cv:getId(), -1, 32767, 1.5, 0 / 0, "1" }) do
+        H.sent = {}
+        check(T.vehicleById(bad) == nil and T.commandVehicle(p, { vid = bad }) == nil
+            and H.sent[#H.sent].command == "deny" and H.sent[#H.sent].args.reason == "NO_VEHICLE",
+            "commandVehicle rejects bad vid (" .. tostring(bad) .. ") -> NO_VEHICLE")
+    end
+    H.sent = {}
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv, "commandVehicle: same floor near -> allowed")
+    p.z = 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == nil
+        and H.sent[#H.sent].args.reason == "TOO_FAR", "commandVehicle: upstairs (different z) -> TOO_FAR")
+    p.vehicle = cv
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv, "commandVehicle: seated ignores z check")
+    p.vehicle, p.z = nil, 0
+    H.removeVehicle(cv)
+    getVehicleById = realById
+end

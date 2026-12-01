@@ -8,6 +8,7 @@
 -- The only OnTick is the flash, added for its 2.4 s and removed when the last flash ends.
 if isClient() then return end
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/Commands"
 require "MinidoracatTesla/ParkModes"
 require "MinidoracatTesla/Inbox"
 
@@ -517,10 +518,7 @@ Events.OnClientCommand.Add(function(module, command, player, args)
 end)
 
 -- ------------------------------------------------------------------ commands
-local function vehicleOf(args)
-    local vid = args and tonumber(args.vid)
-    return vid and getVehicleById(vid) or nil
-end
+local function vehicleOf(args) return args and T.vehicleById(args.vid) or nil end
 
 T.ServerCommands.sentryArm = function(player, args)
     local v = vehicleOf(args)

@@ -188,7 +188,7 @@ function F.vehicle(o)
     function v:getCurrentSpeedKmHour() return self.kmh or 0 end
     function v:getDriver() return self.driver end
     v.seats = {} -- seat index -> fake player
-    function v:getSquare() return { isInARoom = function() return v.inRoom == true end } end
+    function v:getSquare() return { getZ = function() return v.z or 0 end, isInARoom = function() return v.inRoom == true end } end
     function v:getInsideTemperature() return tonumber(self.parts.PassengerCompartment:getModData().temperature) or 0 end
     function v:getMaxPassengers() return 4 end
     function v:getCharacter(i) return self.seats[i] end
@@ -272,6 +272,7 @@ function F.player(name, o)
     function p:getX() return self.x or (1000 + self.dist) end
     function p:getY() return self.y or 2000 end
     function p:getZ() return self.z or 0 end
+    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     function p:getInventory()
         local keys = self.keys
         return { haveThisKeyId = function(_, id) return keys[id] and {} or nil end }
