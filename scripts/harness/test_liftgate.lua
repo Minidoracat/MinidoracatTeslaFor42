@@ -519,7 +519,7 @@ do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     check(mv.parts.EngineDoor.door.open and repairNonQuery == 0 and salvageFormal == 1,
         "F9 VM SALVAGE-only: EngineDoor opens with zero non-query REPAIR calls and 1 formal SALVAGE call")
 
-    -- F9: all codes denied -> preserves T.VM_REASONS reason and leaves only 1 formal DENY (REPAIR)
+    -- F9 / G5: all codes denied -> preserves T.VM_REASONS reason and formally denies the adopted code (SALVAGE)
     mv.parts.EngineDoor.door.open = false
     seen = {}
     MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
@@ -530,8 +530,37 @@ do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
     local formalPerms = {}
     for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
-    check(not mv.parts.EngineDoor.door.open and denied("RENT_LOCKED") and #formalPerms == 1 and formalPerms[1] == "REPAIR",
-        "F9 VM all codes denied: returns T.VM_REASONS reason (RENT_LOCKED) with exactly 1 formal DENY (REPAIR)")
+    check(not mv.parts.EngineDoor.door.open and denied("RENT_LOCKED") and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "F9/G5 VM all codes denied: returns T.VM_REASONS reason (RENT_LOCKED) with 1 formal DENY on adopted code (SALVAGE)")
+
+    -- G5 case 1: REPAIR=NOT_AUTHORIZED, SALVAGE=FACTION_PAUSED -> formally denies SALVAGE and returns FACTION_PAUSED
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "SALVAGE" then return false, "FACTION_PAUSED" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(not mv.parts.EngineDoor.door.open and denied("FACTION_PAUSED") and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "G5 VM REPAIR=NOT_AUTHORIZED, SALVAGE=FACTION_PAUSED: formally denies SALVAGE and returns FACTION_PAUSED")
+
+    -- G5 case 2: REPAIR=ADMIN, SALVAGE=MEMBER -> prefers non-ADMIN SALVAGE without logging REPAIR ADMIN_BYPASS
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "REPAIR" then return true, "ADMIN" end
+        if perm == "SALVAGE" then return true, "MEMBER" end
+        return false, "NOT_AUTHORIZED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(mv.parts.EngineDoor.door.open and #formalPerms == 1 and formalPerms[1] == "SALVAGE",
+        "G5 VM REPAIR=ADMIN, SALVAGE=MEMBER: opens hood with 1 formal check on SALVAGE (no REPAIR ADMIN_BYPASS)")
 
     -- UNCLAIMED allows lids/doors
     MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }

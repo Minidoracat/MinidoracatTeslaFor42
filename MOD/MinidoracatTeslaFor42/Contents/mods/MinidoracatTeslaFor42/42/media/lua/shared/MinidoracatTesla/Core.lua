@@ -909,16 +909,25 @@ function T.vmRefusal(player, vehicle, codes, ...)
     local query = ...
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return nil end
-    local why
+    local allow, adminAllow, denyCode, why
     for _, code in ipairs(codes) do
         local ok, w = T.authorized(player, vehicle, code, true)
         if ok then
-            if not query then T.authorized(player, vehicle, code) end
-            return nil
+            if w == "ADMIN" then
+                if not adminAllow then adminAllow = code end
+            elseif not allow then
+                allow = code
+            end
+        elseif not why or (T.VM_REASONS[w] and not T.VM_REASONS[why]) then
+            denyCode, why = code, w
         end
-        if not why or (T.VM_REASONS[w] and not T.VM_REASONS[why]) then why = w end
     end
-    if not query and codes[1] then T.authorized(player, vehicle, codes[1]) end
+    local pick = allow or adminAllow
+    if pick then
+        if not query then T.authorized(player, vehicle, pick) end
+        return nil
+    end
+    if not query and denyCode then T.authorized(player, vehicle, denyCode) end
     return T.VM_REASONS[why] and why or "NOT_OWNER"
 end
 
