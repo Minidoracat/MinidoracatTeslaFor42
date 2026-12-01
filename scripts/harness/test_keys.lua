@@ -1397,11 +1397,11 @@ local sink = setmetatable({}, { __index = function(t, name) -- KeysUI's events s
 end })
 local realEvents = Events
 local stubs = { "TimedActions/ISBaseTimedAction", "TimedActions/ISTimedActionQueue", "TimedActions/ISInventoryTransferAction",
-    "TimedActions/ISGrabItemAction", "Vehicles/TimedActions/ISExitVehicle", "Vehicles/TimedActions/ISSwitchVehicleSeat",
-    "ISUI/ISInventoryPane" }
+    "TimedActions/ISGrabItemAction", "Vehicles/TimedActions/ISEnterVehicle", "Vehicles/TimedActions/ISExitVehicle",
+    "Vehicles/TimedActions/ISSwitchVehicleSeat", "ISUI/ISInventoryPane" }
 for _, m in ipairs(stubs) do H.stub(m) end
-local GLOBALS = { "ISBaseTimedAction", "ISTimedActionQueue", "ISInventoryTransferAction", "ISGrabItemAction", "ISExitVehicle",
-    "ISSwitchVehicleSeat", "ISWorldObjectContextMenu", "ISMinidoracatTeslaKeyTap", "ISMinidoracatTeslaPairPhone",
+local GLOBALS = { "ISBaseTimedAction", "ISTimedActionQueue", "ISInventoryTransferAction", "ISGrabItemAction", "ISEnterVehicle",
+    "ISExitVehicle", "ISSwitchVehicleSeat", "ISWorldObjectContextMenu", "ISMinidoracatTeslaKeyTap", "ISMinidoracatTeslaPairPhone",
     "ISInventoryPane", "ISInventoryPaneContextMenu", "getSpecificPlayer" }
 local before = {}
 for _, g in ipairs(GLOBALS) do before[g] = _G[g] end
@@ -1411,6 +1411,7 @@ function ISBaseTimedAction:new(ch) return setmetatable({ character = ch }, self)
 ISTimedActionQueue = { add = function() end }
 ISInventoryTransferAction = { perform = function() end }
 ISGrabItemAction = { start = function() end, perform = function(self) table.remove(self.queueList, 1) end }
+ISEnterVehicle = { start = function() end, waitToStart = function() return false end }
 ISExitVehicle = { perform = function(self) self.character.vehicle = nil end, waitToStart = function(self) return self.doorWait == true end,
     isValid = function() return true end }
 ISSwitchVehicleSeat = { waitToStart = function() return false end, isValid = function() return true end }

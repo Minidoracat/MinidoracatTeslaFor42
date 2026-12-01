@@ -20,6 +20,8 @@ for _, m in ipairs({ "TimedActions/ISTimedActionQueue", "Vehicles/TimedActions/I
     H.stub(m)
 end
 local E = assert(loadfile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/EnterDoor.lua"))()
+check(type(E.WAIT) == "number" and E.WAIT > 0 and E.WAIT < 1,
+    "E.WAIT (" .. tostring(E.WAIT) .. ") in (0, 1)")
 
 -- the wait the climb gets after opening `door` on `script`
 local function waitAfter(script, door, climb)
@@ -71,6 +73,10 @@ local function climbUpdates(script, door, m)
     H.setMultiplier(1)
     return n
 end
+check(climbUpdates(Y, "DoorFrontLeft", 1) == 17, "1x speed: Model Y side door waits 17 updates")
+check(climbUpdates(X, "DoorRearLeft", 1) == 35, "1x speed: Model X falcon wing waits 35 updates")
+check(climbUpdates(CC, "DoorFrontLeft", 1) == 32, "1x speed: Cybercab butterfly door waits 32 updates")
+check(climbUpdates(R2, "DoorFrontLeft", 1) == 32, "1x speed: Roadster Rocket butterfly door waits 32 updates")
 -- fast forward: the climb starts the update the clip passes the wait
 for _, m in ipairs({ 5, 40 }) do
     local step = 0.8 / 60 * m
@@ -102,6 +108,13 @@ do
         "ISEnterVehicle.start on a vanilla car clears MinidoracatTeslaClimb and calls original start")
     H.removeVehicle(tv)
     H.removeVehicle(vv)
+    local xmlFile = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/AnimSets/player-vehicle/enter/MinidoracatTesla_enter.xml", "r"))
+    local xml = xmlFile:read("*a")
+    xmlFile:close()
+    local condBlock = xml:match("<m_Conditions>(.-)</m_Conditions>") or ""
+    local xmlVar = condBlock:match("<m_Name>([^<]+)</m_Name>")
+    check(xmlVar ~= nil and xmlVar == E.CLIMB_VAR,
+        "MinidoracatTesla_enter.xml condition variable (" .. tostring(xmlVar) .. ") == E.CLIMB_VAR (" .. tostring(E.CLIMB_VAR) .. ")")
 end
 
 if saved.enter then saved.enter.start = saved.start end

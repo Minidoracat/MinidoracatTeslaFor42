@@ -421,10 +421,8 @@ local gas = car({ script = "Base.CarNormal" })
 n = #H.sent
 ISOpenVehicleDoor.complete({ vehicle = gas, part = gas.parts.DoorFrontLeft, character = driver })
 check(#H.sent == n, "not a Tesla: nothing sent")
--- a shell door's bit clears when its Close clip is over: Specs doorClip (else 0.8) must be the clip the build animates
--- (scripts/blender/skf/cars/<car>.py DOORS, 4th value, for the shell whose door files the script uses: a stand-in
--- geometry plays another car's clips), for every shell door the car has (its template's side doors and the tailgate if
--- Specs has a trunk; a two-seater on MinidoracatTeslaCab, Core or CoreNoFrunk has no rear doors).
+-- Specs doorClip (else 0.8) must match every part in the build's DOORS (scripts/blender/skf/cars/<shell>.py, 4th tuple
+-- value), so T.doorSwing returns the true clip length for side doors, tailgates, frunks, tonneau, soft top and wing.
 for name, s in pairs(T.Specs) do
     local car = name:match("MinidoracatTesla_(%w+)$")
     local vf = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/vehicles/MinidoracatTesla_"
@@ -436,13 +434,19 @@ for name, s in pairs(T.Specs) do
     if f then f:close() end
     local side = H.carDoors(car)
     check(side ~= nil, name .. ": its script inherits a template of smoke_harness H.TEMPLATE_DOORS")
-    local has = { TrunkDoor = T.hasTrunk(s) }
-    for _, id in ipairs(side or {}) do has[id] = true end
-    for _, id in ipairs(L.SHELL_DOORS) do
-        if has[id] then
-            local clip = tonumber((src:match('"' .. id .. '":%s*(%b())') or ""):match(",%s*([%d.]+)%)$")) -- the falcon axis is a string
-            local want = s.doorClip and s.doorClip[id] or 0.8
-            check(clip ~= nil and want == clip, name .. " " .. id .. ": clip " .. tostring(want) .. " = its build's " .. tostring(clip))
+    local doorsBlock = src:match("DOORS%s*=%s*(%b{})") or ""
+    local seen, count = {}, 0
+    for id, tuple in doorsBlock:gmatch('"([%w_]+)"%s*:%s*(%b())') do
+        count = count + 1
+        seen[id] = true
+        local clip = tonumber(tuple:match(",%s*([%d.]+)%)$"))
+        local want = s.doorClip and s.doorClip[id] or 0.8
+        check(clip ~= nil and want == clip, name .. " " .. id .. ": clip " .. tostring(want) .. " = its build's " .. tostring(clip))
+    end
+    check(count > 0, name .. ": parsed DOORS entries from " .. shell)
+    if s.doorClip then
+        for id in pairs(s.doorClip) do
+            check(seen[id] == true, name .. " doorClip." .. id .. ": present in " .. shell .. " DOORS")
         end
     end
 end

@@ -79,7 +79,7 @@ T.Specs = {
         dcKw = 250,
         regenEff = 0.6,
         hepa = true,
-        doorClip = { TrunkDoor = 3.6 }, -- cars/model_y.py DOORS
+        doorClip = { TrunkDoor = 3.6, EngineDoor = 1.0 }, -- cars/model_y.py DOORS
         -- official Model Y paints (TeslaModelY, references/models.md): entry i = vehicle script skin i-1, and saved
         -- games keep the skin index (BaseVehicle.java:2635/2741), so only append. h/s/v (setColorHSV) tint the
         -- damage overlays to the paint (vehicle_common.frag.glsl:6-15), written by scripts/blender/skf/convert.py build
@@ -105,7 +105,7 @@ T.Specs = {
         massKg = 1851, -- curb mass, China owner's manual / MIIT filing TSL7000BEVBA5
         dcKw = 250,
         regenEff = 0.6,
-        doorClip = { TrunkDoor = 3.0 }, -- cars/model_3.py DOORS
+        doorClip = { TrunkDoor = 3.0, EngineDoor = 1.0 }, -- cars/model_3.py DOORS
         -- official Model 3 Performance paints (US, DE, TW design studios; references/models.md): same rules as above
         colors = {
             { name = "StealthGrey", code = "PN01", h = 0.71, s = 0.546, v = 0.305 },
@@ -132,7 +132,7 @@ T.Specs = {
         dcKw = 325,
         regenEff = 0.6,
         hepa = true,
-        doorClip = { TrunkDoor = 2.0 }, -- cars/cybertruck.py DOORS
+        doorClip = { TrunkDoor = 2.0, EngineDoor = 1.0, TrunkTonneau = 4.0 }, -- cars/cybertruck.py DOORS
         powershare = true, -- Powershare (owner's manual p.204)
         bedOutlet = { area = "TruckBed", tiles = 2 }, -- bed outlets: a Mobile Connector this near the bed (p.200)
         tonneau = true, -- powered tonneau cover (owner's manual p.60)
@@ -167,7 +167,7 @@ T.Specs = {
         massKg = 2178, -- Plaid curb mass 4,802 lb (tesla.com 2026-04-21)
         dcKw = 250,
         regenEff = 0.6,
-        doorClip = { TrunkDoor = 3.6 }, -- cars/model_s.py DOORS
+        doorClip = { TrunkDoor = 3.6, EngineDoor = 1.0 }, -- cars/model_s.py DOORS
         hepa = true, -- HEPA filter and Bioweapon Defense Mode (Model S owner's manual p.148)
         -- the last US design studio's six paints (2026-03-06) and the China pre-refresh Solid Black and Deep Blue
         -- (user 2026-10-31); same order and append-only rules as above, h/s/v by convert.py build
@@ -201,7 +201,7 @@ T.Specs = {
         -- keep E.WAIT
         doorWait = { DoorRearLeft = 0.77, DoorRearRight = 0.77 },
         doorRate = { DoorRearLeft = 4.0, DoorRearRight = 4.0 },
-        doorClip = { TrunkDoor = 3.6, DoorRearLeft = 2.4, DoorRearRight = 2.4 }, -- cars/model_x.py DOORS / DOOR_RATE
+        doorClip = { TrunkDoor = 3.6, DoorRearLeft = 2.4, DoorRearRight = 2.4, EngineDoor = 1.0 }, -- cars/model_x.py DOORS / DOOR_RATE
         -- Model X Plaid paints: the last US design studio's six (Lexicon 2026-03-06) and China's pre-refresh Solid
         -- Black and Deep Blue (2025-03). Same order and append-only rules as above; h/s/v by convert.py build.
         colors = {
@@ -229,7 +229,7 @@ T.Specs = {
         dcKw = 250,
         regenEff = 0.6,
         hepa = true, -- HEPA filter, Bioweapon Defense Mode (China design studio $MTY87 compare table)
-        doorClip = { TrunkDoor = 3.6 }, -- cars/model_yl.py DOORS
+        doorClip = { TrunkDoor = 3.6, EngineDoor = 1.0 }, -- cars/model_yl.py DOORS
         -- Model Y L paints: China's six ($MTY87, Lexicon 2026-10-30) and the US Marine Blue ($MTY83, 2026-07-10).
         -- Same order and append-only rules as above; h/s/v by convert.py build.
         colors = {

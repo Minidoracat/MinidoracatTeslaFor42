@@ -1,4 +1,4 @@
--- Getting in through a door that has swung open: climb through the door once it has swung open, and speed up the
+-- Getting in through an open door: wait for the door to swing open before climbing, and speed up the
 -- climb in / out / switch-seat character clips via AnimSets (scripts/seat_anim.py).
 -- Vanilla queues walk to the seat -> ISOpenVehicleDoor -> ISEnterVehicle -> ISCloseVehicleDoor (getting out:
 -- ISOpenVehicleDoor -> ISExitVehicle -> ISCloseVehicleDoor; ISVehicleMenu.lua:1454-1481,1591-1606). The open action
@@ -66,18 +66,14 @@ end
 
 -- AnimSets enter condition: SeatPose.lua sets MinidoracatTeslaSeated on OnEnterVehicle (inside ISEnterVehicle:perform,
 -- after the climb finishes), so enter needs E.CLIMB_VAR set in ISEnterVehicle:start before bEnteringVehicle fires.
-local enterStart = ISEnterVehicle and ISEnterVehicle.start
-if enterStart then
-    function ISEnterVehicle:start(...)
-        if self.character then
-            if self.vehicle and T.isTesla(self.vehicle) then
-                self.character:setVariable(E.CLIMB_VAR, true)
-            else
-                self.character:clearVariable(E.CLIMB_VAR)
-            end
-        end
-        return enterStart(self, ...)
+local enterStart = ISEnterVehicle.start
+function ISEnterVehicle:start(...)
+    if self.vehicle and T.isTesla(self.vehicle) then
+        self.character:setVariable(E.CLIMB_VAR, true)
+    else
+        self.character:clearVariable(E.CLIMB_VAR)
     end
+    return enterStart(self, ...)
 end
 
 -- Six-seat cars (Model X, Model Y L): E on a door takes the first seat that door serves (Vehicles.Use.Door,
