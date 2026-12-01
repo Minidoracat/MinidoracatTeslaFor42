@@ -759,9 +759,11 @@ v.parts.GasTank:getModData().sentry = { by = "someoneElse", at = F.hours, kwh = 
 local tx, fl = v.doorTx, S.stats.flashes
 local unlock = { vehicle = v, part = v.doors[1], character = owner }
 ISUnlockVehicleDoor.complete(unlock)
-check(not v.doors[1].d.locked and v.doors[2].d.locked and v.doorTx == tx + 2, "handle (server complete): that door unlocked and synced (ours, then vanilla's), the others stay locked")
+check(not v.doors[1].d.locked and not v.doors[2].d.locked and not v.doors[3].d.locked and not v.doors[4].d.locked
+    and not v.trunk.d.locked and not v.frunk.d.locked and v.doorTx == tx + 7,
+    "handle (server complete, outside): phone key in a bag unlocks whole car and syncs")
 check(v.parts.GasTank:getModData().sentry == nil and S.stats.flashes == fl, "handle: phone key in a bag counts as the owner -> sentry disarmed, no flash")
-v.doors[1].d.locked = true
+K.setLocked(v, true)
 local stranger = player("stranger", container(), v.x - 1, v.y)
 ISUnlockVehicleDoor.complete({ vehicle = v, part = v.doors[1], character = stranger })
 check(v.doors[1].d.locked, "handle: no key -> stays locked")
@@ -804,7 +806,7 @@ do
         return as(false, true, function()
             local n = car.doorTx
             complete({ vehicle = car, part = part, character = chr })
-            return car.doorTx == n + 2
+            return car.doorTx > n + 1
         end)
     end
 end
@@ -1241,7 +1243,7 @@ check(nr.locked and not nr.open and not K.lidKey(v, v.frunk, owner), "VM not rea
 v.doors[1].d.locked = true
 check(run(false, { unlockAct(owner, v.doors[1]) }) and not v.doors[1].d.locked,
     "VM not ready: a phone key in a bag unlocks the cabin door, as the key in hand would")
-v.doors[1].d.locked = true
+K.setLocked(v, true)
 vm({})
 local r10 = scenario(false, "mechanics", stranger)
 check(as(true, false, function() return not ignored(stranger, v.frunk) end) and kept(r10) and r10.said == 0 and not r10.win,
@@ -1283,6 +1285,73 @@ isServer = function() return false end
 ISUnlockVehicleDoor.start(unlock)
 check(v.doors[1].d.locked, "handle (MP client start): never unlocks locally")
 isClient, isServer = cli, srv
+do -- #3 phone key handle pull unlocks whole car (SP start & MP server complete)
+    local pv = tesla({ pct = 80 })
+    local pBag = player("p3bag", container(bag("Base.Bag_Schoolbag", key(K.PHONE_KEY, pv.keyId))), pv.x - 1, pv.y)
+    local pLoose = player("p3loose", container(key(K.PHONE_KEY, pv.keyId)), pv.x - 1, pv.y)
+    local pCard = player("p3card", container(item(K.CARD, pv.keyId)), pv.x - 1, pv.y)
+    local function allLocked(car)
+        return car.doors[1].d.locked and car.doors[2].d.locked and car.doors[3].d.locked
+            and car.doors[4].d.locked and car.trunk.d.locked and car.frunk.d.locked
+    end
+    local function allUnlocked(car)
+        return not car.doors[1].d.locked and not car.doors[2].d.locked and not car.doors[3].d.locked
+            and not car.doors[4].d.locked and not car.trunk.d.locked and not car.frunk.d.locked
+    end
+    local function act(part, chr) return { vehicle = pv, part = part, character = chr, stop = function(self) self.stopped = true end } end
+    for _, mode in ipairs({ { "SP", false, false, ISUnlockVehicleDoor.start }, { "server", false, true, ISUnlockVehicleDoor.complete } }) do
+        local label, mCli, mSrv, fn = mode[1], mode[2], mode[3], mode[4]
+        as(mCli, mSrv, function()
+            K.setLocked(pv, true)
+            fn(act(pv.doors[1], pBag))
+            check(allUnlocked(pv), "#3 " .. label .. ": bag phone key outside unlocks cabin + trunk + frunk")
+
+            K.setLocked(pv, true)
+            fn(act(pv.doors[1], pLoose))
+            check(allUnlocked(pv), "#3 " .. label .. ": loose phone key outside unlocks cabin + trunk + frunk")
+
+            K.setLocked(pv, true)
+            pBag.vehicle = pv
+            fn(act(pv.doors[1], pBag))
+            check(not pv.doors[1].d.locked and pv.doors[2].d.locked and pv.trunk.d.locked and pv.frunk.d.locked,
+                "#3 " .. label .. ": seated inside unlocks only pulled door")
+            pBag.vehicle = nil
+
+            K.setLocked(pv, true)
+            fn(act(pv.doors[1], pCard))
+            check(allLocked(pv), "#3 " .. label .. ": key card handle pull stays locked")
+
+            K.setLocked(pv, true)
+            fn(act(pv.frunk, pBag))
+            check(allLocked(pv), "#3 " .. label .. ": frunk handle does not trigger phoneUnlock")
+
+            local asked = {}
+            local grant = { PASSENGER = true }
+            MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+                asked[#asked + 1] = ctx and ctx.query == true
+                if grant[perm] then return true, "SHARED" end
+                return false, "NOT_AUTHORIZED"
+            end }
+            K.setLocked(pv, true)
+            asked = {}
+            fn(act(pv.doors[1], pBag))
+            local allQ = #asked > 0
+            for _, q in ipairs(asked) do if not q then allQ = false end end
+            check(not pv.doors[1].d.locked and not pv.doors[2].d.locked and pv.trunk.d.locked and pv.frunk.d.locked and allQ,
+                "#3 " .. label .. " VM PASSENGER-only: cabin unlocked, trunk & frunk kept locked, VM asked with query=true")
+
+            grant = { CARGO = true }
+            K.setLocked(pv, true)
+            asked = {}
+            fn(act(pv.trunk, pBag))
+            allQ = #asked > 0
+            for _, q in ipairs(asked) do if not q then allQ = false end end
+            check(pv.doors[1].d.locked and not pv.trunk.d.locked and pv.frunk.d.locked and allQ,
+                "#3 " .. label .. " VM CARGO-only pulling trunk: trunk unlocked, cabin & frunk kept locked, query=true")
+            MinidoracatVehicleManagerAPI = nil
+        end)
+    end
+end
 ISUnlockVehicleDoor.new, ISUnlockVehicleDoor.start, ISUnlockVehicleDoor.complete, ISUnlockVehicleDoor.stop =
     unlockBefore.new, unlockBefore.start, unlockBefore.complete, unlockBefore.stop -- other tests' fake parts have no getDoor
 vanillaOpen = false
@@ -1361,9 +1430,10 @@ check(mInv:haveThisKeyId(carA.keyId) == nil and K.phoneKey(multi, carA) == ph an
     "loose phone key: vanilla lookup misses A, Keys.phoneKey finds it for A and B")
 carA.doors[1].d.locked = true
 check(phoneUnlocks(carA, carA.doors[1], multi) and not carA.doors[1].d.locked, "handle on A with the loose two-car phone: unlocked")
-carB.doors[1].d.locked = true
-check(not phoneUnlocks(carB, carB.doors[1], multi) and not carB.doors[1].d.locked,
-    "handle on B: vanilla's own unlocks it (the item's keyId is B), Tesla's does not double up")
+K.setLocked(carB, true)
+check(phoneUnlocks(carB, carB.doors[1], multi) and not carB.doors[1].d.locked and not carB.doors[2].d.locked
+    and not carB.trunk.d.locked and not carB.frunk.d.locked,
+    "handle on B with the loose phone key: whole car unlocked (no haveThisKeyId bailout)")
 carB.doors[1].d.locked = false
 local startsA = {}
 function carA:tryStartEngine(h) startsA[#startsA + 1] = h end

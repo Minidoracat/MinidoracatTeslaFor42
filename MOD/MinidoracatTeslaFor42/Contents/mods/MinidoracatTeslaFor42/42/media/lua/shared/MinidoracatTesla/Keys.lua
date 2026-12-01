@@ -230,9 +230,19 @@ local function phoneUnlock(vehicle, part, chr)
     if not door or not door:isLocked() or door:isLockBroken() or not chr or not T.isTesla(vehicle) then return false end
     if part:getVehicle() ~= vehicle then return false end -- vehicle and part travel apart (see K.lidKey)
     if part:getId() == "EngineDoor" then return false end -- the lid: a phone key unlocks it as it opens (below)
-    if chr:getInventory():haveThisKeyId(vehicle:getKeyId()) or not K.phoneKey(chr, vehicle) then return false end
-    door:setLocked(false)
-    vehicle:transmitPartDoor(part) -- no-op off the server
+    if not K.phoneKey(chr, vehicle) then return false end
+    -- outside, the phone key unlocks the whole car as a handle is pulled (user 2026-12-01; the real car's default):
+    -- the cabin doors with VehicleManager's PASSENGER, each lid with its own right (L.lockLids). Queries: its guard
+    -- outside has let this door through and recorded it.
+    local all = K.setLocked -- server KeyActions.lua: SP and the MP server, the only sides that get here
+    if all and not chr:getVehicle() then
+        if T.vmRefusal(chr, vehicle, { "PASSENGER" }, true) then T.Liftgate.lockLids(vehicle, false, chr)
+        else all(vehicle, false, chr) end
+    end
+    if door:isLocked() then
+        door:setLocked(false)
+        vehicle:transmitPartDoor(part) -- no-op off the server
+    end
     return true
 end
 
