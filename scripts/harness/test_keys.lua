@@ -137,6 +137,7 @@ local function tesla(o)
     function v:getCurrentKey() return self.ignitionKey end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
     function v:getZ() return self.z or 0 end
+    function v:getDebugZ() return self.dz or self.z or 0 end
     function v:getSquare() return { getZ = function() return self.z or 0 end } end
     return v
 end

@@ -235,6 +235,7 @@ function H.vehicle(o)
     function v:getX() return self.x end
     function v:getY() return self.y end
     function v:getZ() return self.z end
+    function v:getDebugZ() return self.dz or self.z end
     function v:getSquare() return vehicles[self.id] == self and { getZ = function() return self.z or 0 end } or nil end -- removed (H.removeVehicle): no square
     function v:getKeyId() return self.keyId end
     function v:isKeysInIgnition() return false end

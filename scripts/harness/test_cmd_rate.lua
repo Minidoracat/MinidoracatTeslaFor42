@@ -129,6 +129,18 @@ do -- Commit 8: T.vehicleById bounds (Java short truncation) + T.sameFloor on T.
     p.vehicle = cv
     check(T.commandVehicle(p, { vid = cv:getId() }) == cv, "commandVehicle: seated ignores z check")
     p.vehicle, p.z = nil, 0
+    cv.dz = 2.5
+    H.sent = {}
+    check(T.commandVehicle(p, { vid = cv:getId() }) == nil
+        and H.sent[#H.sent].args.reason == "TOO_FAR",
+        "G4 sameFloor: mid-air car (getZ=0, getDebugZ=2.5) -> TOO_FAR")
+    cv.dz, p.z = 1.2, 1
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: upstairs matches getDebugZ -> allowed")
+    cv.dz, p.z = 0.3, 0
+    check(T.commandVehicle(p, { vid = cv:getId() }) == cv,
+        "G4 sameFloor: grounded margin (getDebugZ=0.3) -> allowed")
+    cv.dz = nil
     H.removeVehicle(cv)
     getVehicleById = realById
 end

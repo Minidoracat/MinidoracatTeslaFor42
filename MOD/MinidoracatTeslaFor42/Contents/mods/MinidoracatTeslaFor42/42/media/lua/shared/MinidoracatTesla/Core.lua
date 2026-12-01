@@ -869,9 +869,9 @@ function T.Init.SemiCargo(vehicle, part)
     end
 end
 
--- Same Z floor for outside commands: use getZ() instead of getSquare(), which is nil when a car is mid-air or its square is unloaded.
+-- Same Z floor for outside commands: use getDebugZ() + 0.05 (BaseVehicle.java:3398-3410, 4207-4209) instead of getZ() (grounded at 0 even mid-air) or getSquare() (nil mid-air/unloaded).
 function T.sameFloor(player, vehicle)
-    return math.floor(player:getZ()) == math.floor(vehicle:getZ())
+    return math.floor(player:getZ()) == math.floor(vehicle:getDebugZ() + 0.05)
 end
 
 -- ---- authorization ----

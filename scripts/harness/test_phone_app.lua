@@ -53,6 +53,7 @@ local function tesla(keyId)
     for _, d in ipairs(v.doors) do v.parts[d.id] = d end
     v.hue = 0.6
     function v:getZ() return self.z end
+    function v:getDebugZ() return self.dz or self.z end
     function v:getPassengerDoor(seat) return self.doors[seat + 1] end
     function v:areAllDoorsLocked()
         for _, d in ipairs(self.doors) do if not d.d.locked then return false end end

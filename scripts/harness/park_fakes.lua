@@ -228,6 +228,7 @@ function F.vehicle(o)
     function v:getX() return self.x end
     function v:getY() return self.y end
     function v:getZ() return self.z or 0 end
+    function v:getDebugZ() return self.dz or self.z or 0 end
     function v:setAlarmed(b) self.alarmed = b end
     function v:isAlarmed() return self.alarmed == true end
     function v:isPreviouslyEntered() return self.entered == true end
