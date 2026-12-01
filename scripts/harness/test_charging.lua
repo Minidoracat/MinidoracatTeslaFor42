@@ -16,6 +16,7 @@ local function square(x, y, z, o)
     function sq:getY() return self.y end
     function sq:getZ() return self.z end
     function sq:getRoom() return self.room end
+    function sq:getBuilding() return self.building end
     function sq:isNoPower() return self.noPower end
     function sq:haveElectricity() return self.elec end
     function sq:isOutside() return self.outside end
@@ -255,24 +256,38 @@ C.settle(lo3, H.hours())
 check(chg3.paused == "nopower" and B.kwh(B.part(v3)) == 5, "outdoor wall connector without generator does not charge")
 
 H.section("LG Extended Electricity (issue #4)")
-do -- its range takeover sets GeneratorTileRange to 1 and lights the building from a generator 30 tiles off
+do -- its range takeover sets GeneratorTileRange to 1 and lights the building from a generator wired into it
 local range0 = SandboxVars.GeneratorTileRange
 SandboxVars.GeneratorTileRange = 1
 local loL, isoL = charger(1500, 1500, { room = {}, elec = true })
-local function genAt(x, foreign)
+local sqL = getCell():getGridSquare(1500, 1500, 0)
+local house = { reachedFrom = { [1545] = true } } -- the building's def: rooms in GeneratorRange of the one at 1545
+sqL.building = { getDef = function() return house end }
+local known = {} -- LG's registry: every generator square below
+local function genAt(x, o)
     local s = square(x, 1500, 0)
     s.gen = generator(10, true)
-    s.gen.foreign = foreign
+    s.gen.foreign, s.gen.extended = o == "solar", o == "wired"
+    known[#known + 1] = x
     return s.gen
 end
-local solar, near30, far60 = genAt(1510, true), genAt(1530), genAt(1560)
-local lgOn = true
+-- a solar bank in reach, a running generator 25 tiles off lighting nothing here, one 45 tiles off wired into the house
+local wired45, solar, idle25 = genAt(1545, "wired"), genAt(1510, "solar"), genAt(1525)
+local lgOn, switched = true, 0
 local fakeLG = {
     getOption = function(name) return name == "Enabled" and lgOn end,
     isForeignGenerator = function(g) return g.foreign == true end,
     eachKnownGenerator = function(visit)
-        for _, x in ipairs({ 1560, 1510, 1530 }) do visit(x, { x = x, y = 1500, z = 0 }) end
+        for _, x in ipairs(known) do visit(x, { x = x, y = 1500, z = 0 }) end
     end,
+    generatorRange = function() return 20 end,
+    generatorVertical = function() return 1 end,
+    reaches = function(px, py, pz, x, y, z, r2, v)
+        return math.abs(z - pz) <= v and (x - px) ^ 2 + (y - py) ^ 2 <= r2
+    end,
+    isExtended = function(g) return g.extended end,
+    buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
+    setExtended = function() switched = switched + 1 end,
 }
 local vL = car(5, 1502.5, 1503.5)
 H.setHours(400)
@@ -289,15 +304,43 @@ check(chgL.paused == "nopower" and B.kwh(B.part(vL)) == 5, "LG installed but swi
 lgOn = true
 H.setHours(403)
 C.settle(loL, H.hours())
-local kL, fL = B.kwh(B.part(vL)), near30.fuel
+local kL, fL = B.kwh(B.part(vL)), wired45.fuel
 H.setHours(404)
 C.settle(loL, H.hours())
-check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kL, 11.5, 1e-6), "LG on: charges from a generator in its registry")
-check(near(fL - near30.fuel, 11.5 * T.fuelPerKwh(), 1e-6) and far60.fuel == 10 and solar.fuel == 10,
-    "the nearest running one pays, not a farther one or a solar bank (LGEE.isForeignGenerator)")
-check(select(1, C.reach()) > 1e6, "LG on: a generator switch settles every charging charger")
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - kL, 11.5, 1e-6), "LG on: charges from the generator wired into its building")
+check(near(fL - wired45.fuel, 11.5 * T.fuelPerKwh(), 1e-6) and idle25.fuel == 10 and solar.fuel == 10,
+    "that one pays: not a nearer one that lights nothing here, nor a solar bank (LGEE.isForeignGenerator)")
+wired45.extended = false -- unwired: the cached one no longer lights the charger
+local f45 = wired45.fuel
+H.setHours(405)
+C.settle(loL, H.hours())
+check(chgL.paused == "nopower" and wired45.fuel == f45 and idle25.fuel == 10, "unwired: nopower, no generator pays")
+local near12 = genAt(1512) -- a generator whose own circle (GeneratorRange 20) takes in the charger
+H.setHours(406)
+C.settle(loL, H.hours())
+local k12 = B.kwh(B.part(vL))
+H.setHours(407)
+C.settle(loL, H.hours())
+check(chgL.src == "generator" and near(B.kwh(B.part(vL)) - k12, 11.5, 1e-6) and near12.fuel < 10 and solar.fuel == 10,
+    "LG on: one whose own circle takes in the charger pays")
+sqL.elec = false -- no power on the charger's square: LG's registry is not asked
+local f12 = near12.fuel
+H.setHours(408)
+C.settle(loL, H.hours())
+check(chgL.paused == "nopower" and near12.fuel == f12, "LG on, the square unlit: nopower, nobody's fuel taken")
+sqL.elec = true
+check(select(1, C.reach(true)) > 1e6 and C.reach(false) == 20,
+    "LG on: a player's generator switch settles every plugged-in charger, ours its own circle")
+H.fire("OnInitGlobalModData")
+H.setHours(409)
+local last0 = chgL.last
+fakeLG.setExtended(1545, 1500, 0, true)
+check(switched == 1 and chgL.last == H.hours() and last0 < H.hours(), "an LG wiring switch: the chargers settle up to now first")
+H.setHours(409 + 1 / 60)
+H.fire("EveryOneMinute")
+check(chgL.last == H.hours(), "and again a game minute later, once LG has applied it")
 LGEE = nil
-check(C.reach() == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
+check(C.reach(false) == 2, "LG gone: GeneratorTileRange 1, widened to a Mobile Connector's genTiles 2")
 C.unplug(H.player({ name = "own", keys = { [77] = true }, x = 1501, y = 1502 }), vL)
 SandboxVars.GeneratorTileRange = range0
 end

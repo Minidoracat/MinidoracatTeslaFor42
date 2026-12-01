@@ -291,6 +291,48 @@ for i = #gens, 1, -1 do if gens[i] == other then table.remove(gens, i) end end
 C.settle(wo, H.hours())
 check(T.psState(B.part(ct)) == "backup", "that generator off: backup again")
 
+H.section("Powershare with LG Extended Electricity (issue #4): filed with LG, no swap with a generator lighting nothing here")
+do
+local range0, calls = SandboxVars.GeneratorTileRange, {}
+SandboxVars.GeneratorTileRange = 1 -- LG's range takeover
+LGEE = {
+    getOption = function(n) return n == "Enabled" end,
+    eachKnownGenerator = function(visit)
+        for _, x in ipairs(gens) do visit(nil, { x = x.sq.x, y = x.sq.y, z = x.sq.z }) end
+    end,
+    generatorRange = function() return 20 end,
+    generatorVertical = function() return 1 end,
+    reaches = function(px, py, pz, x, y, z, r2, v) return math.abs(z - pz) <= v and (x - px) ^ 2 + (y - py) ^ 2 <= r2 end,
+    isExtended = function() return false end,
+    buildingReached = function() return false end,
+    isForeignGenerator = function() return false end,
+    noticeGenerator = function(x) calls[#calls + 1] = x end,
+    rebuild = function() calls[#calls + 1] = "rebuild" end,
+    vesselFeeds = function() return true end,
+}
+H.fire("OnInitGlobalModData")
+local far = newGen(square(360, 300, 0), "appliances_misc_01_0") -- 60 tiles off: runs, its circle misses the house
+far.on, far.fuel = true, 10
+unplug(ct)
+check(calls[#calls] == "rebuild", "unplugged: ours removed, LG rebuilt without it")
+plug(ct, wo)
+C.settle(wo, H.hours())
+local g2 = gen(ct)
+check(T.psState(B.part(ct)) == "backup" and g2 and calls[#calls - 1] == g2 and calls[#calls] == "rebuild",
+    "switched on by code: filed with LG (noticeGenerator, rebuild), as its hook does for vanilla's switch")
+local h0 = H.hours()
+for _ = 1, 3 do H.setHours(H.hours() + 0.01); C.settle(wo, H.hours()) end
+H.setHours(h0) -- the bed outlet section below books from this hour
+check(T.psState(B.part(ct)) == "backup" and gen(ct) == g2 and far.fuel == 10,
+    "a running generator whose circle misses the house: no other power, backup stays, its fuel untouched")
+check(LGEE.vesselFeeds({}, { generator = g2 }) == false and LGEE.vesselFeeds({}, { generator = far }) == true,
+    "LG's fuel line never feeds ours; other generators as before")
+far.on = false
+for i = #gens, 1, -1 do if gens[i] == far then table.remove(gens, i) end end
+LGEE = nil
+SandboxVars.GeneratorTileRange = range0
+end
+
 H.section("Powershare: unplugging stops it; off stays off")
 unplug(ct)
 check(T.psState(B.part(ct)) == "armed" and gen(ct) == nil and #gens == 0, "unplugged: armed, the generator gone")

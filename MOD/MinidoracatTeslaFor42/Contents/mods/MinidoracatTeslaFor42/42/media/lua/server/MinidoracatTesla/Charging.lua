@@ -63,26 +63,50 @@ local function gridUntil(kind, sq)
     return T.gridReaches(kind, sq) and C.gridOffHour() or -HUGE
 end
 
--- LG Extended Electricity (Workshop 3779562002) when it is on, else nil. It lights whole buildings from a generator in
--- reach of them and through cords, and its range takeover sets GeneratorTileRange to 1 (LGEEGrid.lua:8552-8596), so a
--- charger on its power has no generator in the sandbox range (issue #4).
+-- LG Extended Electricity (Workshop 3779562002) when it is on, else nil. Its range takeover sets GeneratorTileRange to 1
+-- (LGEEGrid.lua:8552-8596) and it lights a generator's own circle and the buildings it is wired into itself, through
+-- relay positions with no generator on them (LGEECore.lua:1-47), so the sandbox-range scan below finds none (issue #4).
 local function lg()
     local L = LGEE
-    return L and L.eachKnownGenerator and L.isForeignGenerator and L.getOption and L.getOption("Enabled") == true and L or nil
+    return L and L.eachKnownGenerator and L.buildingReached and L.generatorVertical and L.isExtended and L.getOption
+        and L.getOption("Enabled") == true and L or nil
 end
 C.lg = lg
 
+local DIRS = { "N", "S", "W", "E" }
+local function buildingDef(sq) -- the charger's building: its square's, or a neighbour's (a Wall Connector on the wall)
+    local b = sq:getBuilding()
+    for i = 1, #DIRS do
+        if b then break end
+        local a = sq:getAdjacentSquare(IsoDirections[DIRS[i]])
+        b = a and a:getBuilding()
+    end
+    return b and b:getDef()
+end
+
+-- Does LG light charger square sq from running generator g at (x, y, z): its own circle (GeneratorRange, vertical
+-- GeneratorVerticalRange; LG draws it round every running machine it knows, LGEEGrid.lua:5925-5970), or the whole of
+-- the charger's building when g is wired into it (any room in that range, every level; LGEECore.lua:2245-2265, the
+-- vertical nil its sweep passes). Cords are not followed: a charger lit only through one finds no generator (nopower).
+local function lgPowers(L, g, x, y, z, sq)
+    local r = L.generatorRange()
+    if L.reaches(x, y, z, sq:getX(), sq:getY(), sq:getZ(), r * r, L.generatorVertical()) then return true end
+    local def = L.isExtended(g) and buildingDef(sq)
+    return def and L.buildingReached(def, x, y, z, r * r, nil) or false
+end
+
 -- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
--- the nearest running one, not a solar mod's battery bank (LGEE.isForeignGenerator, LGEECore.lua:2021-2056).
--- shortcut: the nearest, not the one LG's circuit bills (LG keeps that internal); upgrade if LG exposes square -> generator
-local function lgGenerator(L, o, skip)
+-- the nearest running one that lights the charger (lgPowers). A solar bank never pays (T.generatorAt), nor a generator
+-- whose chunk is not loaded (no object to take fuel from): then nopower, as before.
+-- shortcut: of the ones that light it, the nearest, not the one LG's circuit bills (LG keeps that internal)
+local function lgGenerator(L, o, sq, skip)
     local best, bx, by, bz, bd
     L.eachKnownGenerator(function(_, p)
         local dx, dy, dz = p.x - o.x, p.y - o.y, p.z - o.z
         local d = dx * dx + dy * dy + dz * dz
         if bd and d >= bd then return end
         local g = T.generatorAt(p.x, p.y, p.z, skip)
-        if g and not L.isForeignGenerator(g) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
+        if g and lgPowers(L, g, p.x, p.y, p.z, sq) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
     end)
     if best then o.gx, o.gy, o.gz = bx, by, bz end
     return best
@@ -90,18 +114,20 @@ end
 
 -- The generator the charger runs on, cached square first. On the wiring with generator power (T.wiredPower) one scan
 -- of the generator range, the circle vanilla powers (IsoGenerator.isPoweringSquare, IsoGenerator.java:713-719), then
--- with LG on its registry (lgGenerator), so the fuel comes from a generator that can be powering it; otherwise only one
+-- with LG on its registry (lgGenerator), so the fuel comes from a generator that is powering it; otherwise only one
 -- plugged straight in: a running generator within genTiles of a Mobile Connector or a Supercharger (T.directGenerator,
 -- decisions.md 2026-10-28; sc-contract). A cached generator outside genTiles only counts while the square is on wired
--- power. skip: the plugged car's own Powershare record (Chargers.lua T.generatorAt).
+-- power, and with LG on while LG lights it from there. skip: the plugged car's own Powershare record (Chargers.lua
+-- T.generatorAt): so its own truck never counts as other power for Powershare (C.settle -> PS.update).
 -- ponytail: square scan (41x41x7 at defaults) only when the cache misses; keep a generator index if it shows up in profiles
 function C.findGenerator(o, sq, skip)
     local wired = T.wiredPower(o.kind, sq)
+    local L = wired and lg()
     if o.gx then
         local r = T.Chargers[o.kind].genTiles
         local direct = r and o.gz == o.z and math.abs(o.gx - o.x) <= r and math.abs(o.gy - o.y) <= r
         local g = (wired or direct) and T.generatorAt(o.gx, o.gy, o.gz, skip)
-        if g then return g end
+        if g and (direct or not L or lgPowers(L, g, o.gx, o.gy, o.gz, sq)) then return g end
         o.gx, o.gy, o.gz = nil, nil, nil
     end
     if wired then
@@ -116,8 +142,7 @@ function C.findGenerator(o, sq, skip)
                 end
             end
         end
-        local L = lg()
-        local g = L and lgGenerator(L, o, skip)
+        local g = L and lgGenerator(L, o, sq, skip)
         if g then return g end
     end
     local g, x, y = T.directGenerator(o.kind, o.x, o.y, o.z, skip)
@@ -791,24 +816,38 @@ Events.EveryOneMinute.Add(function()
     end
 end)
 
+-- How far a generator's power reaches chargers (x, y and levels): the sandbox generator range, or a charger plugged
+-- straight in (genTiles, fixed 2) when that is wider (GeneratorTileRange may be 1, SandboxOptions.java:253). With LG on
+-- (lg above) its own circle (GeneratorRange / GeneratorVerticalRange, LGEECore.lua:1525-1584), or every plugged-in
+-- charger when `wired`: a player's generator may be wired into buildings, or cords, past any range.
+function C.reach(wired)
+    local L = lg()
+    if L and wired then return HUGE, HUGE end
+    local r = L and L.generatorRange() or SandboxVars.GeneratorTileRange or 20
+    for _, c in pairs(T.Chargers) do
+        if type(c) == "table" and c.genTiles and c.genTiles > r then r = c.genTiles end
+    end
+    return r, L and L.generatorVertical() or SandboxVars.GeneratorVerticalPowerRange or 3
+end
+
+-- With LG on, a change to what a charger runs on shows once LG's sweep has run, which a big world defers
+-- (LGEEGrid.lua:6596-6607): every plugged-in charger settles again a game minute from now, then under the new power.
+local function settleSoon()
+    if not lg() then return end
+    local soon = T.hours() + 1 / 60
+    for o, due in pairs(active) do
+        if due > soon then C.schedule(o, soon) end
+    end
+end
+
 -- A generator switched on or off (ISActivateGenerator) by hand: the chargers in its reach settle up to now under the
 -- old state (its fuel billed), then again from now under the new one (rescheduled). Without this a Supercharger that
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
--- review 2026-11-09). Reach (C.reach): the sandbox generator range, or a charger plugged straight in (genTiles, fixed 2)
--- when that is wider (GeneratorTileRange may be 1, SandboxOptions.java:253); with LG on, every charging charger (its
--- buildings and cords reach past any range, lg above). ISPlugGenerator is not wrapped: connected only
+-- review 2026-11-09). Reach: C.reach(true). ISPlugGenerator is not wrapped: connected only
 -- sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare, haveElectricity)
 -- never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
 -- (NetTimedAction.java:132-134); Powershare.lua refuses it on its own generator on top of this. A hook error never
 -- breaks the vanilla action.
-function C.reach()
-    if lg() then return HUGE, HUGE end
-    local r = SandboxVars.GeneratorTileRange or 20
-    for _, c in pairs(T.Chargers) do
-        if type(c) == "table" and c.genTiles and c.genTiles > r then r = c.genTiles end
-    end
-    return r, SandboxVars.GeneratorVerticalPowerRange or 3
-end
 function C.aroundGenerator(cls, name)
     local orig = cls and cls.complete
     if not orig then
@@ -820,8 +859,9 @@ function C.aroundGenerator(cls, name)
             local ok, err = pcall(function()
                 local g = self.generator
                 if activeCount == 0 or not g then return end
-                local r, vr = C.reach()
+                local r, vr = C.reach(true)
                 C.settleAround(g:getX(), g:getY(), g:getZ(), r, vr)
+                settleSoon()
             end)
             if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
         end
@@ -832,6 +872,32 @@ function C.aroundGenerator(cls, name)
     end
 end
 C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
+
+-- LG's own switches change what a building's chargers run on: wiring a generator into its buildings, a cord, a breaker
+-- reset (its timed actions and commands call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:156-180,
+-- LGEEClient.lua:710, LGEEGrid.lua:4591,9609,9695,9788,11692). Every plugged-in charger books up to now under the old
+-- power, then settles again once LG has applied it (settleSoon). Wrapped once LG's server file has loaded (load order
+-- between mods is not ours); a breaker tripping under load is LG's sweep itself: the hourly settle covers it.
+local lgWrapped = false
+Events.OnInitGlobalModData.Add(function()
+    local L = LGEE
+    if lgWrapped or not L then return end
+    lgWrapped = true
+    for _, name in ipairs({ "setExtended", "requestWire", "removeWire", "setWireTarget", "resetBreaker" }) do
+        local orig = L[name]
+        if type(orig) == "function" then
+            L[name] = function(...)
+                local ok, err = pcall(function()
+                    if activeCount == 0 or not lg() then return end
+                    C.settleAround(0, 0, 0, HUGE, HUGE)
+                    settleSoon()
+                end)
+                if not ok then T.log("settle around an LG switch failed: " .. tostring(err)) end
+                return orig(...)
+            end
+        end
+    end
+end)
 
 -- ---- commands ----
 T.ServerCommands = T.ServerCommands or {}
