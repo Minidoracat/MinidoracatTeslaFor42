@@ -685,6 +685,28 @@ do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction +
     K.setLocked(bv, true)
     check(bv.doors[4].d.locked == true and not bv.doors[2].d.locked and bv.doorTx == txBefore + 5,
         "K.setLocked: missing door still locks flag, broken door untouched & not transmitted")
+    -- Commit 3: K.setLocked / keyTap unlock checks VM per lid (query == true)
+    local vmSeen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        vmSeen[#vmSeen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    bv.doors[2].d.broken = false
+    K.setLocked(bv, true)
+    check(bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked, "VM lock: all doors & lids lock")
+    vmSeen = {}
+    K.setLocked(bv, false, p)
+    local onlyQuery = #vmSeen > 0
+    for _, e in ipairs(vmSeen) do if e.query ~= true then onlyQuery = false end end
+    check(not bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked and onlyQuery,
+        "K.setLocked unlock PASSENGER-only: cabin unlocked, trunk/frunk stay locked, lid checks use query")
+    K.setLocked(bv, true)
+    vmSeen = {}
+    cmds.keyTap(p, { vid = bv:getId() })
+    check(not bv.doors[1].d.locked and bv.trunk.d.locked and bv.frunk.d.locked,
+        "keyTap unlock PASSENGER-only: cabin unlocked, lids stay locked")
+    MinidoracatVehicleManagerAPI = nil
     bv.doors[4].getInventoryItem = origItem
     F.runTicks(50, 450)
     F.online = onlineBefore

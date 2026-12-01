@@ -249,6 +249,19 @@ do -- #8 broken lock: app lock sets appState.locked = true and warns BROKEN_LOCK
     check(st and st.locked == true and den and den.args.reason == "BROKEN_LOCK" and den.args.part == "DoorFrontRight",
         "broken lock: app lock -> appState.locked == true and BROKEN_LOCK DoorFrontRight")
     F.runTicks(50, 450)
+    -- Commit 3: ACT.unlock with PASSENGER-only unlocks cabin, keeps lids locked
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm)
+        if perm == "PASSENGER" then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    bv.doors[2].d.broken = false
+    cmds.appAction(bp, { key = 9002, act = "lock" })
+    F.runTicks(50, 450)
+    cmds.appAction(bp, { key = 9002, act = "unlock" })
+    F.runTicks(50, 450)
+    check(not bv.doors[1].d.locked and bv.parts.TrunkDoor.d.locked and bv.parts.EngineDoor.d.locked,
+        "app unlock PASSENGER-only: cabin unlocked, TrunkDoor & EngineDoor kept locked")
+    MinidoracatVehicleManagerAPI = nil
     F.online = savedOnline
     F.vehicles[bv.id] = nil
 end

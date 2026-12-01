@@ -253,6 +253,7 @@ function H.vehicle(o)
     }
     function v:getMaxPassengers() return 4 end
     function v:getPassengerDoor(seat) return seat == 0 and self._fakeDoor or nil end
+    function v:getSeat(p) return self.driver == p and 0 or -1 end
     function v:isAnyDoorLocked() return self.locked == true end -- H.vehicle(...).locked = true (BaseVehicle.java:9343)
     function v:setEngineFeature(q, l, f) self.feature = { q, l, f } end
     function v:setColorHSV(h, s, val) self.hsv = { h, s, val } end

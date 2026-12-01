@@ -220,7 +220,8 @@ end)
 -- ------------------------------------------------------------------ lock, flash, beep
 -- every passenger door like vanilla ISLockDoors:complete (ISLockDoors.lua: a missing door still locks its door flag),
 -- then the liftgate and the frunk lid (Liftgate.lockLids): a Tesla locks as a whole
-function K.setLocked(vehicle, locked)
+function K.setLocked(vehicle, locked, ...)
+    local who = ...
     for seat = 0, vehicle:getMaxPassengers() - 1 do
         local part = vehicle:getPassengerDoor(seat)
         local door = part and part:getDoor()
@@ -229,7 +230,7 @@ function K.setLocked(vehicle, locked)
             vehicle:transmitPartDoor(part)
         end
     end
-    T.Liftgate.lockLids(vehicle, locked)
+    T.Liftgate.lockLids(vehicle, locked, who)
     T.Remote.remember(vehicle) -- the phone app's last record (Remote.lua)
 end
 function K.warnBroken(player, vehicle)
@@ -277,7 +278,7 @@ T.ServerCommands.keyTap = function(player, args)
     if ok then ok, why = T.Remote.vmAllows(player, v, { "PASSENGER" }) end
     if not ok then return T.deny(player, why, v:getId()) end
     local lock = not T.lockState(v)
-    K.setLocked(v, lock)
+    K.setLocked(v, lock, player)
     K.signal(v, lock)
     if lock then K.warnBroken(player, v) end
     -- an authenticated unlock is the owner coming back, not a stranger at the door

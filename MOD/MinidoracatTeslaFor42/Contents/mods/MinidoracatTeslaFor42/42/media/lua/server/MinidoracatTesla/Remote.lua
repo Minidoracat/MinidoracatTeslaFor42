@@ -408,7 +408,7 @@ local ACT = {
     -- same as the key card tap (KeyActions.lua keyTap): flash, chirp / beep; an unlock by the owner disarms sentry
     lock = function(player, v) K.setLocked(v, true); K.signal(v, true); K.warnBroken(player, v) end,
     unlock = function(player, v)
-        K.setLocked(v, false)
+        K.setLocked(v, false, player)
         K.signal(v, false)
         local part = T.Battery.part(v)
         if part and part:getModData().sentry then S.disarm(v, player:getUsername()) end

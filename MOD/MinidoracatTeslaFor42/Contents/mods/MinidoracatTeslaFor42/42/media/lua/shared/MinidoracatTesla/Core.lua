@@ -883,7 +883,8 @@ T.VM_REASONS = { RENT_LOCKED = true, FACTION_PAUSED = true, QUARANTINED = true }
 -- faction / quarantine locks keep theirs, any other is NOT_OWNER); nil when one is granted, without VehicleManager, or on
 -- an unclaimed car (canUse true, "UNCLAIMED"). MP client: its projection, so a pre-check; its server guard decides.
 -- query: as T.authorized.
-function T.vmRefusal(player, vehicle, codes, query)
+function T.vmRefusal(player, vehicle, codes, ...)
+    local query = ...
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return nil end
     local why

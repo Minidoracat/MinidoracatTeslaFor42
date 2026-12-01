@@ -444,6 +444,73 @@ do -- #8 broken lock: closing liftgate relocks; ISLockVehicleDoor locking last u
     ISLockVehicleDoor.complete({ vehicle = bv, part = d1, character = driver })
     check(btg.door.locked and bv.parts.EngineDoor.door.locked, "broken lock: ISLockVehicleDoor on last unbroken door locks lids")
 end
+do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
+    local mv = car({})
+    mv.cabinDoors = { mv.parts.DoorFrontLeft, mv.parts.DoorRearLeft }
+    function mv:getMaxPassengers() return 2 end
+    mv.driver = driver
+    driver.vehicle = mv
+    mv.parts.TrunkDoor.door.open, mv.parts.TrunkDoor.door.locked = false, true
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
+    mv.parts.DoorRearLeft.door.open, mv.parts.DoorRearLeft.door.locked = false, true
+    mv.parts.DoorFrontLeft.door.open, mv.parts.DoorFrontLeft.door.locked = false, true
+
+    local grant, seen = { DRIVE = true }, {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if grant[perm] then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+
+    -- DRIVE only: EngineDoor -> NOT_OWNER, TrunkDoor -> NOT_OWNER, DoorRearLeft -> NOT_OWNER, own seat DoorFrontLeft -> allowed
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    check(not mv.parts.EngineDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate EngineDoor -> NOT_OWNER, stays closed")
+    cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
+    check(not mv.parts.TrunkDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate TrunkDoor -> NOT_OWNER")
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(not mv.parts.DoorRearLeft.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate DoorRearLeft -> NOT_OWNER")
+    cmd(driver, { vid = mv:getId(), part = "DoorFrontLeft" })
+    check(mv.parts.DoorFrontLeft.door.open, "VM DRIVE-only: own seat door (DoorFrontLeft) still opens")
+
+    -- CARGO granted: TrunkDoor opens; REPAIR granted: EngineDoor opens
+    grant.CARGO = true
+    cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
+    check(mv.parts.TrunkDoor.door.open, "VM CARGO granted: liftgate TrunkDoor opens")
+    grant.REPAIR = true
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    check(mv.parts.EngineDoor.door.open, "VM REPAIR granted: liftgate EngineDoor opens")
+
+    -- UNCLAIMED allows lids/doors
+    MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+    mv.parts.DoorRearLeft.door.open = false
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(mv.parts.DoorRearLeft.door.open, "VM UNCLAIMED: liftgate DoorRearLeft opens")
+
+    -- ISLockDoors unlock with PASSENGER-only: cabin unlocks, lids stay locked (query == true)
+    grant = { PASSENGER = true }
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if grant[perm] then return true, "MEMBER" end
+        return false, "NOT_SHARED"
+    end }
+    mv.parts.DoorFrontLeft.door.locked, mv.parts.DoorRearLeft.door.locked = true, true
+    mv.parts.TrunkDoor.door.open, mv.parts.TrunkDoor.door.locked = false, true
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
+    ISLockDoors.complete({ vehicle = mv, locked = false, character = driver })
+    local allQuery = #seen > 0
+    for _, e in ipairs(seen) do if e.query ~= true then allQuery = false end end
+    check(not mv.parts.DoorFrontLeft.door.locked and not mv.parts.DoorRearLeft.door.locked
+        and mv.parts.TrunkDoor.door.locked and mv.parts.EngineDoor.door.locked and allQuery,
+        "ISLockDoors unlock with PASSENGER-only: cabin unlocked, TrunkDoor/EngineDoor kept locked, VM asked as query")
+    ISLockDoors.complete({ vehicle = mv, locked = true, character = driver })
+    check(mv.parts.DoorFrontLeft.door.locked and mv.parts.TrunkDoor.door.locked and mv.parts.EngineDoor.door.locked,
+        "ISLockDoors lock: locks lids too")
+
+    MinidoracatVehicleManagerAPI = nil
+    driver.vehicle = v
+    settle()
+end
 local gas = car({ script = "Base.CarNormal" })
 n = #H.sent
 ISOpenVehicleDoor.complete({ vehicle = gas, part = gas.parts.DoorFrontLeft, character = driver })
