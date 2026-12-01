@@ -88,7 +88,7 @@ Vehicles.Update.Battery = Vehicles.Update.Battery or function() end
 -- Vanilla timed action classes (Sentry.lua wraps complete() at load time).
 local function action(name)
     local cls = _G[name] or {}
-    cls.complete = cls.complete or function() return true end
+    cls.complete = cls.complete or function(self) if self and self.onComplete then self:onComplete() end return true end
     _G[name] = cls
 end
 for _, n in ipairs({ "ISOpenVehicleDoor", "ISUnlockVehicleDoor", "ISSmashWindow", "ISHotwireVehicle",

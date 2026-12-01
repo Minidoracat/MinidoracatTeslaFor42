@@ -1020,6 +1020,22 @@ do -- Commit 9 rulings (i), (ii), (iii): VM shared touch quiet + UI query=true /
         and F.lastSent("alert").args.what == "part",
         "F4 ruling (i): stranger uninstalling part -> break/part alarm & alert")
 
+    -- G3: SALVAGE share failed glass uninstall drops condition (100 -> 85): deduct only that drop from s.win[id], no scan alarm; subsequent real hit (85 -> 60) still rings
+    F.sent = {}
+    local ga0 = sv.alarmTriggered
+    ISUninstallVehiclePart.complete({ vehicle = sv, character = sSalvage, part = sv.parts.Windshield,
+        onComplete = function(self) self.part.cond = self.part.cond - 15 end })
+    S.scan()
+    check(sv.alarmTriggered == ga0 and #F.sent == 0 and md(sv).sentry.win.Windshield == 85,
+        "G3 SALVAGE sharer failed glass uninstall (100 -> 85): next S.scan does not ring")
+    sv.parts.Windshield.cond = 60
+    S.scan()
+    check(sv.alarmTriggered == ga0 + 1 and F.lastSent("alert") and F.lastSent("alert").args.what == "windowHit"
+        and F.lastSent("alert").args.part == "Windshield",
+        "G3 real hit after failed uninstall (85 -> 60): S.scan rings windowHit")
+    sv.parts.Windshield.cond = 100
+    S.markWindows(sv)
+
     -- UNCLAIMED and no-VM -> strangers still flash
     MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx)
         asked[#asked + 1] = { query = ctx and ctx.query }

@@ -290,15 +290,27 @@ hook(ISHotwireVehicle, "ISHotwireVehicle", function(a) S.onBreak(a.character:get
 -- Semi's trailer has no sentry of its own. The Tesla's rules decide who is legit; the card says trailer part (what
 -- trailerPart). A towed Tesla with its sentry off counts too; the card then shows vanilla's name for its part
 -- (sentry-camp.md). A car armed itself: its own break, as before.
-hook(ISUninstallVehiclePart, "ISUninstallVehiclePart", function(a)
+hook(ISUninstallVehiclePart, "ISUninstallVehiclePart", function(a, preCond)
     local v = a.vehicle
-    if armedState(v) then
+    local s = armedState(v)
+    if s then
         local id = partId(a.part)
-        if vmSharedTouch(a.character, v, "part", id) then return end
+        if vmSharedTouch(a.character, v, "part", id) then
+            if preCond and s.win and id and s.win[id] then
+                local drop = preCond - a.part:getCondition()
+                if drop > 0 then s.win[id] = s.win[id] - drop end
+            end
+            return
+        end
         return S.onBreak(v, a.character, "part", id)
     end
     local tractor = v and v:getVehicleTowedBy()
     if tractor then S.onBreak(tractor, a.character, "trailerPart", partId(a.part)) end
+end, function(a)
+    local p = a.part
+    if p and p.getVehicle and p:getVehicle() == a.vehicle and p.getWindow and p:getWindow() then
+        return p:getCondition()
+    end
 end)
 -- Fitting glass is no break, whoever does it: the installed part takes the item's condition (VehiclePart.java:202;
 -- uninstalling left the old one, :215-222), so a worse pane would read as a hit on the next scan. That window only, and
