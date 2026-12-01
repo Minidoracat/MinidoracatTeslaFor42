@@ -940,8 +940,9 @@ C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 -- shortcut: LG's bank watcher resets a breaker from inside its walk of the registry (an explicit nil player,
 -- :4771-4779) and is not settled first: a settle there can take a Powershare generator away, and LG's removal handler
 -- (:11645-11666) would hand its walk a nil (Kahlua's pairs copies the keys, KahluaTableImpl.java:155-176), so the dark
--- since the charger's last settle books on the power back: about an hour at most while the car stays loaded (settled
--- at least every C.MAX_STEP_H), longer for one unloaded since (its catch-up on load). A breaker tripping under load
+-- since the charger's last successful settle books on the power back: due at most C.MAX_STEP_H apart, longer while a
+-- settle is retried (no charger object). (A car unloaded since books its whole stretch on load the same way, LG or not:
+-- its charger is not in `active`, so no settle first would reach it.) A breaker tripping under load
 -- (LG's sweep itself) errs the other way: the power before it books as dark at the next settle. Upgrade if LG ever
 -- gives a hook after its walk.
 local lgWrapped, lgBookedAt = false, -HUGE
