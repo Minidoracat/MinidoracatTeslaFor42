@@ -476,27 +476,65 @@ do -- Commit 3: VehicleManager per-part rights on liftgate + ISLockDoors
     local grant, seen = { DRIVE = true }, {}
     MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
         seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
-        if grant[perm] then return true, "MEMBER" end
+        -- VM bitsAllow: DRIVE => PASSENGER (MinidoracatVehicleManager_API.lua:113-118)
+        if grant[perm] or (perm == "PASSENGER" and grant.DRIVE) then return true, "MEMBER" end
         return false, "NOT_SHARED"
     end }
 
-    -- DRIVE only: EngineDoor -> NOT_OWNER, TrunkDoor -> NOT_OWNER, DoorRearLeft -> NOT_OWNER, own seat DoorFrontLeft -> allowed
+    -- DRIVE only (implies PASSENGER): EngineDoor -> NOT_OWNER, TrunkDoor -> NOT_OWNER, DoorRearLeft -> opens, DoorFrontLeft -> opens
     cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
     check(not mv.parts.EngineDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate EngineDoor -> NOT_OWNER, stays closed")
     cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
     check(not mv.parts.TrunkDoor.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate TrunkDoor -> NOT_OWNER")
     cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
-    check(not mv.parts.DoorRearLeft.door.open and denied("NOT_OWNER"), "VM DRIVE-only: liftgate DoorRearLeft -> NOT_OWNER")
+    check(mv.parts.DoorRearLeft.door.open, "F10 VM DRIVE-only (implies PASSENGER): liftgate DoorRearLeft opens")
     cmd(driver, { vid = mv:getId(), part = "DoorFrontLeft" })
     check(mv.parts.DoorFrontLeft.door.open, "VM DRIVE-only: own seat door (DoorFrontLeft) still opens")
 
-    -- CARGO granted: TrunkDoor opens; REPAIR granted: EngineDoor opens
+    -- F10: RENT_LOCKED refusing PASSENGER -> DoorRearLeft refused (RENT_LOCKED), own seat DoorFrontLeft still opens
+    mv.parts.DoorRearLeft.door.open = false
+    mv.parts.DoorFrontLeft.door.open = false
+    local prevVM = MinidoracatVehicleManagerAPI
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        return false, "RENT_LOCKED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "DoorRearLeft" })
+    check(not mv.parts.DoorRearLeft.door.open and denied("RENT_LOCKED"),
+        "F10 VM RENT_LOCKED: liftgate DoorRearLeft refused -> RENT_LOCKED, stays closed")
+    cmd(driver, { vid = mv:getId(), part = "DoorFrontLeft" })
+    check(mv.parts.DoorFrontLeft.door.open, "F10 VM RENT_LOCKED: own seat door (DoorFrontLeft) still opens")
+    MinidoracatVehicleManagerAPI = prevVM
+
+    -- CARGO granted: TrunkDoor opens; SALVAGE-only (F9) opens EngineDoor with zero non-query REPAIR calls
     grant.CARGO = true
     cmd(driver, { vid = mv:getId(), part = "TrunkDoor" })
     check(mv.parts.TrunkDoor.door.open, "VM CARGO granted: liftgate TrunkDoor opens")
-    grant.REPAIR = true
+    grant = { DRIVE = true, CARGO = true, SALVAGE = true }
+    seen = {}
+    mv.parts.EngineDoor.door.open, mv.parts.EngineDoor.door.locked = false, true
     cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
-    check(mv.parts.EngineDoor.door.open, "VM REPAIR granted: liftgate EngineDoor opens")
+    local repairNonQuery, salvageFormal = 0, 0
+    for _, e in ipairs(seen) do
+        if e.perm == "REPAIR" and e.query ~= true then repairNonQuery = repairNonQuery + 1 end
+        if e.perm == "SALVAGE" and e.query ~= true then salvageFormal = salvageFormal + 1 end
+    end
+    check(mv.parts.EngineDoor.door.open and repairNonQuery == 0 and salvageFormal == 1,
+        "F9 VM SALVAGE-only: EngineDoor opens with zero non-query REPAIR calls and 1 formal SALVAGE call")
+
+    -- F9: all codes denied -> preserves T.VM_REASONS reason and leaves only 1 formal DENY (REPAIR)
+    mv.parts.EngineDoor.door.open = false
+    seen = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, perm, ctx)
+        seen[#seen + 1] = { perm = perm, query = ctx and ctx.query }
+        if perm == "SALVAGE" then return false, "RENT_LOCKED" end
+        return false, "NOT_SHARED"
+    end }
+    cmd(driver, { vid = mv:getId(), part = "EngineDoor" })
+    local formalPerms = {}
+    for _, e in ipairs(seen) do if e.query ~= true then formalPerms[#formalPerms + 1] = e.perm end end
+    check(not mv.parts.EngineDoor.door.open and denied("RENT_LOCKED") and #formalPerms == 1 and formalPerms[1] == "REPAIR",
+        "F9 VM all codes denied: returns T.VM_REASONS reason (RENT_LOCKED) with exactly 1 formal DENY (REPAIR)")
 
     -- UNCLAIMED allows lids/doors
     MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }

@@ -57,9 +57,9 @@ end
 -- UNCLAIMED, EASY_USE (sandbox VehicleEasyUse), a key left in the ignition and a hotwired car (HOTWIRED) would let any
 -- stranger pulling the door handle disarm sentry. Hotwiring alone never disarms it; whoever then sets up a phone key
 -- in the hotwired car (Keys.lua canPair, user 2026-10-28 "得到") holds a key like any owner and counts from then on.
--- query: as T.authorized; sentry sorting out a touch VehicleManager already let through (server Sentry.lua). Sentry is
--- a decision of its own (VehicleManager may not have checked PASSENGER on this car for that touch), so an admin's
--- override deciding it is asked again, for the record.
+-- query: true avoids VM DENY logs on UI pre-checks / sentry touch filtering; sentry is a decision of its own
+-- (VehicleManager may not have checked PASSENGER on this car for that touch), so an admin's override deciding it is
+-- asked again without query for the ADMIN_BYPASS record unless noAudit = true (client menu pre-checks).
 function T.legit(player, vehicle, ...)
     local by, query, noAudit = ...
     if by and T.account(player) == by then return true end -- a split-screen guest's name proves nothing (Core.lua)
@@ -112,7 +112,8 @@ function C.canEnable(player, vehicle, ...)
     -- seated: whoever may ride this car may run its climate. Not T.legit: starting the motor moves the driver's key from
     -- the inventory into the ignition (BaseVehicle.java:7484,7503 -> setKeysInIgnition :8647-8675) and the "leave key
     -- in ignition" option keeps it there after shutdown (:7556-7558), so the owner held no key and got NOT_OWNER
-    -- (user 2026-10-25 playtest). VehicleManager's canUse still decides when it is installed.
+    -- (user 2026-10-25 playtest). VehicleManager's canUse decides when claimed; UNCLAIMED falls back to T.ownRule.
+    -- Optional 3rd arg `query`: true for client menu pre-checks so VM does not record DENY/ADMIN_BYPASS audit logs.
     local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
     if why == "UNCLAIMED" then ok = T.ownRule(player, vehicle) end
     if not ok then return false, "NOT_OWNER" end

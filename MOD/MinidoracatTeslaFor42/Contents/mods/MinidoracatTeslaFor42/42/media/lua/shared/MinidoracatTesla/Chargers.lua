@@ -352,7 +352,8 @@ end
 -- below) and the client's pre-checks (ChargerMenu.lua, HUDChargeCard.lua) share, so a button is grey exactly when the
 -- server would refuse. Plugging in and the target % ask it alone; unplug, stop and moving the charger go through
 -- T.mayUnplug / T.mayMoveCharger, which also let the charger's owner. VehicleManager present: its FUEL right decides
--- (T.authorized). Without it (user 2026-10-28,
+-- (T.authorized); when VM returns UNCLAIMED, fall back to T.ownRule. Optional 3rd arg `query`: true for client/UI
+-- pre-checks so VM does not record DENY/ADMIN_BYPASS audit logs. Without VM (user 2026-10-28,
 -- decisions.md keyless rules; the real car's charge port opens while it is unlocked): a key, the key in the ignition,
 -- a hotwired car or sandbox VehicleEasyUse (T.authorized); else an unlocked car; a locked one refuses CAR_LOCKED.
 -- Locked = vanilla's own lock / unlock toggle test, any cabin door locked (isAnyDoorLocked, BaseVehicle.java:9343-9352;

@@ -907,10 +907,14 @@ function T.vmRefusal(player, vehicle, codes, ...)
     if not (api and api.canUse) then return nil end
     local why
     for _, code in ipairs(codes) do
-        local ok, w = T.authorized(player, vehicle, code, query)
-        if ok then return nil end
-        why = w
+        local ok, w = T.authorized(player, vehicle, code, true)
+        if ok then
+            if not query then T.authorized(player, vehicle, code) end
+            return nil
+        end
+        if not why or (T.VM_REASONS[w] and not T.VM_REASONS[why]) then why = w end
     end
+    if not query and codes[1] then T.authorized(player, vehicle, codes[1]) end
     return T.VM_REASONS[why] and why or "NOT_OWNER"
 end
 
