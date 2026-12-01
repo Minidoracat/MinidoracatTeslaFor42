@@ -24,7 +24,8 @@ function T.commandVehicle(player, args, ...)
         if not quiet then T.deny(player, "NO_VEHICLE", isInt(vid) and vid or nil) end
         return nil
     end
-    if player:getVehicle() ~= v and (player:DistTo(v) > (maxDist or T.NEAR) or not T.sameFloor(player, v)) then
+    -- Remote callers passing explicit maxDist (autoLock, charge card, thrustEnd) work across floors; default T.NEAR stays same-floor.
+    if player:getVehicle() ~= v and (player:DistTo(v) > (maxDist or T.NEAR) or (not maxDist and not T.sameFloor(player, v))) then
         if not quiet then T.deny(player, "TOO_FAR", vid) end
         return nil
     end

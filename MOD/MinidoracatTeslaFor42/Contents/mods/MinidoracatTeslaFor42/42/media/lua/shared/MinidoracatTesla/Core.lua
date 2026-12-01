@@ -852,12 +852,9 @@ function T.Init.SemiCargo(vehicle, part)
     end
 end
 
--- Same Z floor (square:getZ()) for outside commands; missing squares pass through (unloaded / minimal harness).
+-- Same Z floor for outside commands: use getZ() instead of getSquare(), which is nil when a car is mid-air or its square is unloaded.
 function T.sameFloor(player, vehicle)
-    local a = player.getCurrentSquare and player:getCurrentSquare() or nil
-    local b = vehicle.getSquare and vehicle:getSquare() or nil
-    if not a or not b or not a.getZ or not b.getZ then return true end
-    return a:getZ() == b:getZ()
+    return math.floor(player:getZ()) == math.floor(vehicle:getZ())
 end
 
 -- ---- authorization ----

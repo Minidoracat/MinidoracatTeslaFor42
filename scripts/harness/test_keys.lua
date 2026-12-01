@@ -133,6 +133,7 @@ local function tesla(o)
     end
     function v:getCurrentKey() return self.ignitionKey end
     function v:isEngineStarted() return self.starting == true end -- Starting..StartingSuccess (VehicleEngine.java:365-370)
+    function v:getZ() return self.z or 0 end
     function v:getSquare() return { getZ = function() return self.z or 0 end } end
     return v
 end
@@ -149,6 +150,7 @@ local function player(name, inv, x, y, num)
     function p:getInventory() return self.inv end
     function p:getX() return self.x end
     function p:getY() return self.y end
+    function p:getZ() return self.z or 0 end
     function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
     function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
     return p
@@ -646,6 +648,15 @@ F.runTicks(50, 450)
 F.sent = {}
 cmds.autoLock(owner, { vid = v:getId() })
 check(F.lastSent("autoLocked") == nil and F.lastSent("autoLockSkip").args.reason == nil, "autoLock again: already locked, silent skip")
+-- F2: autoLock passes maxDist explicitly, so an owner upstairs (z=1, within 30 tiles) still locks cleanly
+K.setLocked(v, false)
+owner.x, owner.z = v.x - K.LOCK_DIST, 1
+F.sent = {}
+cmds.autoLock(owner, { vid = v:getId() })
+check(v:areAllDoorsLocked() and F.lastSent("autoLocked") ~= nil and F.lastSent("deny") == nil,
+    "autoLock command: owner upstairs (z=1) within range -> autoLocked, no deny")
+owner.z = nil
+K.setLocked(v, true)
 
 do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction + warnBroken, K.setLocked missing door
     local bv = tesla({ pct = 80 })

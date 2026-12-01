@@ -26,6 +26,7 @@
 -- motor runs, then grants it to whoever drives.
 if not isServer() then return end
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/Commands"
 
 local T = MinidoracatTesla
 local TA = {}
@@ -72,7 +73,7 @@ end)
 local function isInt(n) return type(n) == "number" and n == n and math.floor(n) == n end
 T.ServerCommands = T.ServerCommands or {}
 T.ServerCommands.towAsk = function(player, args)
-    local v = isInt(args.vid) and getVehicleById(args.vid) or nil -- whole numbers only: fractions truncate to another id
+    local v = T.vehicleById(args.vid) -- whole numbers within 0..32766 only (Commands.lua)
     if not v then return end
     local h, t = v:getVehicleTowedBy(), v
     if isInt(args.a) then

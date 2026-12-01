@@ -125,6 +125,10 @@ check(cmd(passenger, { vid = v:getId(), on = true }) == 0 and cmd(near, { vid = 
     and #H.sent == n and R.stats.refused == refused + 2, "forged 'on' by a passenger, forged 'off' by a bystander: dropped, no reply")
 check(cmd(driver, { vid = v:getId() + 0.5, on = true }) == 0 and cmd(driver, { vid = "x", on = true }) == 0
     and cmd(driver, { vid = 987654, on = true }) == 0 and #H.sent == n, "bad or unknown vid: dropped")
+local realById = getVehicleById
+getVehicleById = function(id) if type(id) == "number" then return realById(id % 65536) end end
+check(cmd(driver, { vid = 65536 + v:getId(), on = true }) == 0 and #H.sent == n, "motor ignores 65536 + id (short truncation)")
+getVehicleById = realById
 local gas = tesla({ script = "Base.CarNormal", x = 500.5, y = 500.5 })
 gas.driver = driver
 check(cmd(driver, { vid = gas:getId(), on = true }) == 0 and #H.sent == n, "not a Tesla: dropped")
