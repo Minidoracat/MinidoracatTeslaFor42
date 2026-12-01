@@ -940,6 +940,16 @@ MinidoracatVehicleManagerAPI.canUse = function(p, veh, perm) return perm == "FUE
 mal.keys[77], kv.hotwired, kv.locked = nil, false, false
 C.unplug(kOwner, kv)
 check(kchg() == nil, "VehicleManager: the car's FUEL holder unplugs")
+-- Commit 7: VM UNCLAIMED falls back to T.ownRule (key / locked rules)
+MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+kv.locked = true
+check(not T.mayUseCable(mal, kv) and select(2, T.mayUseCable(mal, kv)) == "CAR_LOCKED",
+    "VM UNCLAIMED, locked, no key -> CAR_LOCKED")
+mal.keys[77] = true
+check(T.mayUseCable(mal, kv) == true, "VM UNCLAIMED, locked, holds key -> allowed")
+mal.keys[77], kv.locked = nil, false
+check(T.mayUseCable(mal, kv) == true and select(2, T.mayUseCable(mal, kv)) == "UNLOCKED",
+    "VM UNCLAIMED, unlocked, no key -> UNLOCKED allowed")
 MinidoracatVehicleManagerAPI = nil
 
 H.section("taking the pack out while plugged in")

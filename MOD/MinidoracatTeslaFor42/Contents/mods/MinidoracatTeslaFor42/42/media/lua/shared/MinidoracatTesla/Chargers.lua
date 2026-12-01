@@ -363,9 +363,12 @@ end
 function T.mayUseCable(player, vehicle)
     if not (player and vehicle) then return false, "NO_VEHICLE" end
     local ok, why = T.authorized(player, vehicle, "FUEL")
+    if why == "UNCLAIMED" then ok, why = T.ownRule(player, vehicle) -- nobody's in VehicleManager's books: our key rules
+    elseif not ok then
+        local api = MinidoracatVehicleManagerAPI
+        if api and api.canUse then return false, T.VM_REASONS[why] and why or "NOT_OWNER", why end
+    end
     if ok then return true, why end
-    local api = MinidoracatVehicleManagerAPI
-    if api and api.canUse then return false, T.VM_REASONS[why] and why or "NOT_OWNER", why end
     if not vehicle:isAnyDoorLocked() then return true, "UNLOCKED" end
     return false, "CAR_LOCKED"
 end

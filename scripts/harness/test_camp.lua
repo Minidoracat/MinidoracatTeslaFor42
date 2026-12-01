@@ -69,6 +69,11 @@ MinidoracatVehicleManagerAPI = { canUse = function() return false, "NO_RIGHTS" e
 cmds.campOn(driver, { vid = driven:getId() })
 check(md(driven).camp == nil and F.lastSent("deny").args.reason == "NOT_OWNER",
     "camp: VehicleManager refusal wins over a key in the ignition")
+-- Commit 7: VM UNCLAIMED falls back to T.ownRule (key in ignition / locked key rules)
+MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+check(not C.canEnable(stranger, v) and select(2, C.canEnable(stranger, v)) == "NOT_OWNER",
+    "camp VM UNCLAIMED, no key -> NOT_OWNER")
+check(C.canEnable(driver, driven) == true, "camp VM UNCLAIMED, key in ignition -> allowed")
 MinidoracatVehicleManagerAPI = nil
 cmds.campOn(driver, { vid = driven:getId() })
 check(md(driven).camp ~= nil and driven.shutOffs == 1,

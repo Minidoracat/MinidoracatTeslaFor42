@@ -112,7 +112,9 @@ function C.canEnable(player, vehicle)
     -- the inventory into the ignition (BaseVehicle.java:7484,7503 -> setKeysInIgnition :8647-8675) and the "leave key
     -- in ignition" option keeps it there after shutdown (:7556-7558), so the owner held no key and got NOT_OWNER
     -- (user 2026-10-25 playtest). VehicleManager's canUse still decides when it is installed.
-    if not T.authorized(player, vehicle, "PASSENGER") then return false, "NOT_OWNER" end
+    local ok, why = T.authorized(player, vehicle, "PASSENGER")
+    if why == "UNCLAIMED" then ok = T.ownRule(player, vehicle) end
+    if not ok then return false, "NOT_OWNER" end
     -- the real car offers Camp Mode only in Park (owner's manual, "Keep Climate On, Pet Mode, and Camp Mode"): a running
     -- motor is fine (C.start shuts it off in the same tap), a moving car is not
     if not T.stopped(vehicle) then return false, "MOVING" end
