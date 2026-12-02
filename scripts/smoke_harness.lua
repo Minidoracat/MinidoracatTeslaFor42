@@ -307,6 +307,7 @@ function H.player(o)
     function p:getSteamID() return self.sid or 0 end -- H.player{ sid = } (IsoPlayer.java:6412; 0 off Steam)
     function p:isDead() return self.dead == true end
     function p:isBuildCheat() return self.buildCheat == true end -- an admin's build cheat (IsoGameCharacter.java:12113)
+    function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end
     function p:getInventory()
         local keys = self.keys
         return { haveThisKeyId = function(_, id) return keys[id] and {} or nil end }

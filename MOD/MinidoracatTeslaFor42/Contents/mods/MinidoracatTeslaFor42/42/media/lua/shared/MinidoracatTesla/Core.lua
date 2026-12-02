@@ -947,10 +947,12 @@ function T.vmRefusal(player, vehicle, codes, ...)
     return T.VM_REASONS[why] and why or "NOT_OWNER"
 end
 
--- Admin: same capability VehicleManager uses (MinidoracatVehicleManager_OwnershipSystem.lua:192-195).
+-- Admin: same capability VehicleManager uses (MinidoracatVehicleManager_OwnershipSystem.lua:192-195), on the role and the
+-- connection both (Armor.lua A.mayRemove: either alone can read true for a player who no longer has it).
 function T.isAdmin(player)
     if not isServer() or not player or not Capability then return false end
-    return checkPermissions(player, Capability.ManipulateVehicle) == true
+    local role = player:getRole()
+    return role ~= nil and role:hasCapability(Capability.ManipulateVehicle) and checkPermissions(player, Capability.ManipulateVehicle) == true
 end
 
 -- The account a player speaks for (sentry owner, notifications, the offline inbox), or nil; family conventions.md,

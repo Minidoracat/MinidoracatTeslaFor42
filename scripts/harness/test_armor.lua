@@ -338,6 +338,20 @@ check(r == true and ran, "VehicleEasyUse: allowed")
 v = car("Inner")
 r, ran = takeOff(player("adm", { admin = true }), v, "TeslaArmor")
 check(r == true and ran, "an admin's mechanics cheat: allowed")
+-- the connection gone (checkPermissions reads true for anyone) or the role stale (a split-screen guest's): both refused
+local realCheck = checkPermissions
+checkPermissions = function() return true end
+v = car("Inner")
+r, ran = takeOff(player("gone"), v, "TeslaArmor")
+check(r == false and not ran and v.parts.TeslaArmor.item ~= nil and lastDeny() == "CAR_LOCKED",
+    "no connection (checkPermissions true) but the role without the cheat: refused, still locked")
+checkPermissions = realCheck
+v = car("Inner")
+local stale = player("guest")
+function stale:getRole() return { hasCapability = function() return true end } end
+r, ran = takeOff(stale, v, "TeslaArmor")
+check(r == false and not ran and v.parts.TeslaArmor.item ~= nil and lastDeny() == "CAR_LOCKED",
+    "the role says admin but the connection does not (a demoted host's guest): refused")
 
 v = car("Inner")
 owner = player("owner", { keys = { [v.keyId] = true } })

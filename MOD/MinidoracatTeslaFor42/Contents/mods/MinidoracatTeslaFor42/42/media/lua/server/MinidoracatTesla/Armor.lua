@@ -148,8 +148,14 @@ local function holdsKey(player, v)
 end
 
 -- true, or false and a deny reason (nil: no message, only a modified client gets here)
+-- The role and the connection both: checkPermissions alone reads true once the connection is gone (UdpEngine drops it
+-- before the main loop removes the player, GameServer.java:931-932,2642-2670), and the role alone can be stale (a
+-- split-screen guest keeps the role it joined with when the host's access level changes, GameServer.java:2869,3654-3683).
 function A.mayRemove(player, v, part)
-    if checkPermissions(player, Capability.UseMechanicsCheat) then return true end
+    local role = player:getRole()
+    if role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat) then
+        return true
+    end
     local tbl = part:getTable("uninstall")
     local box = part:getItemContainer()
     if tbl and tbl.requireEmpty and (part:getContainerContentAmount() >= 0.0005 or box and not box:isEmpty()) then
