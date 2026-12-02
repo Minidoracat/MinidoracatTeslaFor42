@@ -4,7 +4,8 @@
 -- change only (BaseVehicle.setModelVisible sets PartModels, BaseVehicle.java:1737-1760; VehiclePartModels.java:23-46),
 -- and tells the clients near the car (Liftgate.sendNear; SP: the handler directly) to show the mode's models too, play
 -- the sound, drop the fog and flash the take-off glow: thrustFx { vid, mode, seq, fog = { x, y, z } or nil,
--- glow = { x, y, z } or nil }. A car without the part does nothing.
+-- glow = { x, y, z } or nil }. A car without the part does nothing. While a car jets "lift", each client also keeps
+-- it a level up off the zombies (F.floorAhead, issue #10).
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Liftgate"
 
@@ -46,7 +47,7 @@ F.FOG_BEHIND = 2 -- tiles behind the car's centre for the boost's fog: its tail 
 F.GLOW, F.GLOW_AT, F.GLOW_ALPHA, F.GLOW_MS = "media/textures/MinidoracatTesla/JetGlow.png", 2, 0.7, 800
 F.last = {} -- server: each car's current jet mode, for the take-off glow
 F.SOUND_MAX_MS = 20 * 60000 -- backstop: a hiss no command renewed for this long stops (the car is checked anyway)
-F.stats = { set = 0, sent = 0, fog = 0, loops = 0, stops = 0 }
+F.stats = { set = 0, sent = 0, fog = 0, loops = 0, stops = 0, squares = 0 }
 F.seq = 0 -- server: the last state's number (F.set)
 
 -- the mode's models on, the others off; a model already in that state is left alone (BaseVehicle.java:1719-1760)
@@ -162,6 +163,100 @@ if not isServer() then
         F.stats.loops = F.stats.loops + 1
     end
 
+    -- Issue #10: zombies neither hit nor bang on a car in manual flight. The engine puts a car on the level of its
+    -- origin's square when that square exists and it or the one below has a floor (BaseVehicle.java:3404-3410), and a
+    -- zombie's hit (BaseVehicle.java:2976-3027) and bang (IsoZombie.java:810) want the zombie on that level. So each
+    -- client (the driver's, an onlooker's, SP) makes empty squares on the car's level around and ahead of it while the
+    -- car jets "lift" (fly and its landing): every machine puts a car on a level from its own squares (a remote car too,
+    -- VehicleManager.java:290-291,335-340) and the zombies a client owns are hit there (IsoGameCharacter.java:
+    -- 15017-15030); the server updates no zombie (MovingObjectUpdateScheduler.java:42-50). Empty squares are not saved
+    -- (IsoGridSquare.java:2819-2821) and go with their chunk. RecalcProperties makes them exterior (no gap in the fog,
+    -- ImprovedFog.java:461-465) and has that level's lighting reread (IsoGridSquare.java:7375-7377: an onlooker sees no
+    -- car on a square its lighting never read, BaseVehicle.java:6474; tesla-zfmp-1202d). Two levels up over open ground
+    -- (4.8 m) the square under has no floor: the car is back on level 0 (flyMaxH 4.4). Up there the engine draws the
+    -- people in the car a level higher (ModelSlotRenderData.java:315-321): the driver's own machine hides the player
+    -- model meanwhile (IsoPlayer.java:1923; the Rocket's cabin is closed), never in split screen (one flag for both).
+    -- Iron rule 2 exception (AGENTS.md): one OnTick on a client while a car near it jets lift, off when none does.
+    F.LIFT_FROM, F.LIFT_AHEAD_S, F.LIFT_KEEP_H = 0.4, 1, 0.05 -- levels up, seconds ahead, game hours without a renewal
+    local V = Vector3f.new()
+    -- s = { x, y, lv }: the tile and level last done; again only on a new tile or level
+    function F.floorAhead(v, s)
+        local dz = v:getDebugZ()
+        local lv = math.floor(dz + 0.05) -- BaseVehicle.java:3405
+        if lv < 1 then lv = dz >= F.LIFT_FROM and 1 or nil end
+        local x, y = v:getX(), v:getY()
+        local cx, cy = math.floor(x), math.floor(y)
+        if not lv or (cx == s.x and cy == s.y and lv == s.lv) then return end
+        s.x, s.y, s.lv = cx, cy, lv
+        local vel = v:getLinearVelocity(V) -- physics frame: world y is its z
+        local dx, dy = vel:x() * F.LIFT_AHEAD_S, vel:z() * F.LIFT_AHEAD_S
+        local n = math.ceil(math.max(math.abs(dx), math.abs(dy)))
+        local cell = getCell()
+        for i = 0, n do
+            local px, py = math.floor(x + dx * i / math.max(1, n)), math.floor(y + dy * i / math.max(1, n))
+            for ox = -1, 1 do
+                for oy = -1, 1 do
+                    if not cell:getGridSquare(px + ox, py + oy, lv) then
+                        local sq = cell:createNewGridSquare(px + ox, py + oy, lv, false) -- nil: its chunk not loaded
+                        if sq then
+                            sq:RecalcProperties()
+                            F.stats.squares = F.stats.squares + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local lifts, nLift, hid = {}, 0, false
+    local liftTick
+    local function unhide()
+        if hid then
+            getCore():setDisplayPlayerModel(true)
+            hid = false
+        end
+    end
+    local function lift(vid, v, on)
+        local s = lifts[vid]
+        if on and v then
+            if not s then
+                if nLift == 0 then Events.OnTick.Add(liftTick) end
+                s, nLift = {}, nLift + 1
+                lifts[vid] = s
+            end
+            s.v, s.at = v, getGameTime():getWorldAgeHours()
+        elseif s then
+            lifts[vid], nLift = nil, nLift - 1
+            if nLift == 0 then
+                Events.OnTick.Remove(liftTick)
+                unhide()
+            end
+        end
+    end
+    liftTick = function()
+        local now, mine, gone = getGameTime():getWorldAgeHours(), false, nil
+        for vid, s in pairs(lifts) do
+            local v = getVehicleById(vid)
+            -- gone, loaded again as another object, no renewal for LIFT_KEEP_H or the clock set back: over here
+            if v ~= s.v or now < s.at or now - s.at > F.LIFT_KEEP_H then
+                gone = gone or {}
+                gone[#gone + 1] = vid
+            else
+                F.floorAhead(v, s)
+                local d = v:getDriver()
+                mine = mine or (v:getZ() >= 1 and d ~= nil and d:isLocalPlayer() and not d:isDead())
+            end
+        end
+        if gone then for _, vid in ipairs(gone) do lift(vid, nil, false) end end
+        if mine and not hid and getNumActivePlayers() == 1 and getCore():isDisplayPlayerModel() then
+            getCore():setDisplayPlayerModel(false)
+            hid = true
+        elseif not mine then
+            unhide()
+        end
+    end
+    -- the Core outlives a game: a flight quit to the menu would leave the next game without the player's model
+    Events.OnGameStart.Add(function() getCore():setDisplayPlayerModel(true) end)
+
     T.ClientCommands = T.ClientCommands or {}
     -- [vid] = the newest seq played for the car (the end too: a late older state is dropped). A client that came near
     -- later has none yet and plays the first it gets. Each state played also sets the models here: a car this client
@@ -182,5 +277,6 @@ if not isServer() then
         if args.fog then fog(args.fog, args.mode) end
         if args.glow then glow(args.glow) end
         sound(args.vid, F.MODELS[args.mode] ~= nil, args.mode == "land")
+        lift(args.vid, part and v or nil, args.mode == "lift")
     end
 end

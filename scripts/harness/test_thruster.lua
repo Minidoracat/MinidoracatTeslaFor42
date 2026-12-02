@@ -1992,7 +1992,7 @@ cv.setPhysicsActive, cv.awake = nil, nil
 -- physics on, yet it stays put (r2fe-sp-i, 2 of 2): half a second up under 0.15 m, the creep once, then flies or gives up
 local savedKD = isKeyDown
 isKeyDown = function() return false end
-cv.dz, cv.speed, cv.reg, cv.regSpd, zoom = 0.075, 0, nil, nil, 0.5 -- zoomed in: flying's 5 m needs one step out
+cv.dz, cv.speed, cv.reg, cv.regSpd, zoom = 0.075, 0, nil, nil, 0.5 -- zoomed in: flying's 4.4 m needs one step out
 TH.ask(cp, cv, "fly")
 okFor("fly", { sec = 8 })
 check(TH.active().phase == "fly" and zoom == 0.75, "physics on: straight to flying, the camera zoomed out a step")
