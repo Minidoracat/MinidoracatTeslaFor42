@@ -2050,24 +2050,36 @@ step(100, function(h) over = math.max(over, h - fc.flyH) end)
 step(100, function(h) over = math.max(over, h - fc.flyH) worst = math.max(worst, math.abs(h - fc.flyH)) end)
 check(TH.active() and TH.active().phase == "fly" and over <= 0.2 and worst < 0.2,
     string.format("hover: up to flyH %.1f m, %.2f m over at most, within %.2f m 2-4 s after the ask", fc.flyH, over, worst))
-upHeld = true
-step(100)
-upHeld = false
-local overUp, worstUp = 0, 0
-step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) end)
-step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) worstUp = math.max(worstUp, math.abs(h - fc.flyMaxH)) end)
-check(overUp <= 0.2 and worstUp < 0.2,
-    string.format("hover: up 2 s to flyMaxH %.1f m, %.2f m over at most, within %.2f m from 1.5 s after", fc.flyMaxH, overUp, worstUp))
-do -- issue #10: a car that rests high tops out lower, under level 2 ((1.95 - rest) floors up: no floor under it)
-    local fr = TH.active()
-    local r0, top = fr.rest, (1.95 - 0.25) * TH.FLOOR - 0.19
-    fr.rest, upHeld = 0.25, true
-    step(50)
+do -- issue #10: the car's level (floor(dz + 0.05), BaseVehicle.java:3405) never 2 on the way: no floor under it there
+    local function lvOf() return math.floor(cv.dz + 0.05) end
+    local lvUp = 0
+    upHeld = true
+    step(100, function() lvUp = math.max(lvUp, lvOf()) end)
     upHeld = false
-    check(math.abs(fr.st.hG - top) < 1e-6 and top < fc.flyMaxH,
-        string.format("hover: rested 0.25 up, the climb tops out at %.2f m, under level 2 from %.2f m", fr.st.hG, top + 0.19))
+    local overUp, worstUp = 0, 0
+    step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) lvUp = math.max(lvUp, lvOf()) end)
+    step(75, function(h)
+        overUp, worstUp = math.max(overUp, h - fc.flyMaxH), math.max(worstUp, math.abs(h - fc.flyMaxH))
+        lvUp = math.max(lvUp, lvOf())
+    end)
+    check(overUp < 0.19 and worstUp < 0.2 and lvUp == 1,
+        string.format("hover: up 2 s to flyMaxH %.1f m, %.2f m over at most (< flyTop's 0.19), within %.2f m from 1.5 s after, never on level 2",
+            fc.flyMaxH, overUp, worstUp))
+    -- a car that rests high tops out lower: down to 2 m, then up held 3 s as it rests 0.25 up
+    local fr = TH.active()
+    local r0 = fr.rest
+    fr.st.hG = 2
+    step(150)
+    fr.rest, upHeld = 0.25, true
+    local lvR = 0
+    step(150, function() lvR = math.max(lvR, lvOf()) end)
+    upHeld = false
+    step(100, function() lvR = math.max(lvR, lvOf()) end)
+    local hR = (cv.dz - 0.25) * TH.FLOOR
+    check(lvR == 1 and hR > 3.7 and hR < fc.flyMaxH,
+        string.format("hover: rested 0.25 up, up held 3 s: tops out at %.2f m, under flyMaxH, never on level 2", hR))
     fr.rest, fr.st.hG = r0, fc.flyMaxH
-    step(100)
+    step(150)
 end
 do -- Q1 guard (oracle-flight2): the motor asked off in flight, vanilla's auto-start on W (CarController.java:329-341)
     -- is held back through CheckOperate.Battery: the brake forced once, read once, then the input held
@@ -2322,7 +2334,7 @@ do -- round3 T1d: at rest up on another car's roof 2.4 m up (r2f5-pf: flew off f
     okFor("fly", { sec = 30 })
     local fp = TH.active()
     local h1 = hm()
-    check(fp and r0 and fp.rest == r0 and fp.st.hG and near(fp.st.hG, math.max(fc.flyH, math.min(fc.flyMaxH, h1 + 1)), 1e-6)
+    check(fp and r0 and fp.rest == r0 and fp.st.hG and near(fp.st.hG, math.min(fc.flyMaxH, math.max(fc.flyH, h1 + 1)), 1e-6)
         and fp.st.hG > fc.flyH + 0.4,
         string.format("T1d: off it: its floors to the ground as on the ground (%s), hovering a metre over where it took off (%.2f m)",
             tostring(fp and fp.rest), fp and fp.st.hG or -1))
@@ -2345,8 +2357,12 @@ do -- round3 T1d: at rest up on another car's roof 2.4 m up (r2f5-pf: flew off f
     -- is still at rest there (thrustEnd rest: ended where it is, no helper handed it)
     cv.dz, cv.vy, cv.running = perch, 0, true
     local n0 = #H.clientSent
+    fc.flyH = fc.flyMaxH + 0.5 -- a car's own take-off height over its climb's top (issue #10)
     TH.ask(cp, cv, "fly")
     okFor("fly", { sec = 30 })
+    check(TH.active() and TH.active().st.hG <= fc.flyMaxH + 1e-6,
+        string.format("T1d: a flyH over the climb's top: the take-off aims at the top (%.2f m)", TH.active() and TH.active().st.hG or -1))
+    fc.flyH = nil
     for _ = 1, 60 do if TH.active() then TH.tick() end end
     local function lastEnd(s0)
         for i = #H.clientSent, s0 + 1, -1 do

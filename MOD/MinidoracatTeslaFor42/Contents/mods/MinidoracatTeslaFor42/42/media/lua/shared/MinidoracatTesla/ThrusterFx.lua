@@ -201,9 +201,11 @@ if not isServer() then
     F.LIFT_FROM, F.LIFT_AHEAD_S, F.LIFT_KEEP_H = 0.4, 1, 0.05 -- levels up, seconds ahead, game hours without a renewal
     F.LIFT_AHEAD_MAX = 16 -- tiles ahead at most: past flyVmax's 15 m/s, a wilder sample (a remote car's physics) cut to it
     -- a jet state with no renewal for LIFT_KEEP_H and JET_KEEP_MS is over (fly is renewed each game minute, a stunt's
-    -- few seconds are not: on a 15-minute day LIFT_KEEP_H alone is under 2 s); either clock set back counts as time gone
-    -- by, never on its own (the game clock set back by an admin or E2E's lockLook ends no flight)
-    F.JET_KEEP_MS = 30000
+    -- few seconds are not: on a 15-minute day LIFT_KEEP_H alone is under 2 s); either clock set back counts again from
+    -- then, never as time gone by (the game clock set back by an admin or E2E's lockLook ends no flight). A car not
+    -- loaded here waits JET_WAIT_MS on the computer's clock alone (renewals come each game minute: 60 s on the longest
+    -- day, SandboxOptions.java:406-414), so a game clock held back never keeps the tick
+    F.JET_KEEP_MS, F.JET_WAIT_MS = 30000, 120000
     local V = Vector3f.new()
     -- s = { x, y, lv }: the tile and level last done; again only on a new tile or level
     function F.floorAhead(v, s)
@@ -265,9 +267,9 @@ if not isServer() then
         F.stats.wash = F.stats.wash + 1
     end
 
-    -- [vid] = { v (nil: not loaded here), mode, at (game hours), ms, wash (next puff), x, y, lv (floorAhead), wi (wash
-    -- tile) }. A car not loaded here when its state comes (sendNear's NEAR_TILES reach past this client's map), or
-    -- unloaded and loaded again, keeps its state: the squares come when it is here
+    -- [vid] = { v (nil: not loaded here), key (its getKeyId), mode, at (game hours), ms, wash (next puff), x, y, lv
+    -- (floorAhead), wi (wash tile) }. A car not loaded here when its state comes (sendNear's NEAR_TILES reach past this
+    -- client's map), or unloaded and loaded again, keeps its state: the squares come when it is here
     local jets, nJet, hid = {}, 0, false
     local function unhide()
         if hid then
@@ -275,8 +277,16 @@ if not isServer() then
             hid = false
         end
     end
-    -- mode: the jet mode now (F.MODELS), or nil: no jets
-    local function jet(vid, mode)
+    -- a car loaded here after its state came: the same car (another may get its id once it is gone) and still in an
+    -- action (the server's busy flag, server Thruster.lua; it may have landed out of this client's reach, where the
+    -- end never came)
+    local function still(v, s)
+        local bp = T.Battery.part(v)
+        local thr = bp and bp:getModData().thr
+        return (s.key == nil or v:getKeyId() == s.key) and type(thr) == "table" and thr.busy ~= nil
+    end
+    -- mode: the jet mode now (F.MODELS), or nil: no jets; v: the car when loaded here (the server says it jets)
+    local function jet(vid, mode, v)
         local s = jets[vid]
         if mode then
             if not s then
@@ -285,6 +295,7 @@ if not isServer() then
                 jets[vid] = s
             end
             s.mode, s.at, s.ms = mode, getGameTime():getWorldAgeHours(), getTimestampMs()
+            if v and v ~= s.v then s.v, s.key, s.x, s.y, s.lv = v, v:getKeyId(), nil, nil, nil end
         elseif s then
             jets[vid], nJet = nil, nJet - 1
             if nJet == 0 then
@@ -296,12 +307,18 @@ if not isServer() then
     function F.liftTick() -- added and removed by this field (E2E swaps it to measure it)
         local now, ms, mine, gone = getGameTime():getWorldAgeHours(), getTimestampMs(), false, nil
         for vid, s in pairs(jets) do
-            if math.abs(now - s.at) > F.LIFT_KEEP_H and math.abs(ms - s.ms) > F.JET_KEEP_MS then
+            if now < s.at then s.at = now end
+            if ms < s.ms then s.ms = ms end
+            local v = getVehicleById(vid)
+            if (v and v ~= s.v and not still(v, s)) or (now - s.at > F.LIFT_KEEP_H and ms - s.ms > F.JET_KEEP_MS)
+                or (not v and ms - s.ms > F.JET_WAIT_MS) then
                 gone = gone or {}
                 gone[#gone + 1] = vid
             else
-                local v = getVehicleById(vid)
-                if v ~= s.v then s.v, s.x, s.y, s.lv = v, nil, nil, nil end -- here now, gone, or another object: afresh
+                if v ~= s.v then -- here now or gone: afresh
+                    s.v, s.x, s.y, s.lv = v, nil, nil, nil
+                    if v then s.key = v:getKeyId() end
+                end
                 if v then
                     if s.mode == "lift" then F.floorAhead(v, s) end
                     local d = v:getDriver()
@@ -318,7 +335,7 @@ if not isServer() then
                 end
             end
         end
-        if gone then for _, vid in ipairs(gone) do jet(vid, nil) end end
+        if gone then for _, vid in ipairs(gone) do jet(vid, nil, nil) end end
         if mine and getNumActivePlayers() == 1 then
             if not hid and getCore():isDisplayPlayerModel() then
                 getCore():setDisplayPlayerModel(false)
@@ -328,10 +345,12 @@ if not isServer() then
             unhide() -- also when a second player joins mid-flight
         end
     end
-    -- the Core outlives a game: the model back when it ends (quitting saves, SP and MP: IngameState.java:1354-1379; a
-    -- lost connection: GameClient.java:348). An autosave mid-flight shows it for a frame, the next tick hides it again
+    -- the Core outlives a game: the model back when it ends (quitting saves, SP and MP: IngameState.java:1354-1379; the
+    -- server's disconnect notice: GameClient.java:348). A lost connection or a kick fires neither, so the next game's
+    -- start puts it back too (only the debug menu turns it off, DebugContextMenu.lua: a debug run keeps its own)
     Events.OnPostSave.Add(unhide)
     Events.OnDisconnect.Add(unhide)
+    Events.OnGameStart.Add(function() if not isDebugEnabled() then getCore():setDisplayPlayerModel(true) end end)
 
     T.ClientCommands = T.ClientCommands or {}
     -- [vid] = the newest seq played for the car (the end too: a late older state is dropped). A client that came near
@@ -353,6 +372,6 @@ if not isServer() then
         if args.fog then fog(args.fog, args.mode) end
         if args.glow then glow(args.glow) end
         sound(args.vid, F.MODELS[args.mode] ~= nil, args.mode == "land")
-        jet(args.vid, F.MODELS[args.mode] and args.mode or nil)
+        jet(args.vid, F.MODELS[args.mode] and args.mode or nil, v)
     end
 end

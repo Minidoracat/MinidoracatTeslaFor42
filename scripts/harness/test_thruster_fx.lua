@@ -48,7 +48,10 @@ end
 
 -- SP: set() shows the models and calls the client handler straight away
 H.side(false, false)
+local onStart = {} -- ThrusterFx's OnGameStart, called straight (not every module's)
+rawset(Events, "OnGameStart", { Add = function(fn) onStart[#onStart + 1] = fn end })
 dofile(SRC)
+rawset(Events, "OnGameStart", nil)
 local F = T.ThrusterFx
 local minute0, tick0 = H.count("EveryOneMinute"), H.count("OnTick") -- other modules' handlers
 local function minutes() return H.count("EveryOneMinute") - minute0 end
@@ -151,6 +154,13 @@ check(minutes() == 0 and ticks() == tk + 1,
     "unknown car or junk args: no hiss; the unknown car's jets wait for it to load here (the floor's tick on)")
 T.ClientCommands.thrustFx({ vid = 9999, mode = "land" })
 check(ticks() == tk, "the unknown car's end: its jets gone, the tick off")
+H.advanceMs(10000)
+H.fire("OnTick") -- the landing's fog gone, its tick with it
+local tw = ticks()
+T.ClientCommands.thrustFx({ vid = 9999, mode = "lift" })
+H.advanceMs(F.JET_WAIT_MS + 1)
+H.fire("OnTick")
+check(ticks() == tw, "a car never loaded here: its jets gone JET_WAIT_MS on, the game clock standing still")
 
 -- E3: in flight the server sends lift again each game minute (server Thruster.lua H.onUpdate): no glow, no fog; a
 -- client that came near since starts its hiss from it, the others' only renewed
@@ -340,6 +350,17 @@ do
     H.fire("OnDisconnect")
     check(onSave == true and next1 == false and display == true,
         "a save (quitting) or a lost connection: the model back; mid-flight the next tick hides it again")
+    local savedDbg = isDebugEnabled
+    isDebugEnabled = function() return false end
+    display = false -- left off by a game that ended with no event (a lost connection, a kick)
+    onStart[1]()
+    local onGame = display
+    isDebugEnabled = function() return true end
+    display = false
+    onStart[1]()
+    check(#onStart == 1 and onGame == true and display == false,
+        "the next game's start: the model back, a debug run's own setting kept")
+    isDebugEnabled, display = savedDbg, true
     c.z = 0
     F.set(c, "land")
 
@@ -367,21 +388,40 @@ do
     F.set(c3, "land")
     check(ticks() == tf, "the other lands too: off")
     F.set(c, "lift")
+    local function busy(car1, on) T.Battery.part(car1):getModData().thr = on and { busy = { act = "fly" } } or nil end
+    busy(c, true)
     reset()
     H.removeVehicle(c)
     H.fire("OnTick")
     check(ticks() == tf + 1 and #made == 0, "the car unloaded here: its state waits, nothing made")
     H.addVehicle(c)
     H.fire("OnTick")
-    check(#made > 0, "loaded again: its squares afresh")
+    check(#made > 0, "loaded again, still busy: its squares afresh")
     local c2 = car(true)
     H.removeVehicle(c2)
     c2.id, c2.x, c2.y, c2.dz, c2.vx, c2.vy, c2.getLinearVelocity = c.id, c.x, c.y, c.dz, 0, 0, c.getLinearVelocity
+    busy(c2, true)
     H.addVehicle(c2)
     reset()
     H.fire("OnTick")
-    check(#made > 0, "loaded again as another object: its squares afresh")
+    check(#made > 0, "loaded again as another object (its key the same): its squares afresh")
+    H.removeVehicle(c2)
+    H.fire("OnTick")
+    c2.keyId = c.keyId + 1
+    H.addVehicle(c2)
+    reset()
+    H.fire("OnTick")
+    check(ticks() == tf and #made == 0, "another car with its id (the first one gone): the state over, nothing made")
     H.addVehicle(c)
+    F.set(c, "lift")
+    H.removeVehicle(c)
+    H.fire("OnTick")
+    busy(c, false)
+    H.addVehicle(c)
+    reset()
+    H.fire("OnTick")
+    check(ticks() == tf and #made == 0, "loaded again no longer busy (landed out of reach, no end here): over")
+    busy(c, true)
     H.setHours(H.hours() + F.LIFT_KEEP_H * 0.9)
     F.set(c, "lift") -- the server's game-minute renewal
     H.setHours(H.hours() + F.LIFT_KEEP_H * 0.9)
@@ -403,7 +443,19 @@ do
     check(ticks() == tf + 1, "the game clock set back an hour (E2E's lockLook, an admin): still on")
     H.advanceMs(F.JET_KEEP_MS + 1)
     H.fire("OnTick")
-    check(ticks() == tf, "set back, then no renewal for JET_KEEP_MS: off")
+    check(ticks() == tf + 1, "set back, then JET_KEEP_MS on: still on (the game clock counts again from the set-back)")
+    H.setHours(H.hours() + F.LIFT_KEEP_H * 1.1)
+    H.fire("OnTick")
+    check(ticks() == tf, "then LIFT_KEEP_H on too: off")
+    F.set(c, "flip")
+    H.setHours(H.hours() + F.LIFT_KEEP_H * 1.1) -- a 15-minute day, 2 s into the flip
+    H.advanceMs(-60000) -- the computer's clock set back a minute
+    H.fire("OnTick")
+    check(ticks() == tf + 1, "flip past LIFT_KEEP_H, the computer's clock set back a minute: still on (no 60 s gone by)")
+    H.advanceMs(F.JET_KEEP_MS + 1)
+    H.fire("OnTick")
+    check(ticks() == tf, "JET_KEEP_MS on from the set-back: off")
+    H.advanceMs(60000)
     H.setHours(H.hours() + 1)
     F.set(c, "land") -- the hiss and its game-minute check off before the next files
 

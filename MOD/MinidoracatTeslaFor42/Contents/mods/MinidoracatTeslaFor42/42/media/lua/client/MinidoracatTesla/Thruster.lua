@@ -528,9 +528,9 @@ local function beginRun(f)
         f.v0 = math.sqrt(lv:x() ^ 2 + lv:z() ^ 2)
         f.phase = "boost"
     elseif f.act == "fly" then
-        -- from a perch (f.z0) a metre over where it took off at least, within the climb's top
+        -- from a perch (f.z0) a metre over where it took off at least; never past the climb's top
         local h = heightOf(v, f.rest)
-        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.max(c.flyH, math.min(flyTop(f), h + 1)), 0, 0
+        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.min(flyTop(f), math.max(c.flyH, h + 1)), 0, 0
         st.psiT = math.atan2(lz, lx)
         local lv = v:getLinearVelocity(V3.lv)
         st.vTx, st.vTz = lv:x(), lv:z()
