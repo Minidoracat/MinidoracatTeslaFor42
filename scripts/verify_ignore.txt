@@ -1,13 +1,14 @@
 # 第 18c 項（server／shared 的 checkPermissions）。逐行豁免，同檔新增的呼叫照樣 WARN；行號移動時 WARN 會再出現，重看一次再改。
 # 角色與連線兩邊都要有權限（checkPermissions 在斷線空窗回 true、分割畫面第二位玩家的角色可能過時，兩者互補）：
-#   Armor.lua:156 A.mayRemove（拆升級件的計時動作完成時）、Core.lua:955 T.isAdmin（Guard.lua 的 OnClientCommand 守衛）。
-checkPermissions in server/MinidoracatTesla/Armor.lua:156
+#   Armor.lua:132 A.onVehicleCommand（原版維修指令之後重設防護件快照）、Armor.lua:160 A.mayRemove（拆升級件的計時動作完成時）、
+#   Core.lua:955 T.isAdmin（Guard.lua 的 OnClientCommand 守衛）。
+#   兩種狀況同時發生（角色過時又剛好在斷線空窗）仍會放行：Lua 查不到連線在不在（getPlayerByOnlineID 讀的表要等
+#   主迴圈的 disconnectPlayer 才清，GameServer.java:2642-2670），2026-12-02 記成已知限制。
+checkPermissions in server/MinidoracatTesla/Armor.lua:132
+checkPermissions in server/MinidoracatTesla/Armor.lua:160
 checkPermissions in shared/MinidoracatTesla/Core.lua:955
 # 跟著原版剛做完的指令補做，判定要和原版一致：原版同一個指令也只用 checkPermissions(UseMechanicsCheat) 放行
-# （42.22.2 VehicleCommands.lua：setPartCondition :30、getKey :250、repair :263、repairPart :291）。這裡改嚴，
-# 會變成原版已修好或已給鑰匙、MOD 卻沒補登記（防護件快照、玻璃與軟頂、鑰匙卡交換）。
-#   Armor.lua:129 A.onVehicleCommand、Liftgate.lua:533 L.onVehicleCommand（Commands.lua 的 OnClientCommand 轉呼叫）、
-#   KeyActions.lua:195（getKey 之後的鑰匙掃描）。
-checkPermissions in server/MinidoracatTesla/Armor.lua:129
+# （42.22.2 VehicleCommands.lua：getKey :250、repair :263、repairPart :291）。原版拒絕、連線又剛好在兩次查詢之間斷掉時，
+# 這兩處多做的事沒有影響：玻璃與軟頂照車上現有零件重畫（Liftgate.lua:533），鑰匙掃描只換玩家身上已有的鑰匙（KeyActions.lua:195）。
 checkPermissions in server/MinidoracatTesla/KeyActions.lua:195
 checkPermissions in shared/MinidoracatTesla/Liftgate.lua:533

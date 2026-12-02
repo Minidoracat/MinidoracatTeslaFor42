@@ -244,6 +244,13 @@ H.fire("OnClientCommand", "vehicle", "setPartCondition", mech, { vehicle = v.id,
 H.fire("OnClientCommand", "vehicle", "repair", mech, { vehicle = v.id })
 A.settle(v)
 check(cond(v, "DoorFrontLeft") == 70, "a non-admin's setPartCondition / repair (refused by vanilla): no new snapshot, still given back")
+hit(v, "DoorFrontLeft", 60)
+local realPerm = checkPermissions
+checkPermissions = function() return true end -- the connection dropped after vanilla refused: reads true for anyone
+H.fire("OnClientCommand", "vehicle", "setPartCondition", mech, { vehicle = v.id, part = "DoorFrontLeft", condition = 60 })
+checkPermissions = realPerm
+A.settle(v)
+check(cond(v, "DoorFrontLeft") > 60, "a non-admin whose connection is gone (checkPermissions true): no new snapshot, still given back")
 local admin = H.player({ name = "adm", admin = true })
 hit(v, "DoorFrontLeft", 50) -- an admin sets the condition (vanilla VehicleCommands setPartCondition)
 H.fire("OnClientCommand", "vehicle", "setPartCondition", admin, { vehicle = v.id, part = "DoorFrontLeft", condition = 50 })

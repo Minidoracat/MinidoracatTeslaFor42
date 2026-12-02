@@ -122,11 +122,15 @@ end
 Events.OnSpawnVehicleEnd.Add(A.onLoad)
 
 -- vanilla vehicle commands that set conditions; Commands.lua calls this after vanilla's handler ran. Vanilla runs them
--- for UseMechanicsCheat only (VehicleCommands.lua:28-30,261-263,289-291): anyone else's would drop what is owed.
+-- for UseMechanicsCheat only (VehicleCommands.lua:28-30,261-263,289-291): anyone else's would drop what is owed. The
+-- role too, as in A.mayRemove: a connection dropped between vanilla's check and this one reads true here.
 local RESNAP = { setPartCondition = true, repair = true, repairPart = true }
 function A.onVehicleCommand(module, command, player, args)
     if module ~= "vehicle" or not RESNAP[command] or type(args) ~= "table" then return end
-    if isServer() and not checkPermissions(player, Capability.UseMechanicsCheat) then return end
+    if isServer() then
+        local role = player:getRole()
+        if not (role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat)) then return end
+    end
     local v = getVehicleById(tonumber(args.vehicle) or -1)
     if v then A.resnap(v) end
 end
