@@ -134,6 +134,13 @@ local RESTS = {}
 -- (refused is not at rest: a late thrustEnd's THRUST_BUSY, then sliding down a wall slower than 2 m/s)
 local RESTED = {}
 local function heightOf(v, rest) return (v:getDebugZ() - groundZ(v) - rest) * FLOOR end
+-- the climb's top: flyMaxH, lower for a car that rests high (f.rest up to 0.25): from (1.95 - rest) floors up it is two
+-- levels up with no floor under it, back on its zombies' level (ThrusterFx floorAhead, BaseVehicle.java:3404-3410);
+-- the 0.19 m flyMaxH keeps there on flat ground (rest 0.075) kept for the hover's overshoot
+local function flyTop(f) return math.min(f.conf.flyMaxH, (1.95 - f.rest) * FLOOR - 0.19) end
+-- the descent's floor: flyMinH, higher for a car that rests low: under (0.95 - rest) floors up (2.1 m at the Rocket's
+-- 0.094) the car is on level 0 again, where its zombies hit and bang it (issue #10); the same 0.19 m for the undershoot
+local function flyBot(f) return math.max(f.conf.flyMinH, (0.95 - f.rest) * FLOOR + 0.19) end
 -- at rest off the ground (another car's roof, an eave, a fence): over 0.4 m up and still. Read afresh each time (a
 -- game loaded with the car up there too). The engine never puts a car that high to rest (BaseVehicle.java:4370-4394,
 -- CarController.java:997-1029): its physics stay on, so it can fly off from there
@@ -524,9 +531,9 @@ local function beginRun(f)
         f.v0 = math.sqrt(lv:x() ^ 2 + lv:z() ^ 2)
         f.phase = "boost"
     elseif f.act == "fly" then
-        -- from a perch (f.z0) a metre over where it took off at least, within the climb's top
+        -- from a perch (f.z0) a metre over where it took off at least; never past the climb's top
         local h = heightOf(v, f.rest)
-        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.max(c.flyH, math.min(c.flyMaxH, h + 1)), 0, 0
+        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.min(flyTop(f), math.max(c.flyH, h + 1)), 0, 0
         st.psiT = math.atan2(lz, lx)
         local lv = v:getLinearVelocity(V3.lv)
         st.vTx, st.vTz = lv:x(), lv:z()
@@ -809,11 +816,11 @@ function H.tick()
             local pad = f.player:getJoypadBind()
             if pad ~= -1 then
                 if not isJoypadRBPressed(pad) then
-                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, c.flyMinH, c.flyMaxH)
+                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, flyBot(f), flyTop(f))
                 end
             else
-                if keyDown(KEYS.up) then st.hG = math.min(c.flyMaxH, st.hG + c.flyClimb * dt) end
-                if keyDown(KEYS.down) then st.hG = math.max(c.flyMinH, st.hG - c.flyClimb * dt) end
+                if keyDown(KEYS.up) then st.hG = math.min(flyTop(f), st.hG + c.flyClimb * dt) end
+                if keyDown(KEYS.down) then st.hG = math.max(flyBot(f), st.hG - c.flyClimb * dt) end
             end
             local d = st.hG - st.hT
             local vRef = (d < 0 and -1 or 1) * math.min(HOVER_V, math.sqrt(2 * HOVER_A * math.abs(d)))

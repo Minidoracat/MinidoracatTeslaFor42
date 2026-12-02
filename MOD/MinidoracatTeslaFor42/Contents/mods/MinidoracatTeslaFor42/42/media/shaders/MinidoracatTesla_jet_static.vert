@@ -17,7 +17,9 @@ uniform float targetDepth = 0.5;
 
 void main()
 {
-	texCoords = uv.st;
+	// the loader stores 1 - v (ImportedStaticMesh.java:59): back to the exporter's v, which tells core, sheath and lift
+	// apart (MinidoracatTesla_jet.frag); read as stored, all of them fell into the core branch (tesla-jetdiag-1202a)
+	texCoords = vec2(uv.s, 1.0 - uv.t);
 	mat4 m = ModelViewProjection;   // the camera's direction in model space, as MinidoracatTesla_vehicle_static.vert
 	vec3 view = normalize(cross(vec3(m[0][0], m[1][0], m[2][0]), vec3(m[0][1], m[1][1], m[2][1])));
 	facing = abs(dot(normalize((transform * vec4(normal.xyz, 0)).xyz), view));

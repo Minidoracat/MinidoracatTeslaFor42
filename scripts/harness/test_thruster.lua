@@ -1992,7 +1992,7 @@ cv.setPhysicsActive, cv.awake = nil, nil
 -- physics on, yet it stays put (r2fe-sp-i, 2 of 2): half a second up under 0.15 m, the creep once, then flies or gives up
 local savedKD = isKeyDown
 isKeyDown = function() return false end
-cv.dz, cv.speed, cv.reg, cv.regSpd, zoom = 0.075, 0, nil, nil, 0.5 -- zoomed in: flying's 5 m needs one step out
+cv.dz, cv.speed, cv.reg, cv.regSpd, zoom = 0.075, 0, nil, nil, 0.5 -- zoomed in: flying's 4.4 m needs one step out
 TH.ask(cp, cv, "fly")
 okFor("fly", { sec = 8 })
 check(TH.active().phase == "fly" and zoom == 0.75, "physics on: straight to flying, the camera zoomed out a step")
@@ -2050,14 +2050,53 @@ step(100, function(h) over = math.max(over, h - fc.flyH) end)
 step(100, function(h) over = math.max(over, h - fc.flyH) worst = math.max(worst, math.abs(h - fc.flyH)) end)
 check(TH.active() and TH.active().phase == "fly" and over <= 0.2 and worst < 0.2,
     string.format("hover: up to flyH %.1f m, %.2f m over at most, within %.2f m 2-4 s after the ask", fc.flyH, over, worst))
-upHeld = true
-step(100)
-upHeld = false
-local overUp, worstUp = 0, 0
-step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) end)
-step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) worstUp = math.max(worstUp, math.abs(h - fc.flyMaxH)) end)
-check(overUp <= 0.2 and worstUp < 0.2,
-    string.format("hover: up 2 s to flyMaxH %.1f m, %.2f m over at most, within %.2f m from 1.5 s after", fc.flyMaxH, overUp, worstUp))
+do -- issue #10: the car's level (floor(dz + 0.05), BaseVehicle.java:3405) never 2 on the way: no floor under it there
+    local function lvOf() return math.floor(cv.dz + 0.05) end
+    local lvUp = 0
+    upHeld = true
+    step(100, function() lvUp = math.max(lvUp, lvOf()) end)
+    upHeld = false
+    local overUp, worstUp = 0, 0
+    step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) lvUp = math.max(lvUp, lvOf()) end)
+    step(75, function(h)
+        overUp, worstUp = math.max(overUp, h - fc.flyMaxH), math.max(worstUp, math.abs(h - fc.flyMaxH))
+        lvUp = math.max(lvUp, lvOf())
+    end)
+    check(overUp < 0.19 and worstUp < 0.2 and lvUp == 1,
+        string.format("hover: up 2 s to flyMaxH %.1f m, %.2f m over at most (< flyTop's 0.19), within %.2f m from 1.5 s after, never on level 2",
+            fc.flyMaxH, overUp, worstUp))
+    -- a car that rests high tops out lower: down to 2 m, then up held 3 s as it rests 0.25 up
+    local fr = TH.active()
+    local r0 = fr.rest
+    fr.st.hG = 2
+    step(150)
+    fr.rest, upHeld = 0.25, true
+    local lvR = 0
+    step(150, function() lvR = math.max(lvR, lvOf()) end)
+    upHeld = false
+    step(100, function() lvR = math.max(lvR, lvOf()) end)
+    local hR = (cv.dz - 0.25) * TH.FLOOR
+    check(lvR == 1 and hR > 3.7 and hR < fc.flyMaxH,
+        string.format("hover: rested 0.25 up, up held 3 s: tops out at %.2f m, under flyMaxH, never on level 2", hR))
+    fr.rest, fr.st.hG = r0, fc.flyMaxH
+    step(150)
+    -- issue #10 (user 2026-12-02): down (C) held 3 s from flyMaxH stops on level 1 (dz from 0.95), where the zombies
+    -- under it neither hit nor bang the car: at flyBot, (0.95 - rest) floors up + 0.19 m, over flyMinH here
+    local dnHeld, lvDn, hDn = true, 9, 99
+    local keys0, isDown0 = TH.KEYS.down, isKeyDown
+    TH.KEYS.down = { getValue = function() return 46 end }
+    isKeyDown = function(k) return (k == 57 and upHeld) or (k == 46 and dnHeld) end
+    step(150, function(h) lvDn, hDn = math.min(lvDn, lvOf()), math.min(hDn, h) end)
+    dnHeld = false
+    step(100, function(h) lvDn, hDn = math.min(lvDn, lvOf()), math.min(hDn, h) end)
+    local bot, hEnd = (0.95 - 0.075) * TH.FLOOR + 0.19, hm()
+    check(lvDn == 1 and hDn > bot - 0.19 and math.abs(hEnd - bot) < 0.2 and bot > fc.flyMinH,
+        string.format("hover: down held 3 s: stops at %.2f m (flyBot %.2f, over flyMinH %.1f), lowest %.2f, never back on level 0",
+            hEnd, bot, fc.flyMinH, hDn))
+    TH.KEYS.down, isKeyDown = keys0, isDown0
+    fr.st.hG = fc.flyMaxH -- back where the tests below found it
+    step(150)
+end
 do -- Q1 guard (oracle-flight2): the motor asked off in flight, vanilla's auto-start on W (CarController.java:329-341)
     -- is held back through CheckOperate.Battery: the brake forced once, read once, then the input held
     local fo, brakes = TH.active(), 0
@@ -2311,7 +2350,7 @@ do -- round3 T1d: at rest up on another car's roof 2.4 m up (r2f5-pf: flew off f
     okFor("fly", { sec = 30 })
     local fp = TH.active()
     local h1 = hm()
-    check(fp and r0 and fp.rest == r0 and fp.st.hG and near(fp.st.hG, math.max(fc.flyH, math.min(fc.flyMaxH, h1 + 1)), 1e-6)
+    check(fp and r0 and fp.rest == r0 and fp.st.hG and near(fp.st.hG, math.min(fc.flyMaxH, math.max(fc.flyH, h1 + 1)), 1e-6)
         and fp.st.hG > fc.flyH + 0.4,
         string.format("T1d: off it: its floors to the ground as on the ground (%s), hovering a metre over where it took off (%.2f m)",
             tostring(fp and fp.rest), fp and fp.st.hG or -1))
@@ -2334,8 +2373,12 @@ do -- round3 T1d: at rest up on another car's roof 2.4 m up (r2f5-pf: flew off f
     -- is still at rest there (thrustEnd rest: ended where it is, no helper handed it)
     cv.dz, cv.vy, cv.running = perch, 0, true
     local n0 = #H.clientSent
+    fc.flyH = fc.flyMaxH + 0.5 -- a car's own take-off height over its climb's top (issue #10)
     TH.ask(cp, cv, "fly")
     okFor("fly", { sec = 30 })
+    check(TH.active() and TH.active().st.hG <= fc.flyMaxH + 1e-6,
+        string.format("T1d: a flyH over the climb's top: the take-off aims at the top (%.2f m)", TH.active() and TH.active().st.hG or -1))
+    fc.flyH = nil
     for _ = 1, 60 do if TH.active() then TH.tick() end end
     local function lastEnd(s0)
         for i = #H.clientSent, s0 + 1, -1 do

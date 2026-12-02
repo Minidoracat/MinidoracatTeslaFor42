@@ -262,11 +262,11 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:50-thrust-fly-en.jpg}}
 [list]
 [*] [b]Taking off[/b]: pick Fly in the radial and the car rises to hover about 3 m off the ground; it cannot take off with a roof right above it.
-[*] [b]Controls[/b]: the drive keys move it ahead, back and around, up to about 15 m a second; Space flies higher and C lower, between 1 and 5 m off the ground. On a controller: RT / LT ahead and back, the left stick steers, the right stick sets the height.
+[*] [b]Controls[/b]: the drive keys move it ahead, back and around, up to about 15 m a second; Space flies higher and C lower, between about 2.3 and 4.4 m off the ground. On a controller: RT / LT ahead and back, the left stick steers, the right stick sets the height.
 [*] [b]Dashboard[/b]: while flying, the dashboard's reminder pill shows "Flying · N s left" with the keys, turning to the warning colour in the last 3 seconds; only the driver who is flying sees it.
 [*] [b]Landing[/b]: pick Land in the radial (while flying, the Thrusters slice turns straight into Land), press the Fly / land key, or press the get-out key (A on a controller); it also lands by itself when the air runs out. Opening the mechanics window from inside the car counts as the get-out key, so the car lands first. It first slows down at its height; with a fence, hedge or anything else under the car, it glides on a little the way it was flying before coming down.
 [*] [b]Flying with the motor off[/b]: once off the ground the motor switches off, so fences, hedges, trees and lamp posts do not slow it; it starts again by itself as the car begins to come down, and takes about 1.5 seconds after touchdown to get going.
-[*] [b]It hits zombies[/b]: flying knocks down standing zombies, and the windows take damage as usual.
+[*] [b]Zombies[/b]: while flying (about 2.3 m or more off the ground; C takes it no lower), zombies can neither hit nor bang on the car; in the last part of taking off and landing it still knocks down standing zombies and the windows take damage as usual. Zombies still follow the car and gather under it, so look before you land.
 [*] [b]Stuck up high[/b]: if it comes to rest off the ground, such as on another car, a fence or an eave, you can pick Fly again and land somewhere open. If you press the get-out key there and the way out is blocked, the car lifts itself, moves about 3 metres to the side and lands (it uses a third of a tank if it has air, and still does it with none); press get out again once it is down.
 [/list]
 [h3]Checks before take-off and refusal messages[/h3]
