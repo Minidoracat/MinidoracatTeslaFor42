@@ -208,7 +208,6 @@ if not isServer() then
         end
     end
     local lifts, nLift, hid = {}, 0, false
-    local liftTick
     local function unhide()
         if hid then
             getCore():setDisplayPlayerModel(true)
@@ -219,7 +218,7 @@ if not isServer() then
         local s = lifts[vid]
         if on and v then
             if not s then
-                if nLift == 0 then Events.OnTick.Add(liftTick) end
+                if nLift == 0 then Events.OnTick.Add(F.liftTick) end
                 s, nLift = {}, nLift + 1
                 lifts[vid] = s
             end
@@ -227,12 +226,12 @@ if not isServer() then
         elseif s then
             lifts[vid], nLift = nil, nLift - 1
             if nLift == 0 then
-                Events.OnTick.Remove(liftTick)
+                Events.OnTick.Remove(F.liftTick)
                 unhide()
             end
         end
     end
-    liftTick = function()
+    function F.liftTick() -- added and removed by this field (E2E swaps it to measure it)
         local now, mine, gone = getGameTime():getWorldAgeHours(), false, nil
         for vid, s in pairs(lifts) do
             local v = getVehicleById(vid)
