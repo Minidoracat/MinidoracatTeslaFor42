@@ -134,6 +134,10 @@ local RESTS = {}
 -- (refused is not at rest: a late thrustEnd's THRUST_BUSY, then sliding down a wall slower than 2 m/s)
 local RESTED = {}
 local function heightOf(v, rest) return (v:getDebugZ() - groundZ(v) - rest) * FLOOR end
+-- the climb's top: flyMaxH, lower for a car that rests high (f.rest up to 0.25): from (1.95 - rest) floors up it is two
+-- levels up with no floor under it, back on its zombies' level (ThrusterFx floorAhead, BaseVehicle.java:3404-3410);
+-- the 0.19 m flyMaxH keeps there on flat ground (rest 0.075) kept for the hover's overshoot
+local function flyTop(f) return math.min(f.conf.flyMaxH, (1.95 - f.rest) * FLOOR - 0.19) end
 -- at rest off the ground (another car's roof, an eave, a fence): over 0.4 m up and still. Read afresh each time (a
 -- game loaded with the car up there too). The engine never puts a car that high to rest (BaseVehicle.java:4370-4394,
 -- CarController.java:997-1029): its physics stay on, so it can fly off from there
@@ -526,7 +530,7 @@ local function beginRun(f)
     elseif f.act == "fly" then
         -- from a perch (f.z0) a metre over where it took off at least, within the climb's top
         local h = heightOf(v, f.rest)
-        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.max(c.flyH, math.min(c.flyMaxH, h + 1)), 0, 0
+        st.att, st.hT, st.hG, st.hv, st.ha = true, h, math.max(c.flyH, math.min(flyTop(f), h + 1)), 0, 0
         st.psiT = math.atan2(lz, lx)
         local lv = v:getLinearVelocity(V3.lv)
         st.vTx, st.vTz = lv:x(), lv:z()
@@ -809,10 +813,10 @@ function H.tick()
             local pad = f.player:getJoypadBind()
             if pad ~= -1 then
                 if not isJoypadRBPressed(pad) then
-                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, c.flyMinH, c.flyMaxH)
+                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, c.flyMinH, flyTop(f))
                 end
             else
-                if keyDown(KEYS.up) then st.hG = math.min(c.flyMaxH, st.hG + c.flyClimb * dt) end
+                if keyDown(KEYS.up) then st.hG = math.min(flyTop(f), st.hG + c.flyClimb * dt) end
                 if keyDown(KEYS.down) then st.hG = math.max(c.flyMinH, st.hG - c.flyClimb * dt) end
             end
             local d = st.hG - st.hT

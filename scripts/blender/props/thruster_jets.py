@@ -156,16 +156,16 @@ def _build_spheres(w, h, rng, kind, stretch):
     """Build 3-tier sphere hierarchy: 4 large -> 6 mid on upper half -> 3 small each (100 spheres total)."""
     # Large base layouts per variant: (cx_frac, cy_frac, r_hfrac, cz)
     layouts = {
-        1: [(0.33, 0.49, 0.27, 0.35), (0.22, 0.36, 0.23, 0.65),
-            (0.49, 0.37, 0.24, 0.82), (0.73, 0.37, 0.22, 0.48)],   # peak left, right notch -> dual unequal peaks
-        2: [(0.25, 0.35, 0.22, 0.45), (0.47, 0.58, 0.22, 0.35),
-            (0.67, 0.52, 0.26, 0.72), (0.74, 0.34, 0.22, 0.86)],   # peak right, waist hole
-        3: [(0.36, 0.46, 0.27, 0.50), (0.25, 0.32, 0.23, 0.78),
-            (0.64, 0.45, 0.26, 0.60), (0.75, 0.32, 0.22, 0.35)],   # top-down channel, lower body connected
+        1: [(0.36, 0.49, 0.27, 0.35), (0.25, 0.36, 0.22, 0.65),
+            (0.51, 0.38, 0.24, 0.82), (0.76, 0.39, 0.23, 0.48)],   # peak left, right notch -> dual unequal peaks, balanced CoM
+        2: [(0.17, 0.36, 0.28, 0.55), (0.37, 0.57, 0.24, 0.42),
+            (0.60, 0.55, 0.24, 0.72), (0.68, 0.34, 0.19, 0.86)],   # peak right, waist hole, balanced CoM
+        3: [(0.36, 0.44, 0.26, 0.50), (0.25, 0.31, 0.22, 0.78),
+            (0.64, 0.43, 0.25, 0.60), (0.75, 0.31, 0.21, 0.35)],   # top-down channel, lower body connected
         4: [(0.24, 0.33, 0.28, 0.42), (0.41, 0.38, 0.30, 0.82),
             (0.58, 0.36, 0.29, 0.56), (0.75, 0.32, 0.27, 0.70)],   # dense base, no holes
-        5: [(0.24, 0.35, 0.24, 0.38), (0.42, 0.44, 0.28, 0.78),
-            (0.62, 0.40, 0.27, 0.55), (0.77, 0.33, 0.23, 0.85)],   # 1.8x horizontal stretch, wispy ends
+        5: [(0.23, 0.35, 0.24, 0.38), (0.40, 0.44, 0.28, 0.78),
+            (0.60, 0.40, 0.27, 0.55), (0.76, 0.33, 0.23, 0.85)],   # 1.8x horizontal stretch, wispy ends
         6: [(0.24, 0.36, 0.24, 0.45), (0.42, 0.45, 0.27, 0.82),
             (0.60, 0.42, 0.27, 0.52), (0.76, 0.35, 0.23, 0.72)],   # 2.4x horizontal stretch, thin fog
     }
@@ -216,10 +216,100 @@ def _iso_noise(h, w, cell_px, rng):
     return _aniso_noise(h, w, max(3, int(round(h / cell_px))), max(3, int(round(w / cell_px))), rng)
 
 
-def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
+def _blur_2d(arr, sigma):
+    """Separable 2D Gaussian blur (edge-padded) using pure numpy."""
+    if sigma <= 0.0:
+        return arr
+    rad = max(1, int(math.ceil(2.5 * sigma)))
+    k_x = np.arange(-rad, rad + 1, dtype=np.float64)
+    ker = np.exp(-0.5 * (k_x / sigma) ** 2)
+    ker /= np.sum(ker)
+    tmp = np.pad(arr, ((0, 0), (rad, rad)), mode="edge")
+    out_x = np.zeros_like(arr, dtype=np.float64)
+    for i, wt in enumerate(ker):
+        out_x += wt * tmp[:, i:i + arr.shape[1]]
+    tmp_y = np.pad(out_x, ((rad, rad), (0, 0)), mode="edge")
+    out = np.zeros_like(arr, dtype=np.float64)
+    for i, wt in enumerate(ker):
+        out += wt * tmp_y[i:i + arr.shape[0], :]
+    return out
+
+
+def _soften_alpha_edge(a, sigma):
+    """Apply small-radius blur to alpha edges only (keeps core opacity intact and RGB untouched)."""
+    if sigma <= 0.0:
+        return a
+    ab = _blur_2d(a, sigma)
+    # Blend strongly across the 0..0.88 edge transition without thinning the dense core
+    w_edge = np.clip((0.90 - a) / 0.75, 0.0, 1.0)
+    return np.clip(a * (1.0 - w_edge) + ab * w_edge, 0.0, 1.0)
+
+
+def _fit_to_canvas(arr, target_bot, target_w_frac=0.955, top_margin=4, post_blur=0.0):
+    """Soften edges first, crop alpha > 0.10 bbox, uniformly scale to span >= 94% width, align bottom & CoM."""
+    h, w, _ = arr.shape
+    a = arr[..., 3]
+    if post_blur > 0.0:
+        a = _soften_alpha_edge(a, post_blur * 0.85)
+    mask = a > 0.10
+    if not np.any(mask):
+        return arr
+    ys, xs = np.where(mask)
+    x0, x1 = int(xs.min()), int(xs.max())
+    y0, y1 = int(ys.min()), int(ys.max())   # rows bottom-up: y0 is bottom, y1 is top
+    bw = x1 - x0 + 1
+    bh = y1 - y0 + 1
+
+    # Horizontal alpha centre of mass in source coordinates
+    a_sum = float(np.sum(a))
+    cx_src = float(np.sum(a * (np.arange(w, dtype=np.float64)[None, :])) / max(1e-6, a_sum))
+
+    s_w = (target_w_frac * w) / bw
+    s_h = (h - target_bot - top_margin) / bh
+    s = min(s_w, s_h)
+
+    # Place bottom at target_bot, and shift horizontally so CoM lands near canvas centre w/2
+    tx_ideal = (w / 2.0) - (cx_src - x0) * s
+    tx = float(np.clip(tx_ideal, 2.0, max(2.0, w - 2.0 - bw * s)))
+    ty = float(target_bot)
+
+    dst_y, dst_x = np.meshgrid(np.arange(h, dtype=np.float64), np.arange(w, dtype=np.float64), indexing="ij")
+    src_x = (dst_x - tx) / s + x0
+    src_y = (dst_y - ty) / s + y0
+
+    in_bounds = (src_x >= 0.0) & (src_x <= w - 1.0) & (src_y >= 0.0) & (src_y <= h - 1.0)
+    sx_c = np.clip(src_x, 0.0, w - 1.0)
+    sy_c = np.clip(src_y, 0.0, h - 1.0)
+    ix0 = np.floor(sx_c).astype(int)
+    iy0 = np.floor(sy_c).astype(int)
+    ix1 = np.minimum(ix0 + 1, w - 1)
+    iy1 = np.minimum(iy0 + 1, h - 1)
+    fx = sx_c - ix0
+    fy = sy_c - iy0
+    w00 = (1.0 - fy) * (1.0 - fx)
+    w01 = (1.0 - fy) * fx
+    w10 = fy * (1.0 - fx)
+    w11 = fy * fx
+
+    out = np.zeros_like(arr)
+    for c in range(3):
+        ch = arr[..., c]
+        out[..., c] = ch[iy0, ix0] * w00 + ch[iy0, ix1] * w01 + ch[iy1, ix0] * w10 + ch[iy1, ix1] * w11
+    a_res = a[iy0, ix0] * w00 + a[iy0, ix1] * w01 + a[iy1, ix0] * w10 + a[iy1, ix1] * w11
+    a_res = np.where(in_bounds, a_res, 0.0)
+    # Softly guard canvas top/side edges (leave bottom intact at target_bot)
+    a_res *= np.clip(np.minimum(dst_x + 0.5, w - dst_x - 0.5) / 2.0, 0.0, 1.0)
+    a_res *= np.clip((h - 1.0 - dst_y) / 2.0, 0.0, 1.0)
+    out[..., 3] = a_res
+    return out
+
+
+def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0,
+                  target_bot=10, edge_tight=1.0, post_blur=0.0):
     """One mound of landing fog (IsoMarkers: bottom centre on its tile, its own size, no scaling;
     IsoSprite.renderTextureWithDepth). 3-tier sphere cluster (4 -> 6 -> 3) with ~5% domain warp, front-sphere
-    normal lighting from upper-left-front, tightened soft edge with wispy noise and uneven base fade."""
+    normal lighting from upper-left-front, tightened soft edge with wispy noise and uneven base fade, then fitted
+    to match the target canvas span, bottom clearance and horizontal centre of mass."""
     rng = np.random.default_rng(seed)
     y, x = np.meshgrid(np.arange(h) + 0.5, np.arange(w) + 0.5, indexing="ij")   # y up from bottom row
     # ~5% coordinate warp so spheres are not perfect circles
@@ -238,7 +328,7 @@ def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
         dx = (xw - cx) / rx
         dy = (yw - cy) / ry
         q = dx * dx + dy * dy
-        d += amp * np.exp(-2.12 * (q ** 1.48))
+        d += amp * np.exp(-2.12 * edge_tight * (q ** 1.48))
         dz_smooth = np.exp(-0.85 * q / (r_norm * r_norm))
         z_surf = cz + (rz / h) * dz_smooth * 1.45 - 0.34 * q
         z_max = np.maximum(z_max, z_surf)
@@ -275,11 +365,11 @@ def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
     # Macro silhouette shaping per variant (notches, hole, channel)
     if kind == 1:
         # Notch on the right creating two unequal peaks while keeping the lower waist connected
-        notch = ((xw - 0.61 * w) / (0.095 * w)) ** 2 + ((yw - 0.96 * h) / (0.36 * h)) ** 2
-        d *= 1.0 - 0.78 * np.exp(-1.6 * notch)
+        notch = ((xw - 0.62 * w) / (0.09 * w)) ** 2 + ((yw - 0.96 * h) / (0.34 * h)) ** 2
+        d *= 1.0 - 0.76 * np.exp(-1.6 * notch)
     elif kind == 2:
         # Translucent/open oval hole in the waist
-        hole = ((xw - 0.38 * w) / (0.085 * w)) ** 2 + ((yw - 0.44 * h) / (0.105 * h)) ** 2
+        hole = ((xw - 0.44 * w) / (0.072 * w)) ** 2 + ((yw - 0.43 * h) / (0.095 * h)) ** 2
         d *= 1.0 - 0.96 * np.exp(-1.8 * (hole ** 1.4))
     elif kind == 3:
         # Top-down canyon channel that stays connected along the lower mound
@@ -294,7 +384,8 @@ def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
 
     # Alpha tightening + wispy edge + uneven base fade (no hard bottom cut line)
     n_med = 0.55 * _iso_noise(h, w, 36.0, rng) + 0.45 * _iso_noise(h, w, 16.0, rng)
-    a0 = 1.0 - np.exp(-1.70 * d * (0.68 + 0.64 * n_med))
+    k_den = 2.05 if kind == 1 else 1.70
+    a0 = 1.0 - np.exp(-k_den * d * (0.68 + 0.64 * n_med))
     a = np.clip((a0 - 0.18) / 0.62, 0.0, 1.0)
 
     if stretch > 1.3:
@@ -307,8 +398,8 @@ def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
     edge_band = np.clip((0.92 - a) / 0.82, 0.0, 1.0)
     a *= 1.0 - edge_band * 0.38 * (1.0 - wisp)
 
-    base = h * (0.09 * value_noise(1, w, 7, rng)[0] + 0.22 * np.abs(2 * x / w - 1) ** 2.6 + 0.04 * (wisp - 0.5))
-    a *= np.clip((y - base) / (0.14 * h), 0.0, 1.0)
+    base = h * (0.09 * value_noise(1, w, 7, rng)[0] + 0.20 * np.abs(2 * x / w - 1) ** 2.6 + 0.04 * (wisp - 0.5))
+    a *= np.clip((y - base) / (0.095 * h), 0.0, 1.0)
     a *= np.clip(np.minimum(x, w - x) / (0.05 * w), 0.0, 1.0)
     a *= np.clip((h - y) / (0.04 * h), 0.0, 1.0)
 
@@ -333,7 +424,9 @@ def mound_texture(path, w, h, seed, kind=1, stretch=1.0, alpha_scale=1.0):
     for k, (lo, top_c) in enumerate(((0.56, 0.97), (0.64, 0.99), (0.74, 1.0))):
         arr[..., k] = lo + (top_c - lo) * shade
 
-    arr[..., 3] = a * 0.94 * alpha_scale
+    arr[..., 3] = a * 0.94
+    arr = _fit_to_canvas(arr, target_bot=target_bot, target_w_frac=0.955, top_margin=4, post_blur=post_blur)
+    arr[..., 3] *= alpha_scale
     save_png(arr, path)
 
 
@@ -366,16 +459,18 @@ def main():
     os.makedirs(tex, exist_ok=True)
     # official touch-down fog (f1-ramp 07m18.5): about 3-4 car heights tall, 2.8 car lengths wide, dense core 1.6;
     # here the car's roof stands ~110 px over its tile at the default zoom, its length ~240 px across the screen.
+    # ((w, h), kind, stretch, alpha_scale, target_bot, edge_tight, post_blur)
     specs = (
-        ((460, 280), 1, 1.0, 1.0),
-        ((440, 260), 2, 1.0, 1.0),
-        ((420, 190), 3, 1.0, 1.0),
-        ((416, 130), 4, 1.0, 1.0),
-        ((520, 150), 5, 1.8, 1.0),
-        ((380, 96),  6, 2.4, 0.75),
+        ((460, 280), 1, 1.0, 1.0,  15, 2.05, 0.3),
+        ((440, 260), 2, 1.0, 1.0,   9, 1.45, 0.9),
+        ((420, 190), 3, 1.0, 1.0,  22, 1.55, 0.9),
+        ((416, 130), 4, 1.0, 1.0,   3, 1.02, 2.2),
+        ((520, 150), 5, 1.8, 1.0,   5, 1.15, 1.6),
+        ((380, 96),  6, 2.4, 0.75,  4, 0.95, 2.4),
     )
-    for k, ((w, h), kind, stretch, a_scale) in enumerate(specs, 1):
-        mound_texture(os.path.join(tex, f"JetFog{k}.png"), w, h, 30 + k, kind, stretch, a_scale)
+    for k, ((w, h), kind, stretch, a_scale, t_bot, e_tight, p_blur) in enumerate(specs, 1):
+        mound_texture(os.path.join(tex, f"JetFog{k}.png"), w, h, 30 + k, kind, stretch, a_scale,
+                      target_bot=t_bot, edge_tight=e_tight, post_blur=p_blur)
     glow_path = os.path.join(tex, "JetGlow.png")
     if not (o["tex-only"] and os.path.isfile(glow_path)):
         glow_texture(glow_path)

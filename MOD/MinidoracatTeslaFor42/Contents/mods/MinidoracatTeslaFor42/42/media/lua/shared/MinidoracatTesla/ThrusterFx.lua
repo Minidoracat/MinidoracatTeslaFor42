@@ -20,8 +20,9 @@ F.MODELS = { lift = { Lift = true }, flip = { Lift = true, Side = true }, boost 
 F.SOUND, F.SOUND_END = "MinidoracatTesla_RoadsterJet", "MinidoracatTesla_RoadsterJetEnd"
 -- Fog: a dense mound piling up round the spot, as the official touch-down (f1-ramp 07m18.5: about 3-4 car heights
 -- tall, 2.8 car lengths wide), low toward the camera and tall behind, densest at once and gone in 2-3 s.
--- { dx, dy, texture (1 tall, 2 tall in another shape, 3 mid, 4 low, 5 wide low), peak alpha, life ms, delay ms }; +x +y
--- is toward the camera (screen: dx - dy across, dx + dy down). The inner ring comes first and goes first, the outer
+-- { dx, dy, texture (1 tall, 2 tall in another shape, 3 mid, 4 low, 5 wide low, 6 the wash's thin haze), peak alpha,
+-- life ms, delay ms }; +x +y is toward the camera (screen: dx - dy across, dx + dy down). The inner ring comes first
+-- and goes first, the outer
 -- ring 200-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
 -- behind the car the two tall shapes cross-fade on one tile so it seems to churn. The top is two tall mounds side by
 -- side (broad, round), the flanks differ (wide low on the left, mid on the right) and the banks sit off the even
@@ -189,14 +190,19 @@ if not isServer() then
     -- 15017-15030); the server updates no zombie (MovingObjectUpdateScheduler.java:42-50). Empty squares are not saved
     -- (IsoGridSquare.java:2819-2821) and go with their chunk. RecalcProperties makes them exterior (no gap in the fog,
     -- ImprovedFog.java:461-465) and has that level's lighting reread (IsoGridSquare.java:7375-7377: an onlooker sees no
-    -- car on a square its lighting never read, BaseVehicle.java:6474; tesla-zfmp-1202d). Two levels up over open ground
-    -- (4.8 m) the square under has no floor: the car is back on level 0 (flyMaxH 4.4). Up there the engine draws the
-    -- people in the car a level higher (ModelSlotRenderData.java:315-321): the driver's own machine hides the player
-    -- model meanwhile (IsoPlayer.java:1923; the Rocket's cabin is closed), never in split screen (one flag for both).
+    -- car on a square its lighting never read, BaseVehicle.java:6474; tesla-zfmp-1202d). From (1.95 - rest) floors up
+    -- (4.6 m on flat ground) the car is two levels up with no floor under it: back on level 0 (client Thruster.lua
+    -- flyTop keeps the climb under it). Up a level the engine draws the people in the car a level higher
+    -- (ModelSlotRenderData.java:315-321), in any jet mode (a stunt over a lift's squares too): the driver's own machine
+    -- hides the player model meanwhile (IsoPlayer.java:1923; the Rocket's cabin is closed), never in split screen (one
+    -- flag for both); an onlooker's machine draws that remote driver transparent (IsoPlayer.render draws a remote
+    -- player whatever that flag says).
     -- Iron rule 2 exception (AGENTS.md): one OnTick on a client while a car near it jets, off when none does.
     F.LIFT_FROM, F.LIFT_AHEAD_S, F.LIFT_KEEP_H = 0.4, 1, 0.05 -- levels up, seconds ahead, game hours without a renewal
+    F.LIFT_AHEAD_MAX = 16 -- tiles ahead at most: past flyVmax's 15 m/s, a wilder sample (a remote car's physics) cut to it
     -- a jet state with no renewal for LIFT_KEEP_H and JET_KEEP_MS is over (fly is renewed each game minute, a stunt's
-    -- few seconds are not: on a 15-minute day LIFT_KEEP_H alone is under 2 s)
+    -- few seconds are not: on a 15-minute day LIFT_KEEP_H alone is under 2 s); either clock set back counts as time gone
+    -- by, never on its own (the game clock set back by an admin or E2E's lockLook ends no flight)
     F.JET_KEEP_MS = 30000
     local V = Vector3f.new()
     -- s = { x, y, lv }: the tile and level last done; again only on a new tile or level
@@ -207,10 +213,12 @@ if not isServer() then
         local x, y = v:getX(), v:getY()
         local cx, cy = math.floor(x), math.floor(y)
         if not lv or (cx == s.x and cy == s.y and lv == s.lv) then return end
-        s.x, s.y, s.lv = cx, cy, lv
         local vel = v:getLinearVelocity(V) -- physics frame: world y is its z
         local dx, dy = vel:x() * F.LIFT_AHEAD_S, vel:z() * F.LIFT_AHEAD_S
-        local n = math.ceil(math.max(math.abs(dx), math.abs(dy)))
+        if not (math.abs(dx) < 1 / 0 and math.abs(dy) < 1 / 0) then dx, dy = 0, 0 end -- NaN or infinite: no sample
+        local m = math.max(math.abs(dx), math.abs(dy))
+        if m > F.LIFT_AHEAD_MAX then dx, dy = dx * F.LIFT_AHEAD_MAX / m, dy * F.LIFT_AHEAD_MAX / m end
+        local n = math.ceil(math.min(m, F.LIFT_AHEAD_MAX))
         local cell = getCell()
         for i = 0, n do
             local px, py = math.floor(x + dx * i / math.max(1, n)), math.floor(y + dy * i / math.max(1, n))
@@ -226,6 +234,8 @@ if not isServer() then
                 end
             end
         end
+        -- its own square made (else its chunk is not in this client's map yet): this tile done, else again next frame
+        if cell:getGridSquare(cx, cy, lv) then s.x, s.y, s.lv = cx, cy, lv end
     end
     -- Wash: near the ground any jets throw up a thin fog, one puff every WASH_MS while the car is under WASH_H over the
     -- real ground (take-off, a low hover, the landing, a stunt's run-up and touch-down, the boost's trail), so the
@@ -240,7 +250,7 @@ if not isServer() then
         local g = TH.groundZ(v)
         local c = TH.conf(v)
         local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
-        if h >= F.WASH_H then return end
+        if h < -0.5 or h >= F.WASH_H then return end -- under the ground (a basement): groundZ reads level 0's floors
         local x, y = v:getX(), v:getY()
         if s.mode == "boost" then
             local f = v:getForwardVector(V) -- physics frame: world y is its z
@@ -255,7 +265,9 @@ if not isServer() then
         F.stats.wash = F.stats.wash + 1
     end
 
-    -- [vid] = { v, mode, at (game hours), ms, wash (next puff), x, y, lv (floorAhead), wi (wash tile) }
+    -- [vid] = { v (nil: not loaded here), mode, at (game hours), ms, wash (next puff), x, y, lv (floorAhead), wi (wash
+    -- tile) }. A car not loaded here when its state comes (sendNear's NEAR_TILES reach past this client's map), or
+    -- unloaded and loaded again, keeps its state: the squares come when it is here
     local jets, nJet, hid = {}, 0, false
     local function unhide()
         if hid then
@@ -264,15 +276,15 @@ if not isServer() then
         end
     end
     -- mode: the jet mode now (F.MODELS), or nil: no jets
-    local function jet(vid, v, mode)
+    local function jet(vid, mode)
         local s = jets[vid]
-        if mode and v then
+        if mode then
             if not s then
                 if nJet == 0 then Events.OnTick.Add(F.liftTick) end
                 s, nJet = {}, nJet + 1
                 jets[vid] = s
             end
-            s.v, s.mode, s.at, s.ms = v, mode, getGameTime():getWorldAgeHours(), getTimestampMs()
+            s.mode, s.at, s.ms = mode, getGameTime():getWorldAgeHours(), getTimestampMs()
         elseif s then
             jets[vid], nJet = nil, nJet - 1
             if nJet == 0 then
@@ -284,30 +296,42 @@ if not isServer() then
     function F.liftTick() -- added and removed by this field (E2E swaps it to measure it)
         local now, ms, mine, gone = getGameTime():getWorldAgeHours(), getTimestampMs(), false, nil
         for vid, s in pairs(jets) do
-            local v = getVehicleById(vid)
-            -- gone, loaded again as another object, no renewal for long or the clock set back: over here
-            if v ~= s.v or now < s.at or (now - s.at > F.LIFT_KEEP_H and ms - s.ms > F.JET_KEEP_MS) then
+            if math.abs(now - s.at) > F.LIFT_KEEP_H and math.abs(ms - s.ms) > F.JET_KEEP_MS then
                 gone = gone or {}
                 gone[#gone + 1] = vid
             else
-                if s.mode == "lift" then
-                    F.floorAhead(v, s)
+                local v = getVehicleById(vid)
+                if v ~= s.v then s.v, s.x, s.y, s.lv = v, nil, nil, nil end -- here now, gone, or another object: afresh
+                if v then
+                    if s.mode == "lift" then F.floorAhead(v, s) end
                     local d = v:getDriver()
-                    mine = mine or (v:getZ() >= 1 and d ~= nil and d:isLocalPlayer() and not d:isDead())
+                    if v:getZ() >= 1 and d and not d:isDead() then
+                        if d:isLocalPlayer() then
+                            mine = true
+                        else
+                            -- each frame: IsoPlayer.render sets the target back to 1 (IsoPlayer.java:1939-1945)
+                            for pn = 0, 3 do d:setAlphaAndTarget(pn, 0) end
+                        end
+                    end
+                    if ms < (s.wash or 0) - F.WASH_MS then s.wash = ms end -- the computer's clock set back
+                    if ms >= (s.wash or 0) then wash(v, s, ms) end
                 end
-                if ms >= (s.wash or 0) then wash(v, s, ms) end
             end
         end
-        if gone then for _, vid in ipairs(gone) do jet(vid, nil, nil) end end
-        if mine and not hid and getNumActivePlayers() == 1 and getCore():isDisplayPlayerModel() then
-            getCore():setDisplayPlayerModel(false)
-            hid = true
-        elseif not mine then
-            unhide()
+        if gone then for _, vid in ipairs(gone) do jet(vid, nil) end end
+        if mine and getNumActivePlayers() == 1 then
+            if not hid and getCore():isDisplayPlayerModel() then
+                getCore():setDisplayPlayerModel(false)
+                hid = true
+            end
+        else
+            unhide() -- also when a second player joins mid-flight
         end
     end
-    -- the Core outlives a game: a flight quit to the menu would leave the next game without the player's model
-    Events.OnGameStart.Add(function() getCore():setDisplayPlayerModel(true) end)
+    -- the Core outlives a game: the model back when it ends (quitting saves, SP and MP: IngameState.java:1354-1379; a
+    -- lost connection: GameClient.java:348). An autosave mid-flight shows it for a frame, the next tick hides it again
+    Events.OnPostSave.Add(unhide)
+    Events.OnDisconnect.Add(unhide)
 
     T.ClientCommands = T.ClientCommands or {}
     -- [vid] = the newest seq played for the car (the end too: a late older state is dropped). A client that came near
@@ -329,6 +353,6 @@ if not isServer() then
         if args.fog then fog(args.fog, args.mode) end
         if args.glow then glow(args.glow) end
         sound(args.vid, F.MODELS[args.mode] ~= nil, args.mode == "land")
-        jet(args.vid, part and v or nil, F.MODELS[args.mode] and args.mode or nil)
+        jet(args.vid, F.MODELS[args.mode] and args.mode or nil)
     end
 end

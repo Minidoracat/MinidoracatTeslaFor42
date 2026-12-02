@@ -144,9 +144,13 @@ check(shown(v) == shownBefore and #H.sent == n + 2, "MP client: set() is a no-op
 T.ClientCommands.thrustFx({ vid = v.id, mode = "lift" })
 T.ClientCommands.thrustFx({ vid = v.id, mode = "land", fog = { x = v.x, y = v.y, z = 0 } })
 check(v.played[#v.played] == F.SOUND_END and #v.stopped == 4, "MP client: lift then land plays, stops, tails")
+local tk = ticks()
 T.ClientCommands.thrustFx({ vid = 9999, mode = "lift" })
 T.ClientCommands.thrustFx("junk")
-check(minutes() == 0, "unknown car or junk args: nothing starts")
+check(minutes() == 0 and ticks() == tk + 1,
+    "unknown car or junk args: no hiss; the unknown car's jets wait for it to load here (the floor's tick on)")
+T.ClientCommands.thrustFx({ vid = 9999, mode = "land" })
+check(ticks() == tk, "the unknown car's end: its jets gone, the tick off")
 
 -- E3: in flight the server sends lift again each game minute (server Thruster.lua H.onUpdate): no glow, no fog; a
 -- client that came near since starts its hiss from it, the others' only renewed
@@ -263,25 +267,52 @@ do
     local ok = pcall(H.fire, "OnTick")
     check(ok and not made1(100, 130, 1) and not made1(101, 130, 1) and made1(99, 130, 1) and #made == 7,
         "an existing square left alone, an unloaded chunk's (nil) skipped quietly")
+    reset()
+    c.dz, c.y, c.vx, c.vy = 1.3, 150.5, 0, 1e9
+    H.fire("OnTick")
+    local top = 150 + F.LIFT_AHEAD_MAX
+    check(made1(100, top + 1, 1) and not made1(100, top + 2, 1) and #made == 3 * (F.LIFT_AHEAD_MAX + 3),
+        "a wild 1e9 m/s sample: the squares cut to LIFT_AHEAD_MAX tiles ahead")
+    for i, bad in ipairs({ 0 / 0, 1 / 0 }) do
+        reset()
+        c.y, c.vy = 150.5 + 20 * i, bad
+        H.fire("OnTick")
+        check(#made == 9 and made1(100, 150 + 20 * i, 1), "a " .. tostring(bad) .. " m/s sample: the car's own 3 x 3 only")
+    end
+    reset()
+    unloaded[key(100, 200, 1)] = true
+    c.y, c.vy = 200.5, 0
+    H.fire("OnTick")
+    local n1 = #made
+    unloaded = {}
+    H.fire("OnTick")
+    check(n1 == 8 and made1(100, 200, 1) and #made == 9,
+        "its own square's chunk not loaded yet: the tile again next frame, its square made then")
 
-    -- the driver's model: hidden on its own machine while the car is up a level, back when it comes down
+    -- the driver's model: hidden on its own machine while the car is up a level, back when it comes down; a remote
+    -- driver drawn transparent instead
     c.z = 1
     H.fire("OnTick")
     H.fire("OnTick")
     check(display == false and sets == 1, "the local driver, car on level 1: model hidden once")
-    c.z = 0
-    H.fire("OnTick")
-    check(display == true and sets == 2, "car back on level 0: model shown")
-    c.z = 1
     players = 2
     H.fire("OnTick")
-    check(display == true and sets == 2, "split screen: never hidden (one flag for both players)")
-    players, drv.remote = 1, true
+    check(display == true and sets == 2, "a second player joins mid-flight: shown (one flag for both)")
     H.fire("OnTick")
-    check(display == true and sets == 2, "a remote driver: not hidden here")
-    drv.remote, drv.dead = nil, true
+    check(display == true and sets == 2, "split screen: never hidden")
+    players, c.z = 1, 0
     H.fire("OnTick")
-    check(display == true and sets == 2, "a dead driver: not hidden")
+    check(display == true and sets == 2, "car on level 0: shown")
+    c.z = 1
+    local alpha = {}
+    function drv:setAlphaAndTarget(pn, a) alpha[pn] = a end
+    drv.remote = true
+    H.fire("OnTick")
+    check(display == true and sets == 2 and alpha[0] == 0 and alpha[3] == 0,
+        "a remote driver: the flag untouched, drawn transparent for each local player")
+    drv.remote, drv.dead, alpha = nil, true, {}
+    H.fire("OnTick")
+    check(display == true and sets == 2 and alpha[0] == nil, "a dead driver: not hidden")
     drv.dead = nil
     H.fire("OnTick")
     check(display == false and sets == 3, "the live local driver again: hidden")
@@ -299,21 +330,58 @@ do
     F.set(c, "land")
     check(display == false and sets == 0, "a model already off (debug): left off, not switched on at the end")
     display = true
+    F.set(c, "lift")
+    c.z = 1
+    H.fire("OnTick")
+    H.fire("OnPostSave")
+    local onSave = display
+    H.fire("OnTick")
+    local next1 = display
+    H.fire("OnDisconnect")
+    check(onSave == true and next1 == false and display == true,
+        "a save (quitting) or a lost connection: the model back; mid-flight the next tick hides it again")
+    c.z = 0
+    F.set(c, "land")
 
-    -- flip and boost keep the jets' tick (the wash) but make no squares; the tick goes when the car is gone, reloaded,
-    -- unrenewed or the clock goes back
+    -- flip and boost keep the jets' tick (the wash) but make no squares, and up a level (a lift's squares under it)
+    -- hide the model as lift does. A state waits through an unload; it ends unrenewed for both LIFT_KEEP_H and
+    -- JET_KEEP_MS, and either clock set back alone ends nothing
     local tf = ticks()
     F.set(c, "flip")
     F.set(c, "boost")
     local nm = #made
     H.fire("OnTick")
     check(ticks() == tf + 1 and #made == nm, "flip / boost: the jets' tick on, no squares")
+    c.z = 1
+    H.fire("OnTick")
+    check(display == false, "boost on level 1 (a lift's squares under it): the model hidden too")
+    c.z = 0
+    H.fire("OnTick")
+    check(display == true, "boost back on level 0: shown")
+    local c3 = car(true)
+    c3.dz = 0
+    F.set(c3, "lift")
+    F.set(c, "land")
+    H.fire("OnTick")
+    check(ticks() == tf + 1, "two cars jetting, one lands: the tick stays for the other")
+    F.set(c3, "land")
+    check(ticks() == tf, "the other lands too: off")
     F.set(c, "lift")
+    reset()
     H.removeVehicle(c)
     H.fire("OnTick")
-    check(ticks() == tf, "the car gone from this client: the floor's tick off")
+    check(ticks() == tf + 1 and #made == 0, "the car unloaded here: its state waits, nothing made")
     H.addVehicle(c)
-    F.set(c, "lift")
+    H.fire("OnTick")
+    check(#made > 0, "loaded again: its squares afresh")
+    local c2 = car(true)
+    H.removeVehicle(c2)
+    c2.id, c2.x, c2.y, c2.dz, c2.vx, c2.vy, c2.getLinearVelocity = c.id, c.x, c.y, c.dz, 0, 0, c.getLinearVelocity
+    H.addVehicle(c2)
+    reset()
+    H.fire("OnTick")
+    check(#made > 0, "loaded again as another object: its squares afresh")
+    H.addVehicle(c)
     H.setHours(H.hours() + F.LIFT_KEEP_H * 0.9)
     F.set(c, "lift") -- the server's game-minute renewal
     H.setHours(H.hours() + F.LIFT_KEEP_H * 0.9)
@@ -326,9 +394,16 @@ do
     H.fire("OnTick")
     check(ticks() == tf, "no renewal for LIFT_KEEP_H and JET_KEEP_MS: off")
     F.set(c, "lift")
+    H.advanceMs(F.JET_KEEP_MS + 1)
+    H.fire("OnTick")
+    check(ticks() == tf + 1, "past JET_KEEP_MS within LIFT_KEEP_H (a slow day): still on")
+    F.set(c, "lift")
     H.setHours(H.hours() - 1)
     H.fire("OnTick")
-    check(ticks() == tf, "the clock set back: off")
+    check(ticks() == tf + 1, "the game clock set back an hour (E2E's lockLook, an admin): still on")
+    H.advanceMs(F.JET_KEEP_MS + 1)
+    H.fire("OnTick")
+    check(ticks() == tf, "set back, then no renewal for JET_KEEP_MS: off")
     H.setHours(H.hours() + 1)
     F.set(c, "land") -- the hiss and its game-minute check off before the next files
 
@@ -361,19 +436,27 @@ do
     H.fire("OnTick")
     check(#markers == m0 + 2 and markers[#markers].sq.x == 99 and markers[#markers].sq.y == 140,
         "wash: the next puff WASH_MS on, on the next tile")
+    H.advanceMs(-60000)
+    H.fire("OnTick")
+    check(#markers == m0 + 3, "wash: the computer's clock set back a minute: the next puff at once, not a minute late")
+    H.advanceMs(60000)
     c.dz = rest + 1.7 / FL
     H.advanceMs(F.WASH_MS)
     H.fire("OnTick")
-    check(#markers == m0 + 2, "wash: none from WASH_H up (1.7 m)")
+    check(#markers == m0 + 3, "wash: none from WASH_H up (1.7 m)")
+    c.dz = rest - 0.5
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 3, "wash: none under the ground (a basement, 1.2 m below level 0's floor)")
     have[key(100, 140, 1)] = { getFloor = function() end, TreatAsSolidFloor = function() return false end }
     c.dz = 1 + rest + 0.5 / FL
     H.advanceMs(F.WASH_MS)
     H.fire("OnTick")
-    check(#markers == m0 + 2, "wash: an empty square on level 1 is no ground (2.9 m over the street: none)")
+    check(#markers == m0 + 3, "wash: an empty square on level 1 is no ground (2.9 m over the street: none)")
     for x = 97, 102 do for y = 136, 142 do ground(x, y, 1, {}) end end
     H.advanceMs(F.WASH_MS)
     H.fire("OnTick")
-    check(#markers == m0 + 3 and markers[#markers].sq.z == 1, "wash: a roof's floor is (0.5 m over it: a puff on the roof)")
+    check(#markers == m0 + 4 and markers[#markers].sq.z == 1, "wash: a roof's floor is (0.5 m over it: a puff on the roof)")
     for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
     F.set(c, "land")
     c.dz = rest + 0.5 / FL

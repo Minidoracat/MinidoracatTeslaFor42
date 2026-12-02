@@ -2058,6 +2058,17 @@ step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) end)
 step(75, function(h) overUp = math.max(overUp, h - fc.flyMaxH) worstUp = math.max(worstUp, math.abs(h - fc.flyMaxH)) end)
 check(overUp <= 0.2 and worstUp < 0.2,
     string.format("hover: up 2 s to flyMaxH %.1f m, %.2f m over at most, within %.2f m from 1.5 s after", fc.flyMaxH, overUp, worstUp))
+do -- issue #10: a car that rests high tops out lower, under level 2 ((1.95 - rest) floors up: no floor under it)
+    local fr = TH.active()
+    local r0, top = fr.rest, (1.95 - 0.25) * TH.FLOOR - 0.19
+    fr.rest, upHeld = 0.25, true
+    step(50)
+    upHeld = false
+    check(math.abs(fr.st.hG - top) < 1e-6 and top < fc.flyMaxH,
+        string.format("hover: rested 0.25 up, the climb tops out at %.2f m, under level 2 from %.2f m", fr.st.hG, top + 0.19))
+    fr.rest, fr.st.hG = r0, fc.flyMaxH
+    step(100)
+end
 do -- Q1 guard (oracle-flight2): the motor asked off in flight, vanilla's auto-start on W (CarController.java:329-341)
     -- is held back through CheckOperate.Battery: the brake forced once, read once, then the input held
     local fo, brakes = TH.active(), 0
