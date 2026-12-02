@@ -196,11 +196,10 @@ T.Specs = {
         regenEff = 0.6,
         hepa = true, -- HEPA filtration, Bioweapon Defense Mode (Model X owner's manual)
         falcon = true, -- falcon wing doors: the app's button opens both rear doors (owner's manual p.31-33)
-        -- the falcon wing doors swing up in a 2.4 s clip (cars/model_x.py DOORS) at rate 4.0 (0.75 s real): the climb
-        -- waits 0.77 of the swing (EnterDoor.lua; modelx-sp CLIMB: 0.767 into the clip, the wing up); the front doors
-        -- keep E.WAIT
+        -- the falcon wing doors swing up in a 2.4 s clip (cars/model_x.py DOORS) at the default rate (1.2 s real, as long
+        -- as their motor sound: user 2026-12-02): the climb waits 0.77 of the swing (EnterDoor.lua; modelx-sp CLIMB: 0.767
+        -- into the clip, the wing up); the front doors keep E.WAIT
         doorWait = { DoorRearLeft = 0.77, DoorRearRight = 0.77 },
-        doorRate = { DoorRearLeft = 4.0, DoorRearRight = 4.0 },
         doorClip = { TrunkDoor = 3.6, DoorRearLeft = 2.4, DoorRearRight = 2.4, EngineDoor = 1.0 }, -- cars/model_x.py DOORS / DOOR_RATE
         -- Model X Plaid paints: the last US design studio's six (Lexicon 2026-03-06) and China's pre-refresh Solid
         -- Black and Deep Blue (2025-03). Same order and append-only rules as above; h/s/v by convert.py build.

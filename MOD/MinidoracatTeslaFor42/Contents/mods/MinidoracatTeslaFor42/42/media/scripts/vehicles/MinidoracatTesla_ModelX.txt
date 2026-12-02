@@ -389,13 +389,13 @@ module Base
             anim Close
             {
                 anim = DoorRearLeft_closing,
-                rate = 4.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = DoorRearLeft_closing,
                 reverse = true,
-                rate = 4.0,
+                rate = 2.5,
             }
             anim Opened
             {
@@ -412,13 +412,13 @@ module Base
             anim Close
             {
                 anim = DoorRearRight_closing,
-                rate = 4.0,
+                rate = 2.5,
             }
             anim Open
             {
                 anim = DoorRearRight_closing,
                 reverse = true,
-                rate = 4.0,
+                rate = 2.5,
             }
             anim Opened
             {

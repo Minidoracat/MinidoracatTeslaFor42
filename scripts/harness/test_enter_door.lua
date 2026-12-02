@@ -74,7 +74,7 @@ local function climbUpdates(script, door, m)
     return n
 end
 check(climbUpdates(Y, "DoorFrontLeft", 1) == 17, "1x speed: Model Y side door waits 17 updates")
-check(climbUpdates(X, "DoorRearLeft", 1) == 35, "1x speed: Model X falcon wing waits 35 updates")
+check(climbUpdates(X, "DoorRearLeft", 1) == 56, "1x speed: Model X falcon wing waits 56 updates")
 check(climbUpdates(CC, "DoorFrontLeft", 1) == 32, "1x speed: Cybercab butterfly door waits 32 updates")
 check(climbUpdates(R2, "DoorFrontLeft", 1) == 32, "1x speed: Roadster Rocket butterfly door waits 32 updates")
 -- fast forward: the climb starts the update the clip passes the wait

@@ -141,7 +141,6 @@ CAR = dict(
         "DoorRearLeft": (-1, "falcon", (80, -30), 2.4), "DoorRearRight": (1, "falcon", (-80, 30), 2.4),
         "TrunkDoor": (0, (1, 0, 0), -75, 3.6), "EngineDoor": (0, (1, 0, 0), 55, 1.0),
     },
-    DOOR_RATE={"DoorRearLeft": 4.0, "DoorRearRight": 4.0},
     FALCON=dict(hinge=(0.14, 1.37), elbow=(0.55, 1.30), side=(0.75, 0.86)),
     GATE_IN=(0.0, 0.894, -0.447),
     GATE_HINGE="top",

@@ -224,7 +224,9 @@ module Base
     }
     /* Model X falcon wing doors: vanilla's power-window motor (temp/sound falcon-A), raised to the liftgate's level: in
        game it played ~10 dB under VehicleTrunkOpenStandard (E2E tesla-doorsound-1101a: -44.2 vs -33.9 dBFS); 10^(10.3/20) = 3.3.
-       The clip volume multiplies the FMOD event's (FMODSoundEmitter.java:1100-1103,1559-1561). */
+       The clip volume multiplies the FMOD event's (FMODSoundEmitter.java:1100-1103,1559-1561). The event runs ~1.3 s (motor
+       start, whine, end clunk; E2E tesla-m1202-dsnd2), so the doors swing at rate 2.5 (1.2 s): an FMOD event takes no clip
+       pitch (only FileSound does, FMODSoundEmitter.java:987,1243). */
     sound MinidoracatTesla_FalconOpen
     {
         category = Vehicle,
