@@ -6,14 +6,17 @@ local T = MinidoracatTesla
 local SRC = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/ThrusterFx.lua"
 local saved = { getOnlinePlayers = getOnlinePlayers, getCell = getCell, getIsoMarkers = getIsoMarkers, Vector3f = Vector3f }
 
--- engine fakes: squares (light 0.1: night), markers (IsoMarkers.addIsoMarker(table, sq, r, g, b, a)), a forward vector
+-- engine fakes: squares (light 0.1: night, never drawn: no light info), markers (IsoMarkers.addIsoMarker(table, sq, r,
+-- g, b, a)), a forward vector
 local markers = {}
 function getCell()
-    return { getGridSquare = function(_, x, y, z) return { x = x, y = y, z = z, getLightLevel = function() return 0.1 end } end }
+    return { getGridSquare = function(_, x, y, z)
+        return { x = x, y = y, z = z, getLightLevel = function() return 0.1 end, getLightInfo = function() end }
+    end }
 end
 function getIsoMarkers()
     return { addIsoMarker = function(_, tex, sq, r, g, b, a)
-        local m = { tex = tex[1], sq = sq, r = r, a = a }
+        local m = { tex = tex[1], sq = sq, r = r, g = g, b = b, a = a }
         function m:setAlpha(x) self.a = x end
         function m:remove() self.removed = true end
         markers[#markers + 1] = m
@@ -64,8 +67,8 @@ F.set(v, "boost")
 local nb, fog = #F.PUFFS.boost, markers[2]
 check(shown(v) == "Rear" and #markers == 1 + nb and fog.tex == F.FOG[F.PUFFS.boost[1][3]]
     and fog.sq.x == 100 + F.PUFFS.boost[1][1] and fog.sq.y == 100 - F.FOG_BEHIND + F.PUFFS.boost[1][2] and fog.a == 0
-    and fog.r == F.FOG_MIN_LIGHT and ticks() == 1,
-    "boost: Rear only, its puffs right behind the tail (facing +y), shaded by a dark square, fading in")
+    and fog.r == F.FOG_MIN_LIGHT and fog.g == fog.r and fog.b == fog.r and ticks() == 2,
+    "boost: Rear only, its puffs right behind the tail (facing +y), a dark square's grey, fading in, the jets' tick on")
 F.set(v, "land")
 local nl = #F.PUFFS.land
 check(shown(v) == "" and #v.stopped == 1 and v.played[2] == F.SOUND_END and #markers == 1 + nb + nl
@@ -207,7 +210,8 @@ do
             getGridSquare = function(_, x, y, z) return have[key(x, y, z)] end,
             createNewGridSquare = function(_, x, y, z, all)
                 if unloaded[key(x, y, z)] or all ~= false then return nil end
-                local sq = { RecalcProperties = function() recalc = recalc + 1 end }
+                local sq = { RecalcProperties = function() recalc = recalc + 1 end, getFloor = function() end,
+                    TreatAsSolidFloor = function() return false end }
                 have[key(x, y, z)], made[#made + 1] = sq, key(x, y, z)
                 return sq
             end,
@@ -252,7 +256,8 @@ do
     H.fire("OnTick")
     check(made1(100, 120, 1), "0.5 levels up: level 1 made ahead of the engine's own 1.95")
     reset()
-    have[key(100, 130, 1)] = { RecalcProperties = function() error("an existing square recalculated") end }
+    have[key(100, 130, 1)] = { RecalcProperties = function() error("an existing square recalculated") end,
+        getFloor = function() end, TreatAsSolidFloor = function() return false end }
     unloaded[key(101, 130, 1)] = true
     c.dz, c.y, c.vy = 1.3, 130.5, 0
     local ok = pcall(H.fire, "OnTick")
@@ -295,11 +300,14 @@ do
     check(display == false and sets == 0, "a model already off (debug): left off, not switched on at the end")
     display = true
 
-    -- flip and boost make no squares; the tick goes when the car is gone, reloaded, unrenewed or the clock goes back
+    -- flip and boost keep the jets' tick (the wash) but make no squares; the tick goes when the car is gone, reloaded,
+    -- unrenewed or the clock goes back
     local tf = ticks()
     F.set(c, "flip")
     F.set(c, "boost")
-    check(ticks() == tf, "flip / boost: no floor's tick")
+    local nm = #made
+    H.fire("OnTick")
+    check(ticks() == tf + 1 and #made == nm, "flip / boost: the jets' tick on, no squares")
     F.set(c, "lift")
     H.removeVehicle(c)
     H.fire("OnTick")
@@ -313,13 +321,73 @@ do
     check(ticks() == tf + 1, "renewed within LIFT_KEEP_H: still on")
     H.setHours(H.hours() + F.LIFT_KEEP_H * 1.1)
     H.fire("OnTick")
-    check(ticks() == tf, "no renewal for LIFT_KEEP_H: off")
+    check(ticks() == tf + 1, "past LIFT_KEEP_H within JET_KEEP_MS (a fast day): still on")
+    H.advanceMs(F.JET_KEEP_MS + 1)
+    H.fire("OnTick")
+    check(ticks() == tf, "no renewal for LIFT_KEEP_H and JET_KEEP_MS: off")
     F.set(c, "lift")
     H.setHours(H.hours() - 1)
     H.fire("OnTick")
     check(ticks() == tf, "the clock set back: off")
     H.setHours(H.hours() + 1)
     F.set(c, "land") -- the hiss and its game-minute check off before the next files
+
+    -- Wash: any jets under WASH_H over the real ground puff a thin fog every WASH_MS, on the ground's level, tinted by
+    -- the square's light, fainter higher up; never on an empty square, never counted as the landing's fog
+    reset()
+    local info = { getR = function() return 1 end, getG = function() return 0.5 end, getB = function() return 0.2 end }
+    local function ground(x, y, z, floor)
+        have[key(x, y, z)] = { x = x, y = y, z = z, getLightLevel = function() return 0.8 end,
+            getLightInfo = function() return info end, getFloor = function() return floor end,
+            TreatAsSolidFloor = function() return false end }
+    end
+    for x = 97, 102 do for y = 136, 142 do ground(x, y, 0) end end
+    local rest, FL = T.Thruster.conf(c).rest, T.Thruster.FLOOR
+    c.x, c.y, c.vy, c.z, c.dz = 100.5, 140.5, 0, 0, rest + 0.5 / FL -- 0.5 m up
+    local m0, w0, f0 = #markers, F.stats.wash, F.stats.fog
+    F.set(c, "flip")
+    H.fire("OnTick")
+    local w = markers[#markers]
+    local peak = F.WASH_PEAK * (1 - 0.5 / F.WASH_H)
+    check(#markers == m0 + 1 and w.tex == F.FOG[6] and w.sq.x == 100 and w.sq.y == 140 and w.sq.z == 0
+        and math.abs(w.r - 0.8) < 1e-6 and math.abs(w.g - 0.56) < 1e-6 and math.abs(w.b - 0.416) < 1e-6
+        and F.stats.wash == w0 + 1 and F.stats.fog == f0,
+        "wash: flip 0.5 m up, one puff under the car, tinted 60% toward the light's colour, not counted as fog")
+    H.advanceMs(F.FOG_IN_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 1 and math.abs(w.a - peak * (1 - F.FOG_IN_MS / F.WASH_LIFE)) < 1e-6,
+        "wash: none again within WASH_MS; its alpha fainter for the height")
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 2 and markers[#markers].sq.x == 99 and markers[#markers].sq.y == 140,
+        "wash: the next puff WASH_MS on, on the next tile")
+    c.dz = rest + 1.7 / FL
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 2, "wash: none from WASH_H up (1.7 m)")
+    have[key(100, 140, 1)] = { getFloor = function() end, TreatAsSolidFloor = function() return false end }
+    c.dz = 1 + rest + 0.5 / FL
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 2, "wash: an empty square on level 1 is no ground (2.9 m over the street: none)")
+    for x = 97, 102 do for y = 136, 142 do ground(x, y, 1, {}) end end
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(#markers == m0 + 3 and markers[#markers].sq.z == 1, "wash: a roof's floor is (0.5 m over it: a puff on the roof)")
+    for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
+    F.set(c, "land")
+    c.dz = rest + 0.5 / FL
+    local mb = #markers
+    F.set(c, "boost")
+    local fb = #markers
+    H.fire("OnTick")
+    check(fb > mb and #markers == fb + 1 and markers[#markers].tex == F.FOG[6] and markers[#markers].sq.y == 140 - F.FOG_BEHIND,
+        "wash: boost, its puff behind the tail")
+    local wl = F.stats.wash
+    F.set(c, "land")
+    H.advanceMs(F.WASH_MS)
+    H.fire("OnTick")
+    check(F.stats.wash == wl and ticks() == tf + 1, "wash: none after the landing (only the fog's tick left)")
 
     -- MP server: F.set registers nothing there (the server makes no squares)
     H.side(false, true)

@@ -4,8 +4,9 @@
 -- change only (BaseVehicle.setModelVisible sets PartModels, BaseVehicle.java:1737-1760; VehiclePartModels.java:23-46),
 -- and tells the clients near the car (Liftgate.sendNear; SP: the handler directly) to show the mode's models too, play
 -- the sound, drop the fog and flash the take-off glow: thrustFx { vid, mode, seq, fog = { x, y, z } or nil,
--- glow = { x, y, z } or nil }. A car without the part does nothing. While a car jets "lift", each client also keeps
--- it a level up off the zombies (F.floorAhead, issue #10).
+-- glow = { x, y, z } or nil }. A car without the part does nothing. While a car jets, each client also puffs a thin
+-- wash under it near the ground (F.WASH_*), and while it jets "lift" keeps it a level up off the zombies (F.floorAhead,
+-- issue #10).
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Liftgate"
 
@@ -28,26 +29,28 @@ F.SOUND, F.SOUND_END = "MinidoracatTesla_RoadsterJet", "MinidoracatTesla_Roadste
 -- bank on the car's own tile hides its lower half; none stands straight in front of it (a tier, r2fx-sp-10).
 F.FOG = { "media/textures/MinidoracatTesla/JetFog1.png", "media/textures/MinidoracatTesla/JetFog2.png",
     "media/textures/MinidoracatTesla/JetFog3.png", "media/textures/MinidoracatTesla/JetFog4.png",
-    "media/textures/MinidoracatTesla/JetFog5.png" }
+    "media/textures/MinidoracatTesla/JetFog5.png", "media/textures/MinidoracatTesla/JetFog6.png" }
 F.PUFFS = {
     land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 500 }, { -2, -1, 2, 0.7, 1600, 80 },
         { -1, -2, 3, 0.7, 1700, 120 }, { -1, 1, 5, 0.85, 1800, 0 }, { 1, -1, 3, 0.8, 1800, 0 }, { 0, 0, 4, 0.85, 1800, 0 },
         { -3, 0, 5, 0.55, 2400, 230 }, { 0, -3, 4, 0.5, 2300, 270 }, { 2, 0, 5, 0.55, 2500, 210 },
         { -1, 2, 4, 0.5, 2500, 290 } },
-    -- a dense ball right behind the tail (F.FOG_BEHIND), then spreading
-    boost = { { 0, 0, 3, 0.9, 1500, 0 }, { -1, -1, 3, 0.6, 2000, 250 }, { 1, 1, 4, 0.6, 2000, 250 } },
+    -- a dense ball right behind the tail (F.FOG_BEHIND), then spreading left and right of it on screen (one above the
+    -- other read as a stack of three discs)
+    boost = { { 0, 0, 3, 0.9, 1500, 0 }, { -1, 1, 5, 0.6, 2000, 250 }, { 1, -1, 4, 0.6, 2000, 250 } },
 }
 F.FOG_IN_MS = 150
--- puffs take their square's light once: a night fog must not shine like a lamp, nor sink into the dark (official
--- night fog is lit up by the car's lights; 0.3 left it barely there, r2fx-sp-8)
-F.FOG_MIN_LIGHT = 0.5
+-- each puff takes its own square's light once: a night fog must not shine like a lamp, nor sink into the dark (official
+-- night fog is lit up by the car's lights; 0.3 left it barely there, r2fx-sp-8), and FOG_HUE of the light's colour so it
+-- sits in the scene's tint instead of a neutral grey
+F.FOG_MIN_LIGHT, F.FOG_HUE = 0.5, 0.6
 F.FOG_BEHIND = 2 -- tiles behind the car's centre for the boost's fog: its tail and rear nozzles
 -- Ground glow at take-off (lift from no jets): one flat ellipse standing 2 tiles toward the camera so its middle lands
 -- under the car; the jets' light, so not shaded. Not on landing: there it tinted the fog's front bank blue (r2fx-sp-6b).
 F.GLOW, F.GLOW_AT, F.GLOW_ALPHA, F.GLOW_MS = "media/textures/MinidoracatTesla/JetGlow.png", 2, 0.7, 800
 F.last = {} -- server: each car's current jet mode, for the take-off glow
 F.SOUND_MAX_MS = 20 * 60000 -- backstop: a hiss no command renewed for this long stops (the car is checked anyway)
-F.stats = { set = 0, sent = 0, fog = 0, loops = 0, stops = 0, squares = 0 }
+F.stats = { set = 0, sent = 0, fog = 0, loops = 0, stops = 0, squares = 0, wash = 0 }
 F.seq = 0 -- server: the last state's number (F.set)
 
 -- the mode's models on, the others off; a model already in that state is left alone (BaseVehicle.java:1719-1760)
@@ -86,9 +89,9 @@ if not isServer() then
     -- centre, with that tile's depth (IsoMarkers.java:116-150; IsoSprite.java:1302-1327). A marker has no scale or
     -- sub-tile position setter (setPos takes whole tiles, IsoMarkers.java:299-304; the size is the texture's, :142),
     -- so the cloud is several banks on different tiles, each on its own clock: hidden until its delay, in over
-    -- F.FOG_IN_MS, then out linearly. One OnTick, removed when the last one is gone.
+    -- F.FOG_IN_MS, then out linearly. One OnTick, removed when the last one is gone (a field: E2E swaps it to measure it).
     local fogs = {}
-    local function fogTick()
+    function F.fogTick()
         local now = getTimestampMs()
         for i = #fogs, 1, -1 do
             local f = fogs[i]
@@ -100,14 +103,25 @@ if not isServer() then
                 f.m:setAlpha(f.peak * math.max(0, math.min(1, t / F.FOG_IN_MS)) * (1 - t / f.life))
             end
         end
-        if #fogs == 0 then Events.OnTick.Remove(fogTick) end
+        if #fogs == 0 then Events.OnTick.Remove(F.fogTick) end
     end
-    local function add(tex, sq, c, peak, life, ...)
+    local function add(tex, sq, r, g, b, peak, life, ...)
         local delay = ... -- optional (glow passes none; family pitfalls.md)
-        local m = sq and getIsoMarkers():addIsoMarker({ tex }, sq, c, c, c, 0)
+        local m = sq and getIsoMarkers():addIsoMarker({ tex }, sq, r, g, b, 0)
         if not m then return end
-        if #fogs == 0 then Events.OnTick.Add(fogTick) end
+        if #fogs == 0 then Events.OnTick.Add(F.fogTick) end
         fogs[#fogs + 1] = { m = m, at = getTimestampMs() + (delay or 0), peak = peak, life = life }
+    end
+    -- a puff's colour: its square's light level (floored at FOG_MIN_LIGHT), tinted FOG_HUE toward the light's own
+    -- colour. getLightInfo is the colour the square was last drawn with, nil on one never drawn (IsoGridSquare.java:
+    -- 7913-7920); getLightLevel is its brightest channel (:10332-10339)
+    local function lit(sq)
+        local l = math.max(F.FOG_MIN_LIGHT, math.min(1, sq:getLightLevel(0)))
+        local i = sq:getLightInfo(0)
+        local m = i and math.max(i:getR(), i:getG(), i:getB()) or 0
+        if m < 0.01 then return l, l, l end
+        local k, w = F.FOG_HUE / m, 1 - F.FOG_HUE
+        return l * (w + i:getR() * k), l * (w + i:getG() * k), l * (w + i:getB() * k)
     end
     local function tile(p)
         if type(p) ~= "table" or not tonumber(p.x) or not tonumber(p.y) then return end
@@ -115,17 +129,20 @@ if not isServer() then
     end
     local function fog(p, mode)
         local x, y, z = tile(p)
-        local sq = x and getCell():getGridSquare(x, y, z)
-        if not sq then return end
-        local c = math.max(F.FOG_MIN_LIGHT, math.min(1, sq:getLightLevel(0)))
+        if not x then return end
+        local cell = getCell()
         for _, q in ipairs(F.PUFFS[mode] or F.PUFFS.land) do
-            add(F.FOG[q[3]], getCell():getGridSquare(x + q[1], y + q[2], z), c, q[4], q[5], q[6])
+            local sq = cell:getGridSquare(x + q[1], y + q[2], z)
+            if sq then
+                local r, g, b = lit(sq)
+                add(F.FOG[q[3]], sq, r, g, b, q[4], q[5], q[6])
+            end
         end
         F.stats.fog = F.stats.fog + 1
     end
     local function glow(p)
         local x, y, z = tile(p)
-        if x then add(F.GLOW, getCell():getGridSquare(x + F.GLOW_AT, y + F.GLOW_AT, z), 1, F.GLOW_ALPHA, F.GLOW_MS) end
+        if x then add(F.GLOW, getCell():getGridSquare(x + F.GLOW_AT, y + F.GLOW_AT, z), 1, 1, 1, F.GLOW_ALPHA, F.GLOW_MS) end
     end
 
     -- Hiss: one looping sound per car on its emitter, played on this client only (playSoundLoopedImpl; playSound on
@@ -176,8 +193,11 @@ if not isServer() then
     -- (4.8 m) the square under has no floor: the car is back on level 0 (flyMaxH 4.4). Up there the engine draws the
     -- people in the car a level higher (ModelSlotRenderData.java:315-321): the driver's own machine hides the player
     -- model meanwhile (IsoPlayer.java:1923; the Rocket's cabin is closed), never in split screen (one flag for both).
-    -- Iron rule 2 exception (AGENTS.md): one OnTick on a client while a car near it jets lift, off when none does.
+    -- Iron rule 2 exception (AGENTS.md): one OnTick on a client while a car near it jets, off when none does.
     F.LIFT_FROM, F.LIFT_AHEAD_S, F.LIFT_KEEP_H = 0.4, 1, 0.05 -- levels up, seconds ahead, game hours without a renewal
+    -- a jet state with no renewal for LIFT_KEEP_H and JET_KEEP_MS is over (fly is renewed each game minute, a stunt's
+    -- few seconds are not: on a 15-minute day LIFT_KEEP_H alone is under 2 s)
+    F.JET_KEEP_MS = 30000
     local V = Vector3f.new()
     -- s = { x, y, lv }: the tile and level last done; again only on a new tile or level
     function F.floorAhead(v, s)
@@ -207,45 +227,78 @@ if not isServer() then
             end
         end
     end
-    local lifts, nLift, hid = {}, 0, false
+    -- Wash: near the ground any jets throw up a thin fog, one puff every WASH_MS while the car is under WASH_H over the
+    -- real ground (take-off, a low hover, the landing, a stunt's run-up and touch-down, the boost's trail), so the
+    -- landing's main fog (after touch-down) follows a haze, not a gap. Each client from the car it draws: no command.
+    -- Thruster.groundZ counts floors only (floorAhead's empty squares are no ground). Kept apart from stats.fog, which
+    -- E2E reads as "landed".
+    F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
+    F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
+    local function wash(v, s, ms)
+        s.wash = ms + F.WASH_MS
+        local TH = T.Thruster
+        local g = TH.groundZ(v)
+        local c = TH.conf(v)
+        local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
+        if h >= F.WASH_H then return end
+        local x, y = v:getX(), v:getY()
+        if s.mode == "boost" then
+            local f = v:getForwardVector(V) -- physics frame: world y is its z
+            x, y = x - f:x() * F.FOG_BEHIND, y - f:z() * F.FOG_BEHIND
+        end
+        s.wi = (s.wi or 0) % #F.WASH_AT + 1
+        local o = F.WASH_AT[s.wi]
+        local sq = getCell():getGridSquare(math.floor(x) + o[1], math.floor(y) + o[2], g)
+        if not sq then return end
+        local r, gr, b = lit(sq)
+        add(F.FOG[6], sq, r, gr, b, F.WASH_PEAK * (1 - math.max(0, h) / F.WASH_H), F.WASH_LIFE)
+        F.stats.wash = F.stats.wash + 1
+    end
+
+    -- [vid] = { v, mode, at (game hours), ms, wash (next puff), x, y, lv (floorAhead), wi (wash tile) }
+    local jets, nJet, hid = {}, 0, false
     local function unhide()
         if hid then
             getCore():setDisplayPlayerModel(true)
             hid = false
         end
     end
-    local function lift(vid, v, on)
-        local s = lifts[vid]
-        if on and v then
+    -- mode: the jet mode now (F.MODELS), or nil: no jets
+    local function jet(vid, v, mode)
+        local s = jets[vid]
+        if mode and v then
             if not s then
-                if nLift == 0 then Events.OnTick.Add(F.liftTick) end
-                s, nLift = {}, nLift + 1
-                lifts[vid] = s
+                if nJet == 0 then Events.OnTick.Add(F.liftTick) end
+                s, nJet = {}, nJet + 1
+                jets[vid] = s
             end
-            s.v, s.at = v, getGameTime():getWorldAgeHours()
+            s.v, s.mode, s.at, s.ms = v, mode, getGameTime():getWorldAgeHours(), getTimestampMs()
         elseif s then
-            lifts[vid], nLift = nil, nLift - 1
-            if nLift == 0 then
+            jets[vid], nJet = nil, nJet - 1
+            if nJet == 0 then
                 Events.OnTick.Remove(F.liftTick)
                 unhide()
             end
         end
     end
     function F.liftTick() -- added and removed by this field (E2E swaps it to measure it)
-        local now, mine, gone = getGameTime():getWorldAgeHours(), false, nil
-        for vid, s in pairs(lifts) do
+        local now, ms, mine, gone = getGameTime():getWorldAgeHours(), getTimestampMs(), false, nil
+        for vid, s in pairs(jets) do
             local v = getVehicleById(vid)
-            -- gone, loaded again as another object, no renewal for LIFT_KEEP_H or the clock set back: over here
-            if v ~= s.v or now < s.at or now - s.at > F.LIFT_KEEP_H then
+            -- gone, loaded again as another object, no renewal for long or the clock set back: over here
+            if v ~= s.v or now < s.at or (now - s.at > F.LIFT_KEEP_H and ms - s.ms > F.JET_KEEP_MS) then
                 gone = gone or {}
                 gone[#gone + 1] = vid
             else
-                F.floorAhead(v, s)
-                local d = v:getDriver()
-                mine = mine or (v:getZ() >= 1 and d ~= nil and d:isLocalPlayer() and not d:isDead())
+                if s.mode == "lift" then
+                    F.floorAhead(v, s)
+                    local d = v:getDriver()
+                    mine = mine or (v:getZ() >= 1 and d ~= nil and d:isLocalPlayer() and not d:isDead())
+                end
+                if ms >= (s.wash or 0) then wash(v, s, ms) end
             end
         end
-        if gone then for _, vid in ipairs(gone) do lift(vid, nil, false) end end
+        if gone then for _, vid in ipairs(gone) do jet(vid, nil, nil) end end
         if mine and not hid and getNumActivePlayers() == 1 and getCore():isDisplayPlayerModel() then
             getCore():setDisplayPlayerModel(false)
             hid = true
@@ -276,6 +329,6 @@ if not isServer() then
         if args.fog then fog(args.fog, args.mode) end
         if args.glow then glow(args.glow) end
         sound(args.vid, F.MODELS[args.mode] ~= nil, args.mode == "land")
-        lift(args.vid, part and v or nil, args.mode == "lift")
+        jet(args.vid, part and v or nil, F.MODELS[args.mode] and args.mode or nil)
     end
 end
