@@ -531,9 +531,9 @@ do
     local k2 = 1 - F.TRAIL_MS / F.TRAIL_FADE
     check(math.abs(t2.a - F.TRAIL_PEAK * k2 * hk * (1 - F.FOG_IN_MS / F.TRAIL_LIFE)) < 1e-6,
         "trail: the second fainter for its time into the boost")
-    H.advanceMs(F.TRAIL_FADE * 0.6 - F.TRAIL_MS - F.FOG_IN_MS)
+    H.advanceMs(F.TRAIL_FADE * 0.7 - F.TRAIL_MS - F.FOG_IN_MS)
     H.fire("OnTick")
-    check(markers[#markers].tex == F.FOG[6], "trail: past half its fade, the thin haze")
+    check(markers[#markers].tex == F.FOG[6], "trail: 70% into its fade, the thin haze")
     H.advanceMs(F.TRAIL_FADE)
     H.fire("OnTick")
     local nt = #markers

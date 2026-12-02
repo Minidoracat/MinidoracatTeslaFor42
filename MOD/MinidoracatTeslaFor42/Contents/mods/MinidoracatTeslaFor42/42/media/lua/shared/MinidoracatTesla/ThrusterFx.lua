@@ -246,11 +246,11 @@ if not isServer() then
     -- E2E reads as "landed".
     F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
     F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
-    -- the boost's trail (user 2026-12-02): a puff behind the tail every TRAIL_MS on the car's path, a low bank (JetFog4)
-    -- at first, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost lasts about 0.6 s), so
-    -- the road behind thins to the jet alone. JetFog6 at 0.8 over 700 ms read as nothing (fxrec-1202t: the start's
-    -- cloud hides the first 0.3 s, then it was under 0.3)
-    F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 80, 0.85, 900, 2000
+    -- the boost's trail (user 2026-12-02, the dense pick): a puff behind the tail every TRAIL_MS on the car's path, a low
+    -- bank (JetFog4) over its first 60%, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost
+    -- lasts about 0.6 s), so the road behind thins to the jet alone. Fainter or shorter read as nothing (fxrec-1202t:
+    -- the start's cloud hides the first 0.3 s; fxrec-1202u at 0.85 over 900 ms, barely)
+    F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 80, 0.9, 1300, 2600
     local function wash(v, s, ms)
         local trail = s.mode == "boost"
         s.wash = ms + (trail and F.TRAIL_MS or F.WASH_MS)
@@ -265,7 +265,7 @@ if not isServer() then
             local k = 1 - (ms - s.ms) / F.TRAIL_FADE -- s.ms: when the boost's state came (a boost is not renewed)
             if k <= 0 then return end
             peak, life = F.TRAIL_PEAK * k, F.TRAIL_LIFE
-            if k > 0.5 then tex = F.FOG[4] end
+            if k > 0.4 then tex = F.FOG[4] end
             local f = v:getForwardVector(V) -- physics frame: world y is its z
             x, y = x - f:x() * F.FOG_BEHIND, y - f:z() * F.FOG_BEHIND
         else
