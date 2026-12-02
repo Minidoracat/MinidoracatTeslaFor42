@@ -138,6 +138,9 @@ local function heightOf(v, rest) return (v:getDebugZ() - groundZ(v) - rest) * FL
 -- levels up with no floor under it, back on its zombies' level (ThrusterFx floorAhead, BaseVehicle.java:3404-3410);
 -- the 0.19 m flyMaxH keeps there on flat ground (rest 0.075) kept for the hover's overshoot
 local function flyTop(f) return math.min(f.conf.flyMaxH, (1.95 - f.rest) * FLOOR - 0.19) end
+-- the descent's floor: flyMinH, higher for a car that rests low: under (0.95 - rest) floors up (2.1 m at the Rocket's
+-- 0.094) the car is on level 0 again, where its zombies hit and bang it (issue #10); the same 0.19 m for the undershoot
+local function flyBot(f) return math.max(f.conf.flyMinH, (0.95 - f.rest) * FLOOR + 0.19) end
 -- at rest off the ground (another car's roof, an eave, a fence): over 0.4 m up and still. Read afresh each time (a
 -- game loaded with the car up there too). The engine never puts a car that high to rest (BaseVehicle.java:4370-4394,
 -- CarController.java:997-1029): its physics stay on, so it can fly off from there
@@ -813,11 +816,11 @@ function H.tick()
             local pad = f.player:getJoypadBind()
             if pad ~= -1 then
                 if not isJoypadRBPressed(pad) then
-                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, c.flyMinH, flyTop(f))
+                    st.hG = clamp(st.hG - padAxis(getJoypadAimingAxisY(pad)) * c.flyClimb * dt, flyBot(f), flyTop(f))
                 end
             else
                 if keyDown(KEYS.up) then st.hG = math.min(flyTop(f), st.hG + c.flyClimb * dt) end
-                if keyDown(KEYS.down) then st.hG = math.max(c.flyMinH, st.hG - c.flyClimb * dt) end
+                if keyDown(KEYS.down) then st.hG = math.max(flyBot(f), st.hG - c.flyClimb * dt) end
             end
             local d = st.hG - st.hT
             local vRef = (d < 0 and -1 or 1) * math.min(HOVER_V, math.sqrt(2 * HOVER_A * math.abs(d)))

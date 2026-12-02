@@ -2080,6 +2080,22 @@ do -- issue #10: the car's level (floor(dz + 0.05), BaseVehicle.java:3405) never
         string.format("hover: rested 0.25 up, up held 3 s: tops out at %.2f m, under flyMaxH, never on level 2", hR))
     fr.rest, fr.st.hG = r0, fc.flyMaxH
     step(150)
+    -- issue #10 (user 2026-12-02): down (C) held 3 s from flyMaxH stops on level 1 (dz from 0.95), where the zombies
+    -- under it neither hit nor bang the car: at flyBot, (0.95 - rest) floors up + 0.19 m, over flyMinH here
+    local dnHeld, lvDn, hDn = true, 9, 99
+    local keys0, isDown0 = TH.KEYS.down, isKeyDown
+    TH.KEYS.down = { getValue = function() return 46 end }
+    isKeyDown = function(k) return (k == 57 and upHeld) or (k == 46 and dnHeld) end
+    step(150, function(h) lvDn, hDn = math.min(lvDn, lvOf()), math.min(hDn, h) end)
+    dnHeld = false
+    step(100, function(h) lvDn, hDn = math.min(lvDn, lvOf()), math.min(hDn, h) end)
+    local bot, hEnd = (0.95 - 0.075) * TH.FLOOR + 0.19, hm()
+    check(lvDn == 1 and hDn > bot - 0.19 and math.abs(hEnd - bot) < 0.2 and bot > fc.flyMinH,
+        string.format("hover: down held 3 s: stops at %.2f m (flyBot %.2f, over flyMinH %.1f), lowest %.2f, never back on level 0",
+            hEnd, bot, fc.flyMinH, hDn))
+    TH.KEYS.down, isKeyDown = keys0, isDown0
+    fr.st.hG = fc.flyMaxH -- back where the tests below found it
+    step(150)
 end
 do -- Q1 guard (oracle-flight2): the motor asked off in flight, vanilla's auto-start on W (CarController.java:329-341)
     -- is held back through CheckOperate.Battery: the brake forced once, read once, then the input held
