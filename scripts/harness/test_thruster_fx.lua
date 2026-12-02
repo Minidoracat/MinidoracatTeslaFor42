@@ -516,21 +516,24 @@ do
     F.set(c, "boost")
     local fb = #markers
     H.fire("OnTick")
-    check(fb > mb and #markers == fb + 1 and markers[#markers].tex == F.FOG[6] and markers[#markers].sq.y == 140 - F.FOG_BEHIND,
-        "wash: boost, its puff behind the tail")
+    check(fb > mb and #markers == fb + 1 and markers[#markers].tex == F.FOG[4] and markers[#markers].sq.y == 140 - F.FOG_BEHIND,
+        "wash: boost, its trail's first puff a low bank behind the tail")
     -- the boost's trail: a puff every TRAIL_MS, each fainter (TRAIL_PEAK down to none at TRAIL_FADE), lasting TRAIL_LIFE
     local hk = 1 - 0.5 / F.WASH_H
     local t1 = markers[#markers]
     H.advanceMs(F.TRAIL_MS)
     H.fire("OnTick")
     local t2 = markers[#markers]
-    check(#markers == fb + 2 and math.abs(t1.a - F.TRAIL_PEAK * hk * (F.TRAIL_MS / F.FOG_IN_MS) * (1 - F.TRAIL_MS / F.TRAIL_LIFE)) < 1e-6,
-        "trail: the next puff TRAIL_MS on; the first at TRAIL_PEAK, lasting TRAIL_LIFE")
+    check(#markers == fb + 2 and t2.sq == t1.sq and math.abs(t1.a - F.TRAIL_PEAK * hk * (F.TRAIL_MS / F.FOG_IN_MS) * (1 - F.TRAIL_MS / F.TRAIL_LIFE)) < 1e-6,
+        "trail: the next puff TRAIL_MS on, on the car's path (no wash offset); the first at TRAIL_PEAK, lasting TRAIL_LIFE")
     H.advanceMs(F.FOG_IN_MS)
     H.fire("OnTick")
     local k2 = 1 - F.TRAIL_MS / F.TRAIL_FADE
     check(math.abs(t2.a - F.TRAIL_PEAK * k2 * hk * (1 - F.FOG_IN_MS / F.TRAIL_LIFE)) < 1e-6,
         "trail: the second fainter for its time into the boost")
+    H.advanceMs(F.TRAIL_FADE * 0.6 - F.TRAIL_MS - F.FOG_IN_MS)
+    H.fire("OnTick")
+    check(markers[#markers].tex == F.FOG[6], "trail: past half its fade, the thin haze")
     H.advanceMs(F.TRAIL_FADE)
     H.fire("OnTick")
     local nt = #markers

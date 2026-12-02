@@ -246,9 +246,11 @@ if not isServer() then
     -- E2E reads as "landed".
     F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
     F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
-    -- the boost's trail (user 2026-12-02): a puff behind the tail every TRAIL_MS, densest as it sets off and fading to
-    -- none TRAIL_FADE ms in (from standstill the boost lasts about 0.6 s), so the road behind thins to the jet alone
-    F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 100, 0.8, 700, 1400
+    -- the boost's trail (user 2026-12-02): a puff behind the tail every TRAIL_MS on the car's path, a low bank (JetFog4)
+    -- at first, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost lasts about 0.6 s), so
+    -- the road behind thins to the jet alone. JetFog6 at 0.8 over 700 ms read as nothing (fxrec-1202t: the start's
+    -- cloud hides the first 0.3 s, then it was under 0.3)
+    F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 80, 0.85, 900, 2000
     local function wash(v, s, ms)
         local trail = s.mode == "boost"
         s.wash = ms + (trail and F.TRAIL_MS or F.WASH_MS)
@@ -257,21 +259,23 @@ if not isServer() then
         local c = TH.conf(v)
         local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
         if h < -0.5 or h >= F.WASH_H then return end -- under the ground (a basement): groundZ reads level 0's floors
-        local peak, life = F.WASH_PEAK, F.WASH_LIFE
+        local peak, life, tex, o = F.WASH_PEAK, F.WASH_LIFE, F.FOG[6], F.WASH_AT[1]
         local x, y = v:getX(), v:getY()
         if trail then
             local k = 1 - (ms - s.ms) / F.TRAIL_FADE -- s.ms: when the boost's state came (a boost is not renewed)
             if k <= 0 then return end
             peak, life = F.TRAIL_PEAK * k, F.TRAIL_LIFE
+            if k > 0.5 then tex = F.FOG[4] end
             local f = v:getForwardVector(V) -- physics frame: world y is its z
             x, y = x - f:x() * F.FOG_BEHIND, y - f:z() * F.FOG_BEHIND
+        else
+            s.wi = (s.wi or 0) % #F.WASH_AT + 1
+            o = F.WASH_AT[s.wi]
         end
-        s.wi = (s.wi or 0) % #F.WASH_AT + 1
-        local o = F.WASH_AT[s.wi]
         local sq = getCell():getGridSquare(math.floor(x) + o[1], math.floor(y) + o[2], g)
         if not sq then return end
         local r, gr, b = lit(sq)
-        add(F.FOG[6], sq, r, gr, b, peak * (1 - math.max(0, h) / F.WASH_H), life)
+        add(tex, sq, r, gr, b, peak * (1 - math.max(0, h) / F.WASH_H), life)
         F.stats.wash = F.stats.wash + 1
     end
 
