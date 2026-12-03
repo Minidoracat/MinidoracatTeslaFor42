@@ -442,6 +442,7 @@ local function fit(chr, car_, pid, it)
     return r, vanilla.install > before
 end
 v = car(nil)
+v.open = true -- a door unlocked: the key rule passes, these are the slot / item checks
 local kitA, kitB = item("Base.MinidoracatTesla_ArmorInner"), item("Base.MinidoracatTesla_ArmorOuter")
 local pa, pb = fitter("a", kitA), fitter("b", kitB)
 r, ran = fit(pa, v, "TeslaArmor", kitA)
@@ -482,6 +483,17 @@ pb.inv[rack2] = true
 r, ran = fit(pb, v, "TeslaRoofRack", rack2)
 check(r == false and not ran and v.parts.TeslaRoofRack.item == rack and pb.inv[rack2] == true,
     "a second roof rack on a fitted one (two players at once): refused, kept")
+v.parts.TeslaRoofRack.item = nil
+v.open = false
+local rack3 = item("Base.MinidoracatTesla_RoofRack")
+local outsider = fitter("c", rack3)
+r, ran = fit(outsider, v, "TeslaRoofRack", rack3)
+check(r == false and not ran and v.parts.TeslaRoofRack.item == nil and outsider.inv[rack3] == true and lastDeny() == "CAR_LOCKED",
+    "a locked car, no key: no roof rack forced on (told CAR_LOCKED), the rack kept")
+outsider.card = true
+r, ran = fit(outsider, v, "TeslaRoofRack", rack3)
+check(r == true and ran and v.parts.TeslaRoofRack.item == rack3, "...with this car's key card: fitted")
+v.open = true
 local bat = item()
 r, ran = fit(pb, v, "Battery", bat)
 check(r == true and ran and v.parts.Battery.item == bat, "any other part: vanilla as is")

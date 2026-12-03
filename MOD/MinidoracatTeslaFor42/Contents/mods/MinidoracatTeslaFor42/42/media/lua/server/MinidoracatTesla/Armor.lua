@@ -159,23 +159,29 @@ local function holdsKey(player, v)
     return player:getInventory():haveThisKeyId(v:getKeyId()) ~= nil or K.card(player, v) ~= nil or K.phoneKey(player, v) ~= nil
 end
 
--- true, or false and a deny reason (nil: no message, only a modified client gets here)
 -- The role and the connection both: checkPermissions alone reads true once the connection is gone (UdpEngine drops it
 -- before the main loop removes the player, GameServer.java:931-932,2642-2670), and the role alone can be stale (a
 -- split-screen guest keeps the role it joined with when the host's access level changes, GameServer.java:2869,3654-3683).
-function A.mayRemove(player, v, part)
+local function cheats(player)
     local role = player:getRole()
-    if role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat) then
-        return true
-    end
+    return role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat)
+end
+
+-- vanilla's key rule for mechanicRequireKey parts, both ways (InstallTest / UninstallTest.Default, Vehicles.lua:914-916,
+-- 954-956)
+local function opens(player, v)
+    return SandboxVars.VehicleEasyUse or VehicleUtils.CheckForUnlockedDoorsWindows(v) or holdsKey(player, v)
+end
+
+-- true, or false and a deny reason (nil: no message, only a modified client gets here)
+function A.mayRemove(player, v, part)
+    if cheats(player) then return true end
     local tbl = part:getTable("uninstall")
     local box = part:getItemContainer()
     if tbl and tbl.requireEmpty and (part:getContainerContentAmount() >= 0.0005 or box and not box:isEmpty()) then
         return false, nil
     end
-    if not (SandboxVars.VehicleEasyUse or VehicleUtils.CheckForUnlockedDoorsWindows(v) or holdsKey(player, v)) then
-        return false, "CAR_LOCKED"
-    end
+    if not opens(player, v) then return false, "CAR_LOCKED" end
     local api = MinidoracatVehicleManagerAPI
     if api and api.canUse then
         local ok, why = api.canUse(player, v, "SALVAGE", { mod = T.MODULE })
@@ -215,21 +221,24 @@ end
 -- vanilla's complete fits self.item over whatever is there and takes it from the main inventory without asking
 -- (ISInstallVehiclePart.lua:61-99): two players fitting the same empty slot, the second one's kit replaced the first.
 -- So on the server: the slot still empty, the item in the player's main inventory (where vanilla removes it from)
--- and one this part takes. No deny message (no reason key for it): the mechanics window flashes red.
+-- and one this part takes (no deny message, no reason key for it: the mechanics window flashes red); then the key
+-- rule, as for taking it off (a roof rack forced onto a locked truck would open a rack anyone can load). An admin's
+-- mechanics cheat skips the key rule only. VehicleManager's REPAIR right is its own action guard's.
 local function installRefusal(self)
     local part, it, chr = self.part, self.item, self.character
     if part:getInventoryItem() then return "taken" end
     if not (it and chr:getInventory():contains(it)) then return "item" end
     local types = part:getItemType()
     if not (types and types:contains(it:getFullType())) then return "type" end
+    if not (cheats(chr) or opens(chr, self.vehicle)) then return "CAR_LOCKED", "CAR_LOCKED" end
 end
 
 local install = ISInstallVehiclePart.complete
 ISInstallVehiclePart.complete = function(self)
     local v, part, chr = self.vehicle, self.part, self.character
     if isServer() and v and part and chr and A.GUARDED[part:getId()] then
-        local bad = installRefusal(self)
-        if bad then return refuse(v, part, chr, "install", bad) end
+        local bad, deny = installRefusal(self)
+        if bad then return refuse(v, part, chr, "install", bad, deny) end
     end
     return A.around(v, function() return install(self) end)
 end
