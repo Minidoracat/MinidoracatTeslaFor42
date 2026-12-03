@@ -42,7 +42,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][td]Model 3 Performance[/td][td]Stealth Grey, Pearl White, Diamond Black, Quicksilver, Ultra Red, Deep Blue, Marine Blue, Frost Blue[/td][td]7[/td][td]45[/td][/tr]
 [/table]
 [list]
-[*] [b]EV parts[/b]: the mechanics window uses Tesla's part names: High Voltage Battery, Drive Unit, Low Voltage Battery, Hood, Front Trunk, Rear Trunk.
+[*] [b]EV parts[/b]: the mechanics window uses Tesla's part names: High Voltage Battery, Drive Unit, Low Voltage Battery, Hood, Front Trunk, Rear Trunk. Doors, the hood, liftgate, seats and windows take vanilla parts, and Standard, Heavy-Duty and Sports ones all fit.
 [*] [b]Front Trunk[/b]: open the hood first to reach what is inside. With the hood open, press E at the front of the car to close it.
 [*] [b]High Voltage Battery[/b]: comes out without draining it first; the charge stays in the battery, and the Capacity shown on a removed battery is that charge in kWh, not wear. It cannot be repaired or crafted: its condition does not affect range, charging or starting, and you can only get one by taking it out of a Tesla; it fits only the same model.
 [*] [b]Brakes[/b]: regenerative braking halves brake wear compared with a normal car.
@@ -184,6 +184,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Performance[/b]: it drives like a truck. About 18.5 seconds to 100 km/h on its own and about 25 with an empty trailer, topping out around 105 km/h; Tesla publishes no top speed, so this is a feel set for the game. Multiplayer servers also cap it with SpeedLimit, see Battery and range.
 [*] [b]Where it spawns[/b]: the Semi and the 53 ft trailer each park in long parking lots, never hitched together, the trailer at twice the Semi's chance; only on clear ground. The sandbox option Semi and trailer spawn chance changes it, and when you add the mod mid-save, places you already explored get them too, once.
 [*] [b]Seats[/b]: 2 seats and two doors: the driver's seat sits in the middle, with a folding seat behind it on the right.
+[*] [b]Repairs[/b]: as on the vanilla pickup, fitting and removing doors, the hood, seats and windows needs the Laines Commercial Auto Manual read.
 [*] [b]No trunk[/b]: no front trunk, rear trunk or glove box; the phone and Mobile Connector a new one may come with sit on the driver's seat and the folding seat.
 [*] [b]Battery[/b]: an 822 kWh High Voltage Battery, the biggest of any Tesla here; a full charge still goes as far as a full tank in a vanilla car of the same class. Towing the trailer uses more for the weight, see Battery and range.
 [*] [b]Charging times[/b]: a Supercharger peaks at 1,200 kW (Tesla's 1.2 MW), about 80 minutes from 10% to 90% (game time). The Wall Connector and Mobile Connector charge it too, at the same power as for the other cars, but its battery is more than 10 times the Model Y's, so it takes a very long time; a full charge on generator power burns about ten tanks.
@@ -310,17 +311,18 @@ A move that can't be used is greyed out in the radial with the reason underneath
 [*] [b]Off road[/b]: on grass, dirt and other off-road ground it has more thrust and wears its tyres and suspension less, like the vanilla off-road vehicles.
 [*] [b]Battery[/b]: a 123 kWh High Voltage Battery; a full charge still goes as far as a full tank in a vanilla car of the same class. Empty to 90% takes about 10 hours on a Wall Connector and about 15 on a Mobile Connector (game time); filling it on generator power burns about 1.6 times the Model Y's fuel.
 [*] [b]Seats[/b]: 4 (the real truck has 5; like every Tesla here, one per door).
+[*] [b]Heavy-Duty[/b]: a Heavy-Duty vehicle like the vanilla pickup: tires, brakes, suspension and the Low Voltage Battery take Heavy-Duty parts, and fitting and removing doors, the hood, tailgate, tonneau cover, seats and windows needs the Laines Commercial Auto Manual read.
 [*] [b]Charge port[/b]: above the left rear wheel; the charge cable runs there.
 [*] [b]Paints[/b]: half spawn in factory stainless, the other half evenly in 11 wraps Tesla once sold; stainless and the satin wraps each have their own sheen, and the app's picture follows the paint.
 [/list]
 [table]
 [tr][th]Car[/th][th]Paints[/th][th]Front Trunk[/th][th]Cargo Bed[/th][/tr]
-[tr][td]Cybertruck Cyberbeast[/td][td]Stainless, Satin Stealth Black, Satin Ceramic White, Satin Rose Gold, Satin Tactical Green, Satin Dark Grey, Satin Forest Green, Satin Abyss Blue, Copper Tinted Clear, Satin Crimson Red, Satin Iridescent Purple, Slip Grey[/td][td]14[/td][td]110[/td][/tr]
+[tr][td]Cybertruck Cyberbeast[/td][td]Stainless, Satin Stealth Black, Satin Ceramic White, Satin Rose Gold, Satin Tactical Green, Satin Dark Grey, Satin Forest Green, Satin Abyss Blue, Copper Tinted Clear, Satin Crimson Red, Satin Iridescent Purple, Slip Grey[/td][td]14[/td][td]130[/td][/tr]
 [/table]
 [h3]Cargo bed, tailgate and tonneau cover[/h3]
 {{img:24-ct-bed-en.jpg}}
 [list]
-[*] [b]Capacity[/b]: Cargo Bed 110 (same as the vanilla pickup), Front Trunk 14.
+[*] [b]Capacity[/b]: Cargo Bed 130 (the vanilla pickup has 110), Front Trunk 14, glove box 10. A Roof Rack holding 60 more can go on the roof (see Upgrades).
 [*] [b]Tailgate[/b]: folds down; use the interact key at the rear, click the rear of the car on the dashboard, or the tailgate icon on the app's home page.
 [*] [b]Tonneau Cover[/b]: a powered roll-up cover, about 4 seconds to open or close; click the bed on the dashboard's car picture, or Tonneau Cover on the app's Controls page.
 [*] [b]Reaching the bed[/b]: from the rear the tailgate or the tonneau must be open, from the sides the tonneau; not from inside the truck. A removed tailgate or tonneau counts as open.
@@ -609,7 +611,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [/table]
 === 🧰 Upgrades: the Car Fridge and protection
 [list]
-[*] [b]Two slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the 53 ft trailer has none. Both are empty on a new car: craft the upgrades or find them in loot.
+[*] [b]Two slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the Cybertruck also has a Roof Rack slot; the 53 ft trailer has none. All are empty on a new car: craft the upgrades or find them in loot.
 [*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall; Mechanics level does not matter and it never fails. Protection needs a Wrench or Ratchet Wrench on you; the Car Fridge needs no tool.
 [*] [b]Theft[/b]: the same rule as vanilla parts that need the key. With every door locked and every window closed and intact, only someone with this car's key can take them off; with a door unlocked, or a window open or broken, no key is needed. On a car claimed in Vehicle Manager you also need its Salvage permission; that permission does not replace the rule above, you need both.
 [*] [b]Overall condition[/b]: an empty slot counts in the mechanics window's overall condition: about 4 to 6 lower with both empty, back to normal once fitted. Driving is not affected.
@@ -637,7 +639,14 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]What it protects[/b]: doors, the hood and liftgate, windows and windshields, lights, the Drive Unit and the High Voltage Battery. Tires, brakes, suspension and seats are not covered.
 [*] [b]Zombies[/b]: windows are harder to break. Because they last longer, Sentry sends more knocking notices.
 [*] [b]How it works[/b]: damage lands as usual and part of it is given back: usually at once in a crash, within a game minute otherwise. A window or light that is already broken stays broken.
-[*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a roof rack; the Model X, Roadster, Roadster Rocket, Cybercab and Cybertruck get none; the Semi only has the bar at the front.
+[*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a roof rack; the Model X, Roadster, Roadster Rocket, Cybercab and Cybertruck get none (the Cybertruck's Roof Rack is a separate upgrade, see below); the Semi only has the bar at the front.
+[/list]
+[h3]Roof Rack (Cybertruck)[/h3]
+[list]
+[*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15.
+[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone.
+[*] [b]Fitting and removing[/b]: at the driver's door, with a Wrench or Ratchet Wrench; Uninstall is grey while anything is inside. Theft works as for Protection.
+[*] [b]Sentry Mode[/b]: it does not watch the rack: taking from the rack does not trigger it.
 [/list]
 [h3]Getting them[/h3]
 You learn each recipe automatically at its level; craft next to a work surface such as a table.
@@ -646,9 +655,10 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][td]Make Reinforcement Kit (Welding 3)[/td][td]Welder Mask, Screwdriver[/td][td]Welding Torch 4 uses, Steel Sheet 2, Steel Sheet - Small 2, Screws 8[/td][td]Reinforcement Kit 1[/td][/tr]
 [tr][td]Make Bull Bar Kit (Welding 5)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 10 uses, Iron Pipe 6, Steel Rod 4, Steel Sheet - Small 2, Nuts and Bolts 6[/td][td]Bull Bar Kit 1[/td][/tr]
 [tr][td]Make Car Fridge (Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]an empty Cooler 1 (any of the five kinds), Scrap Electronics 4, Electrical Wire 4, Screws 4[/td][td]Car Fridge 1[/td][/tr]
+[tr][td]Make Cybertruck Roof Rack (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack 1[/td][/tr]
 [/table]
 [list]
-[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages. New cars come without them.
+[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages; Cybertruck Roof Racks in car supply stores, now and then in mechanic shops, camping stores, garages and mechanics and camping crates. New cars come without them.
 [/list]
 === 🧰 With other mods
 [h3]Vehicle Manager[/h3]
