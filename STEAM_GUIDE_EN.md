@@ -634,11 +634,12 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 {{img:45-upg-bullbar-en.jpg}}
 [list]
 [*] [b]One of two[/b]: the Protection slot takes either a Reinforcement Kit or a Bull Bar Kit; to change, take the fitted one off first.
-[*] [b]Reinforcement Kit[/b]: nothing shows on the outside; impact damage to the car is about halved. Weight 10.
-[*] [b]Bull Bar Kit[/b]: a tubular steel bull bar shows on the car; impact damage is cut by about three quarters. Weight 20, which is heavy.
+[*] [b]Reinforcement Kit[/b]: nothing shows on the outside; it soaks up about 600 points of damage (about 6 crashes into a wall at 40 km/h). Weight 10.
+[*] [b]Bull Bar Kit[/b]: a tubular steel bull bar shows on the car; it soaks up about 1200 points (about 11 such crashes). Weight 20, which is heavy.
 [*] [b]What it protects[/b]: doors, the hood and liftgate, windows and windshields, lights, the Drive Unit and the High Voltage Battery. Tires, brakes, suspension and seats are not covered.
-[*] [b]Zombies[/b]: windows are harder to break. Because they last longer, Sentry sends more knocking notices.
-[*] [b]How it works[/b]: damage lands as usual and part of it is given back: usually at once in a crash, within a game minute otherwise. A window or light that is already broken stays broken.
+[*] [b]Zombies[/b]: the kit takes the damage zombies do too; a window they manage to break is put back within a game minute. Because the windows stay, Sentry keeps sending knocking notices until the kit runs out.
+[*] [b]How it works[/b]: damage lands as usual and the kit gives all of it back (usually at once in a crash, within a game minute otherwise), losing condition as it does: 1% for every 6 points on the Reinforcement Kit, for every 12 on the Bull Bar Kit. Windows and lights that get broken are put back with new ones; ones you smash or take off yourself are not. When the kit runs short, the last part is only partly restored; at 0% it stops protecting but stays on the car.
+[*] [b]Repair[/b]: the kit's condition, under Upgrades in Vehicle Mechanics, is what it has left. To repair it, take it off and right-click it in the inventory: the Reinforcement Kit takes a Welding Torch and Steel Sheets (Welding 3), the Bull Bar Kit a Welding Torch and Iron Pipes (Welding 5). As with vanilla repairs, each repair gives back less than the last.
 [*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a roof rack; the Model X, Roadster, Roadster Rocket, Cybercab and Cybertruck get none (the Cybertruck's Roof Rack is a separate upgrade, see below); the Semi only has the bar at the front.
 [/list]
 [h3]Roof Rack (Cybertruck)[/h3]

@@ -3,10 +3,11 @@
 
 [b]English summary[/b]
 [list]
-[*] Cybertruck: a new Roof Rack slot under Upgrades. A Roof Rack adds 60 storage on the roof, in two looks, Basket or Platform. Craft one at Metalworking 4 or find one in car supply stores and garages.
+[*] Cybertruck: a new Roof Rack slot under Upgrades. A Roof Rack adds 60 storage on the roof, in two looks, Basket or Platform. Craft one at Welding 4 or find one in car supply stores and garages.
 [*] Doors, hoods, trunks, seats and windows on every Tesla now take Standard, Heavy-Duty and Sports parts alike.
 [*] The Cybertruck is now a Heavy-Duty vehicle: tires, brakes, suspension, battery, glove box and cargo bed take Heavy-Duty parts. Its cargo bed now holds 130 (was 110).
 [*] Cybertruck and Semi doors, hood, seats and windows now need the Laines Commercial Auto Manual, as on the vanilla pickup.
+[*] Protection kits now take all the damage to the doors, hood, trunk, windows, lights, drive unit and battery, and wear down as they do: about 6 crashes at 40 km/h for the Reinforcement Kit, about 11 for the Bull Bar Kit. Broken windows and lights are put back. At 0% a kit stops protecting; take it off to weld it back.
 [*] Fixed: when Protection restores a damaged cargo bed, its capacity now comes back too.
 [/list]
 
@@ -32,6 +33,13 @@
 [/list]
 [*] [b]Cybertruck 與 Semi 的車身件改要中階機械知識[/b]：車門、前蓋、尾門、車斗蓋、座椅與車窗的拆裝，從《Laines 車輛型錄 - 效能款》改成《商務款》（或職業、特質本來就會），和原版皮卡一樣。只讀過效能款的角色要補讀商務款。
 [*] [b]Cybertruck 車斗容量 110 → 130，手套箱容量 10[/b]：舊存檔的車在載入時自動調高，不會調低。
+[*] [b]防護件改成先吃傷害、會損耗的耐久[/b]：車身補強套件與防撞桿套件不再是永久把車損減半（或減少四分之三），改成車門、前蓋與尾門、車窗、車燈、驅動單元與高電壓電池受到的損傷全部先由防護件吸收，防護件自己跟著損耗，耗到 0% 就不再保護（還留在車上，防撞桿照樣看得到）。
+[list]
+[*] 時速 40 公里撞牆一次，這些零件合計約損失 100 點車況：車身補強套件約擋得住 6 次，防撞桿套件約 11 次。防護件還剩多少，在維修介面「升級件」裡看它的車況。
+[*] 被打破的車窗和車燈會換回新的（防護件還付得起整片才換），撞車當下或遊戲一分鐘內換；玩家自己砸破的車窗、自己拆下的零件不會換。
+[*] 拆下來可以修：在物品欄右鍵修理，車身補強套件用瓦斯噴槍和金屬片（金工 3 級），防撞桿套件用瓦斯噴槍和鐵管（金工 5 級）；和原版修東西一樣，每修一次補回的比上一次少。
+[*] 舊存檔裡已經裝著的防護件保留原本的車況，從現在起照新規則損耗。
+[/list]
 [/list]
 
 [h3]🔧 修正[/h3]

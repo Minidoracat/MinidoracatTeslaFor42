@@ -1,11 +1,11 @@
 # 第 18c 項（server／shared 的 checkPermissions）。逐行豁免，同檔新增的呼叫照樣 WARN；行號移動時 WARN 會再出現，重看一次再改。
 # 角色與連線兩邊都要有權限（checkPermissions 在斷線空窗回 true、分割畫面第二位玩家的角色可能過時，兩者互補）：
-#   Armor.lua:140 A.onVehicleCommand（原版維修指令之後重設防護件快照）、Armor.lua:167 cheats()（A.mayRemove 與升級件安裝守衛共用，
+#   Armor.lua:179 A.onVehicleCommand（原版維修指令之後重設防護件快照）、Armor.lua:206 cheats()（A.mayRemove 與升級件安裝守衛共用，
 #   計時動作完成時）、Core.lua:982 T.isAdmin（Guard.lua 的 OnClientCommand 守衛）。
 #   兩種狀況同時發生（角色過時又剛好在斷線空窗）仍會放行：Lua 查不到連線在不在（getPlayerByOnlineID 讀的表要等
 #   主迴圈的 disconnectPlayer 才清，GameServer.java:2642-2670），2026-12-02 記成已知限制。
-checkPermissions in server/MinidoracatTesla/Armor.lua:140
-checkPermissions in server/MinidoracatTesla/Armor.lua:167
+checkPermissions in server/MinidoracatTesla/Armor.lua:179
+checkPermissions in server/MinidoracatTesla/Armor.lua:206
 checkPermissions in shared/MinidoracatTesla/Core.lua:982
 # 跟著原版剛做完的指令補做，判定要和原版一致：原版同一個指令也只用 checkPermissions(UseMechanicsCheat) 放行
 # （42.22.2 VehicleCommands.lua：getKey :250、repair :263、repairPart :291）。原版拒絕、連線又剛好在兩次查詢之間斷掉時，
