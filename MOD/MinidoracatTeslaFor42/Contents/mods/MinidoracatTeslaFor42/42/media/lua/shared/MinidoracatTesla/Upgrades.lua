@@ -17,10 +17,11 @@ T.UninstallComplete = T.UninstallComplete or {}
 local A = {}
 T.Armor = A
 
--- the share of impact damage the car keeps with each kit fitted (no kit: full damage)
-A.K = {
-    ["Base.MinidoracatTesla_ArmorInner"] = 0.5,
-    ["Base.MinidoracatTesla_ArmorOuter"] = 0.25,
+-- the condition points a full kit soaks up before the car takes any; the kit's own condition (0-100) is the share
+-- left. Multiples of 100, so one % of a kit is a whole number of points.
+A.SOAK = {
+    ["Base.MinidoracatTesla_ArmorInner"] = 600,
+    ["Base.MinidoracatTesla_ArmorOuter"] = 1200,
 }
 
 -- the parts a kit shields, picked the way the engine picks what zombies and melee hit (door / bodywork,
@@ -33,11 +34,13 @@ function A.covers(part)
         or id == "Engine" or id == "GasTank"
 end
 
--- the fitted kit's k, or nil with none
-function A.k(vehicle)
+-- the points the fitted kit can still soak up, its part and its full size; nil with no kit or a spent one (0 %)
+function A.pool(vehicle)
     local p = vehicle and vehicle:getPartById("TeslaArmor")
     local it = p and p:getInventoryItem()
-    return it and A.K[it:getFullType()] or nil
+    local cap = it and A.SOAK[it:getFullType()]
+    local c = cap and p:getCondition() or 0
+    if c > 0 then return c * cap / 100, p, cap end
 end
 
 -- the bull bar (model Armor, in each car's script) shows with the Outer kit only. The part is not

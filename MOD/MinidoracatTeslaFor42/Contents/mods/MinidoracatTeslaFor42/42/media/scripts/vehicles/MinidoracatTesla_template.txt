@@ -288,7 +288,7 @@ module Base
         /* upgrades (references/upgrades.md; part ids, items, model id Armor fixed once released): category upgrade, */
         /* never door / bodywork (zombies and melee pick those, empty ones too: BaseVehicle.java:9596-9599). Both */
         /* tables carry a test or canInstallPart says no (BaseVehicle.java:8459-8467); no skills, so fitting always */
-        /* succeeds (Vehicles.lua:1463-1485). Protection: Inner (no look, k 0.5) or Outer (a bull bar, k 0.25), */
+        /* succeeds (Vehicles.lua:1463-1485). Protection: Inner (no look, soaks up 600) or Outer (a bull bar, 1200), */
         /* Upgrades.lua; each car script adds its model Armor (none here: a model without a file throws). Wrench and */
         /* 300 as a vanilla door (template_door.txt:169-204). */
         part TeslaArmor

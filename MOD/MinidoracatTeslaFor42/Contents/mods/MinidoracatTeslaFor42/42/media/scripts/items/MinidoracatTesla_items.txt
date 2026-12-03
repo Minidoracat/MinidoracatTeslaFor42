@@ -283,11 +283,11 @@ module Base
         Hidden = true,
     }
 
-    /* Protection kits for part TeslaArmor (Upgrades.lua T.Armor.K): Inner shows nothing and halves the car's impact */
-    /* damage; Outer adds a bull bar (each car's model Armor) and cuts it to a quarter. Any Tesla: no VehicleType. */
+    /* Protection kits for part TeslaArmor (Upgrades.lua T.Armor.SOAK): Inner shows nothing and soaks up 600 points */
+    /* of the car's damage; Outer adds a bull bar (each car's model Armor) and soaks up 1200. Any Tesla: no VehicleType. */
     /* Icons: upgrade_icons.py. World model: vanilla SheetMetal's (generated/items/normal.txt:8488), as the MOD's other */
     /* carried items reuse vanilla's. Crafted (MinidoracatTesla_recipes.txt) or loot (Charging.lua C.UPGRADE_LOOT). */
-    /* ConditionMax 100: a part's condition is its item's (VehiclePart.java:185-193). */
+    /* ConditionMax 100: a part's condition is its item's (VehiclePart.java:185-193); worn, welded back (fixing/). */
     item MinidoracatTesla_ArmorInner
     {
         DisplayCategory = VehicleMaintenance,

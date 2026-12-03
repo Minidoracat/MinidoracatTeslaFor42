@@ -1,4 +1,4 @@
--- Upgrades.lua (references/upgrades.md): which parts the protection kits shield, each kit's k, the bull bar's
+-- Upgrades.lua (references/upgrades.md): which parts the protection kits shield, what each kit can still soak up, the bull bar's
 -- visibility with the glass drawn after it, the fridge's zeroed content amount and its state dropped on removal,
 -- the roof rack's two looks (one model shown, the fitted item's), and the server hooks called only when they exist.
 -- The part and item contract is scripts/upgrades_check.py.
@@ -9,12 +9,13 @@ local A, F = T.Armor, T.Fridge
 
 local function part(id, o)
     o = o or {}
-    local p = { id = id, cat = o.cat, item = o.item, window = o.window, light = o.light, md = {}, shown = {}, log = {} }
+    local p = { id = id, cat = o.cat, item = o.item, window = o.window, light = o.light, cond = 100, md = {}, shown = {}, log = {} }
     function p:getId() return self.id end
     function p:getCategory() return self.cat end
     function p:getWindow() return self.window end
     function p:getLight() return self.light end
     function p:getInventoryItem() return self.item end
+    function p:getCondition() return self.cond end
     function p:getModData() return self.md end
     function p:setModelVisible(m, b) self.shown[m] = b; self.log[#self.log + 1] = m .. "=" .. tostring(b) end
     function p:setContainerContentAmount(v) self.content = v end
@@ -46,17 +47,23 @@ check(okIn and okOut, "covers: door / bodywork, windows, lights, Engine, GasTank
 
 local glass, armor = part("CabinGlass"), part("TeslaArmor")
 local v = car({ glass, armor })
-check(A.k(v) == nil and A.k(car({})) == nil, "no kit (or no part): k nil")
+check(A.pool(v) == nil and A.pool(car({})) == nil, "no kit (or no part): no pool")
 armor.item = item("Base.MinidoracatTesla_ArmorInner")
-check(A.k(v) == 0.5, "Inner kit: k 0.5")
+local pts, kp, size = A.pool(v)
+check(pts == 600 and kp == armor and size == 600, "Inner kit at 100 %: 600 points, its part, its size")
+armor.cond = 25
+check(A.pool(v) == 150, "Inner at 25 %: 150 points left")
+armor.cond = 0
+check(A.pool(v) == nil, "a spent kit (0 %): no pool")
+armor.cond = 100
 local tracked, untracked = 0, 0
 A.track, A.untrack = function() tracked = tracked + 1 end, function() untracked = untracked + 1 end
 T.Init.Armor(v, armor)
 check(armor.shown.Armor == false and #glass.log == 0 and tracked == 1, "Inner fitted: no bull bar, glass untouched, tracked")
 armor.item = item("Base.MinidoracatTesla_ArmorOuter")
 T.Init.Armor(v, armor)
-check(A.k(v) == 0.25 and armor.shown.Armor == true and table.concat(glass.log, ",") == "Glass=false,Glass=true" and tracked == 2,
-    "Outer fitted: k 0.25, bull bar shown, glass drawn after it, tracked")
+check(A.pool(v) == 1200 and armor.shown.Armor == true and table.concat(glass.log, ",") == "Glass=false,Glass=true" and tracked == 2,
+    "Outer fitted: 1200 points, bull bar shown, glass drawn after it, tracked")
 T.InstallComplete.Armor(v, armor)
 check(armor.shown.Armor == true and tracked == 3, "install complete: bull bar shown, tracked")
 armor.item = nil

@@ -262,21 +262,23 @@ check(a:isValid() == true, "a Model Y window rolled down: vanilla (no Armor Glas
 
 H.section("Cybertruck: Armor Glass with a protection kit fitted (Armor.lua A.around)")
 -- the real Armor.lua (loaded by test_armor; test_drive_unit puts it back): a kit settles and snapshots around each
--- smash, so the minute after a smash gives none of it back (before: k = 0.5 took 34 -> 17 back, never broke)
+-- smash, so the minute after a smash gives none of it back (else the kit would pay each 34 back and it never broke)
 local A = T.Armor
 local function kitted(kit)
     local c = truck()
     local w = glass(c)
-    local wp, pane = w:getPart(), { getID = function() return 501 end }
+    local wp, pane = w:getPart(), { getID = function() return 501 end, getFullType = function() return "Base.FrontWindow3" end }
     function wp:getInventoryItem() if w.glassGone then return nil end return pane end
     function wp:getCategory() return nil end
     function wp:getWindow() return w end
     function wp:getLight() return nil end
     function wp:getCondition() return w.hp end -- the window's health is the part's condition (VehicleWindow.java:76-89)
     function wp:setCondition(n) w.hp = n end
-    local kp = { getId = function() return "TeslaArmor" end, getCategory = function() return "upgrade" end }
+    local kp = { getId = function() return "TeslaArmor" end, getCategory = function() return "upgrade" end, cond = 100 }
     local kitItem = { getFullType = function() return "Base.MinidoracatTesla_Armor" .. kit end, getID = function() return 502 end }
     function kp:getInventoryItem() return kitItem end
+    function kp:getCondition() return self.cond end
+    function kp:setCondition(n) self.cond = n end
     c.parts.TeslaArmor = kp
     local list = { wp, kp }
     function c:getPartCount() return #list end
@@ -304,7 +306,7 @@ local kc, kw = kitted("Inner")
 kw.hp = 80 -- a zombie's hit since the last minute
 a = setmetatable({ character = thief, window = kw }, { __index = ISSmashWindow })
 a:complete()
-check(kw.hp == 56, "a loss from before the smash is given back first (80 -> 90), the smash's 34 kept (56)")
+check(kw.hp == 66, "a loss from before the smash is given back first (80 -> 100), the smash's 34 kept (66)")
 A.untrack(kc); H.removeVehicle(kc)
 
 H.section("Cybertruck: bed 130 and glove box 10 on older trucks (T.Init.TruckCap), the roof rack's reach")

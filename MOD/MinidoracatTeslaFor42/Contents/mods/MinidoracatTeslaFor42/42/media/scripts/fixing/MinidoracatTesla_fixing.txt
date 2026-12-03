@@ -1,0 +1,22 @@
+module Base
+{
+    /* Protection kits: a kit's condition is what it can still soak up (server/MinidoracatTesla/Armor.lua), so a worn */
+    /* kit is welded back once taken off, in the inventory (TeslaArmor has no repairMechanic). Vanilla's welding */
+    /* repairs as the pattern (generated/vehicles/vehiclesfixing.txt:3-37): about half the kit's own sheets or pipes */
+    /* and torch uses per go, at the kit's own Metal Welding level; each go gives back less (FixingManager). */
+    fixing MinidoracatTesla_FixArmorInner
+    {
+        Require = Base.MinidoracatTesla_ArmorInner,
+        GlobalItem = Base.BlowTorch=4,
+        ConditionModifier = 1.2,
+        Fixer = Base.SheetMetal=2; MetalWelding=3,
+    }
+
+    fixing MinidoracatTesla_FixArmorOuter
+    {
+        Require = Base.MinidoracatTesla_ArmorOuter,
+        GlobalItem = Base.BlowTorch=5,
+        ConditionModifier = 1.2,
+        Fixer = Base.MetalPipe=3; MetalWelding=5,
+    }
+}

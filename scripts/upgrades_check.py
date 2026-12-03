@@ -12,7 +12,9 @@ scripts/verify_local.py 會呼叫；單獨跑
   它的鍵集、物品 MaxCapacity = 60，兩個物品除了 Icon、兩條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
   init 與拆裝 complete 照外觀顯示 model
 - TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
-- itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.K 鍵集
+- itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的倍數
+  （一格車況是整數點）；兩個防護件各有一條 fixing（Require 只有它，Fixer、GlobalItem 的物品原版都有）；TeslaArmor 沒有
+  repairMechanic（防護件只在拆下後修）
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
   vehicles/<車>_Armor（不借別台的護桿）、fbx 存在、兩層 UV（vehiclewheel 著色器讀第二層，verify_mod 第 17 項同理）、
   texture 是共用色盤 Vehicles/MinidoracatTesla_Armor 且圖檔存在
@@ -68,8 +70,8 @@ for p in glob.glob(os.path.join(MEDIA, "scripts", "items", "*.txt")):
     for m in re.finditer(r"\bitem\s+(\w+)\s*\{([^{}]*)\}", body):
         items["Base." + m[1]] = {k: v.strip() for k, v in re.findall(r"(\w+)\s*=\s*([^,\n]*)", m[2])}
 lua = open(os.path.join(MEDIA, "lua/shared/MinidoracatTesla/Upgrades.lua"), encoding="utf-8").read()
-kblock = re.search(r"\bA\.K\s*=\s*\{(.*?)\n\}", lua, re.S)
-armor_k = set(re.findall(r'\["([\w.]+)"\]\s*=', kblock[1])) if kblock else set()
+kblock = re.search(r"\bA\.SOAK\s*=\s*\{(.*?)\n\}", lua, re.S)
+armor_soak = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*(\d+)', kblock[1])) if kblock else {}
 rblock = re.search(r"\blocal R\s*=\s*\{\s*MODEL\s*=\s*\{(.*?)\}\s*\}", lua, re.S)   # T.RoofRack.MODEL: item -> model id
 rack_model = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*"(\w+)"', rblock[1])) if rblock else {}
 models = {}
@@ -123,6 +125,17 @@ if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k != "Icon"
 for it in rack_model:
     if items.get(it, {}).get("MaxCapacity") != "60":
         bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
+fixes = {}   # Require item -> [(fixing name, items it uses)]
+for p in glob.glob(os.path.join(MEDIA, "scripts", "**", "*.txt"), recursive=True):
+    for m in re.finditer(r"\bfixing\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
+        req = re.search(r"\bRequire\s*=\s*([^,\n]*)", m[2])
+        uses = re.findall(r"\b(?:Fixer|GlobalItem)\s*=\s*([\w.]+)", m[2])
+        for it in (x.strip() for x in (req[1] if req else "").split(";") if x.strip()):
+            fixes.setdefault(it, []).append((m[1], uses))
+for it in armor_soak:
+    if len(fixes.get(it, [])) != 1:
+        bad.append(f"{it} 要剛好一條 fixing（{fixes.get(it)}）")
+bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的倍數" for it, n in armor_soak.items() if int(n) % 100]
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
@@ -175,6 +188,11 @@ alltxt = [open(p, encoding="utf-8", errors="replace").read()
           for p in glob.glob(os.path.join(vp.PZ, "**", "*.txt"), recursive=True)]
 vanilla = [t for t in alltxt if "template vehicle" in t]
 vanilla_items = {m for t in alltxt for m in re.findall(r"^\s*item\s+(\w+)\s*$", t, re.M)}
+if vanilla_items:
+    bad += [f"fixing {name} 用的 {u} 原版沒有" for it in armor_soak for name, uses in fixes.get(it, [])
+            for u in uses if u.removeprefix("Base.") not in vanilla_items]
+else:
+    skips.append("SKIP 防護件 fixing 的材料（找不到原版物品）")
 if not vanilla:
     skips.append(f"SKIP 每台車的升級零件（找不到原版範本 {vp.PZ}）")
 else:
@@ -205,8 +223,10 @@ else:
             types = [x.strip() for x in v.get("itemType", "").split(";") if x.strip()]
             bad += [f"{car}: {pid} itemType {x} 沒有定義或 ConditionMax 不是 100" for x in types
                     if items.get(x, {}).get("ConditionMax") != "100"]
-            if pid == "TeslaArmor" and set(types) != armor_k:
-                bad.append(f"{car}: TeslaArmor itemType {sorted(types)} 和 Upgrades.lua T.Armor.K {sorted(armor_k)} 不同")
+            if pid == "TeslaArmor" and set(types) != set(armor_soak):
+                bad.append(f"{car}: TeslaArmor itemType {sorted(types)} 和 Upgrades.lua T.Armor.SOAK {sorted(armor_soak)} 不同")
+            if pid == "TeslaArmor" and v.get("repairMechanic") == "true":
+                bad.append(f"{car}: TeslaArmor 不能 repairMechanic（防護件拆下後才修）")
             if pid == RACK and set(types) != set(rack_model):
                 bad.append(f"{car}: {RACK} itemType {sorted(types)} 和 Upgrades.lua T.RoofRack.MODEL {sorted(rack_model)} 不同")
             if pid in ("TeslaArmor", RACK) and v.get("setAllModelsVisible") != "false":

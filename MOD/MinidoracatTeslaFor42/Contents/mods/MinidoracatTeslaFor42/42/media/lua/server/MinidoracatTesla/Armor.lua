@@ -1,14 +1,20 @@
--- Protection kits, server side (references/upgrades.md section 4; the part and k are shared/Upgrades.lua T.Armor).
--- The damage lands in Java with no Lua hook before it (crash, zombies, weapons), so a kit gives part of it back
--- afterwards. Per loaded car with a kit, in memory only (no save, no modData): snap[partId] = { c = condition,
--- id = item ID or -1 } for the parts A.covers. Settling: same item and lower condition -> back to
--- c + loss * (1 - k), randomly rounded, never above the snapshot; higher -> new snapshot only; item changed or gone ->
--- new snapshot only (a pane or a light knocked out stays out: refitting the old item would copy it).
+-- Protection kits, server side (references/upgrades.md section 4; the part and the sizes are shared/Upgrades.lua T.Armor).
+-- The damage lands in Java with no Lua hook before it (crash, zombies, weapons), so the kit pays it back afterwards out
+-- of its own condition: a full kit soaks up A.SOAK points, its condition is the share left, and at 0 % it does nothing
+-- (it stays on the car, the bull bar too; taken off, it can be welded back: MinidoracatTesla_fixing.txt). Per loaded
+-- car with a kit that has some left, in memory only (no save, no modData): the parts A.covers, listed once, and a
+-- snapshot of each one's condition and item ID (and a pane's or light's item type). Settling: same item and lower
+-- condition -> back to the snapshot while the kit lasts, in part order (the last one perhaps partly); the kit loses
+-- the points given back * 100 / its size, randomly rounded. A pane or a light knocked out (the engine drops its item
+-- at 0, VehicleWindow.java:86-90, BaseVehicle.java:4968-4979) gets a new item of the snapshot's type at the
+-- snapshot's condition when the kit can pay all of it. Anything else -> new snapshot only: a higher condition, an
+-- item swapped, or one taken off (vanilla's uninstall keeps the condition, VehiclePart.java:184-221: never refitted).
 -- When: every game minute after the sentry scan (required first, so it still sees the loss) and at once on a crash
 -- (OnPlayerGetDamage CARCRASHDAMAGE: only for a car with someone in it, BaseVehicle.java:9494-9505). Around anything
 -- that changes conditions on purpose (part install / uninstall, drive unit repair / salvage, vanilla engine actions,
--- an Armor Glass smash): settle first, then a new snapshot (A.around), so what was owed is given back and the change
--- itself is kept. After an admin's vanilla vehicle commands setPartCondition / repair / repairPart: new snapshot only.
+-- a player smashing a window, an Armor Glass hit): settle first without refitting, then a new snapshot (A.around),
+-- so what was owed is given back and the change itself is kept. After an admin's vanilla vehicle commands
+-- setPartCondition / repair / repairPart: tracked again from a new snapshot (a spent kit set back counts again).
 -- Also the server's half of mechanicRequireKey for the upgrade parts in A.GUARDED (A.mayRemove) and of the install checks.
 if isClient() then return end
 require "MinidoracatTesla/Core"
@@ -16,18 +22,16 @@ require "MinidoracatTesla/Sentry"
 require "MinidoracatTesla/Upgrades"
 require "Vehicles/TimedActions/ISInstallVehiclePart"
 require "Vehicles/TimedActions/ISUninstallVehiclePart"
+require "TimedActions/ISSmashWindow"
 
 local T = MinidoracatTesla
 local A = T.Armor
 
--- vehicle id -> { v = the car, snap = { [partId] = { c, id } } }. Ids are given again to other cars
--- (VehicleIDMap.java:49-62), so an entry counts only for the car it was taken from.
+-- vehicle id -> { v = the car, n = its part count when listed, parts = { the covered parts }, glass = { [i] = true for
+-- a pane or a light }, c = { [i] = condition }, id = { [i] = item ID or -1 }, ft = { [i] = a pane's or light's item
+-- type } }. Ids are given again to other cars (VehicleIDMap.java:49-62), so an entry counts only for the car it was
+-- taken from.
 A.cars = {}
-
-local function itemId(part)
-    local it = part:getInventoryItem()
-    return it and it:getID() or -1
-end
 
 local function entry(v)
     local e = A.cars[v:getId()]
@@ -42,47 +46,82 @@ local function share(n, k)
     return f
 end
 
--- One pass over the parts: give back what the covered ones lost since the snapshot (settle = true), then take the
--- new snapshot. Returns how many parts were given condition back.
-local function pass(v, e, k, settle)
-    local snap, n = e.snap, 0
-    for i = 0, v:getPartCount() - 1 do
+-- the covered parts, listed once per car: they change only with the car's script.
+-- shortcut: listed again only when the part count changes, so a script swapped (debug) for one with as many parts
+-- keeps the old list until the car reloads; compare the script too if that ever happens outside debug.
+local function list(v, e)
+    local parts, glass, n = {}, {}, v:getPartCount()
+    for i = 0, n - 1 do
         local p = v:getPartByIndex(i)
         if A.covers(p) then
-            local pid, c, iid = p:getId(), p:getCondition(), itemId(p)
-            local s = snap[pid]
-            if settle and s and s.id == iid and c < s.c then
-                local set = s.c - share(s.c - c, k) -- the car keeps loss * k: never above the snapshot
-                if set > c then
-                    p:setCondition(set)
-                    if p:getWindow() then v:transmitPartWindow(p) end
-                    v:transmitPartCondition(p)
-                    -- a box sized by its condition (the bed) follows it back, as vanilla's own crash does (BaseVehicle.
-                    -- java:4901-4908), and its item goes to the clients with it; not the drive pack (GasTank's
-                    -- content is the charge: doInventoryItemStats would set it to the item's)
-                    local it = p:getItemContainer() and p:getInventoryItem()
-                    if it then
-                        p:doInventoryItemStats(it, p:getMechanicSkillInstaller())
-                        v:transmitPartItem(p)
-                    end
-                    c, n = set, n + 1
-                end
-            end
-            if s then s.c, s.id = c, iid else snap[pid] = { c = c, id = iid } end
+            parts[#parts + 1] = p
+            glass[#parts] = p:getWindow() ~= nil or p:getLight() ~= nil
         end
     end
-    return n
+    e.n, e.parts, e.glass, e.c, e.id, e.ft = n, parts, glass, {}, {}, {}
 end
 
--- Upgrades.lua calls these on a kit's init, install and uninstall. A car still without an id (a part init on load
--- runs before createPhysics gives one, BaseVehicle.java:799-806) is tracked by OnSpawnVehicleEnd below.
+-- One pass over the listed parts: with a budget, give back what they lost since the snapshot while it lasts (and with
+-- refit, a new pane or light for one knocked out), then take the new snapshot. Returns the points used. budget and
+-- refit are optional: taken through ... (Kahlua leaves a parameter left out unset, family pitfalls.md).
+local function pass(v, e, ...)
+    local budget, refit = ...
+    if v:getPartCount() ~= e.n then list(v, e); budget = nil end
+    local used = 0
+    for i = 1, #e.parts do
+        local p = e.parts[i]
+        local c, it = p:getCondition(), p:getInventoryItem()
+        local iid, sc, sid = it and it:getID() or -1, e.c[i], e.id[i]
+        local left = budget and sc and budget - used or 0
+        -- an empty slot is not paid for: zombies and melee pick empty doors too (BaseVehicle.java:9596-9599)
+        if left > 0 and sid == iid and c < sc and (iid ~= -1 or not p:isInventoryItemUninstalled()) then
+            local set = math.min(sc, c + left)
+            p:setCondition(set)
+            if p:getWindow() then v:transmitPartWindow(p) end
+            v:transmitPartCondition(p)
+            -- a box sized by its condition (the bed) follows it back, as vanilla's own crash does (BaseVehicle.
+            -- java:4901-4908), and its item goes to the clients with it; not the drive pack (GasTank's
+            -- content is the charge: doInventoryItemStats would set it to the item's)
+            if it and p:getItemContainer() then
+                p:doInventoryItemStats(it, p:getMechanicSkillInstaller())
+                v:transmitPartItem(p)
+            end
+            used, c = used + set - c, set
+        elseif refit and e.glass[i] and iid == -1 and sid ~= -1 and c <= 0 and sc > 0 and sc <= left
+            and not T.Sentry.smashing(v) then
+            -- knocked out: a new one of the snapshot's type, not the part's first (it takes several and
+            -- VehiclePart.repair picks one at random, VehiclePart.java:955-972), as VehicleManager's parked guard does
+            it = instanceItem(e.ft[i])
+            if it then
+                it:setCondition(sc, false)
+                p:setInventoryItem(it)
+                p:setCondition(sc)
+                v:transmitPartItem(p)
+                v:transmitPartCondition(p)
+                if p:getWindow() then v:transmitPartWindow(p) end
+                used, c, iid = used + sc, sc, it:getID()
+            end
+        end
+        if iid ~= sid then e.ft[i] = e.glass[i] and it and it:getFullType() or nil end
+        e.c[i], e.id[i] = c, iid
+    end
+    return used
+end
+
+-- Every load (OnSpawnVehicleEnd: the id given by now, BaseVehicle.java:799-806,913), a kit's init, install and
+-- uninstall (Upgrades.lua), an admin's vanilla vehicle command: a new list and snapshot. A car without a kit, or with
+-- a spent one, leaves (an id it holds drops what another car left under it). A car still without an id (a part init
+-- on load runs before createPhysics gives one) waits for OnSpawnVehicleEnd.
 function A.track(v)
     local id = v:getId()
     if id < 0 then return end
-    local e = { v = v, snap = {} }
-    pass(v, e, nil, false)
+    if not A.pool(v) then A.cars[id] = nil; return end
+    local e = { v = v }
+    list(v, e)
+    pass(v, e)
     A.cars[id] = e
 end
+Events.OnSpawnVehicleEnd.Add(A.track)
 
 function A.untrack(v)
     if entry(v) then A.cars[v:getId()] = nil end
@@ -91,23 +130,29 @@ end
 -- new snapshot, no settling
 function A.resnap(v)
     local e = entry(v)
-    if e then pass(v, e, nil, false) end
+    if e then pass(v, e) end
 end
 
-function A.settle(v)
-    local e, k = entry(v), A.k(v)
-    if not (e and k) then return 0 end
-    return pass(v, e, k, true)
+-- the points the kit paid, or false for a car not tracked or with its kit spent; refit optional (A.around leaves it out)
+function A.settle(v, ...)
+    local refit = ...
+    local e = entry(v)
+    local pool, kit, cap = A.pool(v)
+    if not (e and pool) then return false end
+    local used = pass(v, e, pool, refit)
+    if used > 0 then
+        kit:setCondition(kit:getCondition() - share(used, 100 / cap))
+        v:transmitPartCondition(kit)
+    end
+    return used
 end
 
--- a car gone, given its id to another car, or without its kit leaves the list
+-- a car gone, given its id to another car, without its kit or with a spent one leaves the list
 function A.minute()
     local gone
-    for id, e in pairs(A.cars) do
+    for id in pairs(A.cars) do
         local v = getVehicleById(id)
-        if v and v == e.v and A.k(v) then
-            A.settle(v)
-        else
+        if not (v and A.settle(v, true)) then
             gone = gone or {}
             gone[#gone + 1] = id
         end
@@ -119,15 +164,9 @@ Events.EveryOneMinute.Add(A.minute) -- after Sentry's scan (required above): it 
 function A.onDamage(chr, kind)
     if kind ~= "CARCRASHDAMAGE" then return end
     local v = chr and chr:getVehicle()
-    if v then A.settle(v) end
+    if v then A.settle(v, true) end
 end
 Events.OnPlayerGetDamage.Add(A.onDamage)
-
--- every load, the id given by now (BaseVehicle.java:799-806,913); an untracked id drops what another car left under it
-function A.onLoad(v)
-    if A.k(v) then A.track(v) else A.cars[v:getId()] = nil end
-end
-Events.OnSpawnVehicleEnd.Add(A.onLoad)
 
 -- vanilla vehicle commands that set conditions; Commands.lua calls this after vanilla's handler ran. Vanilla runs them
 -- for UseMechanicsCheat only (VehicleCommands.lua:28-30,261-263,289-291): anyone else's would drop what is owed. The
@@ -140,7 +179,7 @@ function A.onVehicleCommand(module, command, player, args)
         if not (role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat)) then return end
     end
     local v = getVehicleById(tonumber(args.vehicle) or -1)
-    if v then A.resnap(v) end
+    if v then A.track(v) end
 end
 
 -- ---------------------------------------------------------------- who may take an upgrade off
@@ -198,7 +237,8 @@ local function safely(fn, v)
     if not ok then T.log("armor snapshot error " .. tostring(err)) end
 end
 
--- fn changes conditions on purpose: what the kit owes is given back first, fn's own change is kept (new snapshot)
+-- fn changes conditions on purpose: what the kit owes is given back first (no refit), fn's own change is kept (new
+-- snapshot)
 function A.around(v, fn)
     if not v then return fn() end
     safely(A.settle, v)
@@ -251,4 +291,15 @@ ISUninstallVehiclePart.complete = function(self)
         if not ok then return refuse(v, part, chr, "uninstall", why, why) end
     end
     return A.around(v, function() return uninstall(self) end)
+end
+
+-- A player's own smash (vanilla's right-click action) is kept, never refitted: MP breaks the pane in complete on the
+-- server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java at start (SmashWindowState.java:120-125)
+-- and T.Sentry.smashing holds the refit off until this complete records it gone. Wraps Sentry's and Truck.lua's
+-- (an Armor Glass hit is A.around inside A.around: the inner one has settled, the outer finds nothing owed).
+local smashWindow = ISSmashWindow.complete
+ISSmashWindow.complete = function(self)
+    local w = self.window
+    if not instanceof(w, "VehicleWindow") then return smashWindow(self) end -- a house window
+    return A.around(w:getPart():getVehicle(), function() return smashWindow(self) end)
 end

@@ -1,30 +1,43 @@
--- Armor.lua (references/upgrades.md section 4): the kits give back loss * (1 - k) after the fact, never above the
--- snapshot and never twice; a changed or missing item is only re-recorded (no refit); what is covered; tracking by
--- the car, not its reused id; the crash event only; settle before and a new snapshot after part actions (A.around),
--- a new snapshot after an admin's vanilla vehicle commands only; the sentry scan registered first; the server's key /
--- empty / VehicleManager check on taking TeslaArmor, TeslaFridge or the Cybertruck's TeslaRoofRack off and its slot /
--- item check on fitting them.
+-- Armor.lua (references/upgrades.md section 4): the kit's condition is a pool of A.SOAK points that pays the covered
+-- parts' losses back in full after the fact, in part order while it lasts, never above the snapshot, never twice and
+-- never for an empty slot; the kit loses the points paid * 100 / its size (randomly rounded) and stops at 0 %; a pane
+-- or a light knocked out comes back as a new item of the snapshot's type when the kit can pay all of it, but not one
+-- taken off, not inside A.around (a player's own smash) and not while SP's smash animation runs; a changed item is
+-- only re-recorded; what is covered; the parts listed once; tracking by the car, not its reused id, and only while the
+-- kit has some left; the crash event only; settle before and a new snapshot after part actions (A.around); tracked
+-- again after an admin's vanilla vehicle commands only; the sentry scan registered first; the server's key / empty /
+-- VehicleManager check on taking TeslaArmor, TeslaFridge or the Cybertruck's TeslaRoofRack off and its slot / item
+-- check on fitting them.
 local check = H.check
 local T = MinidoracatTesla
 local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua"
 
 -- Upgrades.lua and Armor.lua run here without being marked loaded and without Liftgate / Sentry: test_liftgate and
 -- test_sentry load those themselves later (they wrap the vanilla actions they set up first). The order Armor.lua
--- requires the sentry and adds its minute handler is recorded instead.
+-- requires the sentry and adds its minute handler is recorded instead; T.Sentry.smashing stands in (`smashing` is the
+-- car SP's smash animation is on).
 local saved = { require = require, ISInstallVehiclePart = ISInstallVehiclePart,
-    ISUninstallVehiclePart = ISUninstallVehiclePart, Liftgate = T.Liftgate, Keys = T.Keys,
+    ISUninstallVehiclePart = ISUninstallVehiclePart, ISSmashWindow = ISSmashWindow, instanceItem = instanceItem,
+    Liftgate = T.Liftgate, Keys = T.Keys,
     VehicleUtils = VehicleUtils, IsoObjectChange = IsoObjectChange, Capability = Capability }
 local order, minuteAdd = {}, Events.EveryOneMinute.Add
 require = function(name)
     if name == "MinidoracatTesla/Sentry" then order[#order + 1] = "sentry"; return true end
-    if name == "MinidoracatTesla/Liftgate" or name == "MinidoracatTesla/Upgrades" then return true end
+    if name == "MinidoracatTesla/Liftgate" or name == "MinidoracatTesla/Upgrades" or name == "TimedActions/ISSmashWindow" then
+        return true
+    end
     return saved.require(name)
 end
 Events.EveryOneMinute.Add = function(fn) order[#order + 1] = "minute"; return minuteAdd(fn) end
 T.Liftgate = { glassLast = function() end }
+local smashing
+T.Sentry = T.Sentry or {} -- the table ParkModes.lua keeps (T.Sentry or {}); server Sentry.lua fills it later
+saved.smashing = T.Sentry.smashing
+T.Sentry.smashing = function(car_) return car_ == smashing end
 -- vanilla install / uninstall on success (ISInstallVehiclePart.lua:73-99, ISUninstallVehiclePart.lua:62-69): the item
--- leaves the player's inventory for the part, or the part
-local vanilla = { install = 0, uninstall = 0 }
+-- leaves the player's inventory for the part, or the part; vanilla's smash on the server (ISSmashWindow.lua:46-60)
+-- knocks a car's pane out (self.knock here)
+local vanilla = { install = 0, uninstall = 0, smash = 0 }
 ISInstallVehiclePart = { complete = function(self)
     vanilla.install = vanilla.install + 1
     if self.item then
@@ -36,6 +49,11 @@ end }
 ISUninstallVehiclePart = { complete = function(self)
     vanilla.uninstall = vanilla.uninstall + 1
     self.part.item = nil
+    return true
+end }
+ISSmashWindow = { complete = function(self)
+    vanilla.smash = vanilla.smash + 1
+    if self.knock then self.knock() end
     return true
 end }
 dofile(MEDIA .. "/shared/MinidoracatTesla/Upgrades.lua")
@@ -50,17 +68,20 @@ local function item(full)
     local it = { full = full or "Base.Part", id = itemIds }
     function it:getFullType() return self.full end
     function it:getID() return self.id end
+    function it:setCondition(c) self.cond = c end
     return it
 end
+instanceItem = function(ft) return item(ft) end
 local function list(...) -- a java ArrayList<String> (VehiclePart.getItemType)
     local l = { ... }
     function l:contains(x) for _, y in ipairs(self) do if y == x then return true end end return false end
     return l
 end
+-- slot: the part takes an item (VehiclePart.isInventoryItemUninstalled reads its itemType); one made with an item does
 local function part(id, o)
     o = o or {}
     local p = { id = id, cat = o.cat, item = o.item, window = o.window, light = o.light, cond = o.cond or 100,
-        sets = 0, refits = 0, tbl = o.tbl, box = o.box, content = 0, types = o.types }
+        sets = 0, refits = 0, tbl = o.tbl, box = o.box, content = 0, types = o.types, slot = o.item ~= nil or o.types ~= nil }
     function p:getItemType() return self.types end
     function p:getId() return self.id end
     function p:getCategory() return self.cat end
@@ -68,6 +89,7 @@ local function part(id, o)
     function p:getLight() return self.light end
     function p:getInventoryItem() return self.item end
     function p:setInventoryItem(it) self.refits = self.refits + 1; self.item = it end
+    function p:isInventoryItemUninstalled() return self.slot and self.item == nil end
     function p:getCondition() return self.cond end
     function p:setCondition(c) self.sets = self.sets + 1; self.cond = c end
     function p:setModelVisible() end
@@ -79,11 +101,11 @@ local function part(id, o)
     return p
 end
 local nextId = 9000
--- a Model Y's shielded parts and some it leaves alone; kit = "Inner" / "Outer" / nil
+-- a Model Y's shielded parts and some it leaves alone; kit = "Inner" / "Outer" / nil, at 100 %
 local function car(kit, id)
     nextId = nextId + 1
-    local v = { id = id or nextId, list = {}, parts = {}, condTx = 0, winTx = 0, itemTx = 0, keyId = 4242 }
-    local function add(p) v.list[#v.list + 1] = p; v.parts[p.id] = p end
+    local v = { id = id or nextId, list = {}, parts = {}, condTx = 0, winTx = 0, itemTx = 0, keyId = 4242, byIndex = 0 }
+    local function add(p) v.list[#v.list + 1] = p; v.parts[p.id] = p; p.getVehicle = function() return v end end
     add(part("DoorFrontLeft", { cat = "door", item = item() }))
     add(part("EngineDoor", { cat = "bodywork", item = item() }))
     add(part("WindowFrontLeft", { item = item(), window = {} }))
@@ -102,7 +124,7 @@ local function car(kit, id)
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     function v:getId() return self.id end
     function v:getPartCount() return #self.list end
-    function v:getPartByIndex(i) return self.list[i + 1] end
+    function v:getPartByIndex(i) self.byIndex = self.byIndex + 1; return self.list[i + 1] end
     function v:getPartById(pid) return self.parts[pid] end
     function v:transmitPartCondition() self.condTx = self.condTx + 1 end
     function v:transmitPartWindow() self.winTx = self.winTx + 1 end
@@ -113,8 +135,10 @@ local function car(kit, id)
 end
 local function cond(v, pid) return v.parts[pid].cond end
 local function hit(v, pid, c) v.parts[pid].cond = c end
+local function kitc(v) return v.parts.TeslaArmor.cond end
+local function knock(p) p.item, p.cond = nil, 0 end -- VehicleWindow.damage / damageHeadlight at 0
 
-H.section("Armor: order and settling")
+H.section("Armor: order and paying")
 check(order[1] == "sentry" and order[2] == "minute" and #order == 2,
     "Armor.lua requires the sentry before adding its minute handler (sentry scans the loss first)")
 
@@ -123,34 +147,40 @@ T.Init.Armor(v, v.parts.TeslaArmor) -- load: the part init tracks it
 check(A.cars[v.id] and A.cars[v.id].v == v, "init with a kit and an id: tracked")
 hit(v, "DoorFrontLeft", 60); hit(v, "WindowFrontLeft", 60); hit(v, "Engine", 40)
 H.fire("EveryOneMinute")
-check(cond(v, "DoorFrontLeft") == 80 and cond(v, "WindowFrontLeft") == 80 and cond(v, "Engine") == 70,
-    "Inner (k 0.5): door and window 100 -> 60 back to 80; Engine (no item) 100 -> 40 back to 70")
-check(v.winTx == 1 and v.condTx == 3, "conditions sent, the window's state too")
+check(cond(v, "DoorFrontLeft") == 100 and cond(v, "WindowFrontLeft") == 100 and cond(v, "Engine") == 100,
+    "Inner: door and window 100 -> 60, Engine (no item) 100 -> 40, all given back in full")
+check(kitc(v) == 77, "the kit pays the 140 points: 140 * 100 / 600 = 23.3, rounded down at roll 0.5 (100 -> 77)")
+check(v.winTx == 1 and v.condTx == 4, "conditions sent (the three parts and the kit), the window's state too")
 H.fire("EveryOneMinute")
-check(cond(v, "DoorFrontLeft") == 80 and v.condTx == 3, "next minute with no new loss: nothing given back again")
+check(cond(v, "DoorFrontLeft") == 100 and kitc(v) == 77 and v.condTx == 4, "next minute with no new loss: nothing paid again")
 hit(v, "DoorFrontLeft", 50)
 H.fire("EveryOneMinute")
-check(cond(v, "DoorFrontLeft") == 65, "a second hit counts from the last snapshot: 80 -> 50 back to 65")
+check(cond(v, "DoorFrontLeft") == 100 and kitc(v) == 69, "a second hit counts from the last snapshot: 50 paid, 8.3 -> 8 off (77 -> 69)")
 
 local o = car("Outer")
-A.onLoad(o) -- OnSpawnVehicleEnd
+A.track(o) -- OnSpawnVehicleEnd
 hit(o, "EngineDoor", 60); hit(o, "HeadlightLeft", 20); hit(o, "GasTank", 92)
 A.settle(o)
-check(cond(o, "EngineDoor") == 90 and cond(o, "HeadlightLeft") == 80 and cond(o, "GasTank") == 98,
-    "Outer (k 0.25): hood 60 -> 90, light 20 -> 80, battery 92 -> 98")
+check(cond(o, "EngineDoor") == 100 and cond(o, "HeadlightLeft") == 100 and cond(o, "GasTank") == 100,
+    "Outer: hood 60, light 20, battery 92 all back to 100")
+check(kitc(o) == 89, "...128 points off a 1200 kit: 10.7, rounded up at roll 0.5 (100 -> 89)")
 do
     local bed, gas, door_ = o.parts.TruckBed, o.parts.GasTank, o.parts.EngineDoor
     local tx = o.itemTx
     hit(o, "TruckBed", 60)
     A.settle(o)
-    check(cond(o, "TruckBed") == 90 and bed.stats == 1 and bed.statsArgs[1] == bed.item and bed.statsArgs[2] == 2
-        and o.itemTx == tx + 1, "a bed given back (60 -> 90): its box sized again from the item (doInventoryItemStats), the item sent")
+    check(cond(o, "TruckBed") == 100 and bed.stats == 1 and bed.statsArgs[1] == bed.item and bed.statsArgs[2] == 2
+        and o.itemTx == tx + 1, "a bed given back (60 -> 100): its box sized again from the item (doInventoryItemStats), the item sent")
     check(not gas.stats and not door_.stats, "the battery (its content is the charge) and a door (no container): not resized")
 end
+o.byIndex = 0
+hit(o, "DoorFrontLeft", 90)
+H.fire("EveryOneMinute")
+check(o.byIndex == 0 and cond(o, "DoorFrontLeft") == 100, "the parts are listed once: a minute reads the list, not the car's parts")
 
--- random rounding: whatever the roll, the car keeps floor or ceil of loss * k and never more than the snapshot
-local okRound, okCap = true, true
-for loss = 1, 100, 7 do
+-- random rounding: whatever the roll, the kit loses floor or ceil of loss * 100 / size and the part is whole again
+local okRound, okBack = true, true
+for loss = 1, 99, 7 do
     for _, r in ipairs({ 0, 0.3, 0.7, 0.999 }) do
         H.setRand(r)
         for _, kit in ipairs({ "Inner", "Outer" }) do
@@ -158,57 +188,141 @@ for loss = 1, 100, 7 do
             A.track(c)
             hit(c, "DoorFrontLeft", 100 - loss)
             A.settle(c)
-            local kept = 100 - cond(c, "DoorFrontLeft")
-            local x = loss * A.K["Base.MinidoracatTesla_Armor" .. kit]
-            okRound = okRound and (kept == math.floor(x) or kept == math.ceil(x))
-            okCap = okCap and cond(c, "DoorFrontLeft") <= 100
+            local paid, x = 100 - kitc(c), loss * 100 / A.SOAK["Base.MinidoracatTesla_Armor" .. kit]
+            okRound = okRound and (paid == math.floor(x) or paid == math.ceil(x))
+            okBack = okBack and cond(c, "DoorFrontLeft") == 100
             H.removeVehicle(c); A.cars[c.id] = nil
         end
     end
 end
 H.setRand(0.5)
-check(okRound, "kept = loss * k rounded down or up at random (k 0.5 and 0.25, losses 1-99)")
-check(okCap, "never given back above the snapshot")
+check(okRound, "the kit loses loss * 100 / size rounded down or up at random (Inner and Outer, losses 1-99)")
+check(okBack, "...and the part is back to its snapshot")
+
+H.section("Armor: a kit running out")
+v = car("Inner")
+v.parts.TeslaArmor.cond = 5 -- 30 points left
+A.track(v)
+hit(v, "DoorFrontLeft", 60); hit(v, "WindowFrontLeft", 80)
+H.fire("EveryOneMinute")
+check(cond(v, "DoorFrontLeft") == 90 and cond(v, "WindowFrontLeft") == 80 and kitc(v) == 0,
+    "30 points left: the first part in order partly back (60 -> 90), the next not (80), the kit at 0")
+H.fire("EveryOneMinute")
+check(A.cars[v.id] == nil, "the next minute: spent, untracked")
+hit(v, "DoorFrontLeft", 70)
+H.fire("EveryOneMinute")
+check(cond(v, "DoorFrontLeft") == 70, "...and the car takes the loss itself")
+local spent = car("Outer")
+spent.parts.TeslaArmor.cond = 0
+T.Init.Armor(spent, spent.parts.TeslaArmor)
+check(A.cars[spent.id] == nil and A.settle(spent) == false, "a spent kit (0 %) on load: not tracked, nothing settled")
+
+H.section("Armor: a pane or a light knocked out")
+local function knockable(kit)
+    local c = car(kit)
+    c.parts.WindowFrontLeft.item = item("Base.FrontWindow2") -- the part takes 1, 2 or 3: not the first
+    c.parts.HeadlightLeft.item = item("Base.LightBulb")
+    A.track(c)
+    return c, c.parts.WindowFrontLeft, c.parts.HeadlightLeft
+end
+local pane, lamp
+v, pane, lamp = knockable("Inner")
+local tx = v.itemTx
+knock(pane); knock(lamp)
+H.fire("EveryOneMinute")
+check(pane.refits == 1 and pane.item and pane.item.full == "Base.FrontWindow2" and pane.cond == 100 and pane.item.cond == 100,
+    "a pane knocked out: a new one of the snapshot's type (FrontWindow2, not the part's first) at its condition (100)")
+check(lamp.refits == 1 and lamp.item and lamp.item.full == "Base.LightBulb" and lamp.cond == 100, "a light the same")
+check(v.itemTx == tx + 2 and kitc(v) == 67, "both items sent; the kit pays both whole (200 points: 33.3 -> 33, 100 -> 67)")
+H.fire("EveryOneMinute")
+check(pane.refits == 1 and kitc(v) == 67, "...once: the new pane is the snapshot from then on")
+
+v, pane = knockable("Inner")
+knock(pane)
+A.settle(v) -- A.around's settle: no refit
+A.settle(v, true)
+check(pane.refits == 0 and pane.item == nil and kitc(v) == 100, "knocked out inside A.around (no refit): left out, and not refitted later")
+v, pane = knockable("Inner")
+smashing = v
+knock(pane)
+H.fire("EveryOneMinute")
+smashing = nil
+H.fire("EveryOneMinute")
+check(pane.refits == 0 and pane.item == nil and kitc(v) == 100, "SP's smash animation on (T.Sentry.smashing): left out, recorded gone")
+v, pane = knockable("Inner")
+pane.item = nil -- taken off: vanilla's uninstall keeps the condition (VehiclePart.java:184-221)
+H.fire("EveryOneMinute")
+pane.cond = 0
+H.fire("EveryOneMinute")
+check(pane.refits == 0 and pane.item == nil and pane.cond == 0 and kitc(v) == 100,
+    "a pane taken off (condition kept): never refitted, not even at 0 later, and its empty slot not paid for")
+v, pane = knockable("Inner")
+v.parts.TeslaArmor.cond = 10 -- 60 points: not a whole pane
+knock(pane)
+H.fire("EveryOneMinute")
+check(pane.refits == 0 and pane.item == nil and kitc(v) == 10, "the kit cannot pay the whole pane (60 < 100): not refitted, nothing paid")
+v.parts.TeslaArmor.cond = 100
+H.fire("EveryOneMinute")
+check(pane.refits == 0, "...nor later with the kit full again (recorded gone)")
+
+v, pane = knockable("Inner")
+hit(v, "DoorFrontLeft", 60)
+local win = { _class = "VehicleWindow" }
+function win:getPart() return pane end
+ISSmashWindow.complete({ window = win, knock = function() knock(pane) end })
+check(vanilla.smash == 1 and cond(v, "DoorFrontLeft") == 100 and pane.item == nil,
+    "a player's smash (ISSmashWindow.complete): the loss from before paid first (door 60 -> 100), the pane left out")
+H.fire("EveryOneMinute")
+check(pane.refits == 0 and pane.item == nil, "...and not refitted the next minute")
+ISSmashWindow.complete({ window = { _class = "IsoWindow" } })
+check(vanilla.smash == 2, "a house window: vanilla's complete as is")
 
 H.section("Armor: what is left alone")
 v = car("Inner")
 A.track(v)
-local pane = v.parts.WindowFrontLeft
+pane = v.parts.WindowFrontLeft
 pane.item, pane.cond = item(), 50 -- another pane, worse
 hit(v, "DoorFrontLeft", 70)
 v.parts.DoorFrontLeft.item = item() -- a door swapped
 A.settle(v)
-check(pane.cond == 50 and cond(v, "DoorFrontLeft") == 70, "item changed: nothing given back")
+check(pane.cond == 50 and cond(v, "DoorFrontLeft") == 70 and kitc(v) == 100, "item changed: nothing given back, nothing paid")
 A.settle(v)
 check(pane.cond == 50, "item changed: the new one is the snapshot from then on")
+hit(v, "TireFrontLeft", 50); hit(v, "Battery", 50)
+A.settle(v)
+check(cond(v, "TireFrontLeft") == 50 and cond(v, "Battery") == 50 and kitc(v) == 100, "tyres and the 12 V battery are not covered")
+v.parts.DoorFrontLeft.item = nil
+A.settle(v)
+hit(v, "DoorFrontLeft", 40) -- zombies pick an empty door slot too (BaseVehicle.java:9596-9599)
+A.settle(v)
+check(cond(v, "DoorFrontLeft") == 40 and kitc(v) == 100, "an empty slot losing condition: nothing paid")
 v = car("Inner")
+hit(v, "DoorFrontLeft", 50) -- worn before the kit went on
 A.track(v)
-pane = v.parts.WindowFrontLeft
-pane.item, pane.cond = nil, 0 -- knocked out (VehicleWindow.damage at 0)
-v.parts.HeadlightLeft.item, v.parts.HeadlightLeft.cond = nil, 0
+hit(v, "DoorFrontLeft", 80) -- mended
 A.settle(v)
-check(pane.refits == 0 and pane.item == nil and pane.cond == 0 and v.parts.HeadlightLeft.refits == 0,
-    "a pane or light knocked out stays out: no setInventoryItem, no condition")
-hit(v, "TireFrontLeft", 50); hit(v, "TeslaArmor", 50); hit(v, "Battery", 50)
+check(cond(v, "DoorFrontLeft") == 80 and v.parts.DoorFrontLeft.sets == 0, "condition up: snapshot only")
+hit(v, "DoorFrontLeft", 60)
 A.settle(v)
-check(cond(v, "TireFrontLeft") == 50 and cond(v, "TeslaArmor") == 50 and cond(v, "Battery") == 50,
-    "tyres, the 12 V battery and the kit itself are not covered")
-hit(v, "DoorFrontLeft", 70)
-A.settle(v)
-local sets = v.parts.DoorFrontLeft.sets
-v.parts.DoorFrontLeft.cond = 95 -- repaired past the snapshot (85)
-A.settle(v)
-check(cond(v, "DoorFrontLeft") == 95 and v.parts.DoorFrontLeft.sets == sets, "condition up: snapshot only")
-hit(v, "DoorFrontLeft", 75)
-A.settle(v)
-check(cond(v, "DoorFrontLeft") == 85, "...and the next loss counts from it: 95 -> 75 back to 85")
+check(cond(v, "DoorFrontLeft") == 80, "...the next loss counts from it (60 -> 80): old wear is not mended")
+do -- a script swapped (debug): the part count changes
+    local rear = part("DoorRearLeft", { cat = "door", item = item() })
+    rear.getVehicle = function() return v end
+    v.list[#v.list + 1], v.parts.DoorRearLeft = rear, rear
+    hit(v, "DoorFrontLeft", 70)
+    A.settle(v)
+    check(cond(v, "DoorFrontLeft") == 70, "part count changed: listed again, that pass only records")
+    hit(v, "DoorRearLeft", 50)
+    A.settle(v)
+    check(cond(v, "DoorRearLeft") == 100, "...the new part counts from then on")
+end
 
 H.section("Armor: tracking")
 v = car("Inner", -1)
 A.track(v)
 check(A.cars[-1] == nil, "an id not given yet (-1): not tracked")
 v.id = 9500; H.addVehicle(v)
-A.onLoad(v) -- OnSpawnVehicleEnd: the id is there now
+A.track(v) -- OnSpawnVehicleEnd: the id is there now
 check(A.cars[9500] and A.cars[9500].v == v, "OnSpawnVehicleEnd tracks it once it has an id")
 v.parts.TeslaArmor.item = nil
 T.UninstallComplete.Armor(v, v.parts.TeslaArmor)
@@ -218,9 +332,9 @@ T.InstallComplete.Armor(v, v.parts.TeslaArmor)
 check(A.cars[9500] and A.cars[9500].v == v, "kit fitted: tracked")
 -- unloaded; another car gets the id
 H.removeVehicle(v)
-local other = car(nil, 9500)
-hit(other, "DoorFrontLeft", 10)
-check(A.settle(other) == 0 and cond(other, "DoorFrontLeft") == 10, "id reused by a car without a kit: the old snapshot does nothing")
+local stranger = car(nil, 9500)
+hit(stranger, "DoorFrontLeft", 10)
+check(A.settle(stranger) == false and cond(stranger, "DoorFrontLeft") == 10, "id reused by a car without a kit: the old snapshot does nothing")
 H.fire("EveryOneMinute")
 check(A.cars[9500] == nil, "minute: the entry of a car no longer under its id leaves")
 local reuse = car("Inner", 9500)
@@ -228,14 +342,14 @@ A.track(reuse)
 H.removeVehicle(reuse)
 local reuse2 = car("Outer", 9500)
 hit(reuse2, "Engine", 10) -- no item on either car: only the car itself tells them apart
-check(A.settle(reuse2) == 0 and cond(reuse2, "Engine") == 10,
+check(A.settle(reuse2) == false and cond(reuse2, "Engine") == 10,
     "id reused by another car with a kit: not settled with the old car's snapshot")
-A.onLoad(reuse2)
+A.track(reuse2)
 hit(reuse2, "Engine", 0)
 A.settle(reuse2)
-check(cond(reuse2, "Engine") == 8, "...its own snapshot from load on: 10 -> 0 back to 8 (keeps 2.5, rounded down at roll 0.5)")
+check(cond(reuse2, "Engine") == 10, "...its own snapshot from load on: 10 -> 0 back to 10")
 local bare = car(nil)
-A.cars[bare.id] = { v = bare, snap = {} }
+A.cars[bare.id] = { v = bare }
 H.fire("EveryOneMinute")
 check(A.cars[bare.id] == nil, "minute: a car without a kit leaves")
 
@@ -248,8 +362,10 @@ hit(v, "DoorFrontLeft", 60)
 H.fire("OnPlayerGetDamage", driver, "WEAPONHIT", 5)
 H.fire("OnPlayerGetDamage", driver, "FALLDOWN", 5)
 check(cond(v, "DoorFrontLeft") == 60, "other damage kinds: no settling")
+knock(v.parts.WindowFrontLeft)
 H.fire("OnPlayerGetDamage", driver, "CARCRASHDAMAGE", 5)
-check(cond(v, "DoorFrontLeft") == 80, "CARCRASHDAMAGE: the car settles at once")
+check(cond(v, "DoorFrontLeft") == 100 and v.parts.WindowFrontLeft.refits == 1,
+    "CARCRASHDAMAGE: the car settles at once, a pane knocked out in the crash refitted")
 local walker = H.player({ name = "walk" })
 H.fire("OnPlayerGetDamage", walker, "CARCRASHDAMAGE", 5)
 check(true, "CARCRASHDAMAGE on someone not in a car: nothing")
@@ -259,14 +375,14 @@ hit(v, "DoorFrontLeft", 60)
 H.fire("OnClientCommand", "vehicle", "setPartCondition", mech, { vehicle = v.id, part = "DoorFrontLeft", condition = 60 })
 H.fire("OnClientCommand", "vehicle", "repair", mech, { vehicle = v.id })
 A.settle(v)
-check(cond(v, "DoorFrontLeft") == 70, "a non-admin's setPartCondition / repair (refused by vanilla): no new snapshot, still given back")
+check(cond(v, "DoorFrontLeft") == 100, "a non-admin's setPartCondition / repair (refused by vanilla): no new snapshot, still given back")
 hit(v, "DoorFrontLeft", 60)
 local realPerm = checkPermissions
 checkPermissions = function() return true end -- the connection dropped after vanilla refused: reads true for anyone
 H.fire("OnClientCommand", "vehicle", "setPartCondition", mech, { vehicle = v.id, part = "DoorFrontLeft", condition = 60 })
 checkPermissions = realPerm
 A.settle(v)
-check(cond(v, "DoorFrontLeft") > 60, "a non-admin whose connection is gone (checkPermissions true): no new snapshot, still given back")
+check(cond(v, "DoorFrontLeft") == 100, "a non-admin whose connection is gone (checkPermissions true): no new snapshot, still given back")
 local admin = H.player({ name = "adm", admin = true })
 hit(v, "DoorFrontLeft", 50) -- an admin sets the condition (vanilla VehicleCommands setPartCondition)
 H.fire("OnClientCommand", "vehicle", "setPartCondition", admin, { vehicle = v.id, part = "DoorFrontLeft", condition = 50 })
@@ -279,28 +395,35 @@ check(cond(v, "EngineDoor") == 40, "after vanilla repairPart: new snapshot")
 hit(v, "EngineDoor", 30)
 H.fire("OnClientCommand", "vehicle", "crash", admin, { vehicle = v.id })
 A.settle(v)
-check(cond(v, "EngineDoor") == 35, "other vanilla commands leave the snapshot")
+check(cond(v, "EngineDoor") == 40, "other vanilla commands leave the snapshot (30 back to 40)")
+hit(v, "TeslaArmor", 0)
+H.fire("EveryOneMinute")
+check(A.cars[v.id] == nil, "the kit at 0: untracked")
+hit(v, "TeslaArmor", 50)
+H.fire("OnClientCommand", "vehicle", "setPartCondition", admin, { vehicle = v.id, part = "TeslaArmor", condition = 50 })
+check(A.cars[v.id] and A.cars[v.id].v == v, "an admin sets the spent kit back (50): tracked again")
 -- part actions: what is owed is given back first, the action's own change kept (A.around)
 hit(v, "WindowFrontLeft", 70)
 local tyre = item()
 v.parts.TireFrontLeft.item = nil
 ISInstallVehiclePart.complete({ vehicle = v, part = v.parts.TireFrontLeft, item = tyre, character = admin })
-check(cond(v, "WindowFrontLeft") == 85 and v.parts.TireFrontLeft.item == tyre and vanilla.install == 1,
-    "a tyre fitted: the window's loss from before is still given back (70 -> 85), not dropped by a new snapshot")
+check(cond(v, "WindowFrontLeft") == 100 and v.parts.TireFrontLeft.item == tyre and vanilla.install == 1,
+    "a tyre fitted: the window's loss from before is still given back (70 -> 100), not dropped by a new snapshot")
+local k0 = kitc(v)
 A.settle(v)
-check(cond(v, "WindowFrontLeft") == 85, "...and only once")
+check(cond(v, "WindowFrontLeft") == 100 and kitc(v) == k0, "...and only once")
 hit(v, "WindowFrontLeft", 65)
 H.side(false, false)
 ISUninstallVehiclePart.complete({ vehicle = v, part = v.parts.TireFrontLeft, character = admin })
 H.side(false, true)
-check(cond(v, "WindowFrontLeft") == 75 and v.parts.TireFrontLeft.item == nil and vanilla.uninstall == 1,
-    "SP, the tyre taken off: the window's loss given back first (85 -> 65 back to 75)")
+check(cond(v, "WindowFrontLeft") == 100 and v.parts.TireFrontLeft.item == nil and vanilla.uninstall == 1,
+    "SP, the tyre taken off: the window's loss given back first (65 -> 100)")
 hit(v, "WindowFrontLeft", 60)
 A.around(v, function() v.parts.EngineDoor.cond = 0 end) -- e.g. vanilla's engine-parts salvage on a covered part
-check(cond(v, "WindowFrontLeft") == 68 and cond(v, "EngineDoor") == 0,
-    "A.around: what is owed given back first (75 -> 60 back to 68: keeps 7 of 7.5 at roll 0.5), the action's 35 -> 0 kept")
+check(cond(v, "WindowFrontLeft") == 100 and cond(v, "EngineDoor") == 0,
+    "A.around: what is owed given back first (60 -> 100), the action's 40 -> 0 kept")
 H.fire("EveryOneMinute")
-check(cond(v, "EngineDoor") == 0 and cond(v, "WindowFrontLeft") == 68, "...the next minute gives none of it back")
+check(cond(v, "EngineDoor") == 0 and cond(v, "WindowFrontLeft") == 100, "...the next minute gives none of it back")
 
 H.section("Armor: taking an upgrade off (server)")
 T.Keys = { card = function(p) return p.card end, phoneKey = function() return nil end }
@@ -335,7 +458,7 @@ check(lastDeny() == "CAR_LOCKED" and v.itemTx == 1 and thief.changes[1] and thie
     "refused: told why (CAR_LOCKED), part sent again, mechanics window flashes red")
 check(cond(v, "WindowFrontLeft") == 60, "refused: no settling around it (the window's loss waits for the minute)")
 A.settle(v)
-check(cond(v, "WindowFrontLeft") == 80, "...nor a new snapshot: the minute still gives it back (60 -> 80)")
+check(cond(v, "WindowFrontLeft") == 100, "...nor a new snapshot: the minute still gives it back (60 -> 100)")
 r, ran = takeOff(thief, v, "TeslaFridge")
 check(r == false and not ran and v.parts.TeslaFridge.item ~= nil, "no key: the fridge stays too")
 r, ran = takeOff(thief, v, "TeslaRoofRack")
@@ -515,5 +638,7 @@ check(r == true and ran and v.parts.TeslaArmor.item == kitB, "SP: no server chec
 A.cars = {}
 H.sent = {}
 require, ISInstallVehiclePart, ISUninstallVehiclePart = saved.require, saved.ISInstallVehiclePart, saved.ISUninstallVehiclePart
-T.Liftgate, T.Keys, VehicleUtils, IsoObjectChange, Capability = saved.Liftgate, saved.Keys, saved.VehicleUtils,
-    saved.IsoObjectChange, saved.Capability
+ISSmashWindow, instanceItem = saved.ISSmashWindow, saved.instanceItem
+T.Liftgate, T.Keys, VehicleUtils, IsoObjectChange, Capability = saved.Liftgate, saved.Keys,
+    saved.VehicleUtils, saved.IsoObjectChange, saved.Capability
+T.Sentry.smashing = saved.smashing

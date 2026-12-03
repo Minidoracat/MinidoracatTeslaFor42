@@ -136,8 +136,8 @@ module Base
 
     /* Bull Bar Kit, Metal Welding 5: pipes and bars as vanilla's double pole gate (entity_metal_doublepolegate.txt: */
     /* 41-50, 10 pipes and 10 torch uses at the same level), bolted on like MakeScrapMetalWeapon */
-    /* (recipes_blacksmith_welded_etc_weapons.txt:147-193). Costs well over the Reinforcement Kit: it protects twice */
-    /* as much (Upgrades.lua T.Armor.K). */
+    /* (recipes_blacksmith_welded_etc_weapons.txt:147-193). Costs well over the Reinforcement Kit: it soaks up twice */
+    /* as much (Upgrades.lua T.Armor.SOAK). */
     craftRecipe MinidoracatTesla_MakeArmorOuter
     {
         timedAction = Welding_Surface,
