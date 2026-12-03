@@ -134,6 +134,7 @@ local function car(kit, id)
     function v:transmitPartWindow() self.winTx = self.winTx + 1 end
     function v:transmitPartItem() self.itemTx = self.itemTx + 1 end
     function v:getKeyId() return self.keyId end
+    function v:setNeedPartsUpdate(b) self.partsUpdate = b end
     H.addVehicle(v)
     return v
 end
@@ -240,6 +241,7 @@ check(pane.refits == 1 and pane.item and pane.item.full == "Base.FrontWindow2" a
 check(lamp.refits == 1 and lamp.item and lamp.item.full == "Base.LightBulb" and lamp.cond == 100, "a light the same")
 check(v.itemTx == tx + 2 and kitc(v) == 67, "both items sent; the kit pays both whole (200 points: 33.3 -> 33, 100 -> 67)")
 check(#mended == 1 and mended[1] == "WindowFrontLeft", "the pane put back moves the sentry's baseline for it (T.Sentry.mended); a light has none")
+check(v.partsUpdate == true, "a light put back asks for the parts update (lit again on a parked car)")
 H.fire("EveryOneMinute")
 check(pane.refits == 1 and kitc(v) == 67, "...once: the new pane is the snapshot from then on")
 

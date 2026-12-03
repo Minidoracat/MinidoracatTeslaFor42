@@ -99,6 +99,9 @@ local function pass(v, e, ...)
                 v:transmitPartItem(p)
                 v:transmitPartCondition(p)
                 if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
+                -- a parked car with the engine off only updates lights already lit (BaseVehicle.java:3540-3544,
+                -- 7914-7924), and the one knocked out went dark: the next update runs every part's (Vehicles.Update.Headlight)
+                if p:getLight() then v:setNeedPartsUpdate(true) end
                 used, c, iid = used + sc, sc, it:getID()
             end
         end
