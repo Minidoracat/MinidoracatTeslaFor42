@@ -71,7 +71,7 @@ for p in glob.glob(os.path.join(MEDIA, "scripts", "items", "*.txt")):
         items["Base." + m[1]] = {k: v.strip() for k, v in re.findall(r"(\w+)\s*=\s*([^,\n]*)", m[2])}
 lua = open(os.path.join(MEDIA, "lua/shared/MinidoracatTesla/Upgrades.lua"), encoding="utf-8").read()
 kblock = re.search(r"\bA\.SOAK\s*=\s*\{(.*?)\n\}", lua, re.S)
-armor_soak = {k: v.strip() for k, v in re.findall(r'\["([\w.]+)"\]\s*=\s*([^,\n]*)', kblock[1])} if kblock else {}
+armor_soak = {k: v.strip() for k, v in re.findall(r'\["([\w.]+)"\]\s*=\s*([^,]*)', kblock[1])} if kblock else {}   # up to the comma: a value may run on
 rblock = re.search(r"\blocal R\s*=\s*\{\s*MODEL\s*=\s*\{(.*?)\}\s*\}", lua, re.S)   # T.RoofRack.MODEL: item -> model id
 rack_model = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*"(\w+)"', rblock[1])) if rblock else {}
 models = {}
@@ -128,8 +128,8 @@ for it in rack_model:
 fixes = {}   # Require item -> [(fixing name, its Require items, Fixer items, GlobalItem items)]
 for p in glob.glob(os.path.join(MEDIA, "scripts", "**", "*.txt"), recursive=True):
     for m in re.finditer(r"\bfixing\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
-        # every Require line counts: vanilla's parser adds them all up (Fixing.java:39-49,98-103)
-        reqs = [x.strip() for req in re.findall(r"\bRequire\s*=\s*([^,\n]*)", m[2]) for x in req.split(";") if x.strip()]
+        # every Require counts, each up to its comma (a value may run over lines): vanilla adds them all up (Fixing.java:39-49,98-103)
+        reqs = [x.strip() for req in re.findall(r"\bRequire\s*=\s*([^,]*)", m[2]) for x in req.split(";") if x.strip()]
         fixers = re.findall(r"\bFixer\s*=\s*([\w.]+)", m[2])
         globals_ = re.findall(r"\bGlobalItem\s*=\s*([\w.]+)", m[2])
         for it in reqs:
