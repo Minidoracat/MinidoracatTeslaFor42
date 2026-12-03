@@ -375,7 +375,17 @@ wc.parts.Windshield.cond = 70
 F.fire("EveryOneMinute")
 check(wc.alarmTriggered == m0 + 2 and F.lastSent("alert").args.part == "Windshield",
     "scan: a window the kit put back (S.mended) rings again for the same hit")
-wc.parts.WindowFrontLeft.cond = 100
+wc.parts.Windshield.cond, wc.parts.WindowFrontLeft.cond = 100, 100
+F.hours = F.hours + 3 / 60
+F.fire("EveryOneMinute") -- both windows have their glass back: both baselines at 100 again
+local m1 = wc.alarmTriggered
+wc.parts.Windshield.cond = 62 -- hit to 50, then partly given back (the kit ran dry) before the scan
+S.mended(wc, wc.parts.Windshield)
+check(ws.win.Windshield == 100, "S.mended never lowers a baseline (a partial give-back before the scan)")
+F.hours = F.hours + 3 / 60
+F.fire("EveryOneMinute")
+check(wc.alarmTriggered == m1 + 1 and F.lastSent("alert").args.part == "Windshield", "...so the scan still rings for what is left")
+wc.parts.Windshield.cond = 100
 -- R2: the packet speaks for its own drop only; the hitter is an account; reach is a straight line on the car's floor
 local wid = wc:getId()
 local function freshGlass() wc.parts.Windshield.cond = 100; F.hours = F.hours + 3 / 60; F.fire("EveryOneMinute") end

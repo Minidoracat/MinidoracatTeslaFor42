@@ -61,6 +61,12 @@ local function list(v, e)
     e.n, e.parts, e.glass, e.c, e.id, e.ft = n, parts, glass, {}, {}, {}
 end
 
+-- A player's smash is theirs: the pane it is on is neither paid back nor refitted. SP breaks it mid-swing in Java
+-- (SmashWindowState.java:120-125) while the action is queued (T.Sentry.smashing); perform takes the action off the
+-- queue before complete runs (IsoGameCharacter.java:9184-9188), so complete names the pane itself (smashed, below).
+local smashed
+local function beingSmashed(v, p) return p == smashed or T.Sentry.smashing(v, p) end
+
 -- One pass over the listed parts: with a budget, give back what they lost since the snapshot while it lasts (and with
 -- refit, a new pane or light for one knocked out), then take the new snapshot. Returns the points used. budget and
 -- refit are optional: taken through ... (Kahlua leaves a parameter left out unset, family pitfalls.md).
@@ -73,10 +79,10 @@ local function pass(v, e, ...)
         local c, it = p:getCondition(), p:getInventoryItem()
         local iid, sc, sid = it and it:getID() or -1, e.c[i], e.id[i]
         local left = budget and sc and budget - used or 0
-        -- an empty slot is not paid for: zombies and melee pick empty doors too (BaseVehicle.java:9596-9599); nor the pane
-        -- SP's smash is on (a rolled-down one keeps its item at 0, VehicleWindow.java:63-74: the swing is the player's)
+        -- an empty slot is not paid for: zombies and melee pick empty doors too (BaseVehicle.java:9596-9599); nor a pane
+        -- being smashed (a rolled-down one keeps its item at 0, VehicleWindow.java:63-74)
         if left > 0 and sid == iid and c < sc and (iid ~= -1 or not p:isInventoryItemUninstalled())
-            and not T.Sentry.smashing(v, p) then
+            and not beingSmashed(v, p) then
             local set = math.min(sc, c + left)
             p:setCondition(set)
             if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
@@ -90,7 +96,7 @@ local function pass(v, e, ...)
             end
             used, c = used + set - c, set
         elseif refit and e.glass[i] and iid == -1 and sid ~= -1 and c <= 0 and sc > 0 and sc <= left
-            and not T.Sentry.smashing(v, p) then
+            and not beingSmashed(v, p) then
             -- knocked out: a new one of the snapshot's type, not the part's first (it takes several and
             -- VehiclePart.repair picks one at random, VehiclePart.java:955-972), as VehicleManager's parked guard does
             it = instanceItem(e.ft[i])
@@ -300,11 +306,12 @@ end
 
 -- A player's own smash (vanilla's right-click action) is kept, never refitted nor paid back: MP breaks the pane in
 -- complete on the server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java at start
--- (SmashWindowState.java:120-125) and T.Sentry.smashing leaves that pane out until this complete records it. Wraps Sentry's and Truck.lua's
--- (an Armor Glass hit is A.around inside A.around: the inner one has settled, the outer finds nothing owed).
+-- (SmashWindowState.java:120-125), so the settle before it leaves that pane out (smashed, above). Wraps Sentry's and
+-- Truck.lua's (an Armor Glass hit is A.around inside A.around: the inner one has settled, the outer finds nothing owed).
 local smashWindow = ISSmashWindow.complete
 ISSmashWindow.complete = function(self)
     local w = self.window
     if not instanceof(w, "VehicleWindow") then return smashWindow(self) end -- a house window
-    return A.around(w:getPart():getVehicle(), function() return smashWindow(self) end)
+    smashed = w:getPart()
+    return A.around(smashed:getVehicle(), function() smashed = nil; return smashWindow(self) end)
 end

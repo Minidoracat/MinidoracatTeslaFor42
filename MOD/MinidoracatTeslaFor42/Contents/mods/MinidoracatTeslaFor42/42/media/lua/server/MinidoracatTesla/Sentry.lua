@@ -176,12 +176,13 @@ function S.markWindows(vehicle)
     s.win = win
 end
 
--- the kit put a window back after this minute's scan (Armor.lua): its condition now is that window's baseline, so the
--- same hit next minute counts again; the other windows keep theirs (a loss not reported yet stays owed)
+-- the kit put a window back after this minute's scan (Armor.lua): the baseline rises to its condition now, so the
+-- same hit next minute counts again. Never lowered: a pane only partly given back before the scan still owes its
+-- alert; the other windows keep theirs (a loss not reported yet stays owed)
 function S.mended(vehicle, part)
     local s = armedState(vehicle)
-    local id = part:getId()
-    if s and s.win and s.win[id] then s.win[id] = part:getCondition() end
+    local id, c = part:getId(), part:getCondition()
+    if s and s.win and s.win[id] and c > s.win[id] then s.win[id] = c end
 end
 
 local function vmSharedTouch(actor, vehicle, what, partId)

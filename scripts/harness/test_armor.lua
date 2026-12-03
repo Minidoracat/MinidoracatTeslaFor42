@@ -285,15 +285,20 @@ H.fire("EveryOneMinute")
 check(pane.refits == 0 and pane.item == nil, "...and not refitted the next minute")
 ISSmashWindow.complete({ window = { _class = "IsoWindow" } })
 check(vanilla.smash == 2, "a house window: vanilla's complete as is")
+local rolled = { _class = "VehicleWindow" }
+function rolled:getPart() return pane end
 v, pane = knockable("Inner")
 smashing = pane
 pane.cond = 0 -- SP's swing on a rolled-down pane: condition 0, the item stays (VehicleWindow.java:63-74)
 H.fire("EveryOneMinute")
-ISSmashWindow.complete({ window = { _class = "VehicleWindow", getPart = function() return pane end } }) -- SP: vanilla's does nothing
-smashing = nil
+check(pane.cond == 0 and kitc(v) == 100, "SP's smash on a rolled-down pane (item kept at 0): a minute mid-swing leaves it out")
+v, pane = knockable("Inner")
+pane.cond = 0
+smashing = nil -- perform took the action off the queue before complete (IsoGameCharacter.java:9184-9188); no minute between
+ISSmashWindow.complete({ window = rolled }) -- SP: vanilla's complete does nothing
 H.fire("EveryOneMinute")
 check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
-    "SP's smash on a rolled-down pane (item kept at 0): not paid back, neither by the minute nor by complete's settle")
+    "...nor complete's settle with the action already off the queue (the pane named by complete), nor the next minute")
 
 H.section("Armor: what is left alone")
 v = car("Inner")

@@ -71,7 +71,7 @@ for p in glob.glob(os.path.join(MEDIA, "scripts", "items", "*.txt")):
         items["Base." + m[1]] = {k: v.strip() for k, v in re.findall(r"(\w+)\s*=\s*([^,\n]*)", m[2])}
 lua = open(os.path.join(MEDIA, "lua/shared/MinidoracatTesla/Upgrades.lua"), encoding="utf-8").read()
 kblock = re.search(r"\bA\.SOAK\s*=\s*\{(.*?)\n\}", lua, re.S)
-armor_soak = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*(\d+)', kblock[1])) if kblock else {}
+armor_soak = {k: v.strip() for k, v in re.findall(r'\["([\w.]+)"\]\s*=\s*([^,\n]*)', kblock[1])} if kblock else {}
 rblock = re.search(r"\blocal R\s*=\s*\{\s*MODEL\s*=\s*\{(.*?)\}\s*\}", lua, re.S)   # T.RoofRack.MODEL: item -> model id
 rack_model = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*"(\w+)"', rblock[1])) if rblock else {}
 models = {}
@@ -128,8 +128,8 @@ for it in rack_model:
 fixes = {}   # Require item -> [(fixing name, its Require items, Fixer items, GlobalItem items)]
 for p in glob.glob(os.path.join(MEDIA, "scripts", "**", "*.txt"), recursive=True):
     for m in re.finditer(r"\bfixing\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
-        req = re.search(r"\bRequire\s*=\s*([^,\n]*)", m[2])
-        reqs = [x.strip() for x in (req[1] if req else "").split(";") if x.strip()]
+        # every Require line counts: vanilla's parser adds them all up (Fixing.java:39-49,98-103)
+        reqs = [x.strip() for req in re.findall(r"\bRequire\s*=\s*([^,\n]*)", m[2]) for x in req.split(";") if x.strip()]
         fixers = re.findall(r"\bFixer\s*=\s*([\w.]+)", m[2])
         globals_ = re.findall(r"\bGlobalItem\s*=\s*([\w.]+)", m[2])
         for it in reqs:
@@ -141,7 +141,8 @@ for it in armor_soak:
     elif got[0][1] != [it] or not got[0][2] or not got[0][3]:
         name, reqs, fixers, globals_ = got[0]
         bad.append(f"fixing {name}：Require 只能有 {it}，Fixer、GlobalItem 都要有（Require {reqs}、Fixer {fixers}、GlobalItem {globals_}）")
-bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的正倍數" for it, n in armor_soak.items() if int(n) <= 0 or int(n) % 100]
+bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的正倍數" for it, n in armor_soak.items()
+        if not re.fullmatch(r"[1-9]\d*", n) or int(n) % 100]
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
