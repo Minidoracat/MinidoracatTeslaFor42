@@ -405,6 +405,19 @@ end
 H.stub("Moveables/ISMoveableSpriteProps")
 H.stub("Moveables/ISMoveablesAction")
 for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator" }) do H.stub("TimedActions/" .. m) end
+-- A timed action in SP order (IsoGameCharacter.java:9184-9188): first on its player's queue while it runs (`swing`,
+-- optional: what happens meanwhile, e.g. SP's smash breaks the glass mid-swing), taken off by perform
+-- (ISBaseTimedAction.lua:68-69, ISTimedActionQueue.lua:60-79), then cls.complete(a). A complete wrapper looking for
+-- its own action on the queue does not find it, as in game (family pitfalls.md「單機 timed action 先跑 perform 才跑 complete」).
+function H.spAction(cls, a, swing)
+    local q, was = { queue = { a } }, ISTimedActionQueue
+    ISTimedActionQueue = { getTimedActionQueue = function() return q end }
+    if swing then swing() end
+    table.remove(q.queue, 1)
+    local ok = cls.complete(a)
+    ISTimedActionQueue = was
+    return ok
+end
 
 -- ---------------------------------------------------------------- checks
 function H.check(ok, label)

@@ -15,7 +15,8 @@ local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/
 -- Upgrades.lua and Armor.lua run here without being marked loaded and without Liftgate / Sentry: test_liftgate and
 -- test_sentry load those themselves later (they wrap the vanilla actions they set up first). The order Armor.lua
 -- requires the sentry and adds its minute handler is recorded instead; T.Sentry.smashing and T.Sentry.mended stand in
--- (`smashing` is the pane SP's smash animation is on; `mended` lists the windows put back, in order).
+-- (`smashing` reads the queue as Sentry.lua's does, so SP's smash runs through H.spAction; `mended` lists the windows
+-- put back, in order).
 local saved = { require = require, ISInstallVehiclePart = ISInstallVehiclePart,
     ISUninstallVehiclePart = ISUninstallVehiclePart, ISSmashWindow = ISSmashWindow, instanceItem = instanceItem,
     Liftgate = T.Liftgate, Keys = T.Keys,
@@ -30,12 +31,15 @@ require = function(name)
 end
 Events.EveryOneMinute.Add = function(fn) order[#order + 1] = "minute"; return minuteAdd(fn) end
 T.Liftgate = { glassLast = function() end }
-local smashing, mended = nil, {}
+local mended = {}
 T.Sentry = T.Sentry or {} -- the table ParkModes.lua keeps (T.Sentry or {}); server Sentry.lua fills it later
 saved.smashing, saved.mended = T.Sentry.smashing, T.Sentry.mended
-T.Sentry.smashing = function(car_, ...)
+T.Sentry.smashing = function(car_, ...) -- as Sentry.lua's: an ISSmashWindow first on the queue, on this car's window
     local p_ = ...
-    return smashing ~= nil and car_ == smashing:getVehicle() and (p_ == nil or p_ == smashing)
+    local q = ISTimedActionQueue and ISTimedActionQueue.getTimedActionQueue and ISTimedActionQueue.getTimedActionQueue()
+    local a = q and q.queue[1]
+    local wp = a and a.Type == "ISSmashWindow" and a.window:getPart()
+    return wp and car_ == wp:getVehicle() and (p_ == nil or p_ == wp) or false
 end
 T.Sentry.mended = function(car_, p_) mended[#mended + 1] = p_:getId() end
 -- vanilla install / uninstall on success (ISInstallVehiclePart.lua:73-99, ISUninstallVehiclePart.lua:62-69): the item
@@ -251,10 +255,11 @@ A.settle(v) -- A.around's settle: no refit
 A.settle(v, true)
 check(pane.refits == 0 and pane.item == nil and kitc(v) == 100, "knocked out inside A.around (no refit): left out, and not refitted later")
 v, pane, lamp = knockable("Inner")
-smashing = pane
-knock(pane); knock(lamp)
-H.fire("EveryOneMinute")
-smashing = nil
+local function smash(p) return { Type = "ISSmashWindow", window = { _class = "VehicleWindow", getPart = function() return p end } } end
+H.spAction(ISSmashWindow, smash(pane), function()
+    knock(pane); knock(lamp)
+    H.fire("EveryOneMinute")
+end)
 H.fire("EveryOneMinute")
 check(pane.refits == 0 and pane.item == nil, "SP's smash animation on a pane (T.Sentry.smashing): that pane left out, recorded gone")
 check(lamp.refits == 1 and lamp.item ~= nil and kitc(v) == 83, "...a light knocked out meanwhile: refitted and paid (100 points: 16.7 -> 17)")
@@ -279,30 +284,27 @@ hit(v, "DoorFrontLeft", 60)
 local win = { _class = "VehicleWindow" }
 function win:getPart() return pane end
 ISSmashWindow.complete({ window = win, knock = function() knock(pane) end })
-check(vanilla.smash == 1 and cond(v, "DoorFrontLeft") == 100 and pane.item == nil,
+check(vanilla.smash == 2 and cond(v, "DoorFrontLeft") == 100 and pane.item == nil,
     "a player's smash (ISSmashWindow.complete): the loss from before paid first (door 60 -> 100), the pane left out")
 H.fire("EveryOneMinute")
 check(pane.refits == 0 and pane.item == nil, "...and not refitted the next minute")
 ISSmashWindow.complete({ window = { _class = "IsoWindow" } })
-check(vanilla.smash == 2, "a house window: vanilla's complete as is")
-local rolled = { _class = "VehicleWindow" }
-function rolled:getPart() return pane end
+check(vanilla.smash == 3, "a house window: vanilla's complete as is")
 v, pane = knockable("Inner")
-smashing = pane
-pane.cond = 0 -- SP's swing on a rolled-down pane: condition 0, the item stays (VehicleWindow.java:63-74)
-H.fire("EveryOneMinute")
-check(pane.cond == 0 and kitc(v) == 100, "SP's smash on a rolled-down pane (item kept at 0): a minute mid-swing leaves it out")
+H.spAction(ISSmashWindow, smash(pane), function()
+    pane.cond = 0 -- SP's swing on a rolled-down pane: condition 0, the item stays (VehicleWindow.java:63-74)
+    H.fire("EveryOneMinute")
+    check(pane.cond == 0 and kitc(v) == 100, "SP's smash on a rolled-down pane (item kept at 0): a minute mid-swing leaves it out")
+end)
 v, pane = knockable("Inner")
-pane.cond = 0
-smashing = nil -- perform took the action off the queue before complete (IsoGameCharacter.java:9184-9188); no minute between
-ISSmashWindow.complete({ window = rolled }) -- SP: vanilla's complete does nothing
+H.spAction(ISSmashWindow, smash(pane), function() pane.cond = 0 end) -- no minute mid-swing; SP: vanilla's complete does nothing
 H.fire("EveryOneMinute")
 check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
     "...nor complete's settle with the action already off the queue (the pane named by complete), nor the next minute")
 v, pane = knockable("Inner")
 pane.cond = 80 -- a zombie's hit since the last minute
 -- an Armor Glass smash: Truck.lua's complete (wrapped inside this one) takes 34 in its own A.around
-ISSmashWindow.complete({ window = rolled, knock = function() A.around(v, function() pane.cond = pane.cond - 34 end) end })
+ISSmashWindow.complete({ window = smash(pane).window, knock = function() A.around(v, function() pane.cond = pane.cond - 34 end) end })
 check(pane.cond == 46 and pane.item ~= nil and kitc(v) == 100,
     "an Armor Glass smash through both wraps: the pane's loss from before not given back either (80 -> 46), the kit pays nothing")
 H.fire("EveryOneMinute")

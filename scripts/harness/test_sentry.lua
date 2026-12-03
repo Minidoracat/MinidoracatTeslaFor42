@@ -476,24 +476,23 @@ F.fire("EveryOneMinute")
 a0 = wc.alarmTriggered - 5 -- the cases below count from here
 S.beforeVehicleCommand = before0
 -- SP: vanilla's smash breaks the glass mid-swing, our named complete comes after: a scan in between waits for it
-local realServer, realQueue, realGSP, realN = isServer, ISTimedActionQueue, getSpecificPlayer, getNumActivePlayers
+local realServer, realGSP, realN = isServer, getSpecificPlayer, getNumActivePlayers
 isServer = function() return false end
 local wglass = { getVehicle = function() return wc end, getId = function() return "Windshield" end }
 local smashWin = { _class = "VehicleWindow", getPart = function() return wglass end, isDestroyed = function() return true end,
     isOpen = function() return false end }
-ISTimedActionQueue = { getTimedActionQueue = function() return { queue = { { Type = "ISSmashWindow", window = smashWin } } } end }
 getSpecificPlayer, getNumActivePlayers = function() return thief end, function() return 1 end
 F.sent = {}
-wc.parts.Windshield.cond = 0
-F.fire("EveryOneMinute")
-check(wc.alarmTriggered == a0 + 5 and alertsTo("wowner") == 0, "SP smash in progress: the scan waits (no nameless alert)")
-ISTimedActionQueue = { getTimedActionQueue = function() return { queue = {} } end }
-isServer = realServer -- the alert is caught on the MP send path
-ISSmashWindow.complete({ character = thief, window = smashWin })
+H.spAction(ISSmashWindow, { Type = "ISSmashWindow", character = thief, window = smashWin }, function()
+    wc.parts.Windshield.cond = 0
+    F.fire("EveryOneMinute")
+    check(wc.alarmTriggered == a0 + 5 and alertsTo("wowner") == 0, "SP smash in progress: the scan waits (no nameless alert)")
+    isServer = realServer -- the alert is caught on the MP send path
+end)
 F.fire("EveryOneMinute")
 check(wc.alarmTriggered == a0 + 6 and alertsTo("wowner") == 1 and F.lastSent("alert").args.by == "thief",
     "SP smash complete: one alert naming the smasher, the next scan adds none")
-isServer, ISTimedActionQueue, getSpecificPlayer, getNumActivePlayers = realServer, realQueue, realGSP, realN
+isServer, getSpecificPlayer, getNumActivePlayers = realServer, realGSP, realN
 -- off the list: unloaded, disarmed, or the id now names another car (VehicleIDMap.java:49-62)
 F.vehicles[wc:getId()] = nil
 F.fire("EveryOneMinute")
