@@ -180,10 +180,10 @@ else:
     from build import BLENDER, fit_icon
     from PIL import Image
     RAW.mkdir(parents=True, exist_ok=True)
-    names = [a for a in sys.argv[1:] if not a.startswith("--")]
+    names = [a for a in sys.argv[1:] if a != "--cpu"]
     unknown = [a for a in names if a not in KINDS]
-    if unknown:   # a typo would otherwise fall back to all kinds and overwrite every icon
-        sys.exit(f"unknown kind {unknown}; one of {KINDS}")
+    if unknown:   # a typo (a kind or an option) would otherwise fall back to all kinds and overwrite every icon
+        sys.exit(f"unknown argument {unknown}; kinds {KINDS} and --cpu only")
     for kind in names or KINDS:
         subprocess.run([str(BLENDER), "-b", "--factory-startup", "--python", __file__, "--", kind, *sys.argv[1:]],
                        check=True)

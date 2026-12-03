@@ -404,9 +404,12 @@ MinidoracatVehicleManagerAPI = { canUse = function(p, car_, code) asked = code; 
 r, ran = takeOff(player("member", { keys = { [v.keyId] = true } }), v, "TeslaArmor")
 check(r == false and not ran and asked == "SALVAGE" and lastDeny() == "NOT_OWNER",
     "VehicleManager says no (SALVAGE): refused even with the key, NOT_OWNER")
+asked = nil
 r, ran = takeOff(player("member", { keys = { [v.keyId] = true } }), v, "TeslaRoofRack")
 check(r == false and not ran and asked == "SALVAGE" and v.parts.TeslaRoofRack.item ~= nil,
-    "...the roof rack as well (SALVAGE)")
+    "...the roof rack as well (asked SALVAGE again)")
+r, ran = takeOff(owner, v, "TeslaRoofRack")
+check(r == true and ran, "...and the owner VehicleManager allows takes the empty rack off")
 MinidoracatVehicleManagerAPI = { canUse = function() return false, "RENT_LOCKED" end }
 r = takeOff(owner, v, "TeslaArmor")
 check(r == false and lastDeny() == "RENT_LOCKED", "VehicleManager's own reasons are kept")

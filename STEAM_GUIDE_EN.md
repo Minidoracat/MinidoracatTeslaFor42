@@ -644,7 +644,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]Roof Rack (Cybertruck)[/h3]
 [list]
 [*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15.
-[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone; with VehicleManager, a bound truck follows its trunk (cargo) permission.
+[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone; with VehicleManager, a bound truck follows its trunk (cargo) permission, but that only hides the rack in a normal player's game: the server does not check it when items move, so it is no guarantee against theft (taking the rack off is checked by the server, with the Salvage permission).
 [*] [b]Fitting and removing[/b]: at the driver's door, with a Wrench or Ratchet Wrench; Uninstall is grey while anything is inside. Theft works as for Protection.
 [*] [b]Sentry Mode[/b]: it does not watch the rack: taking from the rack does not trigger it.
 [/list]

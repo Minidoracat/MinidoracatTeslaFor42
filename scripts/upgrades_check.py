@@ -217,9 +217,10 @@ else:
                 continue
             body += 1
             want = [f"Base.{fam}{n}" for n in (1, 2, 3)]
-            if v.get("specificItem") != "false" or types != want:
+            raw = v.get("itemType", "")   # as the engine splits it: an empty entry (;;) or a space is a wrong list
+            if v.get("specificItem") != "false" or raw != ";".join(want):
                 bad.append(f"{car}: 車身件 {pid} 要 specificItem = false、itemType = {';'.join(want)}"
-                           f"（specificItem {v.get('specificItem')}、itemType {';'.join(types)}）")
+                           f"（specificItem {v.get('specificItem')}、itemType {raw}）")
             elif vanilla_items and not all(x.removeprefix("Base.") in vanilla_items for x in want):
                 bad.append(f"{car}: 車身件 {pid} 的 {';'.join(want)} 原版沒有")
             if car in COMMERCIAL:
