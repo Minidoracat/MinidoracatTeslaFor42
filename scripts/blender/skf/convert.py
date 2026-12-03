@@ -4041,11 +4041,13 @@ def stage_view(out, heads, state, skin="UltraRed", app=False):
     hide = set(filter(None, os.environ.get("HIDE", "").split(",")))
     for o in bpy.data.objects:
         o.hide_render = o.type == "MESH" and (not (o is body or o in doors) or o.name in hide)
-    # ARMOR=1: the TeslaArmor kit (<NAME>_Armor.fbx, armor.py), RACK=1: the roof rack (<NAME>_RoofRack.fbx,
-    # roofrack.py), on their palette
-    for env, suffix in (("ARMOR", "_Armor"), ("RACK", "_RoofRack")):
-        if os.environ.get(env) != "1":
-            continue
+    # ARMOR=1: the TeslaArmor kit (<NAME>_Armor.fbx, armor.py), RACK=1 or RACK=<model id> (ROOF_RACK's keys): the roof
+    # rack (<NAME>_RoofRack.fbx or <NAME>_<id>.fbx, roofrack.py), on their palette
+    kits = ["_Armor"] if os.environ.get("ARMOR") == "1" else []
+    rack = os.environ.get("RACK", "")
+    if rack:
+        kits.append("_RoofRack" if rack == "1" else "_" + rack)
+    for suffix in kits:
         bpy.ops.import_scene.fbx(filepath=os.path.join(pv.VEH_DIR, pv.NAME + suffix + ".fbx"), axis_forward="-Z", axis_up="Y")
         kit = bpy.context.selected_objects[0]
         km = bpy.data.materials.new("armor")

@@ -143,19 +143,57 @@ check(ni == 1 and no == 1 and nf == 1 and wi == 0.2 and wo == 0.1 and wf == 0.2 
     "a garage: one pair of each kit, also after a reload, beside the Mobile Connector")
 check(select(2, weight(L.MechanicSpecial.items, INNER)) == 0.5 and select(2, weight(L.MechanicSpecial.items, OUTER)) == 0.2
     and weight(L.MechanicSpecial.items, FRIDGE) == 0, "a mechanic's special shelf: armour only, the bull bar rarer")
-check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.1 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.05
-    and select(2, weight(L.MechanicSpecial.items, DECK)) == 0.1 and select(2, weight(L.GarageMechanics.items, DECK)) == 0.05
-    and weight(L.KitchenCutlery.items, RACK) == 0 and weight(L.KitchenCutlery.items, DECK) == 0,
-    "both roof racks: mechanics and garages, half of one rack's weight each")
+check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.2 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.1
+    and weight(L.MechanicSpecial.items, DECK) == 0 and weight(L.GarageMechanics.items, DECK) == 0
+    and weight(L.KitchenCutlery.items, RACK) == 0 and C.UPGRADE_LOOT[DECK] == nil,
+    "roof racks: one listed look (two would each roll and each get the zombie-density bonus), mechanics and garages")
 check(select(2, weight(L.CampingStoreCases.items, FRIDGE)) == 1 and weight(L.CampingStoreCases.items, INNER) == 0
     and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge, no armour")
 check(#L.KitchenCutlery.items == 2, "lists not chosen stay as they are")
 local okRack = true
 for name, wt in pairs(C.UPGRADE_LOOT[RACK]) do
-    local both = wt + (C.UPGRADE_LOOT[DECK][name] or 0)
-    if C.UPGRADE_LOOT[FRIDGE][name] and both > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
+    if C.UPGRADE_LOOT[FRIDGE][name] and wt > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
 end
-check(okRack, "the two roof racks together (one car of ten takes one) never above the fridge in a list both are in")
+check(okRack, "the roof rack (one car of ten takes one) never above the fridge in a list both are in")
+
+-- a fill's baskets: about half become platforms (ZombRand(2)), the condition kept, nothing else touched
+local savedInst = instanceof
+instanceof = function(o, cls) return type(o) == "table" and rawget(o, "_class") == cls end -- Java isInstance, no Lua index
+local function box(types, looted)
+    local c = { _class = "ItemContainer", items = {} }
+    local function add(t, cond) local it = { t = t, c = cond or 100 }
+        function it:getCondition() return self.c end
+        function it:setCondition(v, sound) self.c, self.sound = v, sound end
+        table.insert(c.items, it); return it end
+    for i, t in ipairs(types) do add(t, 40 + i) end
+    function c:isHasBeenLooted() return looted == true end
+    function c:contains(t) for _, it in ipairs(self.items) do if it.t == t then return true end end return false end
+    function c:getAllType(t) local l = {}
+        for _, it in ipairs(self.items) do if it.t == t then l[#l + 1] = it end end
+        return { size = function() return #l end, get = function(_, i) return l[i + 1] end } end
+    function c:DoRemoveItem(x) for i, it in ipairs(self.items) do if it == x then table.remove(self.items, i) return end end end
+    function c:AddItem(t) return add(t) end
+    return c
+end
+local function kinds(c) local n = {} for _, it in ipairs(c.items) do n[it.t] = (n[it.t] or 0) + 1 end return n end
+H.setRand(0.25) -- ZombRand(2) = 0: every basket turns
+local c = box({ RACK, "Base.Wrench", RACK })
+H.fire("OnFillContainer", "garage", "crate", c)
+local k = kinds(c)
+check(k[DECK] == 2 and k[RACK] == nil and k["Base.Wrench"] == 1 and c.items[2].c == 41 and c.items[3].c == 43,
+    "a fill's baskets turn into platforms on 0 with their condition, the wrench stays")
+H.setRand(0.75) -- ZombRand(2) = 1: kept
+c = box({ RACK, RACK })
+H.fire("OnFillContainer", "garage", "crate", c)
+check(kinds(c)[RACK] == 2, "on 1 a basket stays a basket")
+H.setRand(0.25)
+c = box({ RACK }, true)
+H.fire("OnFillContainer", "garage", "crate", c)
+check(kinds(c)[RACK] == 1, "loot respawn (hasBeenLooted): stored baskets stay as they are")
+local hostile = setmetatable({}, { __index = function() error("indexed a distribution") end })
+check(pcall(H.fire, "OnFillContainer", "Zombie Bag", "Bag_Schoolbag", hostile), "a distribution passed as the container is left alone")
+instanceof = savedInst
+H.setRand(0.5)
 local okRare = true
 for item, where in pairs(C.UPGRADE_LOOT) do
     for name, wt in pairs(where) do

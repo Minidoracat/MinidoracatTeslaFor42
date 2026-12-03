@@ -9,14 +9,15 @@ scripts/verify_local.py 會呼叫；單獨跑
   沒有 skills（門檻只放在配方；有 skills 就有失敗機率，Vehicles.lua:1463-1485）
 - TeslaFridge、TeslaRoofRack：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
   拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，兩種外觀各一個物品（Upgrades.lua 的 T.RoofRack.MODEL），itemType 等於
-  它的鍵集、物品 MaxCapacity = 60，每個外觀的 model 照 model Armor 的規則；init 與拆裝 complete 照外觀顯示 model
+  它的鍵集、物品 MaxCapacity = 60，兩個物品除了 Icon、兩條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
+  init 與拆裝 complete 照外觀顯示 model
 - TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.K 鍵集
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
   vehicles/<車>_Armor（不借別台的護桿）、fbx 存在、兩層 UV（vehiclewheel 著色器讀第二層，verify_mod 第 17 項同理）、
   texture 是共用色盤 Vehicles/MinidoracatTesla_Armor 且圖檔存在
 - 五個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
-- 五條配方存在、產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／兩種車頂架 MetalWelding:4）；本 MOD 每條
+- 五條配方存在、各產出 1 個，產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／兩種車頂架 MetalWelding:4）；本 MOD 每條
   craftRecipe 都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）；Armor.lua 的 A.GUARDED
   含每個升級件（伺服器拆卸時查鑰匙）
 - 車身件三型都能裝（卡 #145）：itemType 是原版車身件（座椅、引擎蓋、尾門、門、擋風玻璃、車窗）的零件，都要
@@ -24,7 +25,8 @@ scripts/verify_local.py 會呼叫；單獨跑
 - Cybertruck 是商用型（mechanicType = 2），它和 Semi 的車身件拆裝要 Intermediate Mechanics；驅動電池（GasTank）
   仍是 Advanced Mechanics、Mechanics:7（卡 #146）
 - MOD/ 沒有試做殘留（S0 的 ArmorTrial／FridgeTrial 等名稱與 TRIAL 註解）
-- Charging.lua C.UPGRADE_LOOT 的戰利品清單名稱都在原版 ProceduralDistributions.lua（injectLoot 遇到不存在的名稱會靜默略過）
+- Charging.lua C.UPGRADE_LOOT 的戰利品清單名稱都在原版 ProceduralDistributions.lua（injectLoot 遇到不存在的名稱會靜默略過）；
+  車頂架只列鋼管籃（兩款各列會各擲一次、各加一次殭屍密度加成，ItemPickerJava.java:1037、2108；平台由 C.rackLook 換）
 
 只靠本 repo 的檢查先跑（含十台車的 model Armor）；每台車的零件檢查（範本要用原版腳本解析）要原版腳本、戰利品清單名稱
 要原版 ProceduralDistributions.lua，各自缺哪個就只 SKIP 那一段，其他檢查照常判定。車數不是 10 台就 FAIL（腳本搬家或
@@ -100,11 +102,14 @@ for p in glob.glob(os.path.join(MEDIA, "scripts", "recipes", "*.txt")):
         name, body = re.match(r"(\w+)\s*\{(.*)", chunk, re.S).groups()
         out = re.search(r"\boutputs\s*\{([^{}]*)\}", body)
         skill = re.search(r"\bSkillRequired\s*=\s*([^,\n]*)", body)
-        recipes[name] = (re.findall(r"\bitem\s+\d+\s+([\w.]+)", out[1]) if out else [], skill[1].strip() if skill else "")
+        recipes[name] = (re.findall(r"\bitem\s+(\d+\s+[\w.]+)", out[1]) if out else [], skill[1].strip() if skill else "",
+                         " ".join(re.sub(r"\boutputs\s*\{[^{}]*\}", "", body).split()).rstrip("} "))   # the last one runs on to the module's }
 for recipe, (item, skill) in KITS.items():
     got = recipes.get(recipe)
-    if not got or got[0] != [item] or got[1] != skill:
-        bad.append(f"配方 {recipe} 要產出 {item}、SkillRequired = {skill}（實際 {got}）")
+    if not got or got[0] != [f"1 {item}"] or got[1] != skill:
+        bad.append(f"配方 {recipe} 要產出 1 個 {item}、SkillRequired = {skill}（實際 {got and got[:2]}）")
+if len({recipes.get(r, (0, 0, r))[2] for r, (it, _) in KITS.items() if it in rack_model}) != 1:
+    bad.append("兩種車頂架的配方除了產物要一樣（材料、工具、時間、學會條件）")
 learn = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Recipes.lua"), encoding="utf-8").read()
 listed = re.search(r"\blocal RECIPES\s*=\s*\{(.*?)\}", learn, re.S)
 listed = set(re.findall(r'"(\w+)"', listed[1])) if listed else set()
@@ -113,6 +118,8 @@ armor_lua = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Armor.lua"), e
 guarded = re.search(r"\bA\.GUARDED\s*=\s*\{(.*?)\}", armor_lua)
 guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
 bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
+if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k != "Icon")) for it in rack_model}) != 1:
+    bad.append("兩種車頂架的物品除了 Icon 要一樣（重量、容量、車況…）")
 for it in rack_model:
     if items.get(it, {}).get("MaxCapacity") != "60":
         bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
@@ -121,9 +128,9 @@ DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "Procedur
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
 loot = re.search(r"\bC\.UPGRADE_LOOT\s*=\s*\{(.*?)\n\}", charging, re.S)
 loot_lists = set(re.findall(r"(\w+)\s*=\s*[\d.]+", loot[1])) if loot else set()
-rack_loot = re.search(r"\blocal RACK_LOOT\s*=\s*\{(.*?)\}", charging, re.S)   # both racks' lists, one table
-loot_lists |= set(re.findall(r"(\w+)\s*=\s*[\d.]+", rack_loot[1])) if rack_loot else set()
-bad += [f"C.UPGRADE_LOOT 沒有 {it}" for it in rack_model if not (loot and f'["{it}"]' in loot[1])]
+rack_listed = [it for it in rack_model if loot and f'["{it}"]' in loot[1]]
+if rack_listed != ["Base.MinidoracatTesla_RoofRack"]:
+    bad.append(f"C.UPGRADE_LOOT 的車頂架要只列鋼管籃（平台由 C.rackLook 換一半）：{rack_listed}")
 if not loot_lists:
     bad.append("Charging.lua 找不到 C.UPGRADE_LOOT 的清單名稱")
 
