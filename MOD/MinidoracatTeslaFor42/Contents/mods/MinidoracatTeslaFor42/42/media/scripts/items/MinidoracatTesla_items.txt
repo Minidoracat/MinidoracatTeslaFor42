@@ -330,4 +330,21 @@ module Base
         WorldStaticModel = Cooler_Ground,
         Tooltip = Tooltip_MinidoracatTesla_Fridge,
     }
+
+    /* Cybertruck roof rack for part TeslaRoofRack (card #146): the fitted item's MaxCapacity is the container's, 60. */
+    /* A steel basket: the bull bar kit's world model and its kind of weight; icon: upgrade_icons.py. Crafted */
+    /* (MinidoracatTesla_recipes.txt) or loot (Charging.lua C.UPGRADE_LOOT); new trucks carry none. */
+    item MinidoracatTesla_RoofRack
+    {
+        DisplayCategory = VehicleMaintenance,
+        Weight = 15.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_RoofRack,
+        MaxCapacity = 60,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_RoofRack,
+    }
 }

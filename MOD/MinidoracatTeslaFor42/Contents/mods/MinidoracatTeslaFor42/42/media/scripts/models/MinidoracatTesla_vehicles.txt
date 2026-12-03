@@ -677,6 +677,17 @@ module Base
         scale = 0.5495,
     }
 
+    /* TeslaRoofRack (Cybertruck only; skf/roofrack.py): the armour's steel and rubber atlas, as the armour */
+    model MinidoracatTesla_Cybertruck_RoofRack
+    {
+        mesh = vehicles/MinidoracatTesla_Cybertruck_RoofRack,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
     model MinidoracatTesla_ModelYL_Detail
     {
         mesh = vehicles/MinidoracatTesla_ModelYL_Detail,

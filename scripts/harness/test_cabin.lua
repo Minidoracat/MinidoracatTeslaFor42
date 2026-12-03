@@ -301,14 +301,16 @@ local function doorsOf(block)
     for d in block:gmatch("template = Door/part/(%w+),") do t[#t + 1] = d end
     return table.concat(t, ",")
 end
+-- glob blocks (part WindowRear* in Solo: the vanilla parts of all three types, card #145) add no part
+local own = (core .. nf .. snf .. solo):gsub("\n        part %w+%*%s*%b{}", "")
 check(doorsOf(core) == table.concat(H.TEMPLATE_DOORS.MinidoracatTeslaCore, ",")
     and doorsOf(nf) == table.concat(H.TEMPLATE_DOORS.MinidoracatTeslaCoreNoFrunk, ",")
     and doorsOf(snf) == table.concat(H.TEMPLATE_DOORS.MinidoracatTeslaSoloNoFrunk, ",")
     and doorsOf(solo) == table.concat(H.TEMPLATE_DOORS.MinidoracatTeslaSolo, ",")
     and doorsOf(base) == table.concat(H.TEMPLATE_DOORS.MinidoracatTeslaBase, ",")
-    and not (core .. nf .. snf .. solo):find("SeatRear", 1, true) and not (core .. nf .. snf .. solo):find("WindowRear", 1, true)
-    and not (core .. nf .. snf .. solo):find("DoorRear", 1, true),
-    "template Core / CoreNoFrunk / SoloNoFrunk / Solo: the front doors only, no rear seat / window / door; Base all four (H.TEMPLATE_DOORS)")
+    and not own:find("SeatRear", 1, true) and not own:find("WindowRear", 1, true) and not own:find("DoorRear", 1, true)
+    and solo:find("\n        part DoorRear%*") ~= nil,
+    "template Core / CoreNoFrunk / SoloNoFrunk / Solo: the front doors only, no rear seat / window / door but a glob; Base all four (H.TEMPLATE_DOORS)")
 
 -- One seat (the Roadster Rocket): seats = 1 on SoloNoFrunk, the geometry's one passenger (FrontLeft) on
 -- MinidoracatTeslaPassengerSeat1 (vanilla PassengerSeat2's driver without its switchSeat), and Specs seatless = the

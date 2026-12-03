@@ -57,6 +57,14 @@ local function pass(v, e, k, settle)
                     p:setCondition(set)
                     if p:getWindow() then v:transmitPartWindow(p) end
                     v:transmitPartCondition(p)
+                    -- a box sized by its condition (the bed) follows it back, as vanilla's own crash does (BaseVehicle.
+                    -- java:4901-4908), and its item goes to the clients with it; not the drive pack (GasTank's
+                    -- content is the charge: doInventoryItemStats would set it to the item's)
+                    local it = p:getItemContainer() and p:getInventoryItem()
+                    if it then
+                        p:doInventoryItemStats(it, p:getMechanicSkillInstaller())
+                        v:transmitPartItem(p)
+                    end
                     c, n = set, n + 1
                 end
             end
@@ -144,7 +152,7 @@ end
 -- phone key, as T.authorized counts them); then VehicleManager's SALVAGE right when it is there (T.mayUseCable's
 -- shape; its own action guard asks the same). requireEmpty is the client's test too (Vehicles.lua:948-949).
 -- Not RequiredKeyNotFound itself, nor canUninstallPart: both read ISVehicleMechanics.cheat, which a server lacks.
-A.GUARDED = { TeslaArmor = true, TeslaFridge = true }
+A.GUARDED = { TeslaArmor = true, TeslaFridge = true, TeslaRoofRack = true }
 
 local function holdsKey(player, v)
     local K = T.Keys

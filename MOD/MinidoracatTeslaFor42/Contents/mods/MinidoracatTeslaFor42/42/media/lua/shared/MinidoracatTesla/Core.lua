@@ -867,6 +867,17 @@ function T.ContainerAccess.Vault(vehicle, part, chr)
     return vehicle:isInArea("BedSide", chr) and T.lidOpen(vehicle, "TrunkTonneau")
 end
 
+-- Cybertruck roof rack (part TeslaRoofRack): an open basket over the cabin, reached on foot from either side (the
+-- four door areas, which run along both sides of the cabin), never from inside
+local RACK_SIDES = { "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight" }
+function T.ContainerAccess.RoofRack(vehicle, part, chr)
+    if chr:getVehicle() then return false end
+    for _, a in ipairs(RACK_SIDES) do
+        if vehicle:isInArea(a, chr) then return true end
+    end
+    return false
+end
+
 -- Semi trailer cargo init (each load, both sides). The box is sized from the part item's MaxCapacity, not the script, on
 -- load (VehicleParts.setScript ends in setInventoryItem -> doInventoryItemStats, VehicleParts.java:362-365,
 -- VehiclePart.java:184-190) and on a repair or a zombie hit; vanilla writes that MaxCapacity once on spawn
@@ -880,6 +891,19 @@ function T.Init.SemiCargo(vehicle, part)
     if item and item:getMaxCapacity() < T.SEMI_CARGO_CAP then
         item:setMaxCapacity(T.SEMI_CARGO_CAP)
         part:setContainerCapacity(T.SEMI_CARGO_CAP)
+    end
+end
+
+-- Cybertruck bed and glove box (each load, both sides): as SemiCargo above, an older car's item keeps the MaxCapacity it
+-- spawned with (bed 110 through 0.14.0, GloveBox3 5 while the truck was type 3). Raise only, never lower, then let the
+-- engine size the box from the item and its condition (VehiclePart.doInventoryItemStats, VehiclePart.java:184-190:
+-- the bed's conditionAffectsCapacity, the glove box full), as on load (BaseVehicle.java:811, 878).
+T.CT_CAP = { TruckBed = 130, GloveBox = 10 } -- = MinidoracatTesla_Cybertruck.txt TruckBed capacity; vanilla GloveBox2
+function T.Init.TruckCap(vehicle, part)
+    local item, cap = part:getInventoryItem(), T.CT_CAP[part:getId()]
+    if item and cap and item:getMaxCapacity() < cap then
+        item:setMaxCapacity(cap)
+        part:doInventoryItemStats(item, part:getMechanicSkillInstaller())
     end
 end
 

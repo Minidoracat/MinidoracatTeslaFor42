@@ -307,6 +307,53 @@ a:complete()
 check(kw.hp == 56, "a loss from before the smash is given back first (80 -> 90), the smash's 34 kept (56)")
 A.untrack(kc); H.removeVehicle(kc)
 
+H.section("Cybertruck: bed 130 and glove box 10 on older trucks (T.Init.TruckCap), the roof rack's reach")
+check(H.scriptValue("vehicles/MinidoracatTesla_Cybertruck.txt", "capacity", "part TruckBed") == T.CT_CAP.TruckBed
+    and T.CT_CAP.TruckBed == 130 and H.scriptValue("vehicles/MinidoracatTesla_Cybertruck.txt", "capacity", "part Frunk") == 14,
+    "script: the bed 130 = T.CT_CAP.TruckBed, the frunk still 14")
+local function capPart(id, max)
+    local it = { max = max }
+    function it:getMaxCapacity() return self.max end
+    function it:setMaxCapacity(n) self.max = n end
+    local p = { id = id, item = max and it or nil, stats = 0 }
+    function p:getId() return self.id end
+    function p:getInventoryItem() return self.item end
+    function p:getMechanicSkillInstaller() return 3 end
+    function p:doInventoryItemStats(i, skill) self.stats, self.skill, self.statsItem = self.stats + 1, skill, i end
+    return p, it
+end
+local bedP, bedI = capPart("TruckBed", 110)
+T.Init.TruckCap(v, bedP)
+check(bedI.max == 130 and bedP.stats == 1 and bedP.statsItem == bedI and bedP.skill == 3,
+    "an older truck's bed item 110 -> 130, the box sized again from it (doInventoryItemStats, its installer's skill)")
+T.Init.TruckCap(v, bedP)
+check(bedI.max == 130 and bedP.stats == 1, "next load: already 130, left alone")
+local bigP, bigI = capPart("TruckBed", 150)
+T.Init.TruckCap(v, bigP)
+check(bigI.max == 150 and bigP.stats == 0, "an item over 130 (another mod, an admin): never lowered")
+check(pcall(T.Init.TruckCap, v, (capPart("TruckBed", nil))), "the bed with no item: nothing, no error")
+local gbP, gbI = capPart("GloveBox", 5)
+T.Init.TruckCap(v, gbP)
+check(gbI.max == 10 and gbP.stats == 1, "the glove box of a type 3 truck (GloveBox3, 5) -> 10, GloveBox2's")
+local frP, frI = capPart("Frunk", 5)
+T.Init.TruckCap(v, frP)
+check(frI.max == 5 and frP.stats == 0, "any other part id: left alone")
+local rack = T.ContainerAccess.RoofRack
+local rp = {}
+local okSides = true
+for _, a in ipairs({ "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight" }) do
+    okSides = okSides and rack(v, rp, at(a)) == true
+end
+check(okSides, "roof rack: reached from any of the four doors' areas, on both sides")
+check(not rack(v, rp, at("TruckBed")) and not rack(v, rp, at("BedSide")) and not rack(v, rp, at()),
+    "...not from behind the bed, the bed's sides, or out of reach")
+local sitting = at("SeatFrontLeft")
+sitting.vehicle = v
+check(not rack(v, rp, sitting), "...nor from inside the truck")
+v.cabinLocked = true
+check(rack(v, rp, at("SeatRearRight")), "...a locked truck too: an open rack has no lock")
+v.cabinLocked = false
+
 ISSmashWindow, instanceof, getOnlinePlayers, sendDamage = saved.ISSmashWindow, saved.instanceof, saved.getOnlinePlayers, saved.sendDamage
 getPlayer, ISOpenVehicleDoor, ISCloseVehicleDoor = saved.getPlayer, saved.ISOpenVehicleDoor, saved.ISCloseVehicleDoor
 H.side(false, true)

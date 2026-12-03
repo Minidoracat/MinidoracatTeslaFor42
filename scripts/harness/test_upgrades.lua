@@ -72,6 +72,10 @@ local fv = car({ fr })
 check(F.part(fv) == fr and F.part(car({ part("TeslaFridge") })) == nil and F.part(car({})) == nil, "part: the fitted fridge only")
 T.Init.Fridge(fv, fr)
 check(fr.content == 0 and fr.item.cap == 0, "init: content amount and item capacity zeroed (requireEmpty reads them)")
+local rk = part("TeslaRoofRack", { item = item("Base.MinidoracatTesla_RoofRack") })
+rk.content, rk.item.cap = 60, 60 -- an admin repair filled both (VehiclePart.java:964-966)
+T.Init.Fridge(car({ rk }), rk)
+check(rk.content == 0 and rk.item.cap == 0, "the Cybertruck's roof rack, same init: content amount and item capacity zeroed")
 fr.md.fridge = { mode = "cool", items = {} }
 local dropped = 0
 F.untrack = function() dropped = dropped + 1 end

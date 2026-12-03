@@ -1,5 +1,5 @@
 -- 專用伺服器補學本 MOD 配方（Recipes.lua）：伺服器開始製作時補學、電工或金屬焊接升級時補學並送配方清單；
--- 只認七條配方名稱、等級不夠不學、其他技能升級不送、單機與客戶端不包。
+-- 只認八條配方名稱、等級不夠不學、其他技能升級不送、單機與客戶端不包。
 -- 升級件戰利品（Charging.lua C.UPGRADE_LOOT）：指定清單各一組、重載不疊加、比行動充電器稀有。
 local check = H.check
 local SRC = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/server/MinidoracatTesla/Recipes.lua"
@@ -30,7 +30,7 @@ local byName = {}
 for _, r in ipairs({ recipe("MinidoracatTesla_MakeWallConnector", 3), recipe("MinidoracatTesla_MakeMobileConnector", 2),
     recipe("MinidoracatTesla_MakeDriveUnitParts", 4), recipe("MinidoracatTesla_MakeSupercharger", 6),
     recipe("MinidoracatTesla_MakeArmorInner", 3, "MetalWelding"), recipe("MinidoracatTesla_MakeArmorOuter", 5, "MetalWelding"),
-    recipe("MinidoracatTesla_MakeFridge", 4) }) do byName[r.name] = r end
+    recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding") }) do byName[r.name] = r end
 getScriptManager = function() return { getCraftRecipe = function(_, n) return byName[n] end } end
 local syncs = {}
 sendSyncPlayerFields = function(p, flags) syncs[#syncs + 1] = { p = p, flags = flags } end
@@ -41,8 +41,8 @@ end
 local function start(c, r) return ISHandcraftAction.serverStart({ character = c, craftRecipe = r }) end
 local wall, mobile, sc = byName.MinidoracatTesla_MakeWallConnector, byName.MinidoracatTesla_MakeMobileConnector,
     byName.MinidoracatTesla_MakeSupercharger
-local inner, outer, fridge = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
-    byName.MinidoracatTesla_MakeFridge
+local inner, outer, fridge, rack = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
+    byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack
 
 H.section("recipes: the server learns this MOD's recipes its client already knows (dedicated server)")
 H.stub("Entity/TimedActions/ISHandcraftAction")
@@ -66,7 +66,7 @@ check(starts == 4 and six.known[sc.name] == true, "... at 6: learned, then vanil
 local n = asks
 start(c, wall)
 check(asks == n and starts == 5, "already learned: no learning asked")
-local alike = recipe("MinidoracatTesla_MakeSomethingElse", 0) -- named like ours, not one of the seven
+local alike = recipe("MinidoracatTesla_MakeSomethingElse", 0) -- named like ours, not one of the eight
 local other = recipe("Base.MakeSpearCrafted", 0)
 start(c, alike)
 start(c, other)
@@ -76,11 +76,12 @@ check(start(c, nil) == RESULT and starts == 8, "no recipe: straight to vanilla")
 local welder = character(0, 4)
 start(welder, inner)
 start(welder, outer)
-check(starts == 10 and welder.known[inner.name] == true and not welder.known[outer.name],
-    "upgrade kits at Metal Welding 4: Reinforcement Kit learned at use, Bull Bar Kit (5) not")
+start(welder, rack)
+check(starts == 11 and welder.known[inner.name] == true and not welder.known[outer.name] and welder.known[rack.name] == true,
+    "upgrade kits at Metal Welding 4: Reinforcement Kit and the roof rack learned at use, Bull Bar Kit (5) not")
 local sparky = character(4)
 start(sparky, fridge)
-check(starts == 11 and sparky.known[fridge.name] == true, "Car Fridge at Electricity 4: learned at use")
+check(starts == 12 and sparky.known[fridge.name] == true, "Car Fridge at Electricity 4: learned at use")
 
 local p = character(2)
 fire("LevelPerk", p, Perks.Woodwork)
@@ -90,8 +91,8 @@ check(p.known[mobile.name] == true and not p.known[wall.name] and #syncs == 1 an
     "Electricity level-up: ours up to the level learned, the recipe list sent to that player")
 local w = character(0, 5)
 fire("LevelPerk", w, Perks.MetalWelding)
-check(w.known[inner.name] == true and w.known[outer.name] == true and not w.known[fridge.name] and #syncs == 2
-    and syncs[2].p == w, "Metal Welding level-up: both armour kits learned, the list sent")
+check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true and not w.known[fridge.name]
+    and #syncs == 2 and syncs[2].p == w, "Metal Welding level-up: both armour kits and the roof rack learned, the list sent")
 syncs = {}
 byName.MinidoracatTesla_MakeDriveUnitParts = nil -- its script missing
 logs = #H.logLines
@@ -115,6 +116,7 @@ for _, g in ipairs(GLOBALS) do _G[g] = saved[g] end
 H.section("upgrade kit loot")
 local C = MinidoracatTesla.Charge
 local INNER, OUTER, FRIDGE = "Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter", "Base.MinidoracatTesla_Fridge"
+local RACK = "Base.MinidoracatTesla_RoofRack"
 ProceduralDistributions = { list = {
     GarageMechanics = { items = { "CarBatteryCharger", 4, "Wrench", 10 } },
     MechanicSpecial = { items = { "ModernTire3", 0.5 } },
@@ -139,9 +141,16 @@ check(ni == 1 and no == 1 and nf == 1 and wi == 0.2 and wo == 0.1 and wf == 0.2 
     "a garage: one pair of each kit, also after a reload, beside the Mobile Connector")
 check(select(2, weight(L.MechanicSpecial.items, INNER)) == 0.5 and select(2, weight(L.MechanicSpecial.items, OUTER)) == 0.2
     and weight(L.MechanicSpecial.items, FRIDGE) == 0, "a mechanic's special shelf: armour only, the bull bar rarer")
+check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.2 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.1
+    and weight(L.KitchenCutlery.items, RACK) == 0, "the roof rack: mechanics and garages, rarer than the fridge there")
 check(select(2, weight(L.CampingStoreCases.items, FRIDGE)) == 1 and weight(L.CampingStoreCases.items, INNER) == 0
-    and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge only")
+    and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge, no armour")
 check(#L.KitchenCutlery.items == 2, "lists not chosen stay as they are")
+local okRack = true
+for name, wt in pairs(C.UPGRADE_LOOT[RACK]) do
+    if C.UPGRADE_LOOT[FRIDGE][name] and wt > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
+end
+check(okRack, "the roof rack (one car of ten takes it) never above the fridge in a list both are in")
 local okRare = true
 for item, where in pairs(C.UPGRADE_LOOT) do
     for name, wt in pairs(where) do

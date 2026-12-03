@@ -86,6 +86,7 @@ H.section("mechanics window names")
 H.stub("Vehicles/ISUI/ISVehicleMechanics")
 H.stub("Vehicles/ISUI/ISVehicleMenu")
 H.stub("ISUI/ISInventoryPage")
+H.stub("Definitions/ContainerButtonIcons")
 ISVehicleMechanics = {
     initParts = function(self) self.names = { getText("IGUI_VehiclePartGasTank"), getText("IGUI_VehiclePartGloveBox"),
         getText("IGUI_VehiclePartTrunkDoor") } end,
@@ -96,6 +97,8 @@ ISVehicleMenu = { showRadialMenuOutside = function(p) p.label = getText("IGUI_Op
 ISInventoryPage = { addContainerButton = function(self, container, texture, name, tooltip) return { name = name, tooltip = tooltip } end }
 local vanillaGetText = getText
 require "MinidoracatTesla/PartNames"
+check(ContainerButtonIcons.TeslaRoofRack == ContainerButtonIcons.TruckBed and ContainerButtonIcons.TruckBed ~= nil,
+    "the Cybertruck's roof rack: the bed's container button picture")
 local tw = { vehicle = H.vehicle({}) }
 ISVehicleMechanics.initParts(tw)
 check(tw.names[1] == "IGUI_MinidoracatTesla_Part_GasTank" and tw.names[2] == "IGUI_VehiclePartGloveBox",

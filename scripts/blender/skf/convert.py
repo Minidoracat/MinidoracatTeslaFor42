@@ -2330,6 +2330,10 @@ def stage_build():
         import armor
         g["tris"]["Armor"] = armor.build(zmid, float(ctr[1]))
         json.dump(g, open(os.path.join(TMP, "geometry.json"), "w"), indent=1)
+    if C.get("ROOF_RACK"):    # after it: the doors blend again (roofrack.py, armor.Car)
+        import roofrack
+        g["tris"]["RoofRack"] = roofrack.build(zmid, float(ctr[1]))
+        json.dump(g, open(os.path.join(TMP, "geometry.json"), "w"), indent=1)
     print("GEOMETRY", json.dumps(g))
 
 
@@ -4037,9 +4041,12 @@ def stage_view(out, heads, state, skin="UltraRed", app=False):
     hide = set(filter(None, os.environ.get("HIDE", "").split(",")))
     for o in bpy.data.objects:
         o.hide_render = o.type == "MESH" and (not (o is body or o in doors) or o.name in hide)
-    # ARMOR=1: the TeslaArmor kit (<NAME>_Armor.fbx, armor.py) on its palette
-    if os.environ.get("ARMOR") == "1":
-        bpy.ops.import_scene.fbx(filepath=os.path.join(pv.VEH_DIR, pv.NAME + "_Armor.fbx"), axis_forward="-Z", axis_up="Y")
+    # ARMOR=1: the TeslaArmor kit (<NAME>_Armor.fbx, armor.py), RACK=1: the roof rack (<NAME>_RoofRack.fbx,
+    # roofrack.py), on their palette
+    for env, suffix in (("ARMOR", "_Armor"), ("RACK", "_RoofRack")):
+        if os.environ.get(env) != "1":
+            continue
+        bpy.ops.import_scene.fbx(filepath=os.path.join(pv.VEH_DIR, pv.NAME + suffix + ".fbx"), axis_forward="-Z", axis_up="Y")
         kit = bpy.context.selected_objects[0]
         km = bpy.data.materials.new("armor")
         km.use_backface_culling = True
@@ -4175,3 +4182,6 @@ if __name__ == "__main__":
     elif argv[0] == "armor":
         import armor
         armor.build()
+    elif argv[0] == "roofrack":
+        import roofrack
+        roofrack.build()

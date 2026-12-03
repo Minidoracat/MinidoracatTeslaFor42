@@ -73,6 +73,8 @@ local function part(id, o)
     function p:getTable(name) return self.tbl and self.tbl[name] end
     function p:getItemContainer() return self.box end
     function p:getContainerContentAmount() return self.content end
+    function p:getMechanicSkillInstaller() return 2 end
+    function p:doInventoryItemStats(it, skill) self.stats = (self.stats or 0) + 1; self.statsArgs = { it, skill } end
     return p
 end
 local nextId = 9000
@@ -89,6 +91,7 @@ local function car(kit, id)
     add(part("GasTank", { item = item() }))
     add(part("TireFrontLeft", { cat = "tire", item = item() }))
     add(part("Battery", { item = item() }))
+    add(part("TruckBed", { cat = "bodywork", item = item(), box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     add(part("TeslaArmor", { cat = "upgrade", item = kit and item("Base.MinidoracatTesla_Armor" .. kit) or nil,
         types = list("Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter") }))
     add(part("TeslaFridge", { cat = "upgrade", item = item("Base.MinidoracatTesla_Fridge"), types = list("Base.MinidoracatTesla_Fridge"),
@@ -131,6 +134,15 @@ hit(o, "EngineDoor", 60); hit(o, "HeadlightLeft", 20); hit(o, "GasTank", 92)
 A.settle(o)
 check(cond(o, "EngineDoor") == 90 and cond(o, "HeadlightLeft") == 80 and cond(o, "GasTank") == 98,
     "Outer (k 0.25): hood 60 -> 90, light 20 -> 80, battery 92 -> 98")
+do
+    local bed, gas, door_ = o.parts.TruckBed, o.parts.GasTank, o.parts.EngineDoor
+    local tx = o.itemTx
+    hit(o, "TruckBed", 60)
+    A.settle(o)
+    check(cond(o, "TruckBed") == 90 and bed.stats == 1 and bed.statsArgs[1] == bed.item and bed.statsArgs[2] == 2
+        and o.itemTx == tx + 1, "a bed given back (60 -> 90): its box sized again from the item (doInventoryItemStats), the item sent")
+    check(not gas.stats and not door_.stats, "the battery (its content is the charge) and a door (no container): not resized")
+end
 
 -- random rounding: whatever the roll, the car keeps floor or ceil of loss * k and never more than the snapshot
 local okRound, okCap = true, true

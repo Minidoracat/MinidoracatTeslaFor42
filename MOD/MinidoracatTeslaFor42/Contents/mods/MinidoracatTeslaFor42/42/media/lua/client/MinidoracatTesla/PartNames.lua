@@ -8,6 +8,7 @@
 require "Vehicles/ISUI/ISVehicleMechanics"
 require "Vehicles/ISUI/ISVehicleMenu"
 require "ISUI/ISInventoryPage"
+require "Definitions/ContainerButtonIcons"
 require "MinidoracatTesla/Core"
 
 local T = MinidoracatTesla
@@ -53,3 +54,7 @@ function ISInventoryPage:addContainerButton(container, texture, name, tooltip)
     if key then name, tooltip = getText(key), getText(key) end
     return addContainerButton(self, container, texture, name, tooltip)
 end
+
+-- the Cybertruck's roof rack (part TeslaRoofRack) gets the bed's button picture: a part id is its container's type,
+-- and the button's picture is ContainerButtonIcons[type] (ISInventoryPage.lua:1498-1499), as FridgeUI.lua does
+ContainerButtonIcons.TeslaRoofRack = ContainerButtonIcons.TruckBed

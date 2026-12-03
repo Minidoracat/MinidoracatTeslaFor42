@@ -1,19 +1,26 @@
 # -*- coding: utf-8 -*-
-"""升級件（防護件 TeslaArmor、車用冰箱 TeslaFridge）的腳本契約：scripts/verify_local.py 會呼叫；單獨跑
+"""升級件（防護件 TeslaArmor、車用冰箱 TeslaFridge、Cybertruck 車頂架 TeslaRoofRack）與車身件類型的腳本契約：
+scripts/verify_local.py 會呼叫；單獨跑
 `python scripts/upgrades_check.py`。每台車照 scripts/vehicle_parts.py 解析完範本與覆寫後檢查（references/upgrades.md）。
 
 - 容器零件的 id 不是 fridge／freezer：容器類型就是零件 id，這兩個名字會被引擎當成家用冰箱、冷凍庫（ItemContainer.java:3872-3881）
 - 兩個升級件十台車都有；install／uninstall 都有 test（沒有就裝不上、拆不下，BaseVehicle.java:8459-8478）；
   category 不是 door／bodywork（殭屍與近戰挑這兩類，空零件也挑，BaseVehicle.java:9596-9599）；mechanicRequireKey；
   沒有 skills（門檻只放在配方；有 skills 就有失敗機率，Vehicles.lua:1463-1485）
-- TeslaFridge：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、拆卸 requireEmpty
+- TeslaFridge、TeslaRoofRack：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
+  拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，物品 MaxCapacity = 60，model RoofRack 照 model Armor 的規則
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.K 鍵集
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
   vehicles/<車>_Armor（不借別台的護桿）、fbx 存在、兩層 UV（vehiclewheel 著色器讀第二層，verify_mod 第 17 項同理）、
   texture 是共用色盤 Vehicles/MinidoracatTesla_Armor 且圖檔存在
-- 三個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
-- 三條配方存在、產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4）；本 MOD 每條 craftRecipe
-  都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）
+- 四個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
+- 四條配方存在、產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／MetalWelding:4）；本 MOD 每條
+  craftRecipe 都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）；Armor.lua 的 A.GUARDED
+  含每個升級件（伺服器拆卸時查鑰匙）
+- 車身件三型都能裝（卡 #145）：itemType 是原版車身件（座椅、引擎蓋、尾門、門、擋風玻璃、車窗）的零件，都要
+  specificItem = false、itemType 列 1／2／3 號，且三個物品原版都有
+- Cybertruck 是商用型（mechanicType = 2），它和 Semi 的車身件拆裝要 Intermediate Mechanics；驅動電池（GasTank）
+  仍是 Advanced Mechanics、Mechanics:7（卡 #146）
 - MOD/ 沒有試做殘留（S0 的 ArmorTrial／FridgeTrial 等名稱與 TRIAL 註解）
 - Charging.lua C.UPGRADE_LOOT 的戰利品清單名稱都在原版 ProceduralDistributions.lua（injectLoot 遇到不存在的名稱會靜默略過）
 
@@ -31,7 +38,11 @@ import vehicle_parts as vp  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media")
-UPGRADES = ("TeslaArmor", "TeslaFridge")
+UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car; TeslaRoofRack is the Cybertruck's alone (RACK below)
+RACK, RACK_CAR, RACK_ITEM = "TeslaRoofRack", "MinidoracatTesla_Cybertruck", "Base.MinidoracatTesla_RoofRack"
+BODY = ("NormalCarSeat", "EngineDoor", "TrunkDoor", "Windshield", "RearWindshield", "FrontWindow", "RearWindow",
+        "FrontCarDoor", "RearCarDoor")   # vanilla body part items, <name>1/2/3 per mechanic type (items/normal.txt)
+COMMERCIAL = ("MinidoracatTesla_Cybertruck", "MinidoracatTesla_Semi")
 RESIDUE = ("ArmorTrial", "ArmorS0", "FridgeTrial", "UpgTest", "UpgBox", "TRIAL")
 
 items = {}
@@ -58,7 +69,8 @@ for base, _, files in os.walk(os.path.join(REPO, "MOD")):
 
 KITS = {"MinidoracatTesla_MakeArmorInner": ("Base.MinidoracatTesla_ArmorInner", "MetalWelding:3"),
         "MinidoracatTesla_MakeArmorOuter": ("Base.MinidoracatTesla_ArmorOuter", "MetalWelding:5"),
-        "MinidoracatTesla_MakeFridge": ("Base.MinidoracatTesla_Fridge", "Electricity:4")}
+        "MinidoracatTesla_MakeFridge": ("Base.MinidoracatTesla_Fridge", "Electricity:4"),
+        "MinidoracatTesla_MakeRoofRack": (RACK_ITEM, "MetalWelding:4")}
 for recipe, (item, _) in KITS.items():
     icon = items.get(item, {}).get("Icon", "")
     if not os.path.isfile(os.path.join(MEDIA, "textures", f"Item_{icon}.png")):
@@ -78,6 +90,12 @@ learn = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Recipes.lua"), enc
 listed = re.search(r"\blocal RECIPES\s*=\s*\{(.*?)\}", learn, re.S)
 listed = set(re.findall(r'"(\w+)"', listed[1])) if listed else set()
 bad += [f"配方 {r} 沒列在 Recipes.lua 的 RECIPES" for r in sorted(set(recipes) - listed)]
+armor_lua = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Armor.lua"), encoding="utf-8").read()
+guarded = re.search(r"\bA\.GUARDED\s*=\s*\{(.*?)\}", armor_lua)
+guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
+bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
+if items.get(RACK_ITEM, {}).get("MaxCapacity") != "60":
+    bad.append(f"{RACK_ITEM} MaxCapacity 要 60（{items.get(RACK_ITEM, {}).get('MaxCapacity')}）")
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
@@ -97,28 +115,36 @@ for path in sorted(glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))):
         if car.endswith("Trailer"):
             continue
         local.append(car)
-        part = next((c for c in b["children"] if c["type"] == "part" and c["id"] == "TeslaArmor"), None)
-        model = part and next((c for c in part["children"] if c["type"] == "model" and c["id"] == "Armor"), None)
-        f = dict(vp.kv(x) for x in model["values"]).get("file") if model else None
-        m = models.get(f, {})
-        mesh = m.get("mesh", "").strip()
-        fbx = os.path.join(MEDIA, "models_X", mesh + ".fbx")
-        if not f:
-            bad.append(f"{car}: 本車腳本的 part TeslaArmor 沒有 model Armor 的 file")
-        elif f != car + "_Armor" or mesh != f"vehicles/{car}_Armor":
-            bad.append(f"{car}: TeslaArmor model Armor 要用本車的 {car}_Armor（file {f}、mesh {mesh or '（沒有）'}）")
-        elif not os.path.isfile(fbx):
-            bad.append(f"{car}: TeslaArmor model Armor 的 fbx 不存在（{mesh}）")
-        elif open(fbx, "rb").read().count(b"\x0eLayerElementUV") < 2:
-            bad.append(f"{car}: {mesh}.fbx 不到兩層 UV")
-        if f and m.get("texture", "").strip() != ARMOR_TEX:
-            bad.append(f"{car}: model {f} 的 texture 要是共用色盤 {ARMOR_TEX}（{m.get('texture')}）")
+        for pid, mid in (("TeslaArmor", "Armor"), (RACK, "RoofRack")):
+            blocks = [c for c in b["children"] if c["type"] == "part" and c["id"] == pid]
+            if pid == RACK and car != RACK_CAR:
+                if blocks:
+                    bad.append(f"{car}: 只有 {RACK_CAR} 有 part {RACK}")
+                continue
+            # the rack's own rules and its geometry are two blocks of one part (the geometry's comes last)
+            model = next((c for p_ in blocks for c in p_["children"] if c["type"] == "model" and c["id"] == mid), None)
+            f = dict(vp.kv(x) for x in model["values"]).get("file") if model else None
+            m = models.get(f, {})
+            mesh = m.get("mesh", "").strip()
+            fbx = os.path.join(MEDIA, "models_X", mesh + ".fbx")
+            if not f:
+                bad.append(f"{car}: 本車腳本的 part {pid} 沒有 model {mid} 的 file")
+            elif f != f"{car}_{mid}" or mesh != f"vehicles/{car}_{mid}":
+                bad.append(f"{car}: {pid} model {mid} 要用本車的 {car}_{mid}（file {f}、mesh {mesh or '（沒有）'}）")
+            elif not os.path.isfile(fbx):
+                bad.append(f"{car}: {pid} model {mid} 的 fbx 不存在（{mesh}）")
+            elif open(fbx, "rb").read().count(b"\x0eLayerElementUV") < 2:
+                bad.append(f"{car}: {mesh}.fbx 不到兩層 UV")
+            if f and m.get("texture", "").strip() != ARMOR_TEX:
+                bad.append(f"{car}: model {f} 的 texture 要是共用色盤 {ARMOR_TEX}（{m.get('texture')}）")
 if len(local) != CARS:
     bad.append(f"{vp.VEH} 讀到 {len(local)} 台車（要 {CARS} 台）")
 
 skips, checked = [], 0
-vanilla = [t for t in (open(p, encoding="utf-8", errors="replace").read()
-                       for p in glob.glob(os.path.join(vp.PZ, "**", "*.txt"), recursive=True)) if "template vehicle" in t]
+alltxt = [open(p, encoding="utf-8", errors="replace").read()
+          for p in glob.glob(os.path.join(vp.PZ, "**", "*.txt"), recursive=True)]
+vanilla = [t for t in alltxt if "template vehicle" in t]
+vanilla_items = {m for t in alltxt for m in re.findall(r"^\s*item\s+(\w+)\s*$", t, re.M)}
 if not vanilla:
     skips.append(f"SKIP 每台車的升級零件（找不到原版範本 {vp.PZ}）")
 else:
@@ -131,7 +157,7 @@ else:
         parts = dict(r["parts"])
         bad += [f"{car}: 容器零件 {pid} 的 id 是 {pid.lower()}" for pid, p in parts.items()
                 if "container" in p and pid.lower() in ("fridge", "freezer")]
-        for pid in UPGRADES:
+        for pid in UPGRADES + ((RACK,) if car == RACK_CAR else ()):
             p = parts.get(pid)
             if not p:
                 bad.append(f"{car}: 沒有 part {pid}")
@@ -151,12 +177,44 @@ else:
                     if items.get(x, {}).get("ConditionMax") != "100"]
             if pid == "TeslaArmor" and set(types) != armor_k:
                 bad.append(f"{car}: TeslaArmor itemType {sorted(types)} 和 Upgrades.lua T.Armor.K {sorted(armor_k)} 不同")
-            if pid == "TeslaFridge":
+            if pid == RACK and types != [RACK_ITEM]:
+                bad.append(f"{car}: {RACK} itemType 要是 {RACK_ITEM}（{types}）")
+            if pid in ("TeslaFridge", RACK):
                 c = p.get("container", {})
                 if c.get("capacity") != "0" or c.get("conditionAffectsCapacity") != "false":
-                    bad.append(f"{car}: TeslaFridge container 要 capacity = 0、conditionAffectsCapacity = false（{c}）")
+                    bad.append(f"{car}: {pid} container 要 capacity = 0、conditionAffectsCapacity = false（{c}）")
                 if tabs.get("uninstall", {}).get("requireEmpty") != "true":
-                    bad.append(f"{car}: TeslaFridge 拆卸沒有 requireEmpty = true")
+                    bad.append(f"{car}: {pid} 拆卸沒有 requireEmpty = true")
+        body = 0
+        for pid, p in parts.items():
+            v, tabs = p["values"], p.get("tables", {})
+            types = [x.strip() for x in v.get("itemType", "").split(";") if x.strip()]
+            bases = {re.sub(r"\d$", "", x.removeprefix("Base.")) for x in types}
+            if not bases & set(BODY):
+                continue
+            body += 1
+            want = [f"Base.{next(iter(bases))}{n}" for n in (1, 2, 3)]
+            if len(bases) != 1 or v.get("specificItem") != "false" or types != want:
+                bad.append(f"{car}: 車身件 {pid} 要 specificItem = false、itemType = {';'.join(want)}"
+                           f"（specificItem {v.get('specificItem')}、itemType {';'.join(types)}）")
+            elif vanilla_items and not all(x.removeprefix("Base.") in vanilla_items for x in want):
+                bad.append(f"{car}: 車身件 {pid} 的 {';'.join(want)} 原版沒有")
+            if car in COMMERCIAL:
+                rec = {t: tabs.get(t, {}).get("recipes") for t in ("install", "uninstall")}
+                if set(rec.values()) != {"Intermediate Mechanics"}:
+                    bad.append(f"{car}: 車身件 {pid} 拆裝要 Intermediate Mechanics（{rec}）")
+        if body < 5:   # every car has at least two doors, two front windows and the windshield
+            bad.append(f"{car}: 只認出 {body} 個車身件（itemType 讀不到？）")
+        if car == RACK_CAR and r["scalars"].get("mechanicType") != "2":
+            bad.append(f"{car}: mechanicType 要 2（{r['scalars'].get('mechanicType')}）")
+        if car in COMMERCIAL:
+            gt = parts.get("GasTank", {}).get("tables", {})
+            for t in ("install", "uninstall"):
+                if gt.get(t, {}).get("recipes") != "Advanced Mechanics" or "Mechanics:7" not in gt.get(t, {}).get("skills", ""):
+                    bad.append(f"{car}: GasTank {t} 要 Advanced Mechanics、Mechanics:7（{gt.get(t)}）")
+    racks = [c for c, r in cars.items() if dict(r["parts"]).get(RACK)]
+    if racks != [RACK_CAR]:
+        bad.append(f"有 part {RACK} 的車要只有 {RACK_CAR}（{racks}）")
     if checked != CARS:
         bad.append(f"原版範本解析出 {checked} 台車（要 {CARS} 台）")
 if os.path.isfile(DISTS):

@@ -32,6 +32,64 @@ module Base
                 door = DoorFrontRight,
             }
         }
+        /* body parts: Intermediate Mechanics, as a vanilla commercial vehicle's (vehicle_pickuptruck_template.txt: */
+        /* 158-221; card #146, user 2026-12-03); a table merges by key, skills and test stay. No tailgate, no rear */
+        /* windshield here (template MinidoracatTeslaCab): a full id block would add the part */
+        part Seat*
+        {
+            table install
+            {
+                recipes = Intermediate Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Intermediate Mechanics,
+            }
+        }
+        part EngineDoor
+        {
+            table install
+            {
+                recipes = Intermediate Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Intermediate Mechanics,
+            }
+        }
+        part Windshield*
+        {
+            table install
+            {
+                recipes = Intermediate Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Intermediate Mechanics,
+            }
+        }
+        part Window*
+        {
+            table install
+            {
+                recipes = Intermediate Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Intermediate Mechanics,
+            }
+        }
+        part Door*
+        {
+            table install
+            {
+                recipes = Intermediate Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Intermediate Mechanics,
+            }
+        }
         /* engineForce 3920, maxSpeed 86: the user's pick on the acceptance page (2026-11-18). Measured: 0-100 km/h */
         /* 18.5 s alone, 25.0 s with the empty trailer, top 105.6 km/h (references/semi.md 2) */
         mass = 1250,

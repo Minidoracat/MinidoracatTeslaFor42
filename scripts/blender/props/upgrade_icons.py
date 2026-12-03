@@ -2,10 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10"]
 # ///
-"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge.png): primitives in Blender, the
+"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack.png): primitives in Blender, the
 Workbench render and 32 px fit of drive_unit_icon.py (build.fit_icon). Drawn here, no Tesla artwork.
 
     uv run scripts/blender/props/upgrade_icons.py          # renders temp/props/icons/<kind>_icon.png, writes the MOD icons
+    uv run scripts/blender/props/upgrade_icons.py RoofRack # only the kinds named
     uv run scripts/blender/props/upgrade_icons.py --cpu    # no GPU (Workbench needs one): Cycles CPU as build.py --cpu
 """
 import math
@@ -23,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RAW = ROOT / "temp" / "props" / "icons"
 TEX = ROOT / "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures"
-KINDS = ("ArmorInner", "ArmorOuter", "Fridge")
+KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack")
 
 
 def mat(name, rgb, rough=0.85, spec=0.15):
@@ -109,9 +110,28 @@ def fridge():
         add("cube", (0, s * 0.25, -0.34), (0, 0, 0), dark, (1.2, 0.1, 0.06), size=1)  # feet
 
 
+def roof_rack():
+    """Cybertruck roof rack: a low steel tube basket (floor frame, slats, top rail on short uprights) on two black
+    cross bars with rubber feet, the gunmetal of the bull bar kit."""
+    gun, dark = mat("gunmetal", (0.26, 0.27, 0.29), rough=0.35, spec=0.6), mat("dark", (0.03, 0.03, 0.035))
+    w, d, h, r = 0.7, 0.45, 0.22, 0.045
+    loop = ((-w, -d), (w, -d), (w, d), (-w, d))
+    for z, rr in ((0.0, r * 0.8), (h, r)):                                              # floor frame, top rail
+        for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1]):
+            tube((x0, y0, z), (x1, y1, z), gun, rr)
+    for x, y in loop + ((0, -d), (0, d)):                                               # uprights
+        tube((x, y, 0), (x, y, h), gun, r * 0.7)
+    for x in (-0.45, -0.15, 0.15, 0.45):                                                # floor slats
+        tube((x, -d, 0), (x, d, 0), gun, r * 0.55)
+    for x in (-0.42, 0.42):                                                             # cross bars, feet
+        add("cube", (x, 0, -0.09), (0, 0, 0), dark, (0.1, 1.15, 0.07), size=1)
+        for s in (-1, 1):
+            add("cube", (x, s * 0.52, -0.16), (0, 0, 0), dark, (0.14, 0.12, 0.09), size=1)
+
+
 def scene(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge}[kind]()
+    {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack}[kind]()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
     bpy.ops.object.join()
@@ -160,7 +180,7 @@ else:
     from build import BLENDER, fit_icon
     from PIL import Image
     RAW.mkdir(parents=True, exist_ok=True)
-    for kind in KINDS:
+    for kind in [k for k in KINDS if k in sys.argv[1:]] or KINDS:
         subprocess.run([str(BLENDER), "-b", "--factory-startup", "--python", __file__, "--", kind, *sys.argv[1:]],
                        check=True)
         icon = TEX / f"Item_MinidoracatTesla_{kind}.png"

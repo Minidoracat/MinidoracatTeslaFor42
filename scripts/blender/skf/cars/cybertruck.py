@@ -343,4 +343,9 @@ CAR = dict(
         sill=dict(z=0.27, y=(-0.84, 1.04), r=0.025, sides=10, gap=0.012, bend=0.05, brackets=(-0.45, 0.10, 0.65)),
         roof=None,
     ),
+    # TeslaRoofRack (roofrack.py, card #146): the roof behind the apex (y 0.40, the light bar ahead of it on the
+    # windshield's top edge) slopes ~7 deg down to the sail over the bed's front wall (y -0.67); the feet on the
+    # roof's edge (|x| 0.50, the glass roof inside). Keys as ARMOR roof; style basket / deck (roofrack.py)
+    ROOF_RACK=dict(style="basket", x=0.44, y=(-0.58, 0.28), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
+                   gap=0.03, r=0.013, sides=8, rail=0.06, corner=0.06, slats=(-0.2, 0.0, 0.2), slat_r=0.009),
 )

@@ -44,7 +44,8 @@ module Base
             /* where the mechanic stands to fit, take off or repair it (vanilla walks to part:getArea()) */
             area = TruckBed,
             durability = 5,
-            itemType = Base.TrunkDoor,
+            specificItem = false,
+            itemType = Base.TrunkDoor1;Base.TrunkDoor2;Base.TrunkDoor3,
             mechanicRequireKey = true,
             repairMechanic = true,
             door

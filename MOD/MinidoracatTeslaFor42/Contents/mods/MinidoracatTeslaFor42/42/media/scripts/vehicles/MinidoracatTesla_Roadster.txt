@@ -52,7 +52,8 @@ module Base
                action never starts). No `use`, so nothing on foot opens it: as the Cybertruck's tonneau */
             area = SeatFrontLeft,
             durability = 5,
-            itemType = Base.TrunkDoor,
+            specificItem = false,
+            itemType = Base.TrunkDoor1;Base.TrunkDoor2;Base.TrunkDoor3,
             mechanicRequireKey = true,
             repairMechanic = true,
             door

@@ -10,6 +10,13 @@ module Base
         seats = 6,
         template = Seat/part/SeatMiddleLeft,
         template = Seat/part/SeatMiddleRight,
+        /* the middle row's seats: all three mechanic types' (card #145), as the template's Seat* that runs before */
+        /* these two template lines */
+        part SeatMiddle*
+        {
+            specificItem = false,
+            itemType = Base.NormalCarSeat1;Base.NormalCarSeat2;Base.NormalCarSeat3,
+        }
         part GasTank
         {
             itemType = Base.MinidoracatTesla_ModelYLBattery,
