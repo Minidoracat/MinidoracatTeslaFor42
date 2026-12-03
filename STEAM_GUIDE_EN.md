@@ -609,10 +609,10 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [tr][th]Recipe[/th][th]Tools (kept)[/th][th]Materials[/th][th]Makes[/th][/tr]
 [tr][td]Make Drive Unit Parts (learned automatically at Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]Scrap Electronics 2, Electrical Wire 2, Copper Scrap 1[/td][td]Drive Unit Parts 2[/td][/tr]
 [/table]
-=== 🧰 Upgrades: the Car Fridge and protection
+=== 🧰 Upgrades: the Car Fridge, protection and the Roof Rack
 [list]
-[*] [b]Two slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the Cybertruck also has a Roof Rack slot; the 53 ft trailer has none. All are empty on a new car: craft the upgrades or find them in loot.
-[*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall; Mechanics level does not matter and it never fails. Protection needs a Wrench or Ratchet Wrench on you; the Car Fridge needs no tool.
+[*] [b]Slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the Cybertruck also has a Roof Rack slot; the 53 ft trailer has none. All are empty on a new car: craft the upgrades or find them in loot.
+[*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall; Mechanics level does not matter and it never fails. Protection and the Roof Rack need a Wrench or Ratchet Wrench on you; the Car Fridge needs no tool.
 [*] [b]Theft[/b]: the same rule as vanilla parts that need the key. With every door locked and every window closed and intact, only someone with this car's key can take them off; with a door unlocked, or a window open or broken, no key is needed. On a car claimed in Vehicle Manager you also need its Salvage permission; that permission does not replace the rule above, you need both.
 [*] [b]Overall condition[/b]: an empty slot counts in the mechanics window's overall condition: about 4 to 6 lower with both empty (a little lower again on the Cybertruck, which has a third slot for the Roof Rack), back to normal once fitted. Driving is not affected.
 [/list]
@@ -675,9 +675,9 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][th]Action[/th][th]Vehicle Manager permission[/th][/tr]
 [tr][td]Key card tap, app lock / unlock / Lock Sound, flash, honk, Sentry on / off, app falcon wing doors, the Cybercab's doors and the soft top, the Roadster Rocket's app Wing, dashboard doors other than your own / soft top / rear wing, Bioweapon Defense Mode[/td][td]Ride[/td][/tr]
 [tr][td]App or dashboard liftgate / trunk / tonneau cover, and unlocking them together from inside or via phone key[/td][td]Trunk[/td][/tr]
-[tr][td]Switching the Car Fridge (right-click outside the car, or the V radial menu)[/td][td]Trunk[/td][/tr]
+[tr][td]Switching the Car Fridge (right-click outside the car, or the V radial menu); taking things from or putting things on the Cybertruck's Roof Rack[/td][td]Trunk[/td][/tr]
 [tr][td]App or dashboard frunk / hood, and unlocking the hood together from inside or via phone key[/td][td]Repair or Salvage[/td][/tr]
-[tr][td]Taking off Protection or the Car Fridge[/td][td]Salvage[/td][/tr]
+[tr][td]Taking off Protection, the Car Fridge or the Roof Rack[/td][td]Salvage[/td][/tr]
 [tr][td]Plugging in or unplugging, the charge card, picking up or rotating a charger with the car plugged in, app stop / start charging[/td][td]Fuel (except the charger owner's unplug, charge card Stop, pick-up and rotate, see the FAQ; not the app)[/td][/tr]
 [tr][td]App location and status[/td][td]Location[/td][/tr]
 [tr][td]App Summon, Chill, thrusters (the four moves from the driver's seat and the app stunts)[/td][td]Drive[/td][/tr]

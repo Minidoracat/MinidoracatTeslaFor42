@@ -1,5 +1,5 @@
 -- Upgrades (references/upgrades.md): part TeslaArmor (protection kits) and part TeslaFridge (car fridge), both in
--- template MinidoracatTeslaCab. Shared, so both sides have the data and the part inits; the install / uninstall
+-- template MinidoracatTeslaCab; the Cybertruck's TeslaRoofRack (its own script) shares T.Init.Fridge. Shared, so both sides have the data and the part inits; the install / uninstall
 -- completes run where the timed action completes (the server, or SP). The server sides (server/MinidoracatTesla/
 -- Armor.lua, Fridge.lua) hook in through T.Armor.track / untrack and T.Fridge.track / untrack, called here only
 -- when they exist (never on a client).
@@ -144,9 +144,9 @@ function F.canSet(player, vehicle, mode, ...)
     return true
 end
 
--- every load (both sides) and an admin repair. repair() fills the item's capacity (VehiclePart.java:964-966) and a
--- fitted item copies it into the part's content amount (:185-193), which requireEmpty reads (Vehicles.lua:948-949):
--- an empty fridge would never come off. Zero both.
+-- every load (both sides) and an admin repair, for TeslaFridge and TeslaRoofRack. repair() fills the item's capacity
+-- (VehiclePart.java:964-966) and a fitted item copies it into the part's content amount (:185-193), which requireEmpty
+-- reads (Vehicles.lua:948-949): an empty fridge or rack would never come off. Zero both.
 function T.Init.Fridge(vehicle, part)
     part:setContainerContentAmount(0)
     local it = part:getInventoryItem()

@@ -198,6 +198,13 @@ else:
                     bad.append(f"{car}: {pid} container 要 capacity = 0、conditionAffectsCapacity = false（{c}）")
                 if tabs.get("uninstall", {}).get("requireEmpty") != "true":
                     bad.append(f"{car}: {pid} 拆卸沒有 requireEmpty = true")
+                if p.get("lua", {}).get("init") != "MinidoracatTesla.Init.Fridge":   # zeroes what repair() fills
+                    bad.append(f"{car}: {pid} 要 lua init = MinidoracatTesla.Init.Fridge（{p.get('lua')}）")
+        if car == RACK_CAR:   # a part's lua block replaces the whole block (VehicleScript LoadLuaFunctions)
+            for pid in ("TruckBed", "GloveBox"):
+                lua = parts.get(pid, {}).get("lua", {})
+                if lua.get("init") != "MinidoracatTesla.Init.TruckCap" or lua.get("create") != "Vehicles.Create.Default":
+                    bad.append(f"{car}: {pid} 要 lua create = Vehicles.Create.Default、init = MinidoracatTesla.Init.TruckCap（{lua}）")
         body = 0
         for pid, p in parts.items():
             v, tabs = p["values"], p.get("tables", {})

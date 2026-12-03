@@ -2,7 +2,8 @@
 -- snapshot and never twice; a changed or missing item is only re-recorded (no refit); what is covered; tracking by
 -- the car, not its reused id; the crash event only; settle before and a new snapshot after part actions (A.around),
 -- a new snapshot after an admin's vanilla vehicle commands only; the sentry scan registered first; the server's key /
--- empty / VehicleManager check on taking TeslaArmor or TeslaFridge off and its slot / item check on fitting them.
+-- empty / VehicleManager check on taking TeslaArmor, TeslaFridge or the Cybertruck's TeslaRoofRack off and its slot /
+-- item check on fitting them.
 local check = H.check
 local T = MinidoracatTesla
 local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua"
@@ -95,6 +96,8 @@ local function car(kit, id)
     add(part("TeslaArmor", { cat = "upgrade", item = kit and item("Base.MinidoracatTesla_Armor" .. kit) or nil,
         types = list("Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter") }))
     add(part("TeslaFridge", { cat = "upgrade", item = item("Base.MinidoracatTesla_Fridge"), types = list("Base.MinidoracatTesla_Fridge"),
+        tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
+    add(part("TeslaRoofRack", { cat = "upgrade", item = item("Base.MinidoracatTesla_RoofRack"), types = list("Base.MinidoracatTesla_RoofRack"),
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     function v:getId() return self.id end
     function v:getPartCount() return #self.list end
@@ -334,6 +337,8 @@ A.settle(v)
 check(cond(v, "WindowFrontLeft") == 80, "...nor a new snapshot: the minute still gives it back (60 -> 80)")
 r, ran = takeOff(thief, v, "TeslaFridge")
 check(r == false and not ran and v.parts.TeslaFridge.item ~= nil, "no key: the fridge stays too")
+r, ran = takeOff(thief, v, "TeslaRoofRack")
+check(r == false and not ran and v.parts.TeslaRoofRack.item ~= nil, "no key: the roof rack stays too (its load is open, the rack is not)")
 r, ran = takeOff(thief, v, "Battery")
 check(r == true and ran, "any other part: vanilla as is (its own client test)")
 v.open = true
@@ -385,6 +390,12 @@ check(r == false and not ran, "fridge with a content amount: refused")
 v.parts.TeslaFridge.content = 0
 r, ran = takeOff(owner, v, "TeslaFridge")
 check(r == true and ran, "empty fridge, key: allowed")
+v.parts.TeslaRoofRack.box.n = 1
+r, ran = takeOff(owner, v, "TeslaRoofRack")
+check(r == false and not ran and v.parts.TeslaRoofRack.item ~= nil, "roof rack with something on it: refused even with the key (requireEmpty)")
+v.parts.TeslaRoofRack.box.n = 0
+r, ran = takeOff(owner, v, "TeslaRoofRack")
+check(r == true and ran, "empty roof rack, key: allowed")
 
 v = car("Inner")
 owner = player("owner", { keys = { [v.keyId] = true } })
@@ -393,6 +404,9 @@ MinidoracatVehicleManagerAPI = { canUse = function(p, car_, code) asked = code; 
 r, ran = takeOff(player("member", { keys = { [v.keyId] = true } }), v, "TeslaArmor")
 check(r == false and not ran and asked == "SALVAGE" and lastDeny() == "NOT_OWNER",
     "VehicleManager says no (SALVAGE): refused even with the key, NOT_OWNER")
+r, ran = takeOff(player("member", { keys = { [v.keyId] = true } }), v, "TeslaRoofRack")
+check(r == false and not ran and asked == "SALVAGE" and v.parts.TeslaRoofRack.item ~= nil,
+    "...the roof rack as well (SALVAGE)")
 MinidoracatVehicleManagerAPI = { canUse = function() return false, "RENT_LOCKED" end }
 r = takeOff(owner, v, "TeslaArmor")
 check(r == false and lastDeny() == "RENT_LOCKED", "VehicleManager's own reasons are kept")
@@ -455,6 +469,19 @@ local fr2 = item("Base.MinidoracatTesla_Fridge")
 pa.inv[fr2] = true
 r, ran = fit(pa, v, "TeslaFridge", fr2)
 check(r == false and not ran and v.parts.TeslaFridge.item == fr and pa.inv[fr2] == true, "a second fridge on a fitted one: refused")
+v.parts.TeslaRoofRack.item = nil
+r, ran = fit(pa, v, "TeslaRoofRack", fr2)
+check(r == false and not ran and v.parts.TeslaRoofRack.item == nil and pa.inv[fr2] == true,
+    "a fridge into TeslaRoofRack: refused, kept")
+local rack = item("Base.MinidoracatTesla_RoofRack")
+pa.inv[rack] = true
+r, ran = fit(pa, v, "TeslaRoofRack", rack)
+check(r == true and ran and v.parts.TeslaRoofRack.item == rack, "the roof rack into an empty TeslaRoofRack: fitted")
+local rack2 = item("Base.MinidoracatTesla_RoofRack")
+pb.inv[rack2] = true
+r, ran = fit(pb, v, "TeslaRoofRack", rack2)
+check(r == false and not ran and v.parts.TeslaRoofRack.item == rack and pb.inv[rack2] == true,
+    "a second roof rack on a fitted one (two players at once): refused, kept")
 local bat = item()
 r, ran = fit(pb, v, "Battery", bat)
 check(r == true and ran and v.parts.Battery.item == bat, "any other part: vanilla as is")

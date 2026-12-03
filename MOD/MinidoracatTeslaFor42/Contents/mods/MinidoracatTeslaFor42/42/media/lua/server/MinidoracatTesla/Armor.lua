@@ -9,7 +9,7 @@
 -- that changes conditions on purpose (part install / uninstall, drive unit repair / salvage, vanilla engine actions,
 -- an Armor Glass smash): settle first, then a new snapshot (A.around), so what was owed is given back and the change
 -- itself is kept. After an admin's vanilla vehicle commands setPartCondition / repair / repairPart: new snapshot only.
--- Also the server's half of mechanicRequireKey for both upgrade parts (A.mayRemove) and of the install checks.
+-- Also the server's half of mechanicRequireKey for the upgrade parts in A.GUARDED (A.mayRemove) and of the install checks.
 if isClient() then return end
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Sentry"
