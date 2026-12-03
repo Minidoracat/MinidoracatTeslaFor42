@@ -1,11 +1,12 @@
-"""TeslaRoofRack's model (model RoofRack, file <NAME>_RoofRack; the Cybertruck's roof rack, card #146): two crossbars
-on four feet on the roof behind the apex, the load frame on them, all along the roof's slope (or level), on the
-TeslaArmor palette (armor.py: same cells, same check). The car's ROOF_RACK (cars/<car>.py) says where: |x|, y
-pre-centre like ARMOR. style "basket": armor.roof()'s tube basket (rails, posts, slats); "deck": a flat platform (flat
-bar edge, deck slats, a wind fairing at the front). check() is armor.check(): no triangle crosses the body or any
-door, the gate, the tonneau at any frame of its clip, nor hides a lamp from the game's eight views.
+"""TeslaRoofRack's models (the Cybertruck's roof rack, card #146; one per item, model <id>, file <NAME>_<id>): two
+crossbars on four feet on the roof behind the apex, the load frame on them, all along the roof's slope (or level), on
+the TeslaArmor palette (armor.py: same cells, same check). The car's ROOF_RACK (cars/<car>.py) holds one entry per
+model id and says where: |x|, y pre-centre like ARMOR. style "basket": armor.roof()'s tube basket (rails, posts,
+slats); "deck": a flat platform (flat bar edge, deck slats, a wind fairing at the front). check() is armor.check(): no
+triangle crosses the body or any door, the gate, the tonneau at any frame of its clip, nor hides a lamp from the
+game's eight views.
 
-    "$B" -b --factory-startup --python scripts/blender/skf/convert.py -- roofrack     # this only, from the built car
+    "$B" -b --factory-startup --python scripts/blender/skf/convert.py -- roofrack     # these only, from the built car
 """
 import json, os
 import numpy as np
@@ -71,8 +72,7 @@ def deck(kit, g, P, Ysh):
               up=up, smooth=False)
 
 
-def build_kit(car, cy):
-    g = pv.CAR["ROOF_RACK"]
+def build_kit(car, cy, g):
     Ysh = -cy
     kit = am.Kit()
     P = load_floor(car, g, Ysh)
@@ -82,21 +82,24 @@ def build_kit(car, cy):
 
 
 def build(zmid=None, cy=None):
-    """Build the car's rack (its ROOF_RACK), check it (armor.check), write <NAME>_RoofRack.fbx.
-    zmid, cy: the body's centring (stage_build's), else TMP/geometry.json's. -> its triangles."""
+    """Build each of the car's racks (ROOF_RACK, one per model id), check it (armor.check), write <NAME>_<id>.fbx.
+    zmid, cy: the body's centring (stage_build's), else TMP/geometry.json's. -> {model id: its triangles}."""
     geo = json.load(open(os.path.join(pv.TMP, "geometry.json")))
     zmid = geo["zmid"] if zmid is None else zmid
     cy = geo["centre_y"] if cy is None else cy
     car = am.Car()
-    kit = build_kit(car, cy)
-    ob = am.mesh(kit)
-    ob.name = ob.data.name = pv.NAME + "_RoofRack"
-    res, bad = am.check(car, ob, kit, zmid, cy, geo)
-    V = np.concatenate(kit.V)
-    res = {"tris": len(ob.data.polygons), "bbox": [V.min(0).round(4).tolist(), V.max(0).round(4).tolist()], **res}
-    json.dump(res, open(os.path.join(pv.TMP, "roofrack_check.json"), "w"), indent=1)
-    print("ROOFRACK", json.dumps(res))
-    if bad:
-        raise SystemExit(f"{pv.NAME} roof rack: fails {bad} (TMP/roofrack_check.json)")
-    pv.export_fbx(ob, os.path.join(pv.VEH_DIR, pv.NAME + "_RoofRack.fbx"))
-    return len(ob.data.polygons)
+    tris = {}
+    for mid, g in pv.CAR["ROOF_RACK"].items():
+        kit = build_kit(car, cy, g)
+        ob = am.mesh(kit)
+        ob.name = ob.data.name = f"{pv.NAME}_{mid}"
+        res, bad = am.check(car, ob, kit, zmid, cy, geo)
+        V = np.concatenate(kit.V)
+        res = {"tris": len(ob.data.polygons), "bbox": [V.min(0).round(4).tolist(), V.max(0).round(4).tolist()], **res}
+        json.dump(res, open(os.path.join(pv.TMP, f"roofrack_check_{mid}.json"), "w"), indent=1)
+        print("ROOFRACK", mid, json.dumps(res))
+        if bad:
+            raise SystemExit(f"{pv.NAME} {mid}: fails {bad} (TMP/roofrack_check_{mid}.json)")
+        pv.export_fbx(ob, os.path.join(pv.VEH_DIR, f"{pv.NAME}_{mid}.fbx"))
+        tris[mid] = len(ob.data.polygons)
+    return tris

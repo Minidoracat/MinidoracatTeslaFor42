@@ -1,6 +1,7 @@
 -- Upgrades.lua (references/upgrades.md): which parts the protection kits shield, each kit's k, the bull bar's
 -- visibility with the glass drawn after it, the fridge's zeroed content amount and its state dropped on removal,
--- and the server hooks called only when they exist. The part and item contract is scripts/upgrades_check.py.
+-- the roof rack's two looks (one model shown, the fitted item's), and the server hooks called only when they exist.
+-- The part and item contract is scripts/upgrades_check.py.
 local check = H.check
 local T = MinidoracatTesla
 H.require("MinidoracatTesla/Upgrades")
@@ -72,10 +73,6 @@ local fv = car({ fr })
 check(F.part(fv) == fr and F.part(car({ part("TeslaFridge") })) == nil and F.part(car({})) == nil, "part: the fitted fridge only")
 T.Init.Fridge(fv, fr)
 check(fr.content == 0 and fr.item.cap == 0, "init: content amount and item capacity zeroed (requireEmpty reads them)")
-local rk = part("TeslaRoofRack", { item = item("Base.MinidoracatTesla_RoofRack") })
-rk.content, rk.item.cap = 60, 60 -- an admin repair filled both (VehiclePart.java:964-966)
-T.Init.Fridge(car({ rk }), rk)
-check(rk.content == 0 and rk.item.cap == 0, "the Cybertruck's roof rack, same init: content amount and item capacity zeroed")
 fr.md.fridge = { mode = "cool", items = {} }
 local dropped = 0
 F.untrack = function() dropped = dropped + 1 end
@@ -92,3 +89,23 @@ SandboxVars = {}
 check(a == 0.03 and b == 1.7 and F.fridgeFactor() == 0.2 and F.rotSpeed() == 1.0,
     "sandbox tables: FridgeFactor 5 = 0.03, FoodRotSpeed 1 = 1.7, unset = the default 3")
 SandboxVars = sv
+
+H.section("Upgrades: roof rack")
+local rglass = part("CabinGlass")
+local rk = part("TeslaRoofRack", { item = item("Base.MinidoracatTesla_RoofRack") })
+local rv = car({ rglass, rk })
+rk.content, rk.item.cap = 60, 60 -- an admin repair filled both (VehiclePart.java:964-966)
+T.Init.RoofRack(rv, rk)
+check(rk.content == 0 and rk.item.cap == 0 and rk.shown.RoofRack == true and rk.shown.RoofRackDeck == false
+    and table.concat(rglass.log, ",") == "Glass=false,Glass=true",
+    "basket on load: zeroed as the fridge (requireEmpty), basket shown, platform hidden, glass drawn after it")
+rk.item = item("Base.MinidoracatTesla_RoofRackDeck")
+T.InstallComplete.RoofRack(rv, rk)
+check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == true, "platform fitted: platform shown, basket hidden")
+rk.item = nil
+T.UninstallComplete.RoofRack(rv, rk)
+check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false, "removed (the item already gone): both hidden")
+rglass.log = {}
+T.Init.RoofRack(rv, rk)
+check(rk.content == 0 and #rglass.log == 0 and not rk.shown.RoofRack and not rk.shown.RoofRackDeck,
+    "no rack on load: nothing shown, glass untouched")

@@ -23,6 +23,7 @@
     "Base.MinidoracatTesla_ArmorInner": "Verstärkungssatz",
     "Base.MinidoracatTesla_ArmorOuter": "Frontschutzbügel-Satz",
     "Base.MinidoracatTesla_Fridge": "Autokühlschrank",
-    "Base.MinidoracatTesla_RoofRack": "Cybertruck-Dachgepäckträger",
+    "Base.MinidoracatTesla_RoofRack": "Cybertruck-Dachgepäckträger (Korb)",
+    "Base.MinidoracatTesla_RoofRackDeck": "Cybertruck-Dachgepäckträger (Plattform)",
     "Base.MinidoracatTesla_Powershare": "Powershare"
 }

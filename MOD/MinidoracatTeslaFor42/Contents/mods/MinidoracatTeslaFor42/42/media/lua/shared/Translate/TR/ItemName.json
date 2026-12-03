@@ -23,6 +23,7 @@
     "Base.MinidoracatTesla_ArmorInner": "Gövde Güçlendirme Seti",
     "Base.MinidoracatTesla_ArmorOuter": "Ön Koruma Demiri Seti",
     "Base.MinidoracatTesla_Fridge": "Araç Buzdolabı",
-    "Base.MinidoracatTesla_RoofRack": "Cybertruck Tavan Bagajı",
+    "Base.MinidoracatTesla_RoofRack": "Cybertruck Tavan Bagajı (Sepet)",
+    "Base.MinidoracatTesla_RoofRackDeck": "Cybertruck Tavan Bagajı (Platform)",
     "Base.MinidoracatTesla_Powershare": "Powershare"
 }

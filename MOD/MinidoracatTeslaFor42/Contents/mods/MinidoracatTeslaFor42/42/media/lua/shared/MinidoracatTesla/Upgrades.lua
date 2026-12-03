@@ -1,5 +1,6 @@
 -- Upgrades (references/upgrades.md): part TeslaArmor (protection kits) and part TeslaFridge (car fridge), both in
--- template MinidoracatTeslaCab; the Cybertruck's TeslaRoofRack (its own script) shares T.Init.Fridge. Shared, so both sides have the data and the part inits; the install / uninstall
+-- template MinidoracatTeslaCab, and the Cybertruck's TeslaRoofRack (its own script; T.Init.Fridge's zeroing and
+-- T.RoofRack's look). Shared, so both sides have the data and the part inits; the install / uninstall
 -- completes run where the timed action completes (the server, or SP). The server sides (server/MinidoracatTesla/
 -- Armor.lua, Fridge.lua) hook in through T.Armor.track / untrack and T.Fridge.track / untrack, called here only
 -- when they exist (never on a client).
@@ -144,9 +145,9 @@ function F.canSet(player, vehicle, mode, ...)
     return true
 end
 
--- every load (both sides) and an admin repair, for TeslaFridge and TeslaRoofRack. repair() fills the item's capacity
--- (VehiclePart.java:964-966) and a fitted item copies it into the part's content amount (:185-193), which requireEmpty
--- reads (Vehicles.lua:948-949): an empty fridge or rack would never come off. Zero both.
+-- every load (both sides) and an admin repair, for TeslaFridge (and TeslaRoofRack, through Init.RoofRack). repair()
+-- fills the item's capacity (VehiclePart.java:964-966) and a fitted item copies it into the part's content amount
+-- (:185-193), which requireEmpty reads (Vehicles.lua:948-949): an empty fridge or rack would never come off. Zero both.
 function T.Init.Fridge(vehicle, part)
     part:setContainerContentAmount(0)
     local it = part:getInventoryItem()
@@ -160,3 +161,28 @@ function T.UninstallComplete.Fridge(vehicle, part)
     vehicle:transmitPartModData(part)
     if F.untrack then F.untrack(vehicle) end
 end
+
+-- ---------------------------------------------------------------- Roof rack
+-- the Cybertruck's TeslaRoofRack comes in two looks, one item each, each its own model in the truck's geometry block
+-- (convert.py ROOF_RACK). Not setAllModelsVisible (it would show both), so the fitted item's model is shown here and
+-- the other hidden, as A.sync; on the server it reaches every client (PartModels). Both calls are no-ops when nothing
+-- changes (BaseVehicle.java:1719-1766).
+local R = { MODEL = { ["Base.MinidoracatTesla_RoofRack"] = "RoofRack",
+    ["Base.MinidoracatTesla_RoofRackDeck"] = "RoofRackDeck" } }
+T.RoofRack = R
+function R.sync(vehicle, part)
+    local it = part:getInventoryItem()
+    local show = it and R.MODEL[it:getFullType()]
+    for _, id in pairs(R.MODEL) do part:setModelVisible(id, id == show) end
+    return show ~= nil
+end
+
+-- every load and an admin repair (its item may be either look): Init.Fridge's zeroing, the look, the glass after it
+function T.Init.RoofRack(vehicle, part)
+    T.Init.Fridge(vehicle, part)
+    if R.sync(vehicle, part) then T.Liftgate.glassLast(vehicle) end
+end
+
+-- fitted: Liftgate.lua's install wrapper moves the glass behind it after this; removed: the item is already gone
+T.InstallComplete.RoofRack = R.sync
+T.UninstallComplete.RoofRack = R.sync

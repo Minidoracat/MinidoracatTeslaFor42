@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10"]
 # ///
-"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack.png): primitives in Blender, the
+"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack / RoofRackDeck.png): primitives in Blender, the
 Workbench render and 32 px fit of drive_unit_icon.py (build.fit_icon). Drawn here, no Tesla artwork.
 
     uv run scripts/blender/props/upgrade_icons.py          # renders temp/props/icons/<kind>_icon.png, writes the MOD icons
@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RAW = ROOT / "temp" / "props" / "icons"
 TEX = ROOT / "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures"
-KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack")
+KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack", "RoofRackDeck")
 
 
 def mat(name, rgb, rough=0.85, spec=0.15):
@@ -129,9 +129,27 @@ def roof_rack():
             add("cube", (x, s * 0.52, -0.16), (0, 0, 0), dark, (0.14, 0.12, 0.09), size=1)
 
 
+def roof_rack_deck():
+    """Cybertruck roof rack, platform: a flat bar edge round a deck of flat slats, a wind fairing at the far end
+    leaning back over it, on the basket's black cross bars and rubber feet, the gunmetal of the bull bar kit."""
+    gun, dark = mat("gunmetal", (0.26, 0.27, 0.29), rough=0.35, spec=0.6), mat("dark", (0.03, 0.03, 0.035))
+    w, d, e = 0.7, 0.45, 0.06                                                           # half width, half depth, edge
+    for loc, size in (((0, -d, 0), (2 * w + e, e, e)), ((0, d, 0), (2 * w + e, e, e)),  # flat bar edge
+                      ((-w, 0, 0), (e, 2 * d, e)), ((w, 0, 0), (e, 2 * d, e))):
+        add("cube", loc, (0, 0, 0), gun, size, size=1)
+    for x in (-0.5, -0.25, 0.0, 0.25, 0.5):                                             # deck slats
+        add("cube", (x, 0, -0.01), (0, 0, 0), gun, (0.17, 2 * d, 0.025), size=1)
+    add("cube", (0, d + 0.02, 0.06), (math.radians(55), 0, 0), gun, (2 * w - 0.1, 0.02, 0.16), size=1)  # fairing
+    for x in (-0.42, 0.42):                                                             # cross bars, feet
+        add("cube", (x, 0, -0.09), (0, 0, 0), dark, (0.1, 1.15, 0.07), size=1)
+        for s in (-1, 1):
+            add("cube", (x, s * 0.52, -0.16), (0, 0, 0), dark, (0.14, 0.12, 0.09), size=1)
+
+
 def scene(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack}[kind]()
+    {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack,
+     "RoofRackDeck": roof_rack_deck}[kind]()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
     bpy.ops.object.join()

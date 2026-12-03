@@ -643,7 +643,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [/list]
 [h3]Roof Rack (Cybertruck)[/h3]
 [list]
-[*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15.
+[*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15. It comes in two looks, Basket (a railed steel tube basket) and Platform (a flat slatted deck with a wind fairing at the front), the same in all else.
 [*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone; with VehicleManager, a bound truck follows its trunk (cargo) permission, but that only hides the rack in a normal player's game: the server does not check it when items move, so it is no guarantee against theft (taking the rack off is checked by the server, with the Salvage permission).
 [*] [b]Fitting and removing[/b]: at the driver's door, with a Wrench or Ratchet Wrench; Uninstall is grey while anything is inside. Theft works as for Protection.
 [*] [b]Sentry Mode[/b]: it does not watch the rack: taking from the rack does not trigger it.
@@ -655,10 +655,10 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][td]Make Reinforcement Kit (Welding 3)[/td][td]Welder Mask, Screwdriver[/td][td]Welding Torch 4 uses, Steel Sheet 2, Steel Sheet - Small 2, Screws 8[/td][td]Reinforcement Kit 1[/td][/tr]
 [tr][td]Make Bull Bar Kit (Welding 5)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 10 uses, Iron Pipe 6, Steel Rod 4, Steel Sheet - Small 2, Nuts and Bolts 6[/td][td]Bull Bar Kit 1[/td][/tr]
 [tr][td]Make Car Fridge (Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]an empty Cooler 1 (any of the five kinds), Scrap Electronics 4, Electrical Wire 4, Screws 4[/td][td]Car Fridge 1[/td][/tr]
-[tr][td]Make Cybertruck Roof Rack (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack 1[/td][/tr]
+[tr][td]Make Cybertruck Roof Rack (Basket), Make Cybertruck Roof Rack (Platform) (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack of that look 1[/td][/tr]
 [/table]
 [list]
-[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages; Cybertruck Roof Racks in car supply stores, now and then in mechanic shops, camping stores, garages and mechanics and camping crates. New cars come without them.
+[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages; Cybertruck Roof Racks (either look, equally likely) in car supply stores, now and then in mechanic shops, camping stores, garages and mechanics and camping crates. New cars come without them.
 [/list]
 === 🧰 With other mods
 [h3]Vehicle Manager[/h3]

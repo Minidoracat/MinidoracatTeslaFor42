@@ -30,7 +30,8 @@ local byName = {}
 for _, r in ipairs({ recipe("MinidoracatTesla_MakeWallConnector", 3), recipe("MinidoracatTesla_MakeMobileConnector", 2),
     recipe("MinidoracatTesla_MakeDriveUnitParts", 4), recipe("MinidoracatTesla_MakeSupercharger", 6),
     recipe("MinidoracatTesla_MakeArmorInner", 3, "MetalWelding"), recipe("MinidoracatTesla_MakeArmorOuter", 5, "MetalWelding"),
-    recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding") }) do byName[r.name] = r end
+    recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackDeck", 4, "MetalWelding") }) do byName[r.name] = r end
 getScriptManager = function() return { getCraftRecipe = function(_, n) return byName[n] end } end
 local syncs = {}
 sendSyncPlayerFields = function(p, flags) syncs[#syncs + 1] = { p = p, flags = flags } end
@@ -41,8 +42,8 @@ end
 local function start(c, r) return ISHandcraftAction.serverStart({ character = c, craftRecipe = r }) end
 local wall, mobile, sc = byName.MinidoracatTesla_MakeWallConnector, byName.MinidoracatTesla_MakeMobileConnector,
     byName.MinidoracatTesla_MakeSupercharger
-local inner, outer, fridge, rack = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
-    byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack
+local inner, outer, fridge, rack, deck = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
+    byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack, byName.MinidoracatTesla_MakeRoofRackDeck
 
 H.section("recipes: the server learns this MOD's recipes its client already knows (dedicated server)")
 H.stub("Entity/TimedActions/ISHandcraftAction")
@@ -91,8 +92,9 @@ check(p.known[mobile.name] == true and not p.known[wall.name] and #syncs == 1 an
     "Electricity level-up: ours up to the level learned, the recipe list sent to that player")
 local w = character(0, 5)
 fire("LevelPerk", w, Perks.MetalWelding)
-check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true and not w.known[fridge.name]
-    and #syncs == 2 and syncs[2].p == w, "Metal Welding level-up: both armour kits and the roof rack learned, the list sent")
+check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true and w.known[deck.name] == true
+    and not w.known[fridge.name] and #syncs == 2 and syncs[2].p == w,
+    "Metal Welding level-up: both armour kits and both roof racks learned, the list sent")
 syncs = {}
 byName.MinidoracatTesla_MakeDriveUnitParts = nil -- its script missing
 logs = #H.logLines
@@ -116,7 +118,7 @@ for _, g in ipairs(GLOBALS) do _G[g] = saved[g] end
 H.section("upgrade kit loot")
 local C = MinidoracatTesla.Charge
 local INNER, OUTER, FRIDGE = "Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter", "Base.MinidoracatTesla_Fridge"
-local RACK = "Base.MinidoracatTesla_RoofRack"
+local RACK, DECK = "Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck"
 ProceduralDistributions = { list = {
     GarageMechanics = { items = { "CarBatteryCharger", 4, "Wrench", 10 } },
     MechanicSpecial = { items = { "ModernTire3", 0.5 } },
@@ -141,16 +143,19 @@ check(ni == 1 and no == 1 and nf == 1 and wi == 0.2 and wo == 0.1 and wf == 0.2 
     "a garage: one pair of each kit, also after a reload, beside the Mobile Connector")
 check(select(2, weight(L.MechanicSpecial.items, INNER)) == 0.5 and select(2, weight(L.MechanicSpecial.items, OUTER)) == 0.2
     and weight(L.MechanicSpecial.items, FRIDGE) == 0, "a mechanic's special shelf: armour only, the bull bar rarer")
-check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.2 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.1
-    and weight(L.KitchenCutlery.items, RACK) == 0, "the roof rack: mechanics and garages, rarer than the fridge there")
+check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.1 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.05
+    and select(2, weight(L.MechanicSpecial.items, DECK)) == 0.1 and select(2, weight(L.GarageMechanics.items, DECK)) == 0.05
+    and weight(L.KitchenCutlery.items, RACK) == 0 and weight(L.KitchenCutlery.items, DECK) == 0,
+    "both roof racks: mechanics and garages, half of one rack's weight each")
 check(select(2, weight(L.CampingStoreCases.items, FRIDGE)) == 1 and weight(L.CampingStoreCases.items, INNER) == 0
     and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge, no armour")
 check(#L.KitchenCutlery.items == 2, "lists not chosen stay as they are")
 local okRack = true
 for name, wt in pairs(C.UPGRADE_LOOT[RACK]) do
-    if C.UPGRADE_LOOT[FRIDGE][name] and wt > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
+    local both = wt + (C.UPGRADE_LOOT[DECK][name] or 0)
+    if C.UPGRADE_LOOT[FRIDGE][name] and both > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
 end
-check(okRack, "the roof rack (one car of ten takes it) never above the fridge in a list both are in")
+check(okRack, "the two roof racks together (one car of ten takes one) never above the fridge in a list both are in")
 local okRare = true
 for item, where in pairs(C.UPGRADE_LOOT) do
     for name, wt in pairs(where) do

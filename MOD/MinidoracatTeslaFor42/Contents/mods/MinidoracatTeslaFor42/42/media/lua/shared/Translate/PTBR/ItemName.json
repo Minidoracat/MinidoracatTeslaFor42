@@ -23,6 +23,7 @@
     "Base.MinidoracatTesla_ArmorInner": "Kit de reforço",
     "Base.MinidoracatTesla_ArmorOuter": "Kit de quebra-mato",
     "Base.MinidoracatTesla_Fridge": "Geladeira automotiva",
-    "Base.MinidoracatTesla_RoofRack": "Bagageiro de teto para Cybertruck",
+    "Base.MinidoracatTesla_RoofRack": "Bagageiro de teto para Cybertruck (cesto)",
+    "Base.MinidoracatTesla_RoofRackDeck": "Bagageiro de teto para Cybertruck (plataforma)",
     "Base.MinidoracatTesla_Powershare": "Powershare"
 }

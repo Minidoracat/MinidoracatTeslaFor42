@@ -97,7 +97,8 @@ local function car(kit, id)
         types = list("Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter") }))
     add(part("TeslaFridge", { cat = "upgrade", item = item("Base.MinidoracatTesla_Fridge"), types = list("Base.MinidoracatTesla_Fridge"),
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
-    add(part("TeslaRoofRack", { cat = "upgrade", item = item("Base.MinidoracatTesla_RoofRack"), types = list("Base.MinidoracatTesla_RoofRack"),
+    add(part("TeslaRoofRack", { cat = "upgrade", item = item("Base.MinidoracatTesla_RoofRack"),
+        types = list("Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck"),
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     function v:getId() return self.id end
     function v:getPartCount() return #self.list end
@@ -481,21 +482,21 @@ local rack = item("Base.MinidoracatTesla_RoofRack")
 pa.inv[rack] = true
 r, ran = fit(pa, v, "TeslaRoofRack", rack)
 check(r == true and ran and v.parts.TeslaRoofRack.item == rack, "the roof rack into an empty TeslaRoofRack: fitted")
-local rack2 = item("Base.MinidoracatTesla_RoofRack")
+local rack2 = item("Base.MinidoracatTesla_RoofRackDeck")
 pb.inv[rack2] = true
 r, ran = fit(pb, v, "TeslaRoofRack", rack2)
 check(r == false and not ran and v.parts.TeslaRoofRack.item == rack and pb.inv[rack2] == true,
-    "a second roof rack on a fitted one (two players at once): refused, kept")
+    "a second roof rack (the platform) on a fitted one (two players at once): refused, kept")
 v.parts.TeslaRoofRack.item = nil
 v.open = false
-local rack3 = item("Base.MinidoracatTesla_RoofRack")
+local rack3 = item("Base.MinidoracatTesla_RoofRackDeck")
 local outsider = fitter("c", rack3)
 r, ran = fit(outsider, v, "TeslaRoofRack", rack3)
 check(r == false and not ran and v.parts.TeslaRoofRack.item == nil and outsider.inv[rack3] == true and lastDeny() == "CAR_LOCKED",
     "a locked car, no key: no roof rack forced on (told CAR_LOCKED), the rack kept")
 outsider.card = true
 r, ran = fit(outsider, v, "TeslaRoofRack", rack3)
-check(r == true and ran and v.parts.TeslaRoofRack.item == rack3, "...with this car's key card: fitted")
+check(r == true and ran and v.parts.TeslaRoofRack.item == rack3, "...with this car's key card: fitted (the platform too)")
 v.open = true
 local bat = item()
 r, ran = fit(pb, v, "Battery", bat)

@@ -23,6 +23,7 @@
     "Base.MinidoracatTesla_ArmorInner": "차체 보강 키트",
     "Base.MinidoracatTesla_ArmorOuter": "불바 키트",
     "Base.MinidoracatTesla_Fridge": "차량용 냉장고",
-    "Base.MinidoracatTesla_RoofRack": "Cybertruck 루프 랙",
+    "Base.MinidoracatTesla_RoofRack": "Cybertruck 루프 랙 (바스켓)",
+    "Base.MinidoracatTesla_RoofRackDeck": "Cybertruck 루프 랙 (플랫폼)",
     "Base.MinidoracatTesla_Powershare": "Powershare"
 }

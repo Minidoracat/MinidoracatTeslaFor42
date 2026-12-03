@@ -1532,10 +1532,12 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
     if CAR.get("ARMOR"):
         out += ["        part TeslaArmor", "        {", "            model Armor", "            {",
                 f"                file = {NAME}_Armor,", "            }", "        }"]
-    # the Cybertruck's roof rack (part TeslaRoofRack in its script; skf/roofrack.py builds it)
+    # the Cybertruck's roof racks (part TeslaRoofRack in its script, one model per item; skf/roofrack.py builds them)
     if CAR.get("ROOF_RACK"):
-        out += ["        part TeslaRoofRack", "        {", "            model RoofRack", "            {",
-                f"                file = {NAME}_RoofRack,", "            }", "        }"]
+        out += ["        part TeslaRoofRack", "        {"]
+        for mid in CAR["ROOF_RACK"]:
+            out += [f"            model {mid}", "            {", f"                file = {NAME}_{mid},", "            }"]
+        out += ["        }"]
     block = "\n".join(out) + "\n"
     open(os.path.join(TMP, "geometry_block.txt"), "w", newline="\n").write(block)
     # splice into the vehicle script: everything after the geometry marker up to the vehicle's closing brace is ours.

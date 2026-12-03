@@ -2332,7 +2332,7 @@ def stage_build():
         json.dump(g, open(os.path.join(TMP, "geometry.json"), "w"), indent=1)
     if C.get("ROOF_RACK"):    # after it: the doors blend again (roofrack.py, armor.Car)
         import roofrack
-        g["tris"]["RoofRack"] = roofrack.build(zmid, float(ctr[1]))
+        g["tris"].update(roofrack.build(zmid, float(ctr[1])))
         json.dump(g, open(os.path.join(TMP, "geometry.json"), "w"), indent=1)
     print("GEOMETRY", json.dumps(g))
 

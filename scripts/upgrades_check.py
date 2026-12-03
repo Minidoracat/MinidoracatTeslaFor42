@@ -8,13 +8,15 @@ scripts/verify_local.py 會呼叫；單獨跑
   category 不是 door／bodywork（殭屍與近戰挑這兩類，空零件也挑，BaseVehicle.java:9596-9599）；mechanicRequireKey；
   沒有 skills（門檻只放在配方；有 skills 就有失敗機率，Vehicles.lua:1463-1485）
 - TeslaFridge、TeslaRoofRack：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
-  拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，物品 MaxCapacity = 60，model RoofRack 照 model Armor 的規則
+  拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，兩種外觀各一個物品（Upgrades.lua 的 T.RoofRack.MODEL），itemType 等於
+  它的鍵集、物品 MaxCapacity = 60，每個外觀的 model 照 model Armor 的規則；init 與拆裝 complete 照外觀顯示 model
+- TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.K 鍵集
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
   vehicles/<車>_Armor（不借別台的護桿）、fbx 存在、兩層 UV（vehiclewheel 著色器讀第二層，verify_mod 第 17 項同理）、
   texture 是共用色盤 Vehicles/MinidoracatTesla_Armor 且圖檔存在
-- 四個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
-- 四條配方存在、產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／MetalWelding:4）；本 MOD 每條
+- 五個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
+- 五條配方存在、產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／兩種車頂架 MetalWelding:4）；本 MOD 每條
   craftRecipe 都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）；Armor.lua 的 A.GUARDED
   含每個升級件（伺服器拆卸時查鑰匙）
 - 車身件三型都能裝（卡 #145）：itemType 是原版車身件（座椅、引擎蓋、尾門、門、擋風玻璃、車窗）的零件，都要
@@ -39,7 +41,7 @@ import vehicle_parts as vp  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media")
 UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car; TeslaRoofRack is the Cybertruck's alone (RACK below)
-RACK, RACK_CAR, RACK_ITEM = "TeslaRoofRack", "MinidoracatTesla_Cybertruck", "Base.MinidoracatTesla_RoofRack"
+RACK, RACK_CAR = "TeslaRoofRack", "MinidoracatTesla_Cybertruck"
 BODY = ("NormalCarSeat", "EngineDoor", "TrunkDoor", "Windshield", "RearWindshield", "FrontWindow", "RearWindow",
         "FrontCarDoor", "RearCarDoor")   # vanilla body part items, <name>1/2/3 per mechanic type (items/normal.txt)
 # the vanilla family each body part id takes, so a front door listing rear doors fails (longest prefix wins: WindshieldRear
@@ -66,6 +68,8 @@ for p in glob.glob(os.path.join(MEDIA, "scripts", "items", "*.txt")):
 lua = open(os.path.join(MEDIA, "lua/shared/MinidoracatTesla/Upgrades.lua"), encoding="utf-8").read()
 kblock = re.search(r"\bA\.K\s*=\s*\{(.*?)\n\}", lua, re.S)
 armor_k = set(re.findall(r'\["([\w.]+)"\]\s*=', kblock[1])) if kblock else set()
+rblock = re.search(r"\blocal R\s*=\s*\{\s*MODEL\s*=\s*\{(.*?)\}\s*\}", lua, re.S)   # T.RoofRack.MODEL: item -> model id
+rack_model = dict(re.findall(r'\["([\w.]+)"\]\s*=\s*"(\w+)"', rblock[1])) if rblock else {}
 models = {}
 for p in glob.glob(os.path.join(MEDIA, "scripts", "models", "*.txt")):
     for m in re.finditer(r"\bmodel\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
@@ -83,7 +87,9 @@ for base, _, files in os.walk(os.path.join(REPO, "MOD")):
 KITS = {"MinidoracatTesla_MakeArmorInner": ("Base.MinidoracatTesla_ArmorInner", "MetalWelding:3"),
         "MinidoracatTesla_MakeArmorOuter": ("Base.MinidoracatTesla_ArmorOuter", "MetalWelding:5"),
         "MinidoracatTesla_MakeFridge": ("Base.MinidoracatTesla_Fridge", "Electricity:4"),
-        "MinidoracatTesla_MakeRoofRack": (RACK_ITEM, "MetalWelding:4")}
+        **{"MinidoracatTesla_Make" + it.removeprefix("Base.MinidoracatTesla_"): (it, "MetalWelding:4") for it in rack_model}}
+if len(rack_model) != 2:
+    bad.append(f"Upgrades.lua T.RoofRack.MODEL 要有兩種車頂架（{rack_model}）")
 for recipe, (item, _) in KITS.items():
     icon = items.get(item, {}).get("Icon", "")
     if not os.path.isfile(os.path.join(MEDIA, "textures", f"Item_{icon}.png")):
@@ -107,13 +113,17 @@ armor_lua = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Armor.lua"), e
 guarded = re.search(r"\bA\.GUARDED\s*=\s*\{(.*?)\}", armor_lua)
 guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
 bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
-if items.get(RACK_ITEM, {}).get("MaxCapacity") != "60":
-    bad.append(f"{RACK_ITEM} MaxCapacity 要 60（{items.get(RACK_ITEM, {}).get('MaxCapacity')}）")
+for it in rack_model:
+    if items.get(it, {}).get("MaxCapacity") != "60":
+        bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
 loot = re.search(r"\bC\.UPGRADE_LOOT\s*=\s*\{(.*?)\n\}", charging, re.S)
 loot_lists = set(re.findall(r"(\w+)\s*=\s*[\d.]+", loot[1])) if loot else set()
+rack_loot = re.search(r"\blocal RACK_LOOT\s*=\s*\{(.*?)\}", charging, re.S)   # both racks' lists, one table
+loot_lists |= set(re.findall(r"(\w+)\s*=\s*[\d.]+", rack_loot[1])) if rack_loot else set()
+bad += [f"C.UPGRADE_LOOT 沒有 {it}" for it in rack_model if not (loot and f'["{it}"]' in loot[1])]
 if not loot_lists:
     bad.append("Charging.lua 找不到 C.UPGRADE_LOOT 的清單名稱")
 
@@ -128,7 +138,7 @@ for path in sorted(glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))):
         if car.endswith("Trailer"):
             continue
         local.append(car)
-        for pid, mid in (("TeslaArmor", "Armor"), (RACK, "RoofRack")):
+        for pid, mid in (("TeslaArmor", "Armor"), *((RACK, m) for m in rack_model.values())):
             blocks = [c for c in b["children"] if c["type"] == "part" and c["id"] == pid]
             if pid == RACK and car != RACK_CAR:
                 if blocks:
@@ -190,16 +200,24 @@ else:
                     if items.get(x, {}).get("ConditionMax") != "100"]
             if pid == "TeslaArmor" and set(types) != armor_k:
                 bad.append(f"{car}: TeslaArmor itemType {sorted(types)} 和 Upgrades.lua T.Armor.K {sorted(armor_k)} 不同")
-            if pid == RACK and types != [RACK_ITEM]:
-                bad.append(f"{car}: {RACK} itemType 要是 {RACK_ITEM}（{types}）")
+            if pid == RACK and set(types) != set(rack_model):
+                bad.append(f"{car}: {RACK} itemType {sorted(types)} 和 Upgrades.lua T.RoofRack.MODEL {sorted(rack_model)} 不同")
+            if pid in ("TeslaArmor", RACK) and v.get("setAllModelsVisible") != "false":
+                bad.append(f"{car}: {pid} 要 setAllModelsVisible = false（{v.get('setAllModelsVisible')}）")
             if pid in ("TeslaFridge", RACK):
                 c = p.get("container", {})
                 if c.get("capacity") != "0" or c.get("conditionAffectsCapacity") != "false":
                     bad.append(f"{car}: {pid} container 要 capacity = 0、conditionAffectsCapacity = false（{c}）")
                 if tabs.get("uninstall", {}).get("requireEmpty") != "true":
                     bad.append(f"{car}: {pid} 拆卸沒有 requireEmpty = true")
-                if p.get("lua", {}).get("init") != "MinidoracatTesla.Init.Fridge":   # zeroes what repair() fills
-                    bad.append(f"{car}: {pid} 要 lua init = MinidoracatTesla.Init.Fridge（{p.get('lua')}）")
+                init = "MinidoracatTesla.Init." + ("RoofRack" if pid == RACK else "Fridge")   # zeroes what repair() fills
+                if p.get("lua", {}).get("init") != init:
+                    bad.append(f"{car}: {pid} 要 lua init = {init}（{p.get('lua')}）")
+            if pid == RACK:
+                done = {t: tabs.get(t, {}).get("complete") for t in ("install", "uninstall")}
+                if done != {"install": "MinidoracatTesla.InstallComplete.RoofRack",
+                            "uninstall": "MinidoracatTesla.UninstallComplete.RoofRack"}:
+                    bad.append(f"{car}: {RACK} 拆裝 complete 要 Install／UninstallComplete.RoofRack（{done}）")
         if car == RACK_CAR:   # a part's lua block replaces the whole block (VehicleScript LoadLuaFunctions)
             for pid in ("TruckBed", "GloveBox"):
                 lua = parts.get(pid, {}).get("lua", {})

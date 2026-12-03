@@ -345,7 +345,12 @@ CAR = dict(
     ),
     # TeslaRoofRack (roofrack.py, card #146): the roof behind the apex (y 0.40, the light bar ahead of it on the
     # windshield's top edge) slopes ~7 deg down to the sail over the bed's front wall (y -0.67); the feet on the
-    # roof's edge (|x| 0.50, the glass roof inside). Keys as ARMOR roof; style basket / deck (roofrack.py)
-    ROOF_RACK=dict(style="basket", x=0.44, y=(-0.58, 0.28), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
-                   gap=0.03, r=0.013, sides=8, rail=0.06, corner=0.06, slats=(-0.2, 0.0, 0.2), slat_r=0.009),
+    # roof's edge (|x| 0.50, the glass roof inside). One model per item, keyed by model id (file <NAME>_<id>,
+    # Upgrades.lua T.RoofRack.MODEL); keys as ARMOR roof, style basket / deck (roofrack.py)
+    ROOF_RACK=dict(
+        RoofRack=dict(style="basket", x=0.44, y=(-0.58, 0.28), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
+                      gap=0.03, r=0.013, sides=8, rail=0.06, corner=0.06, slats=(-0.2, 0.0, 0.2), slat_r=0.009),
+        RoofRackDeck=dict(style="deck", x=0.47, y=(-0.60, 0.30), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
+                          gap=0.03, corner=0.03, edge=(0.03, 0.03), slat=(0.05, 0.008), slats=7, fairing=(0.05, 55)),
+    ),
 )

@@ -1067,7 +1067,10 @@ end
 -- 42.22: MechanicSpecial ModernTire3 / ModernBrake3 0.5, GarageMetalwork BenchAnvil 0.1, MechanicShelfElectric
 -- LightbarRedBlue 0.5, CarSupplyTools HeavyChain_Hook 1, CrateElectronics Mov_Microwave 0.1). Armour: mechanics,
 -- garages, metalwork / hardware; fridge: camping, car supply, appliances, garages; roof rack (Cybertruck only, so
--- rarer than the fridge): car supply, mechanics, camping. New cars carry none.
+-- rarer than the fridge): car supply, mechanics, camping, each look half of one rack's weight (both together as common
+-- as the one rack chosen first: car supply 0.5, mechanics and camping 0.2, garages and crates 0.1). New cars carry none.
+local RACK_LOOT = { CarSupplyTools = 0.25, MechanicSpecial = 0.1, MechanicShelfTools = 0.1, CampingStoreCases = 0.1,
+    GarageMechanics = 0.05, CrateMechanics = 0.05, CrateCamping = 0.05 }
 C.UPGRADE_LOOT = {
     ["Base.MinidoracatTesla_ArmorInner"] = { MechanicSpecial = 0.5, MechanicShelfTools = 0.5, ToolStoreMetalwork = 0.5,
         GarageMechanics = 0.2, GarageMetalwork = 0.2, CrateMechanics = 0.2, CrateMetalwork = 0.2 },
@@ -1075,8 +1078,8 @@ C.UPGRADE_LOOT = {
         GarageMechanics = 0.1, GarageMetalwork = 0.1, CrateMechanics = 0.1, CrateMetalwork = 0.1 },
     ["Base.MinidoracatTesla_Fridge"] = { CampingStoreCases = 1, CarSupplyTools = 1, ElectronicStoreAppliances = 1,
         MechanicShelfElectric = 0.5, GarageMechanics = 0.2, CrateCamping = 0.2, CrateElectronics = 0.1 },
-    ["Base.MinidoracatTesla_RoofRack"] = { CarSupplyTools = 0.5, MechanicSpecial = 0.2, MechanicShelfTools = 0.2,
-        CampingStoreCases = 0.2, GarageMechanics = 0.1, CrateMechanics = 0.1, CrateCamping = 0.1 },
+    ["Base.MinidoracatTesla_RoofRack"] = RACK_LOOT,
+    ["Base.MinidoracatTesla_RoofRackDeck"] = RACK_LOOT,
 }
 function C.injectLoot()
     local lists = ProceduralDistributions and ProceduralDistributions.list

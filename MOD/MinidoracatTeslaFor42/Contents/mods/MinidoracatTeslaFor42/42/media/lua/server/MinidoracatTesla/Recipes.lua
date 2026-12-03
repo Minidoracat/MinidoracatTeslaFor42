@@ -17,7 +17,7 @@ require "MinidoracatTesla/Core"
 local T = MinidoracatTesla
 local RECIPES = { "MinidoracatTesla_MakeWallConnector", "MinidoracatTesla_MakeMobileConnector", "MinidoracatTesla_MakeDriveUnitParts",
     "MinidoracatTesla_MakeSupercharger", "MinidoracatTesla_MakeArmorInner", "MinidoracatTesla_MakeArmorOuter",
-    "MinidoracatTesla_MakeFridge", "MinidoracatTesla_MakeRoofRack" }
+    "MinidoracatTesla_MakeFridge", "MinidoracatTesla_MakeRoofRack", "MinidoracatTesla_MakeRoofRackDeck" }
 local OURS = {} -- exactly these names: a name prefix would also take another MOD's recipe named alike
 for _, name in ipairs(RECIPES) do OURS[name] = true end
 
