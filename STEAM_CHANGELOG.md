@@ -7,7 +7,9 @@
 [*] Doors, hoods, trunks, seats and windows on every Tesla now take Standard, Heavy-Duty and Sports parts alike.
 [*] The Cybertruck is now a Heavy-Duty vehicle: tires, brakes, suspension, battery, glove box and cargo bed take Heavy-Duty parts. Its cargo bed now holds 130 (was 110).
 [*] Cybertruck and Semi doors, hood, seats and windows now need the Laines Commercial Auto Manual, as on the vanilla pickup.
-[*] Protection kits now take all the damage to the doors, hood, trunk, windows, lights, drive unit and battery, and wear down as they do: about 6 crashes at 40 km/h for the Reinforcement Kit, about 11 for the Bull Bar Kit. Broken windows and lights are put back. At 0% a kit stops protecting; take it off to weld it back.
+[*] Protection kits now take the damage to the doors, hood, trunk, windows, lights, drive unit and battery first, and wear down as they do.
+[*] One 40 km/h wall crash costs those parts about 100 condition: the Reinforcement Kit lasts about 6 such crashes, the Bull Bar Kit about 11.
+[*] Broken windows and lights are put back. At 0% a kit stops protecting; take it off to weld it back.
 [*] Fixed: when Protection restores a damaged cargo bed, its capacity now comes back too.
 [/list]
 
