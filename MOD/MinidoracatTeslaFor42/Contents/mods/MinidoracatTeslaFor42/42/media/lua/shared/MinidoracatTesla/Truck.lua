@@ -50,12 +50,12 @@ end
 -- ------------------------------------------------------------------ Armor Glass
 -- A Cybertruck window takes 3 smashes (Specs armorGlass; tesla.com: "Armor Glass can resist the impact of a baseball
 -- at 70 mph"). Vanilla's one right-click action, ISSmashWindow (ISVehiclePartMenu.lua:367-378), breaks it in one go:
--- SP in Java from start's smashCarWindow (SmashWindowState.java:120-125, local player, not a client), MP on the server
+-- SP in Java mid-swing from start's smashCarWindow (SmashWindowState.java:115-120, local player, not a client), MP on the server
 -- in complete (ISSmashWindow.lua:46-60). On an armoured car start plays a heavy swing instead and complete, on the
 -- server or in SP, takes a third of the glass each time (VehicleWindow.damage: the alarm, the smash sound and the
 -- broken glass at 0 as vanilla, VehicleWindow.java:76-107); the condition is the count, so a new window starts over.
--- With a protection kit the smash goes through Armor.lua's A.around (server and SP): the kit settles what it owes
--- first and keeps the smash, so a minute between smashes gives nothing back and it is still 3.
+-- With a protection kit the smash goes through Armor.lua's A.around (server and SP), which leaves the smashed pane out:
+-- no loss on it is given back, neither from before the smash nor a minute between smashes, so it is still 3.
 -- Bare hands cut like vanilla. Loaded from shared, before VehicleManager's server wrap of the same complete
 -- (MinidoracatVehicleManager_ActionGuards.lua, SALVAGE): its refusal comes first and counts no hit.
 -- A window already broken, or with no glass fitted, is vanilla's (nothing left to resist). A window rolled down with

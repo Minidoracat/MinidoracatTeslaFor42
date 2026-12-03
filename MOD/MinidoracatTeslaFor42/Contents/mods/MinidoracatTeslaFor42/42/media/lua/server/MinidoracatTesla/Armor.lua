@@ -151,8 +151,9 @@ function A.settle(v, ...)
     local pool, kit, cap = A.pool(v)
     if not (e and pool) then return false end
     local used = pass(v, e, pool, refit)
-    if used > 0 then
-        kit:setCondition(kit:getCondition() - share(used, 100 / cap))
+    local n = used > 0 and share(used, 100 / cap) or 0
+    if n > 0 then -- a small loss often rounds to 0: nothing to send
+        kit:setCondition(kit:getCondition() - n)
         v:transmitPartCondition(kit)
     end
     return used
@@ -305,9 +306,11 @@ ISUninstallVehiclePart.complete = function(self)
 end
 
 -- A player's own smash (vanilla's right-click action) is kept, never refitted nor paid back: MP breaks the pane in
--- complete on the server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java at start
--- (SmashWindowState.java:120-125), so the settle before it leaves that pane out (smashed, above). Wraps Sentry's and
--- Truck.lua's (an Armor Glass hit is A.around inside A.around: the inner one has settled, the outer finds nothing owed).
+-- complete on the server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java mid-swing
+-- (SmashWindowState.java:115-120) and runs perform, which takes the action off the queue, before complete
+-- (IsoGameCharacter.java:9184-9188), so complete names the pane (smashed) and both settles leave it out; a loss on it
+-- from before the smash is not given back either. Loaded last, so this wrap runs first, around Sentry's and Truck.lua's:
+-- an Armor Glass hit is Truck's A.around inside this one, and finds that pane already left out and snapshotted.
 local smashWindow = ISSmashWindow.complete
 ISSmashWindow.complete = function(self)
     local w = self.window

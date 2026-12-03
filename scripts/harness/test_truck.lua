@@ -302,12 +302,6 @@ for _, s in ipairs({ { false, "SP" }, { true, "MP server" } }) do
     end
 end
 H.side(false, false)
-local kc, kw = kitted("Inner")
-kw.hp = 80 -- a zombie's hit since the last minute
-a = setmetatable({ character = thief, window = kw }, { __index = ISSmashWindow })
-a:complete()
-check(kw.hp == 66, "a loss from before the smash is given back first (80 -> 100), the smash's 34 kept (66)")
-A.untrack(kc); H.removeVehicle(kc)
 
 H.section("Cybertruck: bed 130 and glove box 10 on older trucks (T.Init.TruckCap), the roof rack's reach")
 check(H.scriptValue("vehicles/MinidoracatTesla_Cybertruck.txt", "capacity", "part TruckBed") == T.CT_CAP.TruckBed

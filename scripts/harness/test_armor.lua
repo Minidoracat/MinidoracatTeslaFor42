@@ -299,6 +299,14 @@ ISSmashWindow.complete({ window = rolled }) -- SP: vanilla's complete does nothi
 H.fire("EveryOneMinute")
 check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
     "...nor complete's settle with the action already off the queue (the pane named by complete), nor the next minute")
+v, pane = knockable("Inner")
+pane.cond = 80 -- a zombie's hit since the last minute
+-- an Armor Glass smash: Truck.lua's complete (wrapped inside this one) takes 34 in its own A.around
+ISSmashWindow.complete({ window = rolled, knock = function() A.around(v, function() pane.cond = pane.cond - 34 end) end })
+check(pane.cond == 46 and pane.item ~= nil and kitc(v) == 100,
+    "an Armor Glass smash through both wraps: the pane's loss from before not given back either (80 -> 46), the kit pays nothing")
+H.fire("EveryOneMinute")
+check(pane.cond == 46 and kitc(v) == 100, "...nor the next minute")
 
 H.section("Armor: what is left alone")
 v = car("Inner")
