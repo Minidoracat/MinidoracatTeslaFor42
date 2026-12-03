@@ -12,7 +12,7 @@ scripts/verify_local.py 會呼叫；單獨跑
   它的鍵集、物品 MaxCapacity = 60，兩個物品除了 Icon、兩條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
   init 與拆裝 complete 照外觀顯示 model
 - TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
-- itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的倍數
+- itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的正倍數
   （一格車況是整數點）；兩個防護件各有一條 fixing（Require 只有它，Fixer、GlobalItem 的物品原版都有）；TeslaArmor 沒有
   repairMechanic（防護件只在拆下後修）
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
@@ -141,7 +141,7 @@ for it in armor_soak:
     elif got[0][1] != [it] or not got[0][2] or not got[0][3]:
         name, reqs, fixers, globals_ = got[0]
         bad.append(f"fixing {name}：Require 只能有 {it}，Fixer、GlobalItem 都要有（Require {reqs}、Fixer {fixers}、GlobalItem {globals_}）")
-bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的倍數" for it, n in armor_soak.items() if int(n) % 100]
+bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的正倍數" for it, n in armor_soak.items() if int(n) <= 0 or int(n) % 100]
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()

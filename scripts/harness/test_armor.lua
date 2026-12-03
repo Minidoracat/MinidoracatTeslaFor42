@@ -285,6 +285,15 @@ H.fire("EveryOneMinute")
 check(pane.refits == 0 and pane.item == nil, "...and not refitted the next minute")
 ISSmashWindow.complete({ window = { _class = "IsoWindow" } })
 check(vanilla.smash == 2, "a house window: vanilla's complete as is")
+v, pane = knockable("Inner")
+smashing = pane
+pane.cond = 0 -- SP's swing on a rolled-down pane: condition 0, the item stays (VehicleWindow.java:63-74)
+H.fire("EveryOneMinute")
+ISSmashWindow.complete({ window = { _class = "VehicleWindow", getPart = function() return pane end } }) -- SP: vanilla's does nothing
+smashing = nil
+H.fire("EveryOneMinute")
+check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
+    "SP's smash on a rolled-down pane (item kept at 0): not paid back, neither by the minute nor by complete's settle")
 
 H.section("Armor: what is left alone")
 v = car("Inner")

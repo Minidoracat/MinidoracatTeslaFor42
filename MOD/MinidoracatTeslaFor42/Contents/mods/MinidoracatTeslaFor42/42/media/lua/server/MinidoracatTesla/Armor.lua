@@ -73,8 +73,10 @@ local function pass(v, e, ...)
         local c, it = p:getCondition(), p:getInventoryItem()
         local iid, sc, sid = it and it:getID() or -1, e.c[i], e.id[i]
         local left = budget and sc and budget - used or 0
-        -- an empty slot is not paid for: zombies and melee pick empty doors too (BaseVehicle.java:9596-9599)
-        if left > 0 and sid == iid and c < sc and (iid ~= -1 or not p:isInventoryItemUninstalled()) then
+        -- an empty slot is not paid for: zombies and melee pick empty doors too (BaseVehicle.java:9596-9599); nor the pane
+        -- SP's smash is on (a rolled-down one keeps its item at 0, VehicleWindow.java:63-74: the swing is the player's)
+        if left > 0 and sid == iid and c < sc and (iid ~= -1 or not p:isInventoryItemUninstalled())
+            and not T.Sentry.smashing(v, p) then
             local set = math.min(sc, c + left)
             p:setCondition(set)
             if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
@@ -296,9 +298,9 @@ ISUninstallVehiclePart.complete = function(self)
     return A.around(v, function() return uninstall(self) end)
 end
 
--- A player's own smash (vanilla's right-click action) is kept, never refitted: MP breaks the pane in complete on the
--- server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java at start (SmashWindowState.java:120-125)
--- and T.Sentry.smashing holds the refit off until this complete records it gone. Wraps Sentry's and Truck.lua's
+-- A player's own smash (vanilla's right-click action) is kept, never refitted nor paid back: MP breaks the pane in
+-- complete on the server (ISSmashWindow.lua:46-60), here inside A.around; SP breaks it in Java at start
+-- (SmashWindowState.java:120-125) and T.Sentry.smashing leaves that pane out until this complete records it. Wraps Sentry's and Truck.lua's
 -- (an Armor Glass hit is A.around inside A.around: the inner one has settled, the outer finds nothing owed).
 local smashWindow = ISSmashWindow.complete
 ISSmashWindow.complete = function(self)
