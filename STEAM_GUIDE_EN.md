@@ -311,7 +311,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 [*] [b]Off road[/b]: on grass, dirt and other off-road ground it has more thrust and wears its tyres and suspension less, like the vanilla off-road vehicles.
 [*] [b]Battery[/b]: a 123 kWh High Voltage Battery; a full charge still goes as far as a full tank in a vanilla car of the same class. Empty to 90% takes about 10 hours on a Wall Connector and about 15 on a Mobile Connector (game time); filling it on generator power burns about 1.6 times the Model Y's fuel.
 [*] [b]Seats[/b]: 4 (the real truck has 5; like every Tesla here, one per door).
-[*] [b]Heavy-Duty[/b]: a Heavy-Duty vehicle like the vanilla pickup: tires, brakes, suspension and the Low Voltage Battery take Heavy-Duty parts, and fitting and removing doors, the hood, tailgate, tonneau cover, seats and windows needs the Laines Commercial Auto Manual read.
+[*] [b]Heavy-Duty[/b]: a Heavy-Duty vehicle like the vanilla pickup: tires, brakes, suspension, the Low Voltage Battery, the glove box and the cargo bed take Heavy-Duty parts, and fitting and removing doors, the hood, tailgate, tonneau cover, seats and windows needs the Laines Commercial Auto Manual read.
 [*] [b]Charge port[/b]: above the left rear wheel; the charge cable runs there.
 [*] [b]Paints[/b]: half spawn in factory stainless, the other half evenly in 11 wraps Tesla once sold; stainless and the satin wraps each have their own sheen, and the app's picture follows the paint.
 [/list]
@@ -614,7 +614,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Two slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the Cybertruck also has a Roof Rack slot; the 53 ft trailer has none. All are empty on a new car: craft the upgrades or find them in loot.
 [*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall; Mechanics level does not matter and it never fails. Protection needs a Wrench or Ratchet Wrench on you; the Car Fridge needs no tool.
 [*] [b]Theft[/b]: the same rule as vanilla parts that need the key. With every door locked and every window closed and intact, only someone with this car's key can take them off; with a door unlocked, or a window open or broken, no key is needed. On a car claimed in Vehicle Manager you also need its Salvage permission; that permission does not replace the rule above, you need both.
-[*] [b]Overall condition[/b]: an empty slot counts in the mechanics window's overall condition: about 4 to 6 lower with both empty, back to normal once fitted. Driving is not affected.
+[*] [b]Overall condition[/b]: an empty slot counts in the mechanics window's overall condition: about 4 to 6 lower with both empty (a little lower again on the Cybertruck, which has a third slot for the Roof Rack), back to normal once fitted. Driving is not affected.
 [/list]
 {{img:44-upg-mech-en.jpg}}
 [h3]Car Fridge[/h3]
@@ -644,7 +644,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]Roof Rack (Cybertruck)[/h3]
 [list]
 [*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15.
-[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone.
+[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone; with VehicleManager, a bound truck follows its trunk (cargo) permission.
 [*] [b]Fitting and removing[/b]: at the driver's door, with a Wrench or Ratchet Wrench; Uninstall is grey while anything is inside. Theft works as for Protection.
 [*] [b]Sentry Mode[/b]: it does not watch the rack: taking from the rack does not trigger it.
 [/list]
@@ -856,16 +856,16 @@ Without Vehicle Manager:
 [h3]What should I do before removing this mod?[/h3]
 [list]
 [*] [b]Back up the save first[/b]: once the save is loaded without this mod and saved, the changes below stay in it, and adding the mod back does not undo them.
-[*] [b]Items vanish[/b]: key cards, phones, phone keys, drive unit parts, chargers not yet placed and upgrades not yet fitted (Car Fridge, Reinforcement Kit, Bull Bar Kit) vanish on the next load, in inventories, containers and cars alike; they do not turn into other items, and vanilla items stay. An offline player loses them the next time they log in.
+[*] [b]Items vanish[/b]: key cards, phones, phone keys, drive unit parts, chargers not yet placed and upgrades not yet fitted (Car Fridge, Reinforcement Kit, Bull Bar Kit, Roof Rack) vanish on the next load, in inventories, containers and cars alike; they do not turn into other items, and vanilla items stay. An offline player loses them the next time they log in.
 [*] [b]Teslas become other vehicles[/b]: each car stays on its spot facing the same way, but its type is picked at random from every vehicle with wheels, vanilla, wrecked or from other mods (tests turned them into vans, a wrecked pickup and sedan, and another mod's utility truck). The new car's gas tank slot is empty, with no tank and no fuel, and its keys are gone too: treat it like a car whose key was lost.
 [*] [b]The replacement car keeps the Tesla's pulling power[/b]: the engine force is saved with the car, so the new type drives with the Tesla's force, not its own (tested: a Model Y became a van at 626 hp where that van has 400; a Model 3 left in Chill became a pickup at 310 hp where that pickup has 420). Its top speed is the new type's. An admin's full vehicle repair sets the force back to the new type's.
-[*] [b]Things in the car[/b]: whatever is in the Front Trunk is always lost (vanilla cars have no such slot). Rear Trunk, seats and glove box: one that somebody opened keeps its contents if the new type has the same slot; one nobody ever opened is emptied and refilled with the new type's random loot. If the new type lacks the slot, its contents are lost too. Upgrades fitted to the car are lost as well, the Car Fridge with the food in it.
+[*] [b]Things in the car[/b]: whatever is in the Front Trunk is always lost (vanilla cars have no such slot). Rear Trunk, seats and glove box: one that somebody opened keeps its contents if the new type has the same slot; one nobody ever opened is emptied and refilled with the new type's random loot. If the new type lacks the slot, its contents are lost too. Upgrades fitted to the car are lost as well, the Car Fridge with the food in it and the Cybertruck's Roof Rack with whatever is on it.
 [*] [b]Placed chargers[/b]: Wall Connectors, Mobile Connectors and Superchargers (the gas stations' too) turn into invisible objects that cannot be picked up and stay on that square without blocking it; a plugged cable disappears too.
 [*] [b]A Cybertruck's Powershare[/b]: turn it off first; one powering the home at save time stays as a vanilla generator (vanilla noise, draws zombies) until its fuel runs out, 30 days at most.
 [*] [b]The server's Tesla data[/b]: app records, offline notices and phone pairings are in gos_MinidoracatTeslaApp.bin in the save folder, the charger list in gos_MinidoracatTeslaCharger.bin. Without the mod the game neither reads nor changes them; leaving them there is harmless.
 [*] [b]Steps for server admins[/b]:
 [olist]
-[*] Tell players to unplug the cables, pick up their chargers (the picked-up chargers vanish later too, but no blank object is left on the square), turn off their Cybertrucks' Powershare, and move anything they want to keep out of the Teslas' Front and Rear Trunks, Cargo Beds, seats, glove boxes and Car Fridges.
+[*] Tell players to unplug the cables, pick up their chargers (the picked-up chargers vanish later too, but no blank object is left on the square), turn off their Cybertrucks' Powershare, and move anything they want to keep out of the Teslas' Front and Rear Trunks, Cargo Beds, Roof Racks, seats, glove boxes and Car Fridges.
 [*] Shut the server down and back up the whole save folder Zomboid/Saves/Multiplayer/<server name>/.
 [*] In the server settings file Zomboid/Server/<server name>.ini, remove MinidoracatTeslaFor42 from Mods= and this mod's Workshop ID from WorkshopItems=.
 [*] Start the server. Players join as usual; the server console shows extra lines such as cannot create item and item == null, skipped bytes for the dropped Tesla items, which are not errors.

@@ -42,6 +42,19 @@ UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car; TeslaRoofRack is the Cyb
 RACK, RACK_CAR, RACK_ITEM = "TeslaRoofRack", "MinidoracatTesla_Cybertruck", "Base.MinidoracatTesla_RoofRack"
 BODY = ("NormalCarSeat", "EngineDoor", "TrunkDoor", "Windshield", "RearWindshield", "FrontWindow", "RearWindow",
         "FrontCarDoor", "RearCarDoor")   # vanilla body part items, <name>1/2/3 per mechanic type (items/normal.txt)
+# the vanilla family each body part id takes, so a front door listing rear doors fails (longest prefix wins: WindshieldRear
+# before Windshield); the Roadster's SoftTop, Roadster Rocket's TeslaWing and the Cybertruck's TrunkTonneau take trunk lids
+BODY_PART = {"DoorFront": "FrontCarDoor", "DoorRear": "RearCarDoor", "EngineDoor": "EngineDoor", "Seat": "NormalCarSeat",
+             "TrunkDoor": "TrunkDoor", "TrunkTonneau": "TrunkDoor", "SoftTop": "TrunkDoor", "TeslaWing": "TrunkDoor",
+             "WindowFront": "FrontWindow", "WindowRear": "RearWindow", "Windshield": "Windshield",
+             "WindshieldRear": "RearWindshield"}
+
+
+def body_family(pid):
+    keys = [k for k in BODY_PART if pid.startswith(k)]
+    return BODY_PART[max(keys, key=len)] if keys else None
+
+
 COMMERCIAL = ("MinidoracatTesla_Cybertruck", "MinidoracatTesla_Semi")
 RESIDUE = ("ArmorTrial", "ArmorS0", "FridgeTrial", "UpgTest", "UpgBox", "TRIAL")
 
@@ -190,11 +203,14 @@ else:
             v, tabs = p["values"], p.get("tables", {})
             types = [x.strip() for x in v.get("itemType", "").split(";") if x.strip()]
             bases = {re.sub(r"\d$", "", x.removeprefix("Base.")) for x in types}
-            if not bases & set(BODY):
+            fam = body_family(pid)
+            if not fam:
+                if bases & set(BODY):
+                    bad.append(f"{car}: {pid} 用原版車身件 {sorted(bases)}，但零件 id 不在 BODY_PART 對照表")
                 continue
             body += 1
-            want = [f"Base.{next(iter(bases))}{n}" for n in (1, 2, 3)]
-            if len(bases) != 1 or v.get("specificItem") != "false" or types != want:
+            want = [f"Base.{fam}{n}" for n in (1, 2, 3)]
+            if v.get("specificItem") != "false" or types != want:
                 bad.append(f"{car}: 車身件 {pid} 要 specificItem = false、itemType = {';'.join(want)}"
                            f"（specificItem {v.get('specificItem')}、itemType {';'.join(types)}）")
             elif vanilla_items and not all(x.removeprefix("Base.") in vanilla_items for x in want):

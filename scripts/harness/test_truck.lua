@@ -332,6 +332,12 @@ local bigP, bigI = capPart("TruckBed", 150)
 T.Init.TruckCap(v, bigP)
 check(bigI.max == 150 and bigP.stats == 0, "an item over 130 (another mod, an admin): never lowered")
 check(pcall(T.Init.TruckCap, v, (capPart("TruckBed", nil))), "the bed with no item: nothing, no error")
+local lootP, lootI = capPart("TruckBed", 85)
+T.Init.TruckCap(v, lootP)
+check(lootI.max == 85 and lootP.stats == 0, "a smaller bed fitted later (loot NormalTrunk2 85): kept, a reload does not make it 130")
+local gb2P, gb2I = capPart("GloveBox", 7)
+T.Init.TruckCap(v, gb2P)
+check(gb2I.max == 7 and gb2P.stats == 0, "a glove box item other than the old GloveBox3's 5: kept")
 local gbP, gbI = capPart("GloveBox", 5)
 T.Init.TruckCap(v, gbP)
 check(gbI.max == 10 and gbP.stats == 1, "the glove box of a type 3 truck (GloveBox3, 5) -> 10, GloveBox2's")
@@ -353,6 +359,43 @@ check(not rack(v, rp, sitting), "...nor from inside the truck")
 v.cabinLocked = true
 check(rack(v, rp, at("SeatRearRight")), "...a locked truck too: an open rack has no lock")
 v.cabinLocked = false
+
+H.section("a new Tesla's body parts take its own grade out of the 1;2;3 list (BodyGrade.lua)")
+local VU, made = VehicleUtils, 0
+VehicleUtils = { createPartInventoryItem = function() made = made + 1; return "item" end } -- vanilla's random pick
+require "MinidoracatTesla/BodyGrade"
+local grade = VehicleUtils.createPartInventoryItem
+VehicleUtils = VU
+local function itemList(...)
+    local a = { ... }
+    return { size = function() return #a end, get = function(_, i) return a[i + 1] end }
+end
+local function bgCar(script, mt)
+    local chosen = {}
+    return { getScriptName = function() return script end,
+        getScript = function() return { getMechanicType = function() return mt end } end,
+        getChoosenParts = function() return { get = function(_, k) return chosen[k] end, put = function(_, k, x) chosen[k] = x end } end,
+        chosen = chosen }
+end
+local function bgPart(car, ...)
+    local l = itemList(...)
+    return { getVehicle = function() return car end, getItemType = function() return l end, getInventoryItem = function() return nil end }
+end
+local DOORS = "Base.FrontCarDoor1;Base.FrontCarDoor2;Base.FrontCarDoor3;"
+local my, ct = bgCar("Base.MinidoracatTesla_ModelY", 3), bgCar("Base.MinidoracatTesla_Cybertruck", 2)
+check(grade(bgPart(my, "Base.FrontCarDoor1", "Base.FrontCarDoor2", "Base.FrontCarDoor3")) == "item"
+    and my.chosen[DOORS] == "Base.FrontCarDoor3" and made == 1, "Model Y (type 3): its doors are FrontCarDoor3, then vanilla's create")
+grade(bgPart(ct, "Base.FrontCarDoor1", "Base.FrontCarDoor2", "Base.FrontCarDoor3"))
+check(ct.chosen[DOORS] == "Base.FrontCarDoor2", "Cybertruck (type 2): FrontCarDoor2")
+local tyres = bgPart(my, "Base.OldTire3", "Base.NormalTire3", "Base.ModernTire3")
+grade(tyres)
+check(my.chosen["Base.OldTire3;Base.NormalTire3;Base.ModernTire3;"] == nil and made == 3, "tyres (three kinds of one grade): vanilla's pick")
+ct.chosen[DOORS] = "Base.FrontCarDoor1"
+grade(bgPart(ct, "Base.FrontCarDoor1", "Base.FrontCarDoor2", "Base.FrontCarDoor3"))
+check(ct.chosen[DOORS] == "Base.FrontCarDoor1", "a choice already made for the car is kept (the other doors match it)")
+local vanillaCar = bgCar("Base.CarNormal", 1)
+grade(bgPart(vanillaCar, "Base.FrontCarDoor1", "Base.FrontCarDoor2", "Base.FrontCarDoor3"))
+check(vanillaCar.chosen[DOORS] == nil and made == 5, "a vanilla car: untouched")
 
 ISSmashWindow, instanceof, getOnlinePlayers, sendDamage = saved.ISSmashWindow, saved.instanceof, saved.getOnlinePlayers, saved.sendDamage
 getPlayer, ISOpenVehicleDoor, ISCloseVehicleDoor = saved.getPlayer, saved.ISOpenVehicleDoor, saved.ISCloseVehicleDoor

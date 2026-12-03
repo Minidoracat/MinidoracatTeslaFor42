@@ -895,14 +895,17 @@ function T.Init.SemiCargo(vehicle, part)
 end
 
 -- Cybertruck bed and glove box (each load, both sides): as SemiCargo above, an older car's item keeps the MaxCapacity it
--- spawned with (bed 110 through 0.14.0, GloveBox3 5 while the truck was type 3). Raise only, never lower, then let the
--- engine size the box from the item and its condition (VehiclePart.doInventoryItemStats, VehiclePart.java:184-190:
--- the bed's conditionAffectsCapacity, the glove box full), as on load (BaseVehicle.java:811, 878).
+-- spawned with (bed 110 through 0.14.0, GloveBox3 5 while the truck was type 3). Only that factory value is raised, once
+-- (never lowered): any other item keeps its own, as vanilla sizes a fitted part from its item, so a smaller loot bed
+-- fitted here is not made 130 by a reload and taken off again. A vanilla pickup's 110 bed counts as one of ours. Then the
+-- engine sizes the box from the item and its condition (VehiclePart.doInventoryItemStats, VehiclePart.java:184-190: the
+-- bed's conditionAffectsCapacity, the glove box full), as on load (BaseVehicle.java:811, 878).
 T.CT_CAP = { TruckBed = 130, GloveBox = 10 } -- = MinidoracatTesla_Cybertruck.txt TruckBed capacity; vanilla GloveBox2
+T.CT_OLD = { TruckBed = 110, GloveBox = 5 } -- the same parts through 0.14.0 (bed script 110, GloveBox3)
 function T.Init.TruckCap(vehicle, part)
-    local item, cap = part:getInventoryItem(), T.CT_CAP[part:getId()]
-    if item and cap and item:getMaxCapacity() < cap then
-        item:setMaxCapacity(cap)
+    local item, id = part:getInventoryItem(), part:getId()
+    if item and T.CT_CAP[id] and item:getMaxCapacity() == T.CT_OLD[id] then
+        item:setMaxCapacity(T.CT_CAP[id])
         part:doInventoryItemStats(item, part:getMechanicSkillInstaller())
     end
 end

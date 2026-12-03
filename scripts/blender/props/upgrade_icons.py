@@ -180,7 +180,11 @@ else:
     from build import BLENDER, fit_icon
     from PIL import Image
     RAW.mkdir(parents=True, exist_ok=True)
-    for kind in [k for k in KINDS if k in sys.argv[1:]] or KINDS:
+    names = [a for a in sys.argv[1:] if not a.startswith("--")]
+    unknown = [a for a in names if a not in KINDS]
+    if unknown:   # a typo would otherwise fall back to all kinds and overwrite every icon
+        sys.exit(f"unknown kind {unknown}; one of {KINDS}")
+    for kind in names or KINDS:
         subprocess.run([str(BLENDER), "-b", "--factory-startup", "--python", __file__, "--", kind, *sys.argv[1:]],
                        check=True)
         icon = TEX / f"Item_MinidoracatTesla_{kind}.png"

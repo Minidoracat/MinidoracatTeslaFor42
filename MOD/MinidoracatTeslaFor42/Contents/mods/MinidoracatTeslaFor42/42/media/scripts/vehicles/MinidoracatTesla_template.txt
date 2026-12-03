@@ -123,9 +123,11 @@ module Base
         }
         /* body parts take the vanilla parts of all three mechanic types (card #145, user 2026-12-03): specificItem = */
         /* false keeps the engine from adding the car's type to itemType (VehicleScript.java:515-519), so each lists */
-        /* its 1 / 2 / 3. The same-part items of the three types have the same numbers (items/normal.txt). These */
-        /* blocks sit here, after every template line of the chain, so the globs reach the rear doors, windows and */
-        /* seats Base adds; a full id would add a part the car does not have (VehicleScript.java:909-915) */
+        /* its 1 / 2 / 3. The same-part items of the three types have the same numbers (items/normal.txt). A new car */
+        /* still spawns with its own type's (server BodyGrade.lua: vanilla's create would pick one of the three at */
+        /* random). These blocks sit here, after every template line of the chain, so the globs reach the rear */
+        /* doors, windows and seats Base adds; a full id would add a part the car does not have (VehicleScript.java: */
+        /* 909-915) */
         part Seat*
         {
             specificItem = false,
