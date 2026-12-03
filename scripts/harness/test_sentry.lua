@@ -360,6 +360,22 @@ F.online = { wOwner, thief }
 thief.dist = 30
 hit(thief, 1, 1)
 check(wc.alarmTriggered == a0 + 9 and F.lastSent("alert").args.by == nil, "damageWindow from a sender out of reach (a gun, or not the hitter): alarm, nobody named")
+-- the kit puts a hit window back after the scan (Armor.lua, same minute): S.mended moves that window's baseline only, so
+-- the same hit next minute rings again (without it the scan reads 70 against a baseline of 70)
+F.hours = F.hours + 3 / 60
+wc.parts.Windshield.cond, wc.parts.WindowFrontLeft.cond = 100, 100
+F.fire("EveryOneMinute")
+local m0 = wc.alarmTriggered
+wc.parts.Windshield.cond = 70
+F.fire("EveryOneMinute")
+wc.parts.Windshield.cond, wc.parts.WindowFrontLeft.cond = 100, 80 -- the kit puts it back; another window lost glass unseen
+S.mended(wc, wc.parts.Windshield)
+check(ws.win.Windshield == 100 and ws.win.WindowFrontLeft == 100, "S.mended: that window's baseline only (another's loss stays owed)")
+wc.parts.Windshield.cond = 70
+F.fire("EveryOneMinute")
+check(wc.alarmTriggered == m0 + 2 and F.lastSent("alert").args.part == "Windshield",
+    "scan: a window the kit put back (S.mended) rings again for the same hit")
+wc.parts.WindowFrontLeft.cond = 100
 -- R2: the packet speaks for its own drop only; the hitter is an account; reach is a straight line on the car's floor
 local wid = wc:getId()
 local function freshGlass() wc.parts.Windshield.cond = 100; F.hours = F.hours + 3 / 60; F.fire("EveryOneMinute") end

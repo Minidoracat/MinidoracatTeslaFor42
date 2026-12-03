@@ -125,16 +125,22 @@ if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k != "Icon"
 for it in rack_model:
     if items.get(it, {}).get("MaxCapacity") != "60":
         bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
-fixes = {}   # Require item -> [(fixing name, items it uses)]
+fixes = {}   # Require item -> [(fixing name, its Require items, Fixer items, GlobalItem items)]
 for p in glob.glob(os.path.join(MEDIA, "scripts", "**", "*.txt"), recursive=True):
     for m in re.finditer(r"\bfixing\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
         req = re.search(r"\bRequire\s*=\s*([^,\n]*)", m[2])
-        uses = re.findall(r"\b(?:Fixer|GlobalItem)\s*=\s*([\w.]+)", m[2])
-        for it in (x.strip() for x in (req[1] if req else "").split(";") if x.strip()):
-            fixes.setdefault(it, []).append((m[1], uses))
+        reqs = [x.strip() for x in (req[1] if req else "").split(";") if x.strip()]
+        fixers = re.findall(r"\bFixer\s*=\s*([\w.]+)", m[2])
+        globals_ = re.findall(r"\bGlobalItem\s*=\s*([\w.]+)", m[2])
+        for it in reqs:
+            fixes.setdefault(it, []).append((m[1], reqs, fixers, globals_))
 for it in armor_soak:
-    if len(fixes.get(it, [])) != 1:
-        bad.append(f"{it} 要剛好一條 fixing（{fixes.get(it)}）")
+    got = fixes.get(it, [])
+    if len(got) != 1:
+        bad.append(f"{it} 要剛好一條 fixing（{[g[0] for g in got]}）")
+    elif got[0][1] != [it] or not got[0][2] or not got[0][3]:
+        name, reqs, fixers, globals_ = got[0]
+        bad.append(f"fixing {name}：Require 只能有 {it}，Fixer、GlobalItem 都要有（Require {reqs}、Fixer {fixers}、GlobalItem {globals_}）")
 bad += [f"Upgrades.lua T.Armor.SOAK {it} = {n} 不是 100 的倍數" for it, n in armor_soak.items() if int(n) % 100]
 
 DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "ProceduralDistributions.lua")
@@ -189,8 +195,8 @@ alltxt = [open(p, encoding="utf-8", errors="replace").read()
 vanilla = [t for t in alltxt if "template vehicle" in t]
 vanilla_items = {m for t in alltxt for m in re.findall(r"^\s*item\s+(\w+)\s*$", t, re.M)}
 if vanilla_items:
-    bad += [f"fixing {name} 用的 {u} 原版沒有" for it in armor_soak for name, uses in fixes.get(it, [])
-            for u in uses if u.removeprefix("Base.") not in vanilla_items]
+    bad += [f"fixing {name} 用的 {u} 原版沒有" for it in armor_soak for name, _, fixers, globals_ in fixes.get(it, [])
+            for u in fixers + globals_ if u.removeprefix("Base.") not in vanilla_items]
 else:
     skips.append("SKIP 防護件 fixing 的材料（找不到原版物品）")
 if not vanilla:

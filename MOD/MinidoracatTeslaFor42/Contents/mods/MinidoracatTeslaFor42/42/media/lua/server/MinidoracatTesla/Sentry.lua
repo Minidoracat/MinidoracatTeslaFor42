@@ -176,6 +176,14 @@ function S.markWindows(vehicle)
     s.win = win
 end
 
+-- the kit put a window back after this minute's scan (Armor.lua): its condition now is that window's baseline, so the
+-- same hit next minute counts again; the other windows keep theirs (a loss not reported yet stays owed)
+function S.mended(vehicle, part)
+    local s = armedState(vehicle)
+    local id = part:getId()
+    if s and s.win and s.win[id] then s.win[id] = part:getCondition() end
+end
+
 local function vmSharedTouch(actor, vehicle, what, partId)
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return false end
@@ -342,14 +350,16 @@ function S.forget(id) S.lastHit[id], S.tow[id], S.unhook[id] = nil, nil, nil end
 
 -- SP: vanilla's smash breaks the glass mid-swing in Java (SmashWindowState.java:120-125) and complete (our hook, with
 -- the name) runs after the animation. A scan in between would ring once more naming nobody: skip the car until then.
-function S.smashing(vehicle)
+-- part (optional, through ...: Kahlua leaves a parameter left out unset): only when that is the window being smashed.
+function S.smashing(vehicle, ...)
+    local part = ...
     if isServer() or isClient() or not ISTimedActionQueue then return false end
     for i = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(i)
         local q = p and ISTimedActionQueue.getTimedActionQueue(p).queue -- the running action is first (ISTimedActionQueue.lua:39-44)
         local a = q and q[1]
-        if a and a.Type == "ISSmashWindow" and instanceof(a.window, "VehicleWindow")
-            and a.window:getPart():getVehicle() == vehicle then return true end
+        local wp = a and a.Type == "ISSmashWindow" and instanceof(a.window, "VehicleWindow") and a.window:getPart()
+        if wp and wp:getVehicle() == vehicle and (not part or wp == part) then return true end
     end
     return false
 end

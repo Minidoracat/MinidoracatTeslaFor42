@@ -41,6 +41,7 @@ function A.pool(vehicle)
     local cap = it and A.SOAK[it:getFullType()]
     local c = cap and p:getCondition() or 0
     if c > 0 then return c * cap / 100, p, cap end
+    return nil -- one value, not none: tostring(A.pool(v)) errors on none in Kahlua (BaseLib.tostring)
 end
 
 -- the bull bar (model Armor, in each car's script) shows with the Outer kit only. The part is not

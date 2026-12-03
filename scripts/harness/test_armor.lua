@@ -14,8 +14,8 @@ local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/
 
 -- Upgrades.lua and Armor.lua run here without being marked loaded and without Liftgate / Sentry: test_liftgate and
 -- test_sentry load those themselves later (they wrap the vanilla actions they set up first). The order Armor.lua
--- requires the sentry and adds its minute handler is recorded instead; T.Sentry.smashing stands in (`smashing` is the
--- car SP's smash animation is on).
+-- requires the sentry and adds its minute handler is recorded instead; T.Sentry.smashing and T.Sentry.mended stand in
+-- (`smashing` is the pane SP's smash animation is on; `mended` lists the windows put back, in order).
 local saved = { require = require, ISInstallVehiclePart = ISInstallVehiclePart,
     ISUninstallVehiclePart = ISUninstallVehiclePart, ISSmashWindow = ISSmashWindow, instanceItem = instanceItem,
     Liftgate = T.Liftgate, Keys = T.Keys,
@@ -30,10 +30,14 @@ require = function(name)
 end
 Events.EveryOneMinute.Add = function(fn) order[#order + 1] = "minute"; return minuteAdd(fn) end
 T.Liftgate = { glassLast = function() end }
-local smashing
+local smashing, mended = nil, {}
 T.Sentry = T.Sentry or {} -- the table ParkModes.lua keeps (T.Sentry or {}); server Sentry.lua fills it later
-saved.smashing = T.Sentry.smashing
-T.Sentry.smashing = function(car_) return car_ == smashing end
+saved.smashing, saved.mended = T.Sentry.smashing, T.Sentry.mended
+T.Sentry.smashing = function(car_, ...)
+    local p_ = ...
+    return smashing ~= nil and car_ == smashing:getVehicle() and (p_ == nil or p_ == smashing)
+end
+T.Sentry.mended = function(car_, p_) mended[#mended + 1] = p_:getId() end
 -- vanilla install / uninstall on success (ISInstallVehiclePart.lua:73-99, ISUninstallVehiclePart.lua:62-69): the item
 -- leaves the player's inventory for the part, or the part; vanilla's smash on the server (ISSmashWindow.lua:46-60)
 -- knocks a car's pane out (self.knock here)
@@ -229,11 +233,13 @@ local pane, lamp
 v, pane, lamp = knockable("Inner")
 local tx = v.itemTx
 knock(pane); knock(lamp)
+mended = {}
 H.fire("EveryOneMinute")
 check(pane.refits == 1 and pane.item and pane.item.full == "Base.FrontWindow2" and pane.cond == 100 and pane.item.cond == 100,
     "a pane knocked out: a new one of the snapshot's type (FrontWindow2, not the part's first) at its condition (100)")
 check(lamp.refits == 1 and lamp.item and lamp.item.full == "Base.LightBulb" and lamp.cond == 100, "a light the same")
 check(v.itemTx == tx + 2 and kitc(v) == 67, "both items sent; the kit pays both whole (200 points: 33.3 -> 33, 100 -> 67)")
+check(#mended == 1 and mended[1] == "WindowFrontLeft", "the pane put back moves the sentry's baseline for it (T.Sentry.mended); a light has none")
 H.fire("EveryOneMinute")
 check(pane.refits == 1 and kitc(v) == 67, "...once: the new pane is the snapshot from then on")
 
@@ -242,13 +248,14 @@ knock(pane)
 A.settle(v) -- A.around's settle: no refit
 A.settle(v, true)
 check(pane.refits == 0 and pane.item == nil and kitc(v) == 100, "knocked out inside A.around (no refit): left out, and not refitted later")
-v, pane = knockable("Inner")
-smashing = v
-knock(pane)
+v, pane, lamp = knockable("Inner")
+smashing = pane
+knock(pane); knock(lamp)
 H.fire("EveryOneMinute")
 smashing = nil
 H.fire("EveryOneMinute")
-check(pane.refits == 0 and pane.item == nil and kitc(v) == 100, "SP's smash animation on (T.Sentry.smashing): left out, recorded gone")
+check(pane.refits == 0 and pane.item == nil, "SP's smash animation on a pane (T.Sentry.smashing): that pane left out, recorded gone")
+check(lamp.refits == 1 and lamp.item ~= nil and kitc(v) == 83, "...a light knocked out meanwhile: refitted and paid (100 points: 16.7 -> 17)")
 v, pane = knockable("Inner")
 pane.item = nil -- taken off: vanilla's uninstall keeps the condition (VehiclePart.java:184-221)
 H.fire("EveryOneMinute")
@@ -310,8 +317,10 @@ do -- a script swapped (debug): the part count changes
     rear.getVehicle = function() return v end
     v.list[#v.list + 1], v.parts.DoorRearLeft = rear, rear
     hit(v, "DoorFrontLeft", 70)
-    A.settle(v)
-    check(cond(v, "DoorFrontLeft") == 70, "part count changed: listed again, that pass only records")
+    knock(v.parts.WindowFrontLeft)
+    check(pcall(A.settle, v, true), "part count changed with a pane knocked out: a refit pass lists again, no error")
+    check(cond(v, "DoorFrontLeft") == 70 and v.parts.WindowFrontLeft.item == nil,
+        "part count changed: listed again, that pass only records")
     hit(v, "DoorRearLeft", 50)
     A.settle(v)
     check(cond(v, "DoorRearLeft") == 100, "...the new part counts from then on")
@@ -641,4 +650,4 @@ require, ISInstallVehiclePart, ISUninstallVehiclePart = saved.require, saved.ISI
 ISSmashWindow, instanceItem = saved.ISSmashWindow, saved.instanceItem
 T.Liftgate, T.Keys, VehicleUtils, IsoObjectChange, Capability = saved.Liftgate, saved.Keys,
     saved.VehicleUtils, saved.IsoObjectChange, saved.Capability
-T.Sentry.smashing = saved.smashing
+T.Sentry.smashing, T.Sentry.mended = saved.smashing, saved.mended

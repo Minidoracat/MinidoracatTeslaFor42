@@ -66,7 +66,7 @@ end
 -- refit are optional: taken through ... (Kahlua leaves a parameter left out unset, family pitfalls.md).
 local function pass(v, e, ...)
     local budget, refit = ...
-    if v:getPartCount() ~= e.n then list(v, e); budget = nil end
+    if v:getPartCount() ~= e.n then list(v, e); budget, refit = nil, nil end
     local used = 0
     for i = 1, #e.parts do
         local p = e.parts[i]
@@ -77,7 +77,7 @@ local function pass(v, e, ...)
         if left > 0 and sid == iid and c < sc and (iid ~= -1 or not p:isInventoryItemUninstalled()) then
             local set = math.min(sc, c + left)
             p:setCondition(set)
-            if p:getWindow() then v:transmitPartWindow(p) end
+            if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
             v:transmitPartCondition(p)
             -- a box sized by its condition (the bed) follows it back, as vanilla's own crash does (BaseVehicle.
             -- java:4901-4908), and its item goes to the clients with it; not the drive pack (GasTank's
@@ -88,7 +88,7 @@ local function pass(v, e, ...)
             end
             used, c = used + set - c, set
         elseif refit and e.glass[i] and iid == -1 and sid ~= -1 and c <= 0 and sc > 0 and sc <= left
-            and not T.Sentry.smashing(v) then
+            and not T.Sentry.smashing(v, p) then
             -- knocked out: a new one of the snapshot's type, not the part's first (it takes several and
             -- VehiclePart.repair picks one at random, VehiclePart.java:955-972), as VehicleManager's parked guard does
             it = instanceItem(e.ft[i])
@@ -98,7 +98,7 @@ local function pass(v, e, ...)
                 p:setCondition(sc)
                 v:transmitPartItem(p)
                 v:transmitPartCondition(p)
-                if p:getWindow() then v:transmitPartWindow(p) end
+                if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
                 used, c, iid = used + sc, sc, it:getID()
             end
         end
