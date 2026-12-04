@@ -1,7 +1,8 @@
--- client/SemiRest.lua: a parked Semi rocking on its wheels (awake, not at rest only for its speed) gets vanilla's sleep
--- call once a game minute; a Semi driven, towed, hitching, moving fast, bouncing, with no floor under it, still above
--- its rest height, towing a trailer still moving, asleep or already at rest by vanilla's test, any other car, and a
--- Semi gone are left alone. That the call keeps it asleep in game is E2E semi-park-sp (pokes, existing=1).
+-- client/SemiRest.lua: a parked Semi seen rocking on its wheels (awake, not at rest only for its speed) at a game
+-- minute's look and again SETTLE_MS or more later gets vanilla's sleep call; one rocking at one look only (still
+-- settling), a Semi driven, towed, hitching, moving fast, bouncing, with no floor under it, still above its rest
+-- height, towing a trailer still moving, asleep or already at rest by vanilla's test, any other car, and a Semi gone
+-- are left alone. That the call keeps it asleep in game is E2E semi-park-sp (pokes, existing=1).
 local H = H
 local check = H.check
 local saved = { Vector3f = Vector3f }
@@ -40,29 +41,53 @@ local function car(script, o)
     return v
 end
 
-H.section("semi rest: a parked Semi rocking goes to sleep")
+-- two looks SETTLE_MS apart
+local function twice()
+    SR.minute()
+    H.advanceMs(SR.SETTLE_MS)
+    SR.minute()
+end
+
+H.section("semi rest: a Semi still rocking a while after it was first seen goes to sleep")
 local logs = #H.logLines
 local semi = car(SR.SCRIPT)
 SR.minute()
-check(semi.sleeps == 1 and not semi.active, "rocking with nobody in it: vanilla's sleep call, once")
+check(semi.sleeps == 0 and semi.active, "rocking at the first look: no call yet (it may still be settling)")
+H.advanceMs(SR.SETTLE_MS - 1)
+SR.minute()
+check(semi.sleeps == 0, "rocking again under SETTLE_MS later: no call yet")
+H.advanceMs(1)
+SR.minute()
+check(semi.sleeps == 1 and not semi.active, "still rocking SETTLE_MS after the first look: vanilla's sleep call")
 check(#H.logLines == logs + 1 and H.logLines[#H.logLines]:find("Semi " .. semi:getId(), 1, true) ~= nil,
     "one log line naming the car")
 semi.active = true -- woken again (bumped) and rocking
 SR.minute()
-check(semi.sleeps == 2 and #H.logLines == logs + 1, "rocking again a minute later: asleep again, no second log line")
+check(semi.sleeps == 1, "woken and rocking again: the wait starts again")
+H.advanceMs(SR.SETTLE_MS)
+SR.minute()
+check(semi.sleeps == 2 and #H.logLines == logs + 1, "still rocking SETTLE_MS on: asleep again, no second log line")
 SR.minute()
 check(semi.sleeps == 2, "asleep: no call")
-local up = car(SR.SCRIPT, { z = 1 })
+local settled = car(SR.SCRIPT)
 SR.minute()
+settled.rest = true -- settled on its own before the next look
+SR.minute()
+settled.rest = false -- rocking again at the one after
+H.advanceMs(SR.SETTLE_MS)
+SR.minute()
+check(settled.sleeps == 0, "rocking, at rest, rocking again: no call (the wait starts again)")
+local up = car(SR.SCRIPT, { z = 1 })
+twice()
 check(up.sleeps == 1, "parked on the floor above: its height counted from that floor")
 local hauling = car(SR.SCRIPT, { towing = { getSpeed2D = function() return 0.05 end } })
-SR.minute()
+twice()
 check(hauling.sleeps == 1, "towing a trailer that is barely moving: asleep (the trailer with it)")
 
 H.section("semi rest: left to vanilla")
 local function untouched(o, label)
     local v = car(SR.SCRIPT, o)
-    SR.minute()
+    twice()
     check(v.sleeps == 0 and v.active, label)
 end
 untouched({ driver = H.player({ name = "driver" }) }, "someone at the wheel")
@@ -77,7 +102,7 @@ untouched({ towing = { getSpeed2D = function() return 0.3 end } }, "towing a tra
 untouched({ rest = true }, "at rest by vanilla's own test: vanilla sleeps it")
 local my = car("Base.MinidoracatTesla_ModelY")
 local trailer = car("Base.MinidoracatTesla_SemiTrailer")
-SR.minute()
+twice()
 check(my.sleeps == 0 and trailer.sleeps == 0, "a Model Y or the Semi's trailer rocking: not watched")
 
 H.section("semi rest: cars gone")
@@ -86,10 +111,10 @@ H.removeVehicle(gone)
 SR.minute()
 check(gone.sleeps == 0 and SR.cars[gone:getId()] == nil, "a Semi unloaded leaves the list")
 H.addVehicle(gone)
-SR.minute()
+twice()
 check(gone.sleeps == 0, "loaded again under the same id: not watched until it is built (OnSpawnVehicleEnd)")
 SR.onSpawn(gone)
-SR.minute()
+twice()
 check(gone.sleeps == 1, "built again: watched")
 local other = car(SR.SCRIPT)
 other.script = "Base.PickUpTruck" -- its id given to another car
@@ -97,5 +122,5 @@ SR.minute()
 check(other.sleeps == 0 and SR.cars[other:getId()] == nil, "an id now on another car: dropped")
 
 -- the cars here stay out of the later tests' minute
-SR.cars = {}
+SR.cars, SR.logged = {}, {}
 Vector3f = saved.Vector3f
