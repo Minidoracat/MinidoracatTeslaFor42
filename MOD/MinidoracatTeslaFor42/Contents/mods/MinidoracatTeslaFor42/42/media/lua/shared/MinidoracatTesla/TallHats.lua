@@ -10,7 +10,7 @@
 -- input ModelYL 320464b6a8161029
 -- input Roadster c871dd443a447e4c
 -- input Cybercab 4885b4b5b6334547
--- input Semi b9d743288f95c4b5
+-- input Semi 35326ec7ad059964
 -- input Roadster2 ca6202a4a39cf25e
 MinidoracatTesla = MinidoracatTesla or {}
 MinidoracatTesla.TallHats = {
