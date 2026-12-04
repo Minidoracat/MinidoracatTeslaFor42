@@ -118,7 +118,7 @@ module Base
         {
             file = MinidoracatTesla_Semi,
             scale = 1.82,
-            offset = 0.0000 0.6350 -0.3276,
+            offset = 0.0000 0.7150 -0.3276,
         }
         skin
         {
@@ -134,28 +134,28 @@ module Base
         template = PassengerSeat2,
         extents = 1.1423 1.8063 3.5672,
         physicsChassisShape = 1.1423 1.8063 3.5672,
-        centerOfMassOffset = 0.0000 0.6010 -0.3304,
+        centerOfMassOffset = 0.0000 0.6810 -0.3304,
         shadowExtents = 1.1423 3.5672,
         shadowOffset = 0.0000 -0.3304,
         useChassisPhysicsCollision = false,
         physics box
         {
-            offset = 0.0000 0.7031 0.4389,
+            offset = 0.0000 0.7831 0.4389,
             extents = 1.1423 1.6021 2.0287,
         }
         physics box
         {
-            offset = 0.0000 0.0291 -1.3447,
+            offset = 0.0000 0.1091 -1.3447,
             extents = 1.1423 0.2542 1.5385,
         }
         physics box
         {
-            offset = 0.6490 0.8324 -0.7570,
+            offset = 0.6490 0.9124 -0.7570,
             extents = 0.0454 0.9077 0.3631,
         }
         physics box
         {
-            offset = -0.6490 0.8324 -0.7570,
+            offset = -0.6490 0.9124 -0.7570,
             extents = 0.0454 0.9077 0.3631,
         }
         wheel FrontLeft

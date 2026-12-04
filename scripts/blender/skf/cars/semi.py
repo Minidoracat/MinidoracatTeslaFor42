@@ -136,11 +136,15 @@ CAR = dict(
     CAB_BOX=(0.0, 0.0, 0.0),
     # physics, prep metres (pzveh.geometry PHYS): the prototype MTSemiProto_A2S. body: the extents box (x, y, z ranges);
     # com: (y, height) the centre of mass, 40 % of the axles' load on the front (y = 0.40 x the drive axles' mean),
-    # 0.55 grid up; boxes: the cab, the frame behind it, the two stops either side of the fifth wheel (a trailer's
-    # nose stops on them); wheels: (name, x, y), the rear pair one wheel each on the centre line at the two drive
-    # axles (drawn with the whole-axle model, axle: its four tyres' x); attach: (name, point, canAttach)
+    # 0.4044 grid up (0.55 through 0.15.0): the body's origin then rests 0.434 above the ground, under vanilla
+    # isAtRest's 0.2 level (0.49, BaseVehicle.java:4386-4390); at 0.578 the parked truck never slept and kept bumping
+    # whoever stood by it (Workshop cards #167, #169; references/semi.md). Lowering it moves no box, wheel or seat in
+    # the world (they follow it, pzveh.geometry). boxes: the cab, the frame behind it, the two stops either side of the
+    # fifth wheel (a trailer's nose stops on them); wheels: (name, x, y), the rear pair one wheel each on the centre
+    # line at the two drive axles (drawn with the whole-axle model, axle: its four tyres' x); attach: (name, point,
+    # canAttach)
     PHYS=dict(
-        com=(-0.40 * (4.42 + 5.64) / 2, 0.55 / K),
+        com=(-0.40 * (4.42 + 5.64) / 2, 0.4044 / K),
         body=((-1.2585, 1.2585), (-6.67, 1.19), (0.0, 3.98)),
         boxes=(((-1.2585, 1.2585), (-3.28, 1.19), (0.45, 3.98)),
                ((-1.2585, 1.2585), (-6.67, -3.28), (0.45, 1.01)),
