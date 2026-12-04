@@ -1,12 +1,13 @@
 -- client/SemiRest.lua: a parked Semi rocking on its wheels (awake, not at rest only for its speed) gets vanilla's sleep
--- call once a game minute; a Semi driven, towed, hitching, moving fast, still above its rest height, asleep or already
--- at rest by vanilla's test, any other car, and a Semi gone are left alone. That the call keeps it asleep in game is
--- E2E semi-park-sp (pokes, existing=1).
+-- call once a game minute; a Semi driven, towed, hitching, moving fast, bouncing, with no floor under it, still above
+-- its rest height, towing a trailer still moving, asleep or already at rest by vanilla's test, any other car, and a
+-- Semi gone are left alone. That the call keeps it asleep in game is E2E semi-park-sp (pokes, existing=1).
 local H = H
 local check = H.check
 local saved = { Vector3f = Vector3f }
 Vector3f = { new = function()
-    local v = { _z = 0 }
+    local v = { _y = 0, _z = 0 }
+    function v:y() return self._y end
     function v:z() return self._z end
     return v
 end }
@@ -14,15 +15,22 @@ H.require("MinidoracatTesla/SemiRest")
 local T = MinidoracatTesla
 local SR = T.SemiRest
 
--- a car as the physics leaves it: rocking = awake, not at rest, speed2D 0.064, origin 0.434 up (0.177 floor)
+-- a car as the physics leaves it: rocking = awake, not at rest, speed2D 0.064, |vy| 0.1, origin 0.434 up (0.177 floor)
 local function car(script, o)
     local v = H.vehicle({ script = script })
-    v.active, v.rest, v.s2, v.h, v.sleeps = true, false, 0.064, 0.434 / 2.44949, 0
+    v.active, v.rest, v.s2, v.vy, v.h, v.sleeps = true, false, 0.064, 0.1, 0.434 / 2.44949, 0
     for k, val in pairs(o or {}) do v[k] = val end
     function v:isPhysicsActive() return self.active end
     function v:isAtRest() return self.rest end
     function v:getSpeed2D() return self.s2 end
     function v:isAttachingTrailer() return self.attaching == true end
+    function v:getVehicleTowing() return self.towing end
+    function v:getLinearVelocity(out) out._y = self.vy; return out end
+    function v:getSquare()
+        if self.noSquare then return nil end
+        local car = self
+        return { getZ = function() return car.z or 0 end, hasFloor = function() return car.floor ~= false end }
+    end
     function v:getWorldPos(_, _, _, out) out._z = self.z + self.h; return out end
     function v:setPhysicsActive(on)
         if not on then self.sleeps = self.sleeps + 1 end
@@ -47,6 +55,9 @@ check(semi.sleeps == 2, "asleep: no call")
 local up = car(SR.SCRIPT, { z = 1 })
 SR.minute()
 check(up.sleeps == 1, "parked on the floor above: its height counted from that floor")
+local hauling = car(SR.SCRIPT, { towing = { getSpeed2D = function() return 0.05 end } })
+SR.minute()
+check(hauling.sleeps == 1, "towing a trailer that is barely moving: asleep (the trailer with it)")
 
 H.section("semi rest: left to vanilla")
 local function untouched(o, label)
@@ -58,7 +69,11 @@ untouched({ driver = H.player({ name = "driver" }) }, "someone at the wheel")
 untouched({ towedBy = H.vehicle({ script = "Base.PickUpTruck" }) }, "towed by another car")
 untouched({ attaching = true }, "hitching a trailer")
 untouched({ s2 = 0.2 }, "moving at 0.2 tiles/s or faster")
+untouched({ vy = -0.5 }, "falling or bouncing at 0.5 vertically")
+untouched({ floor = false }, "no floor under it: vanilla never rests it either")
+untouched({ noSquare = true }, "no square (a car built for the meta grid, VehiclesDB2.java:584)")
 untouched({ h = 0.578 / 2.44949 }, "still at the height a save from before had (falling)")
+untouched({ towing = { getSpeed2D = function() return 0.3 end } }, "towing a trailer still rolling")
 untouched({ rest = true }, "at rest by vanilla's own test: vanilla sleeps it")
 local my = car("Base.MinidoracatTesla_ModelY")
 local trailer = car("Base.MinidoracatTesla_SemiTrailer")

@@ -7,31 +7,38 @@
 -- standing still: a save from before falls 0.146 into it (E2E semi-park-sp inv167-loadB). Vanilla's own sleep call
 -- (CarController.java:1036) stops it for good (inv167-loadC).
 -- Here: each Semi this machine builds (OnSpawnVehicleEnd, every load, BaseVehicle.java:913) is watched, and once a game
--- minute one awake and at rest by vanilla's test but for its speed (under ROCK), with nobody driving it, not towed and
--- not hitching, gets that call. Only a machine running the car's physics has it awake: SP, or the MP client it was
--- given to (CarController.java:997-999); the server never runs it (BaseVehicle.java:4182) and does not load this file.
--- A car still moving on its own afterwards (pushed, rolling) is woken by vanilla the next frame (CarController.java:1004).
+-- minute one awake and at rest by vanilla's test but for its speed (under ROCK; |vy| under 0.5, a square with a floor,
+-- origin within 0.2 floor), with nobody driving it, not towed, not hitching and any trailer it tows not moving either,
+-- gets that call. Only a machine running the car's physics has it awake: SP, or the MP client it was given to
+-- (CarController.java:997-999); the server never runs it (BaseVehicle.java:4182) and does not load this file. Vanilla
+-- checks every frame and wakes the car if it is not at rest or a car is driven within 3 tiles (CarController.java:
+-- 1004-1008, 1023-1027; a hit or engine force is "not at rest", BaseVehicle.java:4371-4378); sleeping zeroes its speed,
+-- so only something still pushing it wakes it. AutoDrive's summon already wakes a car vanilla put to sleep when it
+-- stopped (MDAD_Driver.lua Drive.wakePush).
 require "MinidoracatTesla/Core"
 
 local T = MinidoracatTesla
 local SR = { SCRIPT = "Base.MinidoracatTesla_Semi", ROCK = 0.2, cars = {} } -- cars: id -> true, "slept" once logged
 T.SemiRest = SR
-local pos = Vector3f.new()
+local pos, vel = Vector3f.new(), Vector3f.new()
 
 function SR.onSpawn(v)
     if v:getScriptName() == SR.SCRIPT and not SR.cars[v:getId()] then SR.cars[v:getId()] = true end
 end
 Events.OnSpawnVehicleEnd.Add(SR.onSpawn)
 
--- true when it put the car to sleep. The origin's height in floors: getWorldPos z (BaseVehicle.java:1894), the floor:
--- getZ (:3404-3410), as isAtRest's origin.y / 2.44949 - square z.
+-- true when it put the car to sleep. The origin's height in floors: getWorldPos z (BaseVehicle.java:1894) less the
+-- square's floor, as isAtRest's origin.y / 2.44949 - square z (:4387-4391).
 function SR.settle(v)
     if not v:isPhysicsActive() or v:isAtRest() or v:getDriver() or v:getVehicleTowedBy() or v:isAttachingTrailer() then
         return false
     end
-    local s2 = v:getSpeed2D()
-    if s2 >= SR.ROCK or v:getWorldPos(0, 0, 0, pos):z() - v:getZ() > 0.2 then return false end
-    v:setPhysicsActive(false)
+    local s2, sq, t = v:getSpeed2D(), v:getSquare(), v:getVehicleTowing()
+    if s2 >= SR.ROCK or math.abs(v:getLinearVelocity(vel):y()) >= 0.5 or not sq or not sq:hasFloor()
+        or v:getWorldPos(0, 0, 0, pos):z() - sq:getZ() > 0.2 or t and t:getSpeed2D() >= SR.ROCK then
+        return false
+    end
+    v:setPhysicsActive(false) -- the trailer it tows too (BaseVehicle.java:4196-4199)
     if SR.cars[v:getId()] ~= "slept" then
         SR.cars[v:getId()] = "slept"
         T.log(string.format("Semi %d parked and rocking (speed %.3f): put to sleep", v:getId(), s2))
