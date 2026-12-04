@@ -1,8 +1,9 @@
 -- client/SemiRest.lua: a parked Semi seen rocking on its wheels (awake, not at rest only for its speed) at a game
--- minute's look and again SETTLE_MS or more later gets vanilla's sleep call; one rocking at one look only (still
--- settling), a Semi driven, towed, hitching, moving fast, bouncing, with no floor under it, still above its rest
--- height, towing a trailer still moving, asleep or already at rest by vanilla's test, any other car, and a Semi gone
--- are left alone. That the call keeps it asleep in game is E2E semi-park-sp (pokes, existing=1).
+-- minute's look and again SETTLE_MS or more later, where it was, gets vanilla's sleep call; one rocking at one look
+-- only (still settling), moved, built again or the clock set back in between waits again; a Semi driven, towed,
+-- hitching, being summoned, run by another machine (MP), moving fast, bouncing, with no floor under it, still above
+-- its rest height, towing a trailer still moving, asleep or already at rest by vanilla's test, any other car, and a
+-- Semi gone are left alone. That the call keeps it asleep in game is E2E semi-park-sp (pokes, existing=1).
 local H = H
 local check = H.check
 local saved = { Vector3f = Vector3f }
@@ -26,6 +27,7 @@ local function car(script, o)
     function v:getSpeed2D() return self.s2 end
     function v:isAttachingTrailer() return self.attaching == true end
     function v:getVehicleTowing() return self.towing end
+    function v:isLocalPhysicSim() return self.lsim ~= false end
     function v:getLinearVelocity(out) out._y = self.vy; return out end
     function v:getSquare()
         if self.noSquare then return nil end
@@ -45,6 +47,13 @@ end
 local function twice()
     SR.minute()
     H.advanceMs(SR.SETTLE_MS)
+    SR.minute()
+end
+-- two looks SETTLE_MS apart with fn between them
+local function across(fn)
+    SR.minute()
+    H.advanceMs(SR.SETTLE_MS)
+    fn()
     SR.minute()
 end
 
@@ -83,6 +92,21 @@ check(up.sleeps == 1, "parked on the floor above: its height counted from that f
 local hauling = car(SR.SCRIPT, { towing = { getSpeed2D = function() return 0.05 end } })
 twice()
 check(hauling.sleeps == 1, "towing a trailer that is barely moving: asleep (the trailer with it)")
+local moved = car(SR.SCRIPT)
+across(function() moved.x = moved.x + 1 end) -- driven off and parked again a tile on between two looks
+check(moved.sleeps == 0, "a tile from where it was first seen rocking: the wait starts again")
+H.advanceMs(SR.SETTLE_MS)
+SR.minute()
+check(moved.sleeps == 1, "still rocking there SETTLE_MS on: asleep")
+local back = car(SR.SCRIPT)
+across(function() H.advanceMs(-60000) end) -- the computer's clock set back a minute
+check(back.sleeps == 0, "the clock set back between two looks: the wait starts again from then")
+H.advanceMs(SR.SETTLE_MS)
+SR.minute()
+check(back.sleeps == 1, "SETTLE_MS after that: asleep")
+local rebuilt = car(SR.SCRIPT)
+across(function() SR.onSpawn(rebuilt) end) -- unloaded and loaded again within the minute: a new body
+check(rebuilt.sleeps == 0, "built again since the first look: the wait starts again")
 
 H.section("semi rest: left to vanilla")
 local function untouched(o, label)
@@ -100,6 +124,22 @@ untouched({ noSquare = true }, "no square (a car built for the meta grid, Vehicl
 untouched({ h = 0.578 / 2.44949 }, "still at the height a save from before had (falling)")
 untouched({ towing = { getSpeed2D = function() return 0.3 end } }, "towing a trailer still rolling")
 untouched({ rest = true }, "at rest by vanilla's own test: vanilla sleeps it")
+H.side(true, false)
+untouched({ lsim = false }, "an MP client the car's physics is not given to (vanilla sleeps it there)")
+local given = car(SR.SCRIPT)
+twice()
+check(given.sleeps == 1, "the MP client running the car's physics: asleep")
+H.side(false, true)
+local summon = { phase = "driving" }
+MinidoracatAutoDriveAPI = { summonState = function(pn) return pn == 1 and summon or nil end }
+local called = car(SR.SCRIPT)
+summon.vid = called:getId()
+twice()
+check(called.sleeps == 0, "AutoDrive summoning it from this machine (split-screen player 2): left alone")
+summon.phase = "ended"
+twice()
+check(called.sleeps == 1, "that summon over: watched again")
+MinidoracatAutoDriveAPI = nil
 local my = car("Base.MinidoracatTesla_ModelY")
 local trailer = car("Base.MinidoracatTesla_SemiTrailer")
 twice()
@@ -110,6 +150,9 @@ local gone = car(SR.SCRIPT)
 H.removeVehicle(gone)
 SR.minute()
 check(gone.sleeps == 0 and SR.cars[gone:getId()] == nil, "a Semi unloaded leaves the list")
+H.removeVehicle(semi)
+SR.minute()
+check(SR.logged[semi:getId()] == nil, "one put to sleep and unloaded: its one log line can come again once rebuilt")
 H.addVehicle(gone)
 twice()
 check(gone.sleeps == 0, "loaded again under the same id: not watched until it is built (OnSpawnVehicleEnd)")
@@ -120,6 +163,10 @@ local other = car(SR.SCRIPT)
 other.script = "Base.PickUpTruck" -- its id given to another car
 SR.minute()
 check(other.sleeps == 0 and SR.cars[other:getId()] == nil, "an id now on another car: dropped")
+
+H.section("semi rest: the script keeps the front wheels' parked brake off")
+check(H.scriptValue("vehicles/MinidoracatTesla_Semi.txt", "stoppingMovementForce") == 0,
+    "Semi stoppingMovementForce 0: at 1 a parked Semi rocks after every push (E2E fix167-poke1)")
 
 -- the cars here stay out of the later tests' minute
 SR.cars, SR.logged = {}, {}
