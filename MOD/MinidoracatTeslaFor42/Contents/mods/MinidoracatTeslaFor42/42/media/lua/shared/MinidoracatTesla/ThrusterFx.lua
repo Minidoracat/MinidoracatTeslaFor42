@@ -197,6 +197,10 @@ if not isServer() then
     -- hides the player model meanwhile (IsoPlayer.java:1923; the Rocket's cabin is closed), never in split screen (one
     -- flag for both); an onlooker's machine draws that remote driver transparent (IsoPlayer.render draws a remote
     -- player whatever that flag says).
+    -- Issue #12: only over a square (one on the level under): a square with none under it is an occluder, and the
+    -- engine leaves a diamond of lower squares undrawn, black (FBORenderCutaways.java:972-1001, :990;
+    -- FBORenderOcclusion.java:206-243; FBORenderCell.java:1285), as off a roof's edge; nor does the engine ever put a
+    -- car on it, with no floor on it or under it (BaseVehicle.java:3404-3410).
     -- Iron rule 2 exception (AGENTS.md): one OnTick on a client while a car near it jets, off when none does.
     F.LIFT_FROM, F.LIFT_AHEAD_S, F.LIFT_KEEP_H = 0.4, 1, 0.05 -- levels up, seconds ahead, game hours without a renewal
     F.LIFT_AHEAD_MAX = 16 -- tiles ahead at most: past flyVmax's 15 m/s, a wilder sample (a remote car's physics) cut to it
@@ -226,8 +230,9 @@ if not isServer() then
             local px, py = math.floor(x + dx * i / math.max(1, n)), math.floor(y + dy * i / math.max(1, n))
             for ox = -1, 1 do
                 for oy = -1, 1 do
-                    if not cell:getGridSquare(px + ox, py + oy, lv) then
-                        local sq = cell:createNewGridSquare(px + ox, py + oy, lv, false) -- nil: its chunk not loaded
+                    local qx, qy = px + ox, py + oy
+                    if not cell:getGridSquare(qx, qy, lv) and cell:getGridSquare(qx, qy, lv - 1) then
+                        local sq = cell:createNewGridSquare(qx, qy, lv, false) -- nil: its chunk not loaded
                         if sq then
                             sq:RecalcProperties()
                             F.stats.squares = F.stats.squares + 1
@@ -236,8 +241,9 @@ if not isServer() then
                 end
             end
         end
-        -- its own square made (else its chunk is not in this client's map yet): this tile done, else again next frame
-        if cell:getGridSquare(cx, cy, lv) then s.x, s.y, s.lv = cx, cy, lv end
+        -- its chunk in this client's map: this tile done (its square made, or none over nothing), else again next frame
+        -- (createNewGridSquare makes none outside it, IsoCell.java:4336-4363)
+        if cell:getChunkForGridSquare(cx, cy, lv) then s.x, s.y, s.lv = cx, cy, lv end
     end
     -- Wash: near the ground any jets throw up a thin fog, one puff every WASH_MS while the car is under WASH_H over the
     -- real ground (take-off, a low hover, the landing, a stunt's run-up and touch-down, the boost's trail), so the

@@ -215,21 +215,35 @@ check(shown(v) == "", "late client: the end turns every model off")
 
 -- Issue #10: while a car jets lift, each client makes empty squares on its level around and ahead of it, and the
 -- driver's own machine hides the player model while the car is up a level. Squares: [x,y,z] made by
--- createNewGridSquare (nil where unloaded); the display flag on a fake Core
+-- createNewGridSquare; level 0 is the street on every loaded tile; `unloaded` [x,y]: a column whose chunk is not in
+-- this client's map (no square there, none made). The display flag on a fake Core. Markers muted until the wash (the
+-- street would take the glow and fog, and their tick would count among ticks())
 do
-    local made, recalc, have, unloaded, display, sets = {}, 0, {}, {}, true, 0
+    local made, recalc, have, unloaded, display, sets, looks, quiet = {}, 0, {}, {}, true, 0, 0, true
     local function key(x, y, z) return x .. "," .. y .. "," .. z end
+    local function col(x, y) return x .. "," .. y end
+    local street = { getLightLevel = function() return 0.1 end, getLightInfo = function() end,
+        getFloor = function() return {} end, TreatAsSolidFloor = function() return false end }
     getCell = function()
         return {
-            getGridSquare = function(_, x, y, z) return have[key(x, y, z)] end,
+            getGridSquare = function(_, x, y, z)
+                looks = looks + 1
+                if unloaded[col(x, y)] then return nil end
+                return have[key(x, y, z)] or (z == 0 and street or nil)
+            end,
+            getChunkForGridSquare = function(_, x, y) if not unloaded[col(x, y)] then return {} end end,
             createNewGridSquare = function(_, x, y, z, all)
-                if unloaded[key(x, y, z)] or all ~= false then return nil end
+                if unloaded[col(x, y)] or all ~= false then return nil end
                 local sq = { RecalcProperties = function() recalc = recalc + 1 end, getFloor = function() end,
                     TreatAsSolidFloor = function() return false end }
                 have[key(x, y, z)], made[#made + 1] = sq, key(x, y, z)
                 return sq
             end,
         }
+    end
+    local savedMarkers = getIsoMarkers
+    getIsoMarkers = function()
+        return { addIsoMarker = function(_, ...) if not quiet then return savedMarkers():addIsoMarker(...) end end }
     end
     local savedCore, savedNum = getCore, getNumActivePlayers
     local players = 1
@@ -249,7 +263,7 @@ do
     function drv:isLocalPlayer() return self.remote ~= true end
     c.driver = drv
     H.advanceMs(4000)
-    H.fire("OnTick") -- the earlier fog gone with its tick; no square on level 0 here, so no glow or fog below
+    H.fire("OnTick") -- the earlier fog gone with its tick (markers muted from here: the street takes no glow or fog)
     local t0 = ticks()
     F.set(c, "lift")
     H.fire("OnTick")
@@ -272,7 +286,7 @@ do
     reset()
     have[key(100, 130, 1)] = { RecalcProperties = function() error("an existing square recalculated") end,
         getFloor = function() end, TreatAsSolidFloor = function() return false end }
-    unloaded[key(101, 130, 1)] = true
+    unloaded[col(101, 130)] = true
     c.dz, c.y, c.vy = 1.3, 130.5, 0
     local ok = pcall(H.fire, "OnTick")
     check(ok and not made1(100, 130, 1) and not made1(101, 130, 1) and made1(99, 130, 1) and #made == 7,
@@ -290,7 +304,7 @@ do
         check(#made == 9 and made1(100, 150 + 20 * i, 1), "a " .. tostring(bad) .. " m/s sample: the car's own 3 x 3 only")
     end
     reset()
-    unloaded[key(100, 200, 1)] = true
+    unloaded[col(100, 200)] = true
     c.y, c.vy = 200.5, 0
     H.fire("OnTick")
     local n1 = #made
@@ -298,6 +312,28 @@ do
     H.fire("OnTick")
     check(n1 == 8 and made1(100, 200, 1) and #made == 9,
         "its own square's chunk not loaded yet: the tile again next frame, its square made then")
+    -- issue #12: none over nothing. Over a level-1 roof (97-103, 300-305) the car is on level 2: level 2 made over the
+    -- roof only, none past its edge (a square with none under it is an occluder: the ground under it drawn black);
+    -- there its tile is done all the same, not looked at again each frame
+    reset()
+    local roof = { RecalcProperties = function() error("the roof recalculated") end, getFloor = function() return {} end,
+        TreatAsSolidFloor = function() return false end }
+    for x = 97, 103 do for y = 300, 305 do have[key(x, y, 1)] = roof end end
+    c.dz, c.y, c.vy = 2.3, 303.5, 5
+    H.fire("OnTick")
+    local overNothing = 0
+    for _, k in ipairs(made) do
+        local x, y, z = k:match("^(-?%d+),(-?%d+),(-?%d+)$")
+        if not have[key(tonumber(x), tonumber(y), tonumber(z) - 1)] then overNothing = overNothing + 1 end
+    end
+    check(#made == 12 and made1(100, 305, 2) and not made1(100, 306, 2) and overNothing == 0,
+        "issue #12: on level 2 over a roof, 5 m/s toward its edge: level 2 over the roof's 4 rows only, none over nothing")
+    c.y = 307.5
+    H.fire("OnTick")
+    local l0 = looks
+    H.fire("OnTick")
+    check(#made == 12 and looks == l0, "issue #12: past the edge nothing made, and its tile done (no looks the next frame)")
+    c.dz, c.y, c.vy = 1.3, 200.5, 0
 
     -- the driver's model: hidden on its own machine while the car is up a level, back when it comes down; a remote
     -- driver drawn transparent instead
@@ -461,6 +497,7 @@ do
 
     -- Wash: any jets under WASH_H over the real ground puff a thin fog every WASH_MS, on the ground's level, tinted by
     -- the square's light, fainter higher up; never on an empty square, never counted as the landing's fog
+    quiet = false
     reset()
     local info = { getR = function() return 1 end, getG = function() return 0.5 end, getB = function() return 0.2 end }
     local function ground(x, y, z, floor)
@@ -552,7 +589,7 @@ do
     F.set(c, "lift")
     check(ticks() == ts, "MP server: no floor's tick")
     F.set(c, "land")
-    getCore, getNumActivePlayers = savedCore, savedNum
+    getCore, getNumActivePlayers, getIsoMarkers = savedCore, savedNum, savedMarkers
 end
 
 H.advanceMs(4000)
