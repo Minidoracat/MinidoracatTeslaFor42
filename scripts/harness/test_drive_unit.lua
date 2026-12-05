@@ -32,6 +32,8 @@ function addXp(chr, perk, n) chr.xp = chr.xp + n end
 function sendRemoveItemFromContainer() end
 function sendAddItemsToContainer() end
 getGameTime().getCalender = function() return { getTimeInMillis = function() return 0 end } end
+local itemTagBefore = rawget(_G, "ItemTag")
+ItemTag = { WRENCH = "WRENCH" }
 
 -- VehicleManager's adapter registration hooks, one fake event each (not fired here: H.fire would run every test's handlers)
 local onServer, onGame, evBefore = {}, {}, { rawget(Events, "OnGameStart"), rawget(Events, "OnServerStarted") }
@@ -47,8 +49,16 @@ local function car(script, cond)
     v.condTx = 0
     function v:getMechanicalID() return "M" .. self.id end
     function v:transmitPartCondition() self.condTx = self.condTx + 1 end
-    function v:getScript() return { getEngineRepairLevel = function() return 6 end } end
+    -- Engine area 1.6 x 0.86 tiles centred 2 tiles north of the car: the server's reach is its half diagonal + 2 = 2.908
+    local engineArea = { getW = function() return 1.6 end, getH = function() return 0.86 end }
+    function v:getScript() return { getEngineRepairLevel = function() return 6 end,
+        getAreaById = function(_, id) return id == "Engine" and not v.noArea and engineArea or nil end } end
+    function v:getAreaCenter(id)
+        if id ~= "Engine" or v.noArea then return nil end
+        return { getX = function() return v.x end, getY = function() return v.y - 2 end }
+    end
     local e = v.parts.Engine
+    e._class = "VehiclePart"
     e.cond = cond
     function e:getVehicle() return v end
     function e:getCondition() return self.cond end
@@ -56,6 +66,24 @@ local function car(script, cond)
     function e:getArea() return "Engine" end
     return v, e
 end
+-- an item: by default the mechanic's wrench (Wrench tag, some condition, outermost container its owner's inventory);
+-- floor = true has none (InventoryItem.getOutermostContainer on the ground: nil); box = another outermost container;
+-- bag = the container it sits in directly (a bag in the owner's inventory), the outermost one still the owner's
+local function tool(o)
+    local it = { _class = "InventoryItem", tag = "WRENCH", cond = 5 }
+    for k, val in pairs(o or {}) do it[k] = val end
+    function it:getID() return 9 end
+    function it:setJobType() end
+    function it:hasTag(t) return t == self.tag end
+    function it:getCondition() return self.cond end
+    function it:getOutermostContainer()
+        if self.floor then return nil end
+        return self.box or self.owner:getInventory()
+    end
+    function it:getContainer() return self.bag or self:getOutermostContainer() end
+    return it
+end
+local wrench = tool() -- each new mechanic() holds it
 local function mechanic(level, parts)
     local inv = { n = parts, removed = 0, added = 0 }
     function inv:getNumberOfItem(t) return t == DU.ITEM and self.n or 0 end
@@ -66,15 +94,20 @@ local function mechanic(level, parts)
     end
     function inv:DoRemoveItem() self.n = self.n - 1; self.removed = self.removed + 1 end
     function inv:AddItems(t, k) assert(t == DU.ITEM, t); self.n = self.n + k; self.added = self.added + k; return {} end
-    local c = { level = level, xp = 0, mech = {}, inv = inv }
+    local c = { level = level, xp = 0, mech = {}, inv = inv, x = 100.5, y = 98.5 } -- at the Engine area's centre
+    function inv:getParent() return c end
     function c:getPerkLevel() return self.level end
     function c:getInventory() return self.inv end
     function c:getMechanicsItem(id) return self.mech[id] end
     function c:addMechanicsItem(id) self.mech[id] = true end
     function c:sendObjectChange() end
+    function c:getX() return self.x end
+    function c:getY() return self.y end
+    function c:getUsername() return "mech" end
+    function c:getVehicle() return self.vehicle end -- nil: on foot
+    wrench.owner = c
     return c
 end
-local wrench = { getID = function() return 9 end, setJobType = function() end }
 
 -- a kit (server/Armor.lua A.around) stands in here: records the car and the drive unit's condition when it settles
 -- (before the action's change) and when it takes the new snapshot (after). owed = the condition the settle gives the
@@ -137,11 +170,17 @@ local capped = { c = 0, getCondition = function(s) return s.c end, setCondition 
 check(DU.repair(capped, 1, 12) == 1 and capped.c == 5, "per-part gain capped at 5")
 te.cond = 50
 local m0 = mechanic(6, 0)
-check(ISMinidoracatTeslaRepairDriveUnit:new(m0, te, wrench, 300):complete() == true and te.cond == 50 and m0.xp == 2,
-    "no parts: nothing repaired, vanilla's 1 + 1 XP")
+local logs0 = #H.logLines
+arounds = {}
+check(ISMinidoracatTeslaRepairDriveUnit:new(m0, te, wrench, 300):complete() == false and te.cond == 50 and m0.xp == 0
+    and next(m0.mech) == nil and #arounds == 0 and #H.logLines == logs0 + 1
+    and H.logLines[#H.logLines]:find("why=parts", 1, true) ~= nil,
+    "no Drive Unit Parts on a server: refused as the menu (DU.canRepair), no XP, no kit settle, logged why=parts")
 local low = mechanic(5, 3)
-check(ISMinidoracatTeslaRepairDriveUnit:new(low, te, wrench, 300):complete() == false and te.cond == 50 and low.inv.n == 3,
-    "under the repair level: refused on the server")
+local lowLogs = #H.logLines
+check(ISMinidoracatTeslaRepairDriveUnit:new(low, te, wrench, 300):complete() == false and te.cond == 50 and low.inv.n == 3
+    and low.xp == 0 and #H.logLines == lowLogs + 1 and H.logLines[#H.logLines]:find("why=level", 1, true) ~= nil,
+    "under the repair level: refused on the server, logged why=level")
 -- 2026-11-22 round 2: the kit's settle can make the drive unit whole (snapshot 100, 99 now, nothing kept)
 te.cond, owed = 99, 100
 local mFull = mechanic(10, 3)
@@ -151,8 +190,10 @@ check(ISMinidoracatTeslaRepairDriveUnit:new(mFull, te, wrench, 300):complete() =
     "repair, 99 given back to 100 by the kit's settle: refused, no part used, no XP, no mechanics item")
 te.cond = 100
 local mFull2 = mechanic(6, 2)
+local fullLogs = #H.logLines
 check(ISMinidoracatTeslaRepairDriveUnit:new(mFull2, te, wrench, 300):complete() == false and mFull2.inv.removed == 0
-    and mFull2.xp == 0, "repair at 100 (someone finished first): refused the same way")
+    and mFull2.xp == 0 and #H.logLines == fullLogs,
+    "repair at 100 (someone finished first): refused the same way, no line (two players on one car, not a forged request)")
 te.cond = 50
 
 H.section("take Drive Unit Parts")
@@ -183,12 +224,123 @@ local tm2 = mechanic(6, 0)
 tm2.mech["M" .. tv.id .. "3"] = true
 ISMinidoracatTeslaTakeDriveUnitParts:new(tm2, te, wrench, 300):complete()
 check(tm2.xp == 0, "repeat salvage on the same car: no XP")
-te.cond = 5
+te.cond = 11
 local tm3 = mechanic(6, 0)
+ZombRand = function(a, b) rolled = { a, b }; return 19 end
 ISMinidoracatTeslaTakeDriveUnitParts:new(tm3, te, wrench, 300):complete()
-check(tm3.inv.added == 0 and te.cond == 0 and tm3.xp == 2, "condition below one part: none given, 1 + 1 XP")
-check(ISMinidoracatTeslaTakeDriveUnitParts:new(mechanic(5, 0), te, wrench, 300):complete() == false, "under the repair level: refused")
+ZombRand = function(a, b) rolled = { a, b }; return 10 end
+check(tm3.inv.added == 0 and te.cond == 0 and tm3.xp == 2, "condition 11, below one part (19 points a part): none given, 1 + 1 XP")
+local tLow = #H.logLines
+check(ISMinidoracatTeslaTakeDriveUnitParts:new(mechanic(5, 0), te, wrench, 300):complete() == false
+    and #H.logLines == tLow + 1 and H.logLines[#H.logLines]:find("why=level", 1, true) ~= nil,
+    "under the repair level: refused, logged why=level")
 check(ISMinidoracatTeslaTakeDriveUnitParts:new(tm, ne, wrench, 300):complete() == false, "vanilla car: refused")
+
+H.section("server: the mechanics menu's conditions asked again (ISVehicleMechanics.lua:324-333)")
+local Take, Repair = ISMinidoracatTeslaTakeDriveUnitParts, ISMinidoracatTeslaRepairDriveUnit
+local function lastLog() return H.logLines[#H.logLines] or "" end
+-- refused before the kit: false, one log line why=<why>, nothing changed (part, items, XP, mechanics items, sent, kit)
+local function refusedClean(cls, chr, part, item, why, label)
+    local logs, cond, n, tx = #H.logLines, part.cond, chr.inv.n, tv.condTx
+    arounds = {}
+    local ok = cls:new(chr, part, item, 300):complete() == false and #H.logLines == logs + 1
+        and lastLog():find("why=" .. why, 1, true) ~= nil and part.cond == cond and chr.inv.n == n and chr.inv.added == 0
+        and chr.inv.removed == 0 and chr.xp == 0 and next(chr.mech) == nil and tv.condTx == tx and #arounds == 0
+    check(ok, label)
+end
+te.cond = 64
+local door = { _class = "VehiclePart", cond = 70 }
+function door:getId() return "DoorFrontLeft" end
+function door:getVehicle() return tv end
+function door:getCondition() return self.cond end
+function door:setCondition(c) self.cond = c end
+function door:getArea() return "Engine" end -- only its id tells it from the drive unit
+local mt = mechanic(6, 0)
+refusedClean(Take, mt, door, wrench, "part", "take on a Tesla door: refused, why=part, the door keeps 70")
+check(lastLog() == "[MinidoracatTeslaFor42] drive unit take refused vid=" .. tv.id .. " part=DoorFrontLeft by mech why=part",
+    "the refusal line: action, car, part, account, why")
+refusedClean(Repair, mechanic(6, 3), door, wrench, "part", "repair on a Tesla door: refused, why=part, no Drive Unit Part used")
+local seated = { cond = nil } -- a character in the Tesla: has getVehicle(), is not a VehiclePart
+function seated:getVehicle() return tv end
+refusedClean(Take, mechanic(6, 0), seated, wrench, "part", "the part a character sitting in the Tesla: refused, why=part, no error")
+mt = mechanic(6, 0)
+refusedClean(Take, mt, te, tool({ tag = "PENCIL", owner = mt }), "wrench", "item a pencil: refused, why=wrench")
+mt = mechanic(6, 0)
+refusedClean(Take, mt, te, tool({ floor = true }), "wrench", "a wrench on the ground: refused, why=wrench")
+mt = mechanic(6, 0)
+refusedClean(Take, mt, te, tool({ cond = 0, owner = mt }), "wrench", "a wrench at condition 0: refused, why=wrench")
+mt = mechanic(6, 0)
+refusedClean(Take, mt, te, tool({ owner = mechanic(6, 0) }), "wrench", "someone else's wrench: refused, why=wrench")
+mt = mechanic(6, 0)
+-- a bag that was attached (IsoGameCharacter.java:3582-3588) keeps the wearer as its container's parent once dropped
+refusedClean(Take, mt, te, tool({ box = { getParent = function() return mt end } }), "wrench",
+    "a wrench in a bag on the ground whose container still names the mechanic its parent: refused, why=wrench")
+mt = mechanic(6, 0)
+refusedClean(Take, mt, te, 5, "wrench", "the item not an item (a number): refused, why=wrench")
+mt = mechanic(6, 3)
+refusedClean(Repair, mt, te, tool({ tag = "PENCIL", owner = mt }), "wrench", "repair with a pencil: refused, why=wrench")
+mt = mechanic(6, 0)
+mt.y = 98.5 + 40
+refusedClean(Take, mt, te, wrench, "far", "40 tiles away: refused, why=far")
+mt = mechanic(6, 3)
+mt.y = 98.5 + 40
+refusedClean(Repair, mt, te, wrench, "far", "repair 40 tiles away: refused, why=far")
+mt = mechanic(6, 0)
+mt.y = 98.5 + 2.92
+refusedClean(Take, mt, te, wrench, "far", "2.92 tiles from the Engine area's centre (reach 2.908): refused")
+mt = mechanic(6, 0)
+mt.y = 98.5 + 2.90
+check(Take:new(mt, te, wrench, 300):complete() == true and mt.inv.added == 6 and te.cond == 0, "2.90 tiles: given")
+te.cond = 64
+mt = mechanic(6, 0)
+check(Take:new(mt, te, tool({ owner = mt, bag = { getParent = function() return mt end } }), 300):complete() == true
+    and mt.inv.added == 6 and te.cond == 0, "a wrench in a bag in the mechanic's inventory (outermost container theirs): given")
+te.cond, tv.noArea = 64, true
+refusedClean(Take, mechanic(6, 0), te, wrench, "area", "a car without an Engine area: refused, why=area")
+tv.noArea = nil
+te.cond = 64
+mt = mechanic(6, 0)
+mt.vehicle = tv -- in a seat the server has the mechanic at the car, within reach of its Engine area on every Tesla
+refusedClean(Take, mt, te, wrench, "seated", "sitting in the car, within reach: refused, why=seated")
+mt = mechanic(6, 3)
+mt.vehicle = tv
+refusedClean(Repair, mt, te, wrench, "seated", "repair sitting in the car: refused, why=seated")
+-- the take's "above 10", on the condition the parts are counted from (after the kit's settle)
+te.cond = 10
+mt = mechanic(6, 0)
+local logs = #H.logLines
+arounds = {}
+check(Take:new(mt, te, wrench, 300):complete() == false and te.cond == 10 and mt.inv.added == 0 and mt.xp == 0
+    and next(mt.mech) == nil and #arounds == 1 and #H.logLines == logs + 1 and lastLog():find("why=condition", 1, true) ~= nil,
+    "take at condition 10: refused inside the kit's settle, why=condition, still 10, no parts, no XP")
+te.cond = 11
+mt = mechanic(6, 0)
+check(Take:new(mt, te, wrench, 300):complete() == true and mt.inv.added == 1 and te.cond == 0, "take at condition 11: given")
+te.cond, owed = 10, 65
+mt = mechanic(6, 0)
+arounds = {}
+check(Take:new(mt, te, wrench, 300):complete() == true and mt.inv.added == 6 and te.cond == 0 and arounds[1].before == 65,
+    "take at 10 the kit gives back to 65: given, 6 parts counted from 65")
+
+H.section("SP: complete() as before the server's checks (the menu has checked them)")
+H.side(false, false)
+local spLogs = #H.logLines
+te.cond = 64
+local sp = mechanic(6, 0)
+sp.vehicle, sp.y = tv, 98.5 + 40
+check(Take:new(sp, te, tool({ tag = "PENCIL", owner = sp }), 300):complete() == true and sp.inv.added == 6 and te.cond == 0,
+    "SP take with a pencil, 40 tiles away, seated: given as before")
+te.cond = 5
+sp = mechanic(6, 0)
+check(Take:new(sp, te, wrench, 300):complete() == true and sp.inv.added == 0 and te.cond == 0 and sp.xp == 2,
+    "SP take at condition 5: none given, 1 + 1 XP, as before")
+te.cond = 50
+sp = mechanic(6, 0)
+check(Repair:new(sp, te, wrench, 300):complete() == true and te.cond == 50 and sp.xp == 2,
+    "SP repair with no Drive Unit Parts: nothing repaired, vanilla's 1 + 1 XP, as before")
+check(Repair:new(mechanic(5, 3), te, wrench, 300):complete() == false, "SP under the repair level: refused")
+check(#H.logLines == spLogs, "SP: no refusal lines")
+H.side(false, true)
 ZombRand = zr
 T.Armor = armor
 
@@ -349,3 +501,4 @@ MinidoracatVehicleManagerAPI = nil
 check(ask(DU.onTake) == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #told == 0, "D4d no VehicleManager: queued")
 tv.parts.EngineDoor = nil
 for i, g in ipairs(globals) do rawset(_G, g, before[i]) end
+ItemTag = itemTagBefore

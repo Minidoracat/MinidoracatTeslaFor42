@@ -1,9 +1,8 @@
 -- Drive unit (Engine part) repair and salvage on a Tesla use Drive Unit Parts instead of vanilla Base.EngineParts.
 -- Vanilla ISRepairEngine / ISTakeEngineParts hardcode "EngineParts" in complete() (shared/Vehicles/TimedActions/), so
 -- the two actions below copy their complete() with our item and the same formulas. Vanilla's two actions refuse a
--- Tesla: isValid stops the client queue; the server only runs complete() (NetTimedAction.java:118-135, rejected when
--- it returns false, ActionManager.java:69-88). complete() runs on the server or in SP (LuaTimedActionNew.java:164-170);
--- the server rebuilds an action from new()'s parameter names (NetTimedAction.java:41-50,142-170).
+-- Tesla's drive unit. complete() runs on the server or in SP (LuaTimedActionNew.java:164-170); new()'s parameter
+-- names stay as vanilla's.
 require "Vehicles/TimedActions/ISRepairEngine"
 require "Vehicles/TimedActions/ISTakeEngineParts"
 require "MinidoracatTesla/Core"
@@ -57,6 +56,39 @@ local function kept(v, fn)
     return fn()
 end
 
+-- ---- complete() checks the same conditions as the mechanics menu (ISVehicleMechanics.lua:324-333 as DU.canTake /
+-- DU.canRepair, DriveUnitMenu.lua queue): the drive unit, a wrench with some condition left in the mechanic's inventory
+-- (bags in it included), a Drive Unit Part for a repair, and the mechanic on foot at the Engine area the menu walks to
+-- (the menu gets out of the car first). The take's "above 10" is checked inside kept, on the condition the parts are
+-- counted from. On an MP server; in SP the menu has checked them. nil, or why not.
+local REACH = 2 -- tiles past the Engine area's half diagonal: the menu's walk (pathToVehicleArea) ends at its centre
+local function refusal(a, take)
+    if not isServer() then return nil end
+    local part, item, chr, v = a.part, a.item, a.character, a.vehicle
+    if not instanceof(part, "VehiclePart") or part:getId() ~= "Engine" then return "part" end
+    local box = instanceof(item, "InventoryItem") and item:getOutermostContainer() -- through bags (InventoryItem.java:2256-2278)
+    if box ~= chr:getInventory() or not item:hasTag(ItemTag.WRENCH) or item:getCondition() <= 0 then return "wrench" end
+    if not take and DU.count(chr) <= 0 then return "parts" end
+    if chr:getVehicle() then return "seated" end
+    -- the area's size has the model scale in it (VehicleScript.java:481-486); a car without one fails the menu's walk
+    local area = v:getScript():getAreaById(part:getArea())
+    local c = area and v:getAreaCenter(part:getArea())
+    if not c then return "area" end
+    local w, h, dx, dy = area:getW(), area:getH(), chr:getX() - c:getX(), chr:getY() - c:getY()
+    local reach = math.sqrt(w * w + h * h) / 2 + REACH
+    if dx * dx + dy * dy > reach * reach then return "far" end
+    return nil
+end
+
+-- a refusal on the server: one log line, as server/Armor.lua refuse
+local function refuse(a, what, why)
+    local part = a.part
+    T.log("drive unit " .. what .. " refused vid=" .. a.vehicle:getId() .. " part="
+        .. tostring(instanceof(part, "VehiclePart") and part:getId() or part) .. " by "
+        .. tostring(a.character:getUsername()) .. " why=" .. why)
+    return false
+end
+
 -- ---- vanilla actions refuse a Tesla
 -- only on the drive unit: a job on any other part (another mod's heater repair) is not refused here, only kept
 local function onDriveUnit(a) return T.isTesla(a.vehicle) and a.part:getId() == "Engine" end
@@ -79,15 +111,19 @@ function ISMinidoracatTeslaRepairDriveUnit:start()
     self:setActionAnim("VehicleWorkOnMid")
 end
 
--- ISRepairEngine.lua:37-89; also refuses a non-Tesla and a mechanic under the repair level (vanilla trusts the menu).
+-- ISRepairEngine.lua:37-89; also refuses a non-Tesla, a mechanic under the repair level and, on a server, what
+-- refusal() asks; on a server the level and refusal() ones are logged by refuse.
 -- A drive unit already at 100 once the kit has given back what it owed (snapshot 100, 99 now) is refused like the
 -- menu refuses it (ISVehicleMechanics.lua:333, condition < 100): no part used, no XP, no mechanics item, complete
--- false with no message, as this function's other refusals; the kit's settle has already sent the condition.
+-- false and, unlike the refusals above, no line: a second mechanic finishing first gets here in normal play. The
+-- kit's settle has already sent the condition.
 function ISMinidoracatTeslaRepairDriveUnit:complete()
     local v, part, chr = self.vehicle, self.part, self.character
     if not part or not self.item or not T.isTesla(v) then return false end
     local skill = DU.skillOver(chr, v)
-    if skill < 0 then return false end
+    if skill < 0 then return isServer() and refuse(self, "repair", "level") end
+    local why = refusal(self, false)
+    if why then return refuse(self, "repair", why) end
     local giveXP = chr:getMechanicsItem(v:getMechanicalID() .. "2") == nil
     local full
     local done = kept(v, function()
@@ -136,17 +172,22 @@ function ISMinidoracatTeslaTakeDriveUnitParts:start()
 end
 
 -- ISTakeEngineParts.lua:31-71; same extra refusals as the repair. The parts are counted from the condition after the
--- kit has given back what it owed (inside kept, with the zeroing), not from the condition before it.
+-- kit has given back what it owed (inside kept, with the zeroing), not from the condition before it; on a server the
+-- menu's "above 10" is asked of that same condition (a give-back counts there as it does for the parts).
 function ISMinidoracatTeslaTakeDriveUnitParts:complete()
     local v, part, chr = self.vehicle, self.part, self.character
     if not part or not self.item or not T.isTesla(v) then return false end
     local skill = DU.skillOver(chr, v)
-    if skill < 0 then return false end
+    if skill < 0 then return isServer() and refuse(self, "take", "level") end
+    local why = refusal(self, true)
+    if why then return refuse(self, "take", why) end
     local numParts = kept(v, function()
+        if isServer() and part:getCondition() <= 10 then return nil end
         local n = DU.salvage(part:getCondition(), skill)
         part:setCondition(0)
         return n
     end)
+    if not numParts then return refuse(self, "take", "condition") end
     if numParts > 0 then
         local items = chr:getInventory():AddItems(DU.ITEM, numParts)
         sendAddItemsToContainer(chr:getInventory(), items)
