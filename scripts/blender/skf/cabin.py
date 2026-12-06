@@ -742,7 +742,9 @@ def cabin_mesh(bvh, belt, trunk_floor, trunk_end, arch, opening):
                 sc += ["floor" if all(k == "floor" for k in ks) else "liner"] * 2
     for i in (0, nr - 1):                               # firewall and the trunk's rear wall: fans round the axis
         c = len(sv)
-        sv = np.concatenate([sv, [[0, pts[i, 0, 1], CABIN_ZC]]])
+        # the firewall's apex no higher than the dash's centre (Semi: the ray axis is 11 cm over its deck, the fan's tip
+        # stood on the deck in front of the wheel)
+        sv = np.concatenate([sv, [[0, pts[i, 0, 1], min(CABIN_ZC, DASH["dash"][2]) if i == 0 else CABIN_ZC]]])
         for j in range(n):
             if keep([i * n + j, i * n + (j + 1) % n]):
                 sf.append([c, i * n + j, i * n + (j + 1) % n])
