@@ -3,7 +3,15 @@
 -- Rides the vanilla per-game-minute part update: the Engine part update (TeslaLogic) calls Camp.onEngineUpdate, which
 -- keeps needPartsUpdate on while camping, eases the boredom of everyone awake inside (the screen), and turns camp off
 -- when the cabin is empty, the motor runs, or the pack drops below the sandbox limit (C.minPct).
-if isClient() then return end
+if isClient() then
+    -- A livery car's light bar on, motor off, nobody aboard: the engine runs the Battery part's update on clients too
+    -- (BaseVehicle.drainBatteryUpdateHack, BaseVehicle.java:7914-7929, no client check). Vanilla's, as on a vanilla
+    -- police car (its light bar drain, siren shut-off); the DC-DC top-up stays the server's.
+    function MinidoracatTesla.Update.Battery12V(vehicle, part, elapsedMinutes)
+        Vehicles.Update.Battery(vehicle, part, elapsedMinutes)
+    end
+    return
+end
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Commands"
 require "MinidoracatTesla/ParkModes"
