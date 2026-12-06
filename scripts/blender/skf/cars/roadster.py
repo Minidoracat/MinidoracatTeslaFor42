@@ -303,11 +303,23 @@ CAR = dict(
                bin=None),
     PARCEL=None,
     # the dash 1.00 wide and 0.24 deep, its cabin face where the 0.34 one had it (cabin.py DASH size; the default
-    # 1.24 x 0.34 dash's front corners stood out through the windscreen's low corners as black wedges)
-    DASH=dict(size=(0.84, 0.20, 0.16), console=(0, 0.0, -0.25), dash=(0, 0.43, 0.04), trim=(0, 0.367, 0.075),
-              light=(0, 0.369, 0.051),
-              stand=(0, 0.40, 0.05), screen=(0, 0.362, 0.05),
-              wheel=(0.070, 0.065)),         # wheel: the hub at the reclined driver's hands (SEAT_POSE)
+    # 1.24 x 0.34 dash's front corners stood out through the windscreen's low corners as black wedges). No centre
+    # screen: the 2.5's standard single-DIN head unit (a 7" touch screen was an option) over the centre panel's knobs,
+    # the two round gauges in a hood before the driver (temp/refs-1206/wheels/roadster, README-B.md; the parts'
+    # places a start, not measured)
+    DASH=dict(size=(0.84, 0.20, 0.16), console=(0, 0.0, -0.25), dash=(0, 0.43, 0.04), vent=0.1035,
+              screen=None, stand=None,
+              parts=(((0.159, 0.03, 0.048), 0.006, "screen_back", (0, 0.333, 0.045)),     # the head unit
+                     ((0.085, 0.004, 0.013), 0.001, "screen", (0, 0.317, 0.052)),         # its display
+                     ((0.19, 0.03, 0.12), 0.012, "dash", (0, 0.345, -0.09)),              # the centre panel
+                     ((0.24, 0.12, 0.09), 0.02, "dash", (-0.242, 0.40, 0.14))),           # the gauge hood
+              # detail model: the gauges (a chrome ring, the dark face), the climate knobs, the VDS display
+              detail=tuple(d for x in (-0.297, -0.187) for d in (((0.083, 0.010), None, "chrome", (x, 0.34, 0.142)),
+                                                                 ((0.073, 0.014), None, "screen_back", (x, 0.34, 0.142))))
+              + tuple(((0.024, 0.014), None, "chrome", (x, 0.329, -0.075)) for x in (-0.055, 0, 0.055))
+              + (((0.056, 0.008, 0.047), 0.002, "screen", (0, 0.328, -0.125)),),
+              wheel=(0.1213, 0.0908)),       # wheel: its rim in the reclined driver's hands (SEAT_POSE)
+    STEERING="momo",
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.08, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

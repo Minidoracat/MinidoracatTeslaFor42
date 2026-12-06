@@ -68,11 +68,15 @@ TALL_MM = -10   # --tall-lua: deeper out of the shell than this (mm) = hidden in
 # 25 mm is about 3 px at the closest zoom (the user's screenshot user-1104-seat-body.png: about 135 px a grid); the
 # backs that showed sunk into the seat there measured -78..-20 (Model S driver, 2026-11-01). A gap shows as daylight: sit and back
 # allow less of it than of sinking (clothes sit 5-15 mm off the body and fill some).
-FIT = {"sit": (-25, 10), "back": (-25, 20), "feet": (-25, 25), "knees": (-25, float("inf"))}
+# grip: the driver's hands (each hand's centre) off the steering wheel's nearest part (cabin.py steering): the old 421
+# mm torus left them 79 / 48 / 47 mm off on the Cybertruck / Model S / X, the real wheels (2026-12-06) at most 35
+FIT = {"sit": (-25, 10), "back": (-25, 20), "feet": (-25, 25), "knees": (-25, float("inf")),
+       "grip": (-float("inf"), 45)}
 CELLS = ("floor", "liner", "seat", "base", "dash", "trim", "console", "wheel", "screen_back", "screen", "bed_floor",
          "bed_rib", "bed_wall_lo", "bed_wall_mid", "bed_wall_hi", "bed_rim", "silver")      # pzveh.py CABIN_CELLS
 CABIN_UV1_U = -2.5                                                                # pzveh.py CABIN_UV1_U
-PARTS = ("seat", "base", "dash", "console", "wheel")   # closed cabin parts (cabin.py part() / the wheel's torus)
+# closed cabin parts (cabin.py part() / the steering wheel's; its silver and metal parts: silver, bed_rim)
+PARTS = ("seat", "base", "dash", "console", "wheel", "silver", "bed_rim")
 
 
 def cell_map(car):
@@ -157,6 +161,8 @@ def character(clip):
         sets[f"back:{b}"] = P[np.isin(main, ("Bip01_Spine", "Bip01_Spine1", "Bip01_L_Clavicle", "Bip01_R_Clavicle",
                                              "Bip01_BackPack", "Bip01_DressBack", "Bip01_DressBack02"))]
         sets[f"feet:{b}"] = P[np.isin(main, ("Bip01_L_Foot", "Bip01_R_Foot"))]
+        for s in "LR":                                  # fit grip
+            sets[f"hand{s}:{b}"] = P[np.array([m.startswith((f"Bip01_{s}_Hand", f"Bip01_{s}_Finger")) for m in main])]
         # whole posed body with its faces: depth()
         bodies[b] = dict(P=P, F=x_faces(path, len(V)), torso=np.isin(main, TORSO), head=np.isin(main, HEAD))
     neck = G["Bip01_Neck"][3, 1]                     # hair and hats: what is above the neck (suits and long hair hang lower)
@@ -369,12 +375,13 @@ def first_part(parts, o, d):
     return parts[min(hits)[1]] if hits else None
 
 
-def fit(fx, G, sets, seat, scale, drop=0.0):
+def fit(fx, G, sets, seat, scale, drop=0.0, driver=False):
     """mm: sit = buttocks and thighs against the cushion under the pelvis (measured straight up / down), back = back and
     shoulders against the backrest behind Bip01_Spine1 (measured forward / back); negative: sunk into it by that much,
     positive: a gap; (min, max) over the two bodies. feet = the lowest foot against the cabin floor straight under / over
     it (negative: through the floor); knees = thighs, calves and feet against every other closed cabin part (the seat
-    ahead, the dash, the console, the wheel; negative: in it, by the distance to its nearest face)."""
+    ahead, the dash, the console, the wheel; negative: in it, by the distance to its nearest face); driver (a car with
+    a steering wheel): grip = the hand farther off the wheel, its centre to the nearest wheel part's surface."""
     at = lambda b: place(np.array([G[b][3, :3]]), seat, scale, drop)[0]
     pel, sp = at("Bip01_Pelvis"), at("Bip01_Spine1")
     seats = [t for c, t, _ in fx["parts"] if c == "seat"]
@@ -404,6 +411,10 @@ def fit(fx, G, sets, seat, scale, drop=0.0):
                 if h[0] is not None:
                     feet = min(feet, -h[3])
     out["feet"] = feet / K * 1000
+    wheel = [t for c, t, _ in fx["parts"] if c == "wheel"]
+    if driver and wheel:
+        out["grip"] = max(min(signed(t, place(sets[f"hand{s}:{b}"], seat, scale, drop).mean(0, keepdims=True))
+                              for t in wheel) for s in "LR" for b in ("MaleBody", "FemaleBody"))
     return out
 
 
@@ -514,7 +525,7 @@ def main():
                 base_ok = sorted(k for k, v in c.items() if k.startswith(("hair:", "hat:")) and v >= 0)
             body = min(c["body:MaleBody"], c["body:FemaleBody"])
             legs = min(c["legs:MaleBody"], c["legs:FemaleBody"])
-            f = fit(fx, G, sets, seat, scale) if fx else None
+            f = fit(fx, G, sets, seat, scale, driver=nm == "FrontLeft" and car in seat_anim.WHEEL) if fx else None
             hair = [k for k in c if k.startswith("hair:")]
             hk = min(hair, key=c.get)
             cap = min(c[f"hat:{CAP}:M"], c[f"hat:{CAP}:F"])
@@ -524,7 +535,8 @@ def main():
             ok_red = sorted(k for k in need if c[k] < 0)
             tall = " ".join(f"{h[4:]} {min(c[f'hat:{h}:M'], c[f'hat:{h}:F']):.0f}" for h in TALL)
             fs = (f"sit {f['sit'][0]:4.0f}..{f['sit'][1]:<4.0f} back {f['back'][0]:4.0f}..{f['back'][1]:<4.0f} "
-                  f"feet {f['feet']:4.0f} knees {f['knees']:4.0f}") if f else "-"
+                  f"feet {f['feet']:4.0f} knees {f['knees']:4.0f}" + (f" grip {f['grip']:4.0f}" if "grip" in f else "")) \
+                if f else "-"
             print(f"SEAT {car:10s} {nm:12s} head {body:5.0f} cap {cap:5.0f} fit {min(c[k] for k in need):5.0f} legs {legs:5.0f} | {fs} | "
                   f"hair<0 {sum(c[k] < 0 for k in hair)}/{len(hair)} worst {c[hk]:5.0f} ({hk[5:]}) | hats<0 "
                   f"{sum(c[k] < 0 for k in hr)}/{len(hr)} | must-fit <0: {len(ok_red)} {' '.join(ok_red[:3])} | ModernCar-ok hats <0: "
@@ -549,7 +561,7 @@ def main():
                           "SEAT_REF_H): rebuild the car (convert.py build), or passenger_height and seat_drop disagree")
                     red.append(f"{car}/{nm}:seatpoint")
             span = {k: (v if isinstance(v, tuple) else (v, v)) for k, v in (f or {}).items()}
-            off = [k for k, (lo, hi) in FIT.items() if f and not (lo <= span[k][0] and span[k][1] <= hi)]
+            off = [k for k, (lo, hi) in FIT.items() if f and k in span and not (lo <= span[k][0] and span[k][1] <= hi)]
             if off and car in TESLA:
                 print(f"FIT {car}/{nm} outside {', '.join(off)} (limits mm {FIT})")
                 red.append(f"{car}/{nm}:{'/'.join(off)}")

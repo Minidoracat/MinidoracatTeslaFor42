@@ -246,9 +246,14 @@ CAR = dict(
     SEATS=dict(front=dict(w=0.40, back=0.36, recline=33, head=0.47, dy=-0.066, dz=-0.067, cushion=0.035), sill=None,
                bin=None),
     PARCEL=None,
-    DASH=dict(size=(0.84, 0.20, 0.16), console=None, dash=(0, _c(0.75), 0.04), trim=(0, _c(0.673), 0.075),
-              light=(0, _c(0.675), 0.051), stand=(0, _c(0.71), 0.05), screen=(0, _c(0.665), 0.05),
-              wheel=(0.095, 0.064)),         # wheel: the hub at the reclined driver's hands (SEAT_POSE)
+    # the screen (a centre touchscreen and two smaller forward displays, tesla.com 2026-10-16) hung in front of the
+    # dash's face, its top 10 mm over the dash top; the forward displays on the dash top either side of the driver's
+    # line of sight (detail model) [INFERENCE: no published sizes or places]
+    DASH=dict(size=(0.84, 0.20, 0.16), console=None, dash=(0, _c(0.75), 0.04), vent=0.1035, parts=(),
+              stand=(0, 0.5136, 0.04), stand_size=(0.08, 0.0359, 0.03), screen=(0, 0.4880, 0.0330),
+              detail=tuple(((0.10, 0.006, 0.03), 0.002, "screen", (x, 0.69, 0.138)) for x in (-0.3824, -0.2124)),
+              wheel=(0.1502, 0.0879)),       # wheel: its rim in the reclined driver's hands (SEAT_POSE)
+    STEERING="yoke",
     TANK=dict(at=(round(_TANK["centre"][0] * K, 4), _c(_TANK["centre"][1]), round(_TANK["centre"][2] * K - _ZC, 4)),
               r=round(_TANK["r"] * K, 4), half=round(_TANK["length"] / 2 * K, 4), dome=round(_TANK["dome"] * K, 4)),
     # the dark plate under the windscreen's and side glass's foot from the firewall (0.95) forward (cabin.py

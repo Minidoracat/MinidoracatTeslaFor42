@@ -314,7 +314,7 @@ CAR = dict(
     # screen: as Model Y's, its top 40 mm over the dash top (official front interior: +40 / -190 mm)
     DASH=dict(console=(0, 0.2202, -0.3209), dash=(0, 0.9002, -0.0209), trim=(0, 0.7272, -0.0109),
               light=(0, 0.7292, -0.0339), stand=(0, 0.7158, -0.0209), stand_size=(0.08, 0.0487, 0.03),
-              screen=(0, 0.6890, -0.0031), wheel=(0.4572, 0.1311)),
+              screen=(0, 0.6890, -0.0031), wheel=(0.4920, 0.1453)),   # (steering.py model3)
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

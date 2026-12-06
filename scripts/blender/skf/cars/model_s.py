@@ -457,11 +457,13 @@ CAR = dict(
                          dz=-0.135),
                sill=(0.90, 0.12), bin=(0.90, 0.40)),   # sill depth 0.12: at 0.08 the open liftgate's gap showed by it
     PARCEL=None,                           # a liftgate: no parcel shelf
-    # screen: hung in front of the dash's face, its top 38 mm over the dash top (Car and Driver 2026 Plaid side photo:
-    # +40 / -185 mm, 12 deg; player DM 2026-12-06: it stood on top of the dash)
+    # screen: 17.4" (392 x 235 mm, the last US Plaid's) hung in front of the dash's face, its top 39 mm over the dash top
+    # (Car and Driver 2026 Plaid side photo: +40 / -185 mm, 12 deg; player DM 2026-12-06: it stood on top of the dash)
     DASH=dict(console=(0, -0.02, -0.25), dash=(0, 0.66, 0.06), trim=(0, 0.487, 0.07), light=(0, 0.489, 0.045),
-              stand=(0, 0.4756, 0.0600), stand_size=(0.08, 0.0488, 0.03), screen=(0, 0.4484, 0.0762),
-              wheel=(0.197, 0.139)),   # wheel: the reclined driver's hands
+              stand=(0, 0.4762, 0.0600), stand_size=(0.08, 0.0475, 0.03), screen=(0, 0.4494, 0.0748),
+              screen_size=(0.3241, 0.1943),
+              wheel=(0.2583, 0.1392)),   # wheel: its rim in the reclined driver's hands
+    STEERING="plaid",
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),
@@ -563,7 +565,7 @@ def _cabin_down(c):
     dz = _CAB - (_ZMID[1] - _ZMID[0])
     c["SEAT"] = dict(c["SEAT"], h=round(c["SEAT"]["h"] + _CAB, 4), z=round(c["SEAT"]["z"] + dz, 4))
     c["CABIN_FLOOR"], c["CABIN_ZC"] = round(c["CABIN_FLOOR"] + dz, 4), round(c["CABIN_ZC"] + dz, 4)
-    c["DASH"] = {k: (*v[:-1], round(v[-1] + dz, 4)) if k != "stand_size" else v for k, v in c["DASH"].items()}
+    c["DASH"] = {k: (*v[:-1], round(v[-1] + dz, 4)) if not k.endswith("_size") else v for k, v in c["DASH"].items()}
 
 
 _moved_positions(CAR)

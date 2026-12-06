@@ -9,6 +9,7 @@ import bmesh, bpy
 import numpy as np
 from mathutils import Matrix, Vector
 import pzveh as pv
+import steering
 
 NAME, CABIN_CELLS, CABIN_UV1_U = pv.NAME, pv.CABIN_CELLS, pv.CABIN_UV1_U
 SHELL_DOORS = ("DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight", "TrunkDoor")
@@ -30,6 +31,11 @@ DASH_BOX = (DASH.get("size", (1.24, 0.34, 0.16)), 0.06)
 # (Cybercab: shelf, seam, slot, ...) needs a cell in both; unset, every name is its own cell
 CELL_MAP, DETAIL_MAP = pv.CAR.get("CABIN_CELL_MAP", {}), pv.CAR.get("DETAIL_CELL_MAP", {})
 COLUMN_IN, COLUMN_EDGE, COLUMN_MAX_DEG = 0.02, 0.02, 10.0
+MM = 0.000826            # grid per mm (0.826 grid a metre): steering.py's sizes
+STEER = steering.STYLES[pv.CAR.get("STEERING", "model3")]    # the car's steering wheel (cars/<car>.py STEERING)
+# DASH screens (optional, Semi: one each side of the wheel, ERG p.6 / p.5): [(centre, deg turned about the vertical,
+# + its face toward +x)] in place of the one `screen`; screen None (the Roadster: its head unit is DASH parts): none
+SCREENS = DASH.get("screens") or (((DASH["screen"], 0),) if DASH.get("screen") else ())
 
 
 def column_ends():
@@ -611,11 +617,10 @@ def furniture(add, opening, grow=0.0, fine=1, between=None):
         part((1.10, 0.012, 0.006), 0.002, "screen", DASH["light"], seg=1)          # ambient light line under the trim
     if between:
         between(part)
-    # DASH screens (optional, Semi: one each side of the wheel, ERG p.6 / p.5): [(centre, deg turned about the
-    # vertical, + its face toward +x)] in place of the one `screen`, stands: their stands in place of `stand`
-    screens = DASH.get("screens") or ((DASH["screen"], 0),)
-    # DASH stand_size (optional, (x, y, z)): the stand's box (default an upright 5 x 4 x 9 cm post under the screen)
-    for at in DASH.get("stands") or ((DASH["stand"],) if DASH["stand"] else ()):   # (Cybercab: none, the screen
+    # DASH stands: the screens' stands in place of `stand` (None: none); stand_size (optional, (x, y, z)): the stand's
+    # box (default an upright 5 x 4 x 9 cm post under the screen)
+    screens = SCREENS
+    for at in DASH.get("stands") or ((DASH["stand"],) if DASH.get("stand") else ()):   # (Cybercab: none, the screen
         part(DASH.get("stand_size", (0.05, 0.04, 0.09)), 0.012, "screen_back", at)  # stands on the dash's ledge)
     # DASH screen_size (optional, (width, height)): another screen than the 15.4" (Cybercab's big landscape one), its
     # picture blocks scaled with it; rear (optional): its back's cell (Cybercab's silver)
@@ -647,24 +652,30 @@ def furniture(add, opening, grow=0.0, fine=1, between=None):
     if DASH["wheel"] is None:          # (Cybercab: no steering wheel, column or pedals)
         out["wr"] = None
         return out
-    # steering wheel in front of the driver, tilted 70 deg back from horizontal: rim torus, hub, three spokes
+    # steering wheel in front of the driver, tilted 70 deg back from horizontal (wheel frame wr: x the car's right, y
+    # up its face, z to the driver): the car's real wheel (steering.py STEER): the rim swept along its centre line
+    # (the yoke: its two open grips), the discs, spokes and covers, the column's shroud
     wr = out["wr"] = Matrix.Translation((-FRONT_X, *DASH["wheel"])) @ Matrix.Rotation(math.radians(70), 4, "X")
-    nu, nv, tube = (20 * fine, 6 * (2 if grow else 1), 0.024 + grow)
-    tv = [wr @ Vector(((0.15 + tube * math.cos(b)) * math.cos(a), (0.15 + tube * math.cos(b)) * math.sin(a),
-                       tube * math.sin(b)))
-          for a in np.linspace(0, 2 * math.pi, nu, endpoint=False) for b in np.linspace(0, 2 * math.pi, nv, endpoint=False)]
-    add([p[:] for p in tv], [[i * nv + j, i * nv + (j + 1) % nv, ((i + 1) % nu) * nv + (j + 1) % nv, ((i + 1) % nu) * nv + j]
-                             for i in range(nu) for j in range(nv)], "wheel")
-    for size, at in (((0.11, 0.09, 0.05), (0, 0, 0)), ((0.26, 0.03, 0.02), (0, -0.02, 0)), ((0.03, 0.13, 0.02), (0, -0.08, 0))):
-        v, f = box(size, min(size) * 0.45)
-        add([(wr @ Vector(p + np.array(at)))[:] for p in v], f, "wheel")
+    R, o = np.array(wr.to_3x3()), np.array(wr.translation)
+    a, b = np.multiply(STEER["grip"], MM / 2) + grow
+    nv, rc = (12 if grow else 6), STEER.get("rim_cell", "wheel")
+    for v, f, side in ([sweep(rim_path(*np.multiply(STEER["rim"], MM), 6 * fine), a, b, nv, True)] if "rim" in STEER
+                       else [sweep(spline(np.multiply(g, MM) * (s, 1), 3 * fine), a, b, nv, False, grow)
+                             for s, g in ((1, STEER["grips"][::-1]), (-1, STEER["grips"]))]):   # each counter-clockwise
+        # a white rim (the yoke's frame): its outer half white in the detail model; the coarse grip stays one cell
+        # (seat_head.py measures closed parts by cell)
+        add(v @ R.T + o, f, ["chrome" if k > 0 else "wheel" for k in side] if rc == "white" and grow else
+            "wheel" if rc == "white" else wcell(rc, grow > 0))
+    wheel_parts(add, wr, STEER["parts"], STEER.get("discs", ()), grow, fine)
+    if STEER.get("shroud"):
+        wheel_parts(add, wr, [STEER["shroud"]], (), grow, fine)
     # column: from the hub into the dash's rear face (user 2026-11-02 img13: a fixed 0.22 column ended in mid air,
     # 0.06-0.11 short of the dash on every car, over its top on the Cybertruck)
     hub, end, ang = column_ends()
     axis = (end - hub) / np.linalg.norm(end - hub)
     rot = np.c_[(1, 0, 0), np.cross(axis, (1, 0, 0)), axis]          # local z along the column, x stays the car's x
     v, f = box((0.05, 0.05, np.linalg.norm(end - hub)), 0.0225)
-    add(v @ rot.T + (hub + end) / 2, f, "wheel")
+    add(v @ rot.T + (hub + end) / 2, f, wcell(STEER.get("column_cell", "wheel"), grow > 0))
     return out
 
 
@@ -943,6 +954,94 @@ def rot_z(deg):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
+# ---- the steering wheel's shapes (steering.py: mm in, the wheel frame's grid out; furniture places them by wr)
+def wcell(c, detail):
+    """steering.py's cell: metal / white -> the coarse cabin's bed_rim / silver, the detail model's chrome"""
+    return {"metal": ("bed_rim", "chrome"), "white": ("silver", "chrome")}.get(c, (c, c))[detail]
+
+
+def rim_path(a, b, rc, m):
+    """The closed centre line of a rounded rectangle, half width a, half height b, corner radius rc (a = b = rc: a
+    circle), counter-clockwise from the right, m segments a corner (the corners' shared ends once)."""
+    P = np.array([(sx * (a - rc) + rc * math.cos(t), sy * (b - rc) + rc * math.sin(t))
+                  for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+                  for t in np.linspace(k * math.pi / 2, (k + 1) * math.pi / 2, m + 1)])
+    return P[np.linalg.norm(P - np.roll(P, -1, 0), axis=1) > 1e-9]
+
+
+def spline(P, k):
+    """An open path through the points P (2-D), k segments between each two (Catmull-Rom, the ends mirrored)."""
+    P = np.asarray(P, float)
+    Q = np.r_[[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]]
+    t = np.linspace(0, 1, k, endpoint=False)[:, None]
+    seg = [0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+           for p0, p1, p2, p3 in (Q[i:i + 4] for i in range(len(P) - 1))]
+    return np.concatenate(seg + [P[-1:]])
+
+
+def sweep(path, a, b, nv, closed, ext=0.0):
+    """A tube along a path in the wheel's face (z 0): an elliptic section, half axes a in the face across the path and
+    b along z, nv points round; open: each end capped (a fan), first carried ext on along its tangent (the grown grip
+    over the coarse one's ends). -> verts, faces, each face's side (the cos of its middle angle round the section: > 0
+    right of the path, a counter-clockwise loop's outside)"""
+    P = np.asarray(path, float)
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0) if closed else np.gradient(P, axis=0)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    if ext:
+        P = P.copy()
+        P[0] -= T[0] * ext
+        P[-1] += T[-1] * ext
+    N, t, n = np.c_[T[:, 1], -T[:, 0]], np.linspace(0, 2 * math.pi, nv, endpoint=False), len(P)
+    V = np.c_[(P[:, None] + a * np.cos(t)[:, None] * N[:, None]).reshape(-1, 2), np.tile(b * np.sin(t), n)]
+    rings = range(n if closed else n - 1)
+    F = [[i * nv + j, i * nv + (j + 1) % nv, (i + 1) % n * nv + (j + 1) % nv, (i + 1) % n * nv + j]
+         for i in rings for j in range(nv)]
+    side = [math.cos(t[j] + math.pi / nv) for _ in rings for j in range(nv)]
+    if not closed:
+        V = np.r_[V, [[*P[0], 0], [*P[-1], 0]]]
+        F += [[n * nv, (j + 1) % nv, j] for j in range(nv)] + \
+            [[n * nv + 1, (n - 1) * nv + j, (n - 1) * nv + (j + 1) % nv] for j in range(nv)]
+        side += [-1.0] * 2 * nv
+    return V, F, side
+
+
+def wpart(size, r, at, spin=0.0, taper=0.0, grow=0.0, fine=1):
+    """A steering wheel part (steering.py part): a rounded box, its +y end's width x (1 - taper), turned to the clock
+    angle spin; grow / fine as furniture's box (the taper on the coarse length, so the grown box stays round the coarse
+    one). -> verts (wheel frame), faces"""
+    w, ln, t = np.multiply(size, MM)
+    v, f = rbox((w + 2 * grow, ln + 2 * grow, t + 2 * grow), r * MM + grow, seg=fine) if grow else \
+        rbox((w, ln, t), r * MM, seg=1)
+    v[:, 0] *= 1 - taper * np.clip(v[:, 1] / ln + 0.5, 0, 1)
+    return v @ rot_z(-spin).T + np.multiply(at, MM), f
+
+
+def wheel_parts(add, wr, parts, discs, grow=0.0, fine=1, detail=False):
+    """steering.py discs and parts (a mirrored part twice) placed by the wheel's matrix wr; detail: the detail model's
+    cells (furniture's grown parts, detail_mesh's own)"""
+    R, o = np.array(wr.to_3x3()), np.array(wr.translation)
+    detail = detail or grow > 0
+    for r, h, c, at, n in discs:
+        v, f = cylinder(r * MM + grow, h * MM + 2 * grow, n)
+        add((v + np.multiply(at, MM)) @ R.T + o, f, wcell(c, detail))
+    for size, r, c, at, spin, taper, mirror in parts:
+        for s in (1, -1)[:1 + mirror]:
+            v, f = wpart(size, r, (s * at[0], *at[1:]), s * spin, taper, grow, fine)
+            add(v @ R.T + o, f, wcell(c, detail))
+
+
+def steering_detail(add, wr):
+    """What only the detail model has on the wheel (STEER detail): the scroll wheels (mirrored), the lettering, trims,
+    stalks, paddles."""
+    d = STEER.get("detail", {})
+    R, o = np.array(wr.to_3x3()), np.array(wr.translation)
+    for r, h, at in d.get("rollers", ()):
+        for s in (1, -1):
+            v, f = cylinder(r * MM, h * MM, 16)
+            add((v[:, [2, 1, 0]] + np.multiply((s * at[0], *at[1:]), MM)) @ R.T + o, f, "chrome", flat=True)
+    wheel_parts(add, wr, d.get("parts", ()), d.get("discs", ()), detail=True)
+
+
 def roof_console(add, rc, wv, roof):
     """(ROOF_CONSOLE, Cybercab: rider guide 05 / p.14 x1691, no rear-view mirror) the overhead console on the headliner's
     centre line from the windscreen's top back (behind its top across each part's width): a pod (size: width, length,
@@ -1060,18 +1159,15 @@ def detail_mesh(opening, windscreen, roof=None):
     fn = np.array([np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]]) for q in f])
     front = fn[:, 1] / np.linalg.norm(fn, axis=1) < -0.9
     v = (v + [0, -0.0172, 0]) @ rot_x(-12).T
-    for sc, yaw in DASH.get("screens") or ((DASH["screen"], 0),):
+    for sc, yaw in SCREENS:
         add((v @ rot_z(yaw).T if yaw else v) + sc, f, ["picture" if k else "screen_back" for k in front], uv)
-    # steering wheel: scroll wheels on the cross spoke at the thumbs, a T on the hub (wheel frame: +z to the driver)
-    wr = placed["wr"]
-    wheel = lambda v, at: [(wr @ Vector(p + np.array(at)))[:] for p in v]   # noqa: E731
-    for s in (-1, 1) if wr is not None else ():   # (no steering wheel: DASH wheel None)
-        v, f = cylinder(0.010, 0.007, 16)
-        add(wheel(v[:, [2, 1, 0]], (s * 0.09, -0.02, 0.01 + GROW + 0.004)), f, "chrome", flat=True)
-    for size, at in (((0.034, 0.007, 0.002), (0, 0.013, 0)), ((0.007, 0.030, 0.002), (0, -0.003, 0))) \
-            if wr is not None else ():
-        v, f = rbox(size, 0.0008, seg=1)
-        add(wheel(v, np.add(at, (0, 0, 0.025 + GROW + 0.001))), f, "chrome")
+    if placed["wr"] is not None:      # (no steering wheel: DASH wheel None)
+        steering_detail(add, placed["wr"])
+    # DASH detail (optional, the Roadsters: dials, knobs, small displays): (size, edge radius, cell, centre) each, the
+    # detail model only, proud of the grown parts; edge radius None: a disc along y, size[0] across, size[1] thick
+    for size, r, c, at in DASH.get("detail", ()):
+        v, f = rbox(size, r, seg=2) if r is not None else cylinder(size[0] / 2, size[1], 24)
+        add((v if r is not None else v[:, [0, 2, 1]]) + at, f, c)
     # the dash's air vent: a dark slot along its cabin face over the trim strip (DASH vent: at that z instead)
     dv, df = placed["dash"]
     zv = DASH["vent"] if "vent" in DASH else DASH["trim"][2] + 0.0175 + 0.011
@@ -1151,9 +1247,9 @@ def detail_mesh(opening, windscreen, roof=None):
     # normals made outward first (furniture leaves the wheel rim's to cabin_mesh), seams aside
     coarse = []
     furniture(lambda v, f, c, **_: coarse.append(np.asarray(v, float)), opening)
-    k = next(i for i, (_, _, c) in enumerate(grown) if "screen" in c and "screen_back" in c)
-    ns = len(DASH.get("screens") or (DASH["screen"],))
-    coarse = coarse[:k + ns] + coarse[k + ns * 6:]
+    if SCREENS:
+        k = next(i for i, (_, _, c) in enumerate(grown) if "screen" in c and "screen_back" in c)
+        coarse = coarse[:k + len(SCREENS)] + coarse[k + len(SCREENS) * 6:]
     worst = (-1.0, None)
     for cv, (gv, gf, gc) in zip(coarse, grown):
         bm = bmesh.new()

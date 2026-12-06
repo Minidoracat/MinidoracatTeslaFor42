@@ -303,7 +303,7 @@ CAR = dict(
     # front interior + Car and Driver side, -185 mm at the bottom; player DM 2026-12-06: it stood on top of the dash)
     DASH=dict(console=(0, 0.1176, -0.2594), dash=(0, 0.7976, 0.030), trim=(0, 0.6246, 0.050), light=(0, 0.6266, 0.0256),
               stand=(0, 0.6122, 0.0300), stand_size=(0.08, 0.0509, 0.03), screen=(0, 0.5836, 0.0445),
-              wheel=(0.3146, 0.1108)),   # wheel: the reclined driver's hands
+              wheel=(0.3539, 0.1234)),   # wheel: its rim in the reclined driver's hands (steering.py model3)
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

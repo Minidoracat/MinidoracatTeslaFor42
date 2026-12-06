@@ -353,7 +353,7 @@ CAR = dict(
     # +52 / -168 mm, 16 deg; player DM 2026-12-06: it stood on top of the dash)
     DASH=dict(console=(0, 0.138, -0.324), dash=(0, 0.818, -0.024), trim=(0, 0.645, -0.014), light=(0, 0.647, -0.037),
               stand=(0, 0.6337, -0.0240), stand_size=(0.08, 0.0487, 0.03), screen=(0, 0.6072, -0.0045),
-              wheel=(0.375, 0.128)),   # wheel: the reclined driver's hands
+              wheel=(0.4096, 0.1423)),   # wheel: its rim in the reclined driver's hands (steering.py model3)
     # door cards (Model Y, black interior; official interior photos): (part, y from the card's front / rear end, z over
     # the belt, size along y, size z, depth off the panel, cell, edge radius). Front door ys = (rear, front) = (B
     # pillar, A pillar); rear door (rear end, B pillar). "end" entries span the card minus (a, b) at its rear and front

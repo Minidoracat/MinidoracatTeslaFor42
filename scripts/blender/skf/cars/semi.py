@@ -353,13 +353,14 @@ CAR = dict(
               # screen) and the column's shroud at the dash's middle (MotorTrend photos 10, 12)
               parts=(((0.20, 0.035, 0.051), 0.006, "screen_back",
                       (round(0.45 * K, 4), _DECK_REAR - 0.0125, round(_SCREEN_Z - 0.0912 - 0.0066 - 0.0255, 4))),
-                     ((0.13, 0.07, 0.09), 0.02, "dash", (0, _DECK_REAR - 0.03, 0.037))),
+                     ((0.13, 0.07, 0.09), 0.02, "dash", (0, _DECK_REAR - 0.03, 0.013))),
               stands=tuple((s * round(0.45 * K, 4), round(_DECK_REAR + 0.025, 4),
                             round(_DECK_TOP - _DECK_STEP + 0.0075, 4)) for s in (-1, 1)),
               stand_size=(0.20, 0.05, 0.025),      # a flat base on the step under each screen
               screens=tuple(((s * round(0.45 * K, 4), _SCREEN_Y, _SCREEN_Z), -s * 22) for s in (-1, 1)),
               screen_size=(round(0.40 * K, 4), round(0.22 * K, 4)),
-              wheel=_c(*_WHEEL)),
+              wheel=(round(_c(*_WHEEL)[0] - 0.0086, 4), round(_c(*_WHEEL)[1] - 0.0238, 4))),   # its rim in the hands
+    STEERING="semi",
     DASH_PRISMS=_deck(),
     DOOR_CARD={
         "front": [
