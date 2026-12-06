@@ -2,15 +2,15 @@
 -- vanilla ClothingItems that leave the roof by more than 10 mm. HatHide.lua hides them there.
 -- The inputs it was measured on (scripts/tall_hats.py; verify_local fails when one changes):
 -- input tool a1f62f7e352d1897
--- input ModelY b9061d388ed39c62
--- input Model3 c590752a17736c55
--- input ModelS f0b54e2603d16c15
--- input ModelX 38306778a45a4c9f
--- input Cybertruck dcc92111efc61547
--- input ModelYL 320464b6a8161029
+-- input ModelY a7d024d7d206cde8
+-- input Model3 2d0ea4c636d8bbbc
+-- input ModelS 6828e9bb93e17dba
+-- input ModelX c1c18aaa0a39f2e1
+-- input Cybertruck 6c4447498398ed6b
+-- input ModelYL bfa3a6ba70aeba70
 -- input Roadster c871dd443a447e4c
 -- input Cybercab 4885b4b5b6334547
--- input Semi 35326ec7ad059964
+-- input Semi 2115a308e4b86885
 -- input Roadster2 ca6202a4a39cf25e
 MinidoracatTesla = MinidoracatTesla or {}
 MinidoracatTesla.TallHats = {

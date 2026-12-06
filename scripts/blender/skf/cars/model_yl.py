@@ -311,8 +311,10 @@ CAR = dict(
                # Y 0.12): at 0.12 its rear corners still stood 16 mm out of the outline from above (2026-11-12)
                sill=(0.90, 0.08), bin=(0.86, 0.20)),
     PARCEL=None,
+    # screen: as Model Y's, its top 40 mm over the dash top (official front interior: +40 / -190 mm)
     DASH=dict(console=(0, 0.2202, -0.3209), dash=(0, 0.9002, -0.0209), trim=(0, 0.7272, -0.0109),
-              light=(0, 0.7292, -0.0339), stand=(0, 0.7402, 0.0891), screen=(0, 0.7102, 0.1691), wheel=(0.4572, 0.1311)),
+              light=(0, 0.7292, -0.0339), stand=(0, 0.7158, -0.0209), stand_size=(0.08, 0.0487, 0.03),
+              screen=(0, 0.6890, -0.0031), wheel=(0.4572, 0.1311)),
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

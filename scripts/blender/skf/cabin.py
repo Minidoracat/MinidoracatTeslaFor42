@@ -580,6 +580,26 @@ def furniture(add, opening, grow=0.0, fine=1, between=None):
         if np.cross(v[1] - v[0], v[2] - v[0])[2] < 0:
             f = [fc[::-1] for fc in f]
         add(v, f, "dash")
+    # DASH_PRISMS (optional, Semi: ERG 2026 p.5-6, the dash's top runs to the windscreen's foot and round its wrapped
+    # corners; player DM 2026-12-06 "doesn't fill out the space and clips thru the Windscreen"): closed upright prisms
+    # [dict(top=[(x, y), ..] a convex polygon (mesh coords, either winding), z=(bottom, top)), ..], one closed part
+    # each (its normals made outward with the others'), flat shaded; grown (detail_mesh): each side out by grow, the
+    # ends by grow
+    for pr in pv.CAR.get("DASH_PRISMS", ()):
+        q = np.asarray(pr["top"], float)
+        a, b = q[1] - q[0], q[2] - q[0]
+        if a[0] * b[1] - a[1] * b[0] < 0:            # counter-clockwise seen from above
+            q = q[::-1]
+        if grow:                                     # each edge's line out by grow, corners where neighbours meet
+            d = np.roll(q, -1, 0) - q
+            nrm = np.c_[d[:, 1], -d[:, 0]] / np.linalg.norm(d, axis=1, keepdims=True)
+            c = (q * nrm).sum(1) + grow
+            q = np.array([np.linalg.solve(np.array([nrm[i - 1], nrm[i]]), [c[i - 1], c[i]]) for i in range(len(q))])
+        n, zb, zt = len(q), pr["z"][0] - grow, pr["z"][1] + grow
+        v = np.r_[np.c_[q, np.full(n, zt)], np.c_[q, np.full(n, zb)]]                # top ring, bottom ring
+        f = [[0, i, i + 1] for i in range(1, n - 1)] + [[n, n + i + 1, n + i] for i in range(1, n - 1)] + \
+            [[n + i, n + (i + 1) % n, (i + 1) % n, i] for i in range(n)]
+        add(v, f, "dash", smooth=False)
     # DASH console None (Cybercab: rider guide 05, the footwell open between the seats): no centre console
     out["console"] = part((0.20, 0.80, 0.22), 0.04, "console", DASH["console"]) if DASH["console"] else None
     out["dash"] = part(*DASH_BOX, "dash", DASH["dash"])                               # dash, trim strip on its face
@@ -594,8 +614,9 @@ def furniture(add, opening, grow=0.0, fine=1, between=None):
     # DASH screens (optional, Semi: one each side of the wheel, ERG p.6 / p.5): [(centre, deg turned about the
     # vertical, + its face toward +x)] in place of the one `screen`, stands: their stands in place of `stand`
     screens = DASH.get("screens") or ((DASH["screen"], 0),)
+    # DASH stand_size (optional, (x, y, z)): the stand's box (default an upright 5 x 4 x 9 cm post under the screen)
     for at in DASH.get("stands") or ((DASH["stand"],) if DASH["stand"] else ()):   # (Cybercab: none, the screen
-        part((0.05, 0.04, 0.09), 0.012, "screen_back", at)                          # stands on the dash's ledge)
+        part(DASH.get("stand_size", (0.05, 0.04, 0.09)), 0.012, "screen_back", at)  # stands on the dash's ledge)
     # DASH screen_size (optional, (width, height)): another screen than the 15.4" (Cybercab's big landscape one), its
     # picture blocks scaled with it; rear (optional): its back's cell (Cybercab's silver)
     sw, sh = DASH.get("screen_size", (0.30, 0.19))
@@ -1014,7 +1035,7 @@ def detail_mesh(opening, windscreen, roof=None):
     from mathutils.bvhtree import BVHTree
     V, F, C, UV, FLAT, RIB, parts = [], [], [], [], [], [], []
 
-    def add(v, f, c, uv=None, flat=False, rib=False):
+    def add(v, f, c, uv=None, flat=False, rib=False, smooth=True):
         """rib: an open ribbon (lay), its faces' side kept (a closed part's are made outward)."""
         n = sum(len(x) for x in V)
         cells = [c] * len(f) if isinstance(c, str) else c
@@ -1022,7 +1043,7 @@ def detail_mesh(opening, windscreen, roof=None):
         F.extend([[i + n for i in fc] for fc in f])
         C.extend(cells)
         UV.append(np.zeros((len(v), 2)) if uv is None else uv)
-        FLAT.extend([flat] * len(f))
+        FLAT.extend([flat or not smooth] * len(f))
         RIB.extend([rib or k == "stitch" for k in cells])
         parts.append((V[-1], f, cells))
 

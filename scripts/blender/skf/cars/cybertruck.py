@@ -289,9 +289,11 @@ CAR = dict(
                          dz=-0.124),
                sill=None, bin=None),
     PARCEL=None,
+    # screen: hung in front of the dash's face, its top 24 mm over the dash top (Car and Driver 2024 side photo:
+    # +25 / -211 mm, 15 deg; player DM 2026-12-06: it stood on top of the dash)
     DASH=dict(console=(0, 0.4569, -0.3174), dash=(0, 1.1569, -0.0174), trim=(0, 0.9819, -0.0074),
-              light=(0, 0.9839, -0.0374), stand=(0, 0.9869, 0.1026), screen=(0, 0.9569, 0.1826),
-              wheel=(0.6639, 0.1996)),     # wheel: the reclined driver's hands
+              light=(0, 0.9839, -0.0374), stand=(0, 0.9726, -0.0174), stand_size=(0.08, 0.0487, 0.03),
+              screen=(0, 0.9430, -0.0128), wheel=(0.6639, 0.1996)),     # wheel: the reclined driver's hands
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

@@ -299,8 +299,11 @@ CAR = dict(
                sill=(1.00, 0.12, 0.004), bin=(0.86, 0.40)),
     # parcel shelf: from the rear backrests' top to the rear window's foot (z 0.921 pre-centre), top just under it
     PARCEL=dict(y=(-0.972, -1.622), z=0.267, t=0.03, n=9, inset=0.02),
+    # screen: hung in front of the dash's face on a bracket, its top 36 mm over the dash top (Model 3 refs: official
+    # front interior + Car and Driver side, -185 mm at the bottom; player DM 2026-12-06: it stood on top of the dash)
     DASH=dict(console=(0, 0.1176, -0.2594), dash=(0, 0.7976, 0.030), trim=(0, 0.6246, 0.050), light=(0, 0.6266, 0.0256),
-              stand=(0, 0.6376, 0.1236), screen=(0, 0.6076, 0.2109), wheel=(0.3146, 0.1108)),   # wheel: the reclined driver's hands
+              stand=(0, 0.6122, 0.0300), stand_size=(0.08, 0.0509, 0.03), screen=(0, 0.5836, 0.0445),
+              wheel=(0.3146, 0.1108)),   # wheel: the reclined driver's hands
     DOOR_CARD={
         "front": [
             ("upper trim", "end", (0.05, 0.10), -0.050, None, 0.060, 0.030, "dash", 0.012),

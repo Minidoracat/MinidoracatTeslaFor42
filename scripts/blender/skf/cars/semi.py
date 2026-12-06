@@ -96,6 +96,47 @@ def _tall(top, recline=10):
     return dict(head=round(head, 4), back=round(back, 4), back_z=round(back / 2 - 0.03, 4), recline=recline)
 
 
+# ---- the dash (mesh coords): player DM 2026-12-06 "Dashboard doesn't fill out the space and clips thru the
+# Windscreen, same Dashboard as the Model 3/Y"; references temp/refs-1206/semi/README.md (ERG 2026 p.5-6, MotorTrend /
+# EVwire 2026 photos): the top runs from the driver to the windscreen's foot and round the A-pillars, its top at the
+# wheel's hub (+5..15 mm), a step 50-60 mm lower under each screen, each screen 15-20 mm over its step on a flat base and
+# turned in ~22 deg, a switch pod under the right screen, the column out of a shroud at the dash's middle
+_HZ = _c(0, _WHEEL[1])[1]                          # the hub's z
+_DECK_TOP, _DECK_STEP, _DECK_FOOT = round(_HZ + 0.007, 4), 0.045, -0.31   # (the glass's foot z -0.27 .. -0.30)
+_DECK_REAR = round(_c(_DASH_Y + 0.525) - 0.17 - 0.006, 4)     # 6 mm behind the (hidden) dash box's rear face
+_STEP_X, _STEP_Y = (0.20, 0.56), round(_DECK_REAR + 0.16, 4)  # each step's |x| span, its front y
+# the windscreen's inner face at _DECK_TOP (temp/cabin1206/semi_deck.py: rays forward onto the glass, x -> y; the
+# glass the same both sides), the deck 0.02 (24 mm) behind it; past x 0.68 the A-pillar (no glass at x 0.76-0.82):
+# the corner cut to the side glass 4 cm inside it (its inner face x 0.887 at y 2.18, 0.930 at 2.10)
+_WS = ((0.0, 2.5935), (0.12, 2.5794), (0.20, 2.5701), (0.28, 2.5607), (0.36, 2.5508), (0.44, 2.522), (0.50, 2.4993),
+       (0.56, 2.4679), (0.62, 2.4333), (0.68, 2.3929))
+_CORNER = ((0.845, 2.18), (0.88, _DECK_REAR))
+
+
+def _front(x0, x1):
+    """the deck's front edge (right half) from |x| x0 to x1, x falling (the polygons' order)"""
+    return [(x, round(y - 0.02, 4)) for x, y in reversed(_WS) if x0 <= x <= x1]
+
+
+def _deck():
+    """DASH_PRISMS: the middle (between the steps, the hidden dash box inside it), and on each side the band in front
+    of the step, the step, the outer end to the side glass"""
+    m = lambda p: [(-x, y) for x, y in p]                                          # noqa: E731
+    x0, x1 = _STEP_X
+    mid = [(x0, _DECK_REAR)] + _front(0, x0) + m(_front(0, x0)[::-1])[1:] + [(-x0, _DECK_REAR)]
+    band = [(x0, _STEP_Y), (x1, _STEP_Y)] + _front(x0, x1)
+    step = [(x0, _DECK_REAR), (x1, _DECK_REAR), (x1, _STEP_Y), (x0, _STEP_Y)]
+    end = [(x1, _DECK_REAR), *_CORNER[::-1]] + _front(x1, 1)
+    full, low = (_DECK_FOOT, _DECK_TOP), (_DECK_FOOT, round(_DECK_TOP - _DECK_STEP, 4))
+    return [dict(top=mid, z=full)] + [dict(top=f(p), z=z) for p, z in ((band, full), (step, low), (end, full))
+                                       for f in (list, m)]
+
+
+# each screen: its bottom edge (12 deg back: 0.0912 under its centre, 0.019 nearer the seat) 15 mm over the step and
+# 1 cm in from the step's rear edge, so the base under it stands on the step
+_SCREEN_Z, _SCREEN_Y = round(_DECK_TOP - _DECK_STEP + 0.015 + 0.0912, 4), round(_DECK_REAR + 0.03, 4)
+
+
 CAR = dict(
     # ---- pzveh: paths and names
     TMP="skf_semi",
@@ -301,18 +342,25 @@ CAR = dict(
     PARCEL=None,
     # a wide dash across the cab (no console: the centre seat), the wheel on the centre line, a screen each side of it
     # turned toward the driver: ERG 2026 p.6 (p06-x73.png, the driver's view) draws two equal screens, each 0.92 of the
-    # wheel's width wide and 0.50 tall, their centres 0.99 wheel widths out of the wheel's and a little over its hub; p.5
-    # (p05-x66.png, from above) both turned in, ~25 deg [INFERENCE: sizes against this wheel (0.42 m), the screens
-    # behind it drawn smaller: 0.40 x 0.22 m, centres +-0.45 m]
-    DASH=dict(size=(1.80, 0.34, 0.16), console=None,
-              dash=(0, _c(_DASH_Y + 0.525), _c(0, _WHEEL[1])[1] - 0.081),
-              trim=(0, _c(_DASH_Y + 0.315), _c(0, _WHEEL[1])[1] - 0.061),
-              light=(0, _c(_DASH_Y + 0.317), _c(0, _WHEEL[1])[1] - 0.085),
-              stands=tuple((s * round(0.45 * K, 4), _c(_DASH_Y + 0.33), _c(0, _WHEEL[1])[1] + 0.013) for s in (-1, 1)),
-              screens=tuple(((s * round(0.45 * K, 4), _c(_DASH_Y + 0.30), _c(0, _WHEEL[1])[1] + 0.10), -s * 25)
-                            for s in (-1, 1)),
+    # wheel's width wide and 0.50 tall, their centres 0.99 wheel widths out of the wheel's; p.5 (p05-x66.png, from
+    # above) both turned in 21.6 / 22.0 deg (temp/refs-1206/semi/annotated-02-topview-erg.png) [INFERENCE: sizes
+    # against this wheel (0.42 m), the screens behind it drawn smaller: 0.40 x 0.22 m, centres +-0.45 m]. The dash
+    # itself: DASH_PRISMS (_deck); the box only holds the column's end, inside the deck's middle
+    DASH=dict(size=(0.36, 0.34, 0.16), console=None,
+              dash=(0, _c(_DASH_Y + 0.525), _HZ - 0.081),
+              vent=_HZ - 0.02,                     # (detail model: on the hidden box's face)
+              # the switch pod under the right screen on the step's face (ERG p.6: 243 x 62 mm, 8 mm under the
+              # screen) and the column's shroud at the dash's middle (MotorTrend photos 10, 12)
+              parts=(((0.20, 0.035, 0.051), 0.006, "screen_back",
+                      (round(0.45 * K, 4), _DECK_REAR - 0.0125, round(_SCREEN_Z - 0.0912 - 0.0066 - 0.0255, 4))),
+                     ((0.13, 0.07, 0.09), 0.02, "dash", (0, _DECK_REAR - 0.03, 0.037))),
+              stands=tuple((s * round(0.45 * K, 4), round(_DECK_REAR + 0.025, 4),
+                            round(_DECK_TOP - _DECK_STEP + 0.0075, 4)) for s in (-1, 1)),
+              stand_size=(0.20, 0.05, 0.025),      # a flat base on the step under each screen
+              screens=tuple(((s * round(0.45 * K, 4), _SCREEN_Y, _SCREEN_Z), -s * 22) for s in (-1, 1)),
               screen_size=(round(0.40 * K, 4), round(0.22 * K, 4)),
               wheel=_c(*_WHEEL)),
+    DASH_PRISMS=_deck(),
     DOOR_CARD={
         "front": [
             ("armrest pocket", "rear", 0.10, -0.205, 0.50, 0.085, 0.030, "base", 0.020),
