@@ -1168,6 +1168,14 @@ def detail_mesh(opening, windscreen, roof=None):
     for size, r, c, at in DASH.get("detail", ()):
         v, f = rbox(size, r, seg=2) if r is not None else cylinder(size[0] / 2, size[1], 24)
         add((v if r is not None else v[:, [0, 2, 1]]) + at, f, c)
+    # DASH cluster (optional, Model S / X: the owner's manual's "Instrument panel" on the dash top behind the wheel):
+    # the 12.3" 8:3 driver display (292 x 110 mm) with its face's centre at (x, y, z), facing the driver, in a housing
+    if "cluster" in DASH:
+        x, y, z = DASH["cluster"]
+        for size, r, c, at in (((0.262, 0.040, 0.120), 0.012, "dash", (x, y + 0.022, z - 0.008)),
+                               ((0.2412, 0.004, 0.0909), 0.002, "screen", (x, y, z))):
+            v, f = rbox(size, r, seg=2)
+            add(v + at, f, c)
     # the dash's air vent: a dark slot along its cabin face over the trim strip (DASH vent: at that z instead)
     dv, df = placed["dash"]
     zv = DASH["vent"] if "vent" in DASH else DASH["trim"][2] + 0.0175 + 0.011

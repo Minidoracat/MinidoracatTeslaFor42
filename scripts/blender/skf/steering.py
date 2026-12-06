@@ -14,7 +14,8 @@ it 70 deg back at DASH wheel, the hub).
       mirrored to -x
   cells: wheel / console / vent / chrome as they are; metal: the coarse cabin's bed_rim, the detail's chrome; white:
       silver / chrome. rim_cell, column_cell: default wheel; a white rim is two-tone in the detail model (its outer
-      half white). The coarse grips stay one cell: seat_head.py measures closed parts by cell."""
+      half white). The coarse grips stay one cell, wheel even on a white rim (the Rocket's): seat_head.py measures
+      closed parts by cell, and the Rocket's seats are silver."""
 
 
 def part(size, r, cell, at, spin=0.0, taper=0.0, mirror=False):
@@ -46,7 +47,7 @@ STYLES = {
         rim=(168.5, 168.5, 140), grip=(33, 40),
         parts=[part((126, 113, 55), 14, "wheel", (0, -1.5, -26.5), 180, 0.325),
                part((45, 116, 25), 8, "wheel", (107.7, 7.5, -15), 86, -0.11, True),
-               part((113, 135, 20), 8, "wheel", (0, -82.5, -14), 180, 0.54)],
+               part((113, 141, 20), 8, "wheel", (0, -85.5, -14), 180, 0.54)],
         shroud=part((120, 104, 64), 20, "wheel", (0, -5, -86)),
         detail=dict(rollers=[(8, 14, (105, 11, 3))],
                     parts=tesla(25) + [part((4, 138, 14.5), 1.5, "chrome", (41.25, -82.5, -4), 192.7, 0, True),
@@ -88,4 +89,4 @@ STYLES = {
 # stalk on the right
 STYLES["semi"] = dict(STYLES["model3"], shroud=None,
                       detail=dict(STYLES["model3"]["detail"], parts=tesla(32) + [
-                          part((14, 115, 14), 6, "wheel", (105.5, 27, -90), 74.9)]))
+                          part((14, 115, 14), 6, "wheel", (83.5, 27, -90), 74.9)]))

@@ -366,7 +366,8 @@ CAR = dict(
     DASH=dict(console=(0, 0.12, -0.28), dash=(0, 0.80, 0.02), trim=(0, 0.627, 0.03), light=(0, 0.629, 0.007),
               stand=(0, 0.6162, 0.0200), stand_size=(0.08, 0.0476, 0.03), screen=(0, 0.5889, 0.0331),
               screen_size=(0.3241, 0.1943),
-              wheel=(0.3939, 0.0361)),   # wheel: its rim in the reclined driver's hands
+              wheel=(0.3939, 0.0361),   # wheel: its rim in the reclined driver's hands
+              cluster=(-0.35, 0.66, 0.154)),   # driver display: 10 mm over the dash top, 0.03 forward of its back
     STEERING="plaid",
     DOOR_CARD={
         "front": [

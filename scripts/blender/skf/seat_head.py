@@ -75,8 +75,9 @@ FIT = {"sit": (-25, 10), "back": (-25, 20), "feet": (-25, 25), "knees": (-25, fl
 CELLS = ("floor", "liner", "seat", "base", "dash", "trim", "console", "wheel", "screen_back", "screen", "bed_floor",
          "bed_rib", "bed_wall_lo", "bed_wall_mid", "bed_wall_hi", "bed_rim", "silver")      # pzveh.py CABIN_CELLS
 CABIN_UV1_U = -2.5                                                                # pzveh.py CABIN_UV1_U
-# closed cabin parts (cabin.py part() / the steering wheel's; its silver and metal parts: silver, bed_rim)
-PARTS = ("seat", "base", "dash", "console", "wheel", "silver", "bed_rim")
+# closed cabin parts (cabin.py part() / the steering wheel's rim and grips); not silver or bed_rim: the Rocket's seats
+# and tank are drawn in those (roadster2.py CABIN_CELL_MAP), and its seat in silver would count as the legs' own seat
+PARTS = ("seat", "base", "dash", "console", "wheel")
 
 
 def cell_map(car):
