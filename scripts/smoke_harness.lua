@@ -33,8 +33,13 @@ H.TEMPLATE_DOORS = { MinidoracatTeslaCab = { "DoorFrontLeft", "DoorFrontRight" }
     MinidoracatTeslaBase = { "DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight" } }
 function H.carDoors(car)
     local f = assert(io.open(MEDIA:gsub("/lua$", "/scripts/") .. "vehicles/MinidoracatTesla_" .. car .. ".txt", "r"))
-    local tpl = f:read("*a"):match("\n%s*template! = (%w+),")
+    local s = f:read("*a")
     f:close()
+    local own = s:match("\n%s*vehicle MinidoracatTesla_" .. car .. "%s*(%b{})") or ""
+    local tpl = own:match("\n%s*template! = ([%w_]+),")
+    -- a car split into its body template and its paints (livery packs inherit the body): the body's template
+    local body = tpl and s:match("\n%s*template vehicle " .. tpl .. "%s*(%b{})")
+    if body then tpl = body:match("\n%s*template! = ([%w_]+),") end
     return H.TEMPLATE_DOORS[tpl], tpl
 end
 -- per Tesla: its script's engineForce and its pack item's int MaxCapacity (H.vehicle; other packs get 63)

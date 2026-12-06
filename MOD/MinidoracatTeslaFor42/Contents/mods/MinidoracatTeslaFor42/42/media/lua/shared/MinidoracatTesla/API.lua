@@ -1,6 +1,7 @@
 -- Public, versioned API for other mods. Read-only; works on server and client.
 -- hudRect(playerNum) is added by client/MinidoracatTesla/HUD.lua (TeslaDashboard).
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/Livery"
 
 local T = MinidoracatTesla
 MinidoracatTeslaAPI = MinidoracatTeslaAPI or {}
@@ -24,5 +25,15 @@ function API.isPluggedIn(vehicle)
     local part = T.Battery.part(vehicle)
     return part ~= nil and part:getModData().chg ~= nil
 end
+
+-- Livery packs (shared/MinidoracatTesla/Livery.lua has the format). A pack queues its defs in the global
+-- MinidoracatTeslaLiveries rather than calling addLivery: its Lua may run before this file.
+API.LIVERY_API = T.Livery.API
+-- -> true, or false and the reason (one log line)
+function API.addLivery(def) return T.Livery.add(def) end
+-- the registered def of a livery car (vehicle or script name); nil for a factory Tesla or another car
+function API.liveryOf(vehicle) return T.Livery.of(vehicle) end
+-- "Base.MinidoracatTesla_<Car>" for a Tesla or one of its liveries (vehicle or script name); nil otherwise
+function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
 
 return API

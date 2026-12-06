@@ -1,6 +1,11 @@
 module Base
 {
-    vehicle MinidoracatTesla_Cybertruck
+    /* The Cybertruck's body: everything but its paints. Livery packs (other mods) inherit it as a new vehicle id
+       (template! = MinidoracatTesla_Body_Cybertruck, carModelName = MinidoracatTesla_Cybertruck, their own skins),
+       like vanilla's profession vehicles; references/two-seat.md "範本". Templates are parsed with every script
+       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file
+       may sort before or after this one. Renaming it breaks every pack: it is a published id. */
+    template vehicle MinidoracatTesla_Body_Cybertruck
     {
         template! = MinidoracatTeslaBase,
         /* ---- numbers and parts (TeslaLogic) ---- */
@@ -307,54 +312,6 @@ module Base
             file = MinidoracatTesla_Cybertruck,
             scale = 1.82,
             offset = 0.0000 0.3265 0.0000,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_Stainless,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinStealthBlack,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinCeramicWhite,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinRoseGold,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinTacticalGreen,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinDarkGrey,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinForestGreen,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinAbyssBlue,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_CopperTintedClear,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinCrimsonRed,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinIridescentPurple,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Cybertruck_SlipGrey,
         }
         textureMask = Vehicles/MinidoracatTesla_Cybertruck_mask,
         textureLights = Vehicles/MinidoracatTesla_Cybertruck_lights,
@@ -749,6 +706,59 @@ module Base
             {
                 file = MinidoracatTesla_Cybertruck_RoofRackDeck,
             }
+        }
+    }
+    /* the factory paints: skin i = Core.lua colors[i + 1]; saved games keep the index, so only append */
+    vehicle MinidoracatTesla_Cybertruck
+    {
+        template! = MinidoracatTesla_Body_Cybertruck,
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_Stainless,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinStealthBlack,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinCeramicWhite,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinRoseGold,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinTacticalGreen,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinDarkGrey,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinForestGreen,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinAbyssBlue,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_CopperTintedClear,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinCrimsonRed,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SatinIridescentPurple,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Cybertruck_SlipGrey,
         }
     }
 }

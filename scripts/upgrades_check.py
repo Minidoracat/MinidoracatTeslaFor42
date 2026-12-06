@@ -161,12 +161,17 @@ if not os.path.isfile(os.path.join(MEDIA, "textures", ARMOR_TEX + ".png")):
     bad.append(f"共用色盤 textures/{ARMOR_TEX}.png 不存在")
 local = []
 for path in sorted(glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))):
-    for car, b in vp.car_blocks(open(path, encoding="utf-8").read()):
+    text = open(path, encoding="utf-8").read()
+    bodies = vp.Registry([text])   # a car's body template sits in its own file (template vehicle MinidoracatTesla_Body_<Car>)
+    for car, b in vp.car_blocks(text):
         if car.endswith("Trailer"):
             continue
         local.append(car)
+        # the car's script is its body template plus its paints (livery packs inherit the body): the body's blocks count
+        own = [c for v in b["values"] if vp.kv(v)[0] == "template!" and vp.kv(v)[1] in bodies
+               for c in bodies[vp.kv(v)[1]]["children"]] + b["children"]
         for pid, mid in (("TeslaArmor", "Armor"), *((RACK, m) for m in rack_model.values())):
-            blocks = [c for c in b["children"] if c["type"] == "part" and c["id"] == pid]
+            blocks = [c for c in own if c["type"] == "part" and c["id"] == pid]
             if pid == RACK and car != RACK_CAR:
                 if blocks:
                     bad.append(f"{car}: 只有 {RACK_CAR} 有 part {RACK}")

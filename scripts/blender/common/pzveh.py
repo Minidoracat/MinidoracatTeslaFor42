@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 import vanilla  # noqa: E402
+from script_splice import splice  # noqa: E402  (the block into the car's script, body template or not)
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import seat_anim  # noqa: E402  (seat_drop: the seat points sit lower, the car's clips lift the body)
 
@@ -1540,7 +1541,8 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
         out += ["        }"]
     block = "\n".join(out) + "\n"
     open(os.path.join(TMP, "geometry_block.txt"), "w", newline="\n").write(block)
-    # splice into the vehicle script: everything after the geometry marker up to the vehicle's closing brace is ours.
+    # splice into the vehicle script: everything after the geometry marker up to the vehicle's closing brace is ours
+    # (a car split into its body template and its paints: the skins go to the car, script_splice.py).
     # The hand-written head above the marker inherits the template with these doors and seats (MinidoracatTesla_
     # template.txt: Core the front doors and seats, CoreNoFrunk the same without the frunk (Cybercab), Cab without the
     # frunk, trunk and glove box (Semi), Solo / SoloNoFrunk the driver's seat only (Roadster Rocket), Base the rear
@@ -1553,8 +1555,7 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
     if not (any(f"template! = MinidoracatTesla{t}," in text[:head] for t in tpls) and seats_line in text[:head]):
         raise SystemExit(f"{NAME}.txt: the head above {SCRIPT_MARK!r} must have template! = MinidoracatTesla"
                          f"{' or '.join(tpls)} and {seats_line.strip()!r} (SEAT front_only {bool(two)}, solo {bool(solo)})")
-    tail = text.rindex("    }\n}")
-    script = text[:head] + block + text[tail:]
+    script = splice(text, block, SCRIPT_MARK, NAME)
     # a whole `template = X` (not X/part/Y) clears the physics boxes and turns useChassisPhysicsCollision back on
     # (VehicleScript.java:1226-1241, 1298-1305): every one must come before both, or the car keeps its chassis box only
     lines = [ln.strip() for ln in script.split("\n")]

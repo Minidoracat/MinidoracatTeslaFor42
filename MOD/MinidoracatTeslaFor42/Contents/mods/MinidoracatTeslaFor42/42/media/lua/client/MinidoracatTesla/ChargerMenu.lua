@@ -141,7 +141,10 @@ local function onFill(playerNum, context, worldObjects, test)
         local part = T.Battery.part(v)
         if part and not part:getModData().chg then
             any = true
-            local name = getText("IGUI_VehicleName" .. v:getScript():getName())
+            -- the model's name: a livery (Livery.lua) names its car by carModelName, as vanilla's key names do
+            -- (BaseVehicle.java:10853-10858)
+            local s = v:getScript()
+            local name = getText("IGUI_VehicleName" .. (s:getCarModelName() or s:getName()))
             local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_PlugInto", name), player, C.queuePlug, v, charger)
             if not notOwner(opt, player, v) then
                 if not part:getInventoryItem() then

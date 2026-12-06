@@ -181,14 +181,19 @@ local function carTexture(file)
     end
     return t
 end
--- colors[skin + 1] of the car's spec (Core.lua: entry i = script skin i-1) and the spec; no skin yet (a record from
--- before the field) or an unknown index: the first paint. A car that is not a Tesla script (nil, a removed model): nil,
--- never another car's paint.
-function App.paint(car, skin)
-    local spec = car and T.Specs["Base." .. car]
+-- colors[skin + 1] of the car's spec (Core.lua: entry i = script skin i-1), the spec and its script; no skin yet (a
+-- record from before the field) or an unknown index: the first paint. script (the server record's full type) wins over
+-- car: a livery (Livery.lua) has its own paints, while car is the model it names (carModelName). A car that is not a
+-- Tesla script (nil, a removed model): nil, never another car's paint.
+function App.paint(car, skin, script)
+    local spec = script and T.Specs[script]
+    if not spec then
+        script = car and "Base." .. car
+        spec = script and T.Specs[script]
+    end
     if not spec then return nil end
     local colors = spec.colors
-    return (type(skin) == "number" and colors[skin + 1]) or colors[1], spec
+    return (type(skin) == "number" and colors[skin + 1]) or colors[1], spec, script
 end
 -- the official paint names stay as Tesla writes them ("Stealth Grey"), in every language
 local function paintLabel(paint) return (paint.name:gsub("(%l)(%u)", "%1 %2")) end
@@ -198,7 +203,7 @@ local function paintLabel(paint) return (paint.name:gsub("(%l)(%u)", "%1 %2")) e
 function App.carLabel(keyId, car)
     local st = keyId and App.seen[keyId]
     car = car or (st and st.car)
-    local paint, spec = App.paint(car, st and st.skin)
+    local paint, spec = App.paint(car, st and st.skin, st and st.script)
     -- Specs label where the split would be wrong (ModelYL -> "Model Y L", not "Model YL"), else ModelY -> Model Y
     local name = spec and (spec.label or spec.model:gsub("(%l)([%u%d])", "%1 %2")) or txt("Title")
     if not (paint and st and st.skin) then return name end
@@ -228,14 +233,18 @@ function App.cars(playerNum, p)
     for _, r in ipairs(rows) do
         local e = r.keyId and byKey[r.keyId]
         if e then e.oid = e.oid or r.oid
-        elseif r.oid then out[#out + 1] = { oid = r.oid, vm = r, car = (tostring(r.script):gsub("^Base%.", "")) } end
+        elseif r.oid then
+            -- car: the model name (a livery's base, Livery.lua), as the server's records; script: the paints
+            local base = T.Livery.baseOf(tostring(r.script)) or tostring(r.script)
+            out[#out + 1] = { oid = r.oid, vm = r, car = (base:gsub("^Base%.", "")), script = r.script }
+        end
     end
     return out
 end
 -- a VehicleManager-only car as the app shows it: its last position, no battery (the server says nothing about it)
 local function vmState(e)
     local r = e.vm
-    return { car = e.car, vm = true, x = r.x and math.floor(r.x), y = r.y and math.floor(r.y),
+    return { car = e.car, script = e.script, vm = true, x = r.x and math.floor(r.x), y = r.y and math.floor(r.y),
         ageH = (r.ageMs or 0) / 3600000 }
 end
 
@@ -1027,11 +1036,13 @@ function App:read()
     local ageH = st and (st.ageH or (T.hours() - (st.h or 0))) or 0
     local car = st and st.car or self.carHint -- no record yet (never seen live, or denied): the mirror's model
     self.sName = car and getText("IGUI_VehicleName" .. car) or txt("Title")
-    local paint, spec = App.paint(car, st and st.skin)
-    self.script = spec and "Base." .. car
+    local paint, spec, script = App.paint(car, st and st.skin, st and st.script)
+    self.script = script
     self.paintName, self.model = paint and paint.name, spec and spec.model
     self.carSpr = spec and "car_" .. spec.model -- top view glyph on the summon radar and the maps
-    self.carTex = paint and carTexture(spec.appCar .. paint.name)
+    -- a livery has no picture of its own: its car's first paint
+    local pic = spec and (spec.livery and T.Specs[spec.base].colors[1].name or paint.name)
+    self.carTex = pic and carTexture(spec.appCar .. pic)
     -- the controls page's cells for this car (GRID_NEED; no frunk cell without a front trunk, no liftgate cell without
     -- a rear trunk: T.hasFrunk, T.hasTrunk)
     local grid = {}

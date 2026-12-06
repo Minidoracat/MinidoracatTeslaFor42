@@ -2501,6 +2501,38 @@ T.Thruster = th
 F.vehicles[rv.id] = nil
 end
 
+-- a livery (Livery.lua): the server's record names the model (car = carModelName, the Cybertruck) and the livery's
+-- script; the app shows the livery's paint name and the Cybertruck's cells, words and first picture (a livery has no
+-- picture of its own). Without the record's script (an older record): the Cybertruck's own paint.
+do
+local LKEY = "Base.TestLivApp_Cybertruck_Mark"
+local ldef = { api = 1, id = "TestLivApp_Cybertruck_Mark", base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Test Mark",
+    colors = { { h = 0.1, s = 0.6, v = 0.5 } } }
+check(T.Livery.add(ldef), "fixture: a Cybertruck livery")
+a:setPage("home")
+state({ car = "MinidoracatTesla_Cybertruck", script = LKEY, skin = 0, tonneau = true })
+check(a.paintName == "Test Mark" and a.script == LKEY and a.model == "Cybertruck" and a.carSpr == "car_Cybertruck"
+    and a.carTex and a.carTex.path == "media/textures/MinidoracatTesla/HUD/app_car_cybertruck_Stainless.png"
+    and a.sName == "IGUI_VehicleNameMinidoracatTesla_Cybertruck",
+    "livery record: its paint name, the Cybertruck's name, model and first picture (" .. tostring(a.carTex and a.carTex.path) .. ")")
+check(App.carLabel(9001) == "Cybertruck" .. getText("IGUI_MinidoracatTesla_Sep") .. "Test Mark", "car list label: Cybertruck · Test Mark")
+a.b.controls:forceClick()
+check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk,tonneau,powershare"
+    and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTailgate", "livery: the Cybertruck's cells and tailgate words")
+a:setPage("home")
+state({ car = "MinidoracatTesla_Cybertruck", script = false, skin = 0, tonneau = true })
+check(a.paintName == "Stainless" and a.script == "Base.MinidoracatTesla_Cybertruck", "no script in the record: the Cybertruck's paint")
+local savedVML = T.VMLink
+T.VMLink = { cars = function() return { { oid = "livoid", script = LKEY } } end }
+local rows = App.cars(0, me)
+local row = rows[#rows]
+T.VMLink = savedVML
+check(row.oid == "livoid" and row.car == "MinidoracatTesla_Cybertruck" and row.script == LKEY,
+    "VehicleManager-only livery: car = the model it names, script = the livery's")
+T.Specs[LKEY], T.CarPartNames[LKEY], T.Livery.byId[LKEY] = nil, nil, nil
+state()
+end
+
 -- redraw allocates nothing
 recording = false
 collectgarbage("collect"); collectgarbage("stop")

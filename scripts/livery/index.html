@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tesla Collection - Livery Texture Baker</title>
+  <style>
+    :root {
+      --bg: #0f1318;
+      --panel: #171d26;
+      --panel-2: #1f2733;
+      --border: #2c3747;
+      --text: #e6ecf4;
+      --muted: #93a1b5;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    header .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 1000px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input[type="color"], input[type="text"], button {
+      font: inherit;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .field { margin-bottom: 12px; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row > * { flex: 1; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: #4a5c76; background: #263140; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .drop-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .drop-slot {
+      border: 1px dashed #3d4d63;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-slot.dragover {
+      border-color: var(--accent);
+      background: #1d2d44;
+    }
+    .drop-slot.loaded {
+      border-style: solid;
+      border-color: #2f5e42;
+    }
+    .thumb {
+      width: 72px;
+      height: 38px;
+      border-radius: 4px;
+      background: repeating-conic-gradient(#262f3b 0% 25%, #1c232d 0% 50%) 50% / 12px 12px;
+      object-fit: contain;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .slot-info { flex: 1; min-width: 0; }
+    .slot-title { font-size: 13px; font-weight: 600; }
+    .slot-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slot-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .slot-actions .btn { padding: 5px 9px; font-size: 12px; }
+    input[type="file"].hidden-input { display: none; }
+    .preview-wrap {
+      background: repeating-conic-gradient(#1f2630 0% 25%, #161b23 0% 50%) 50% / 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 520px;
+      overflow: hidden;
+      padding: 12px;
+    }
+    #preview-canvas {
+      max-width: 100%;
+      max-height: 680px;
+      image-rendering: auto;
+      border-radius: 4px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    .hsv-box {
+      background: #10151c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 18px;
+    }
+    .status.ok { color: var(--ok); }
+    .status.err { color: #f87171; }
+    .tpl-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .tpl-links .btn { padding: 5px 10px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Tesla Collection - Livery Texture Baker</h1>
+      <div class="sub">Offline 2D Orthographic Views to 2048x2048 PZ Vehicle Skin Converter (No Server Required)</div>
+    </div>
+    <div class="row" style="flex: 0 0 auto;">
+      <button class="btn" id="btn-load-pack" type="button">Load External Pack Folder...</button>
+      <input type="file" id="input-pack-dir" class="hidden-input" webkitdirectory multiple />
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="card">
+        <h2>1. Vehicle &amp; Finish</h2>
+        <div class="field">
+          <label for="select-car">Car Model</label>
+          <select id="select-car"></select>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="select-base">Base Paint (Unpainted Areas)</label>
+            <select id="select-base"></select>
+          </div>
+          <div class="field" id="custom-color-wrap" style="display:none; flex: 0 0 90px;">
+            <label for="input-custom-color">Custom</label>
+            <input type="color" id="input-custom-color" value="#3d5a80" style="width:100%; height:36px; padding:2px; background:var(--panel-2); border:1px solid var(--border); border-radius:6px;" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="select-finish">Paint Finish (Shader Alpha Flag)</label>
+          <select id="select-finish"></select>
+        </div>
+        <div id="pack-info" class="status">Initializing...</div>
+        <div class="tpl-links" id="template-downloads"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Orthographic Views (PNG RGBA, Transparent = Base Paint)</h2>
+        <div class="drop-grid" id="view-slots"></div>
+        <div class="row" style="margin-top: 14px;">
+          <button class="btn btn-primary" id="btn-generate" type="button" disabled>Generate 2048x2048 Skin</button>
+          <button class="btn" id="btn-clear-all" type="button">Clear All Views</button>
+        </div>
+        <div id="bake-status" class="status"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+          <h2 style="margin:0;">3. Output Preview &amp; Export</h2>
+          <div style="flex: 0 0 auto; display: flex; gap: 8px;">
+            <button class="btn btn-primary" id="btn-download" type="button" disabled>Download Skin PNG</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Damage Tint HSV (for MinidoracatTeslaLiveries Lua definition)</label>
+          <div class="hsv-box">
+            <span id="hsv-output">h = -, s = -, v = -</span>
+            <button class="btn" id="btn-copy-hsv" type="button" style="padding:4px 10px; font-size:12px;" disabled>Copy Lua</button>
+          </div>
+        </div>
+
+        <div class="preview-wrap">
+          <canvas id="preview-canvas" width="512" height="512"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BUNDLE_SCRIPTS_START -->
+  <script src="png.js"></script>
+  <script src="core.js"></script>
+  <!-- BUNDLE_SCRIPTS_END -->
+
+  <!-- BUNDLE_PACKS_START -->
+  <script>window.TESLA_LIVERY_EMBEDDED_PACKS = window.TESLA_LIVERY_EMBEDDED_PACKS || {};</script>
+  <!-- BUNDLE_PACKS_END -->
+
+  <script>
+    (function () {
+      "use strict";
+
+      const pngLib = window.TeslaLiveryPng;
+      const coreLib = window.TeslaLiveryCore;
+
+      const VIEW_KEYS = ["left", "right", "top", "front", "rear"];
+      const packs = new Map();
+      let activeCarId = null;
+      let viewImages = [null, null, null, null, null];
+      let lastPngBytes = null;
+      let lastResult = null;
+      let isReady = false;
+
+      const elCar = document.getElementById("select-car");
+      const elBase = document.getElementById("select-base");
+      const elCustomWrap = document.getElementById("custom-color-wrap");
+      const elCustomColor = document.getElementById("input-custom-color");
+      const elFinish = document.getElementById("select-finish");
+      const elPackInfo = document.getElementById("pack-info");
+      const elTplLinks = document.getElementById("template-downloads");
+      const elSlots = document.getElementById("view-slots");
+      const elBtnGen = document.getElementById("btn-generate");
+      const elBtnClearAll = document.getElementById("btn-clear-all");
+      const elBtnDownload = document.getElementById("btn-download");
+      const elBtnCopyHsv = document.getElementById("btn-copy-hsv");
+      const elHsvOut = document.getElementById("hsv-output");
+      const elBakeStatus = document.getElementById("bake-status");
+      const elCanvas = document.getElementById("preview-canvas");
+      const ctx = elCanvas.getContext("2d");
+
+      function b64ToU8(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function extractGray(decoded) {
+        const n = decoded.width * decoded.height;
+        const out = new Uint8Array(n);
+        for (let i = 0; i < n; i++) out[i] = decoded.data[i * 4];
+        return out;
+      }
+
+      async function decodePackBuffers(meta, baseBuf, maskBuf, shadeBuf, lutBuf, templatesB64) {
+        const [basePng, maskPng, shadePng, lut] = await Promise.all([
+          pngLib.decodePng(baseBuf),
+          pngLib.decodePng(maskBuf),
+          pngLib.decodePng(shadeBuf),
+          coreLib.parseLut(lutBuf),
+        ]);
+        return {
+          meta,
+          baseRgba: basePng.data,
+          paintMask: extractGray(maskPng),
+          shade: extractGray(shadePng),
+          lut,
+          templatesB64: templatesB64 || null,
+        };
+      }
+
+      function setStatus(el, msg, cls) {
+        el.textContent = msg;
+        el.className = "status" + (cls ? " " + cls : "");
+      }
+
+      function buildViewSlots() {
+        elSlots.innerHTML = "";
+        VIEW_KEYS.forEach((key, idx) => {
+          const slot = document.createElement("div");
+          slot.className = "drop-slot";
+          slot.id = `slot-${key}`;
+
+          const thumb = document.createElement("img");
+          thumb.className = "thumb";
+          thumb.id = `thumb-${key}`;
+          thumb.alt = key;
+
+          const info = document.createElement("div");
+          info.className = "slot-info";
+          const title = document.createElement("div");
+          title.className = "slot-title";
+          title.id = `title-${key}`;
+          title.textContent = key.toUpperCase();
+          const meta = document.createElement("div");
+          meta.className = "slot-meta";
+          meta.id = `meta-${key}`;
+          meta.textContent = "Drop PNG here or browse";
+          info.appendChild(title);
+          info.appendChild(meta);
+
+          const actions = document.createElement("div");
+          actions.className = "slot-actions";
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/png";
+          input.className = "hidden-input";
+          input.id = `file-${key}`;
+
+          const btnPick = document.createElement("button");
+          btnPick.type = "button";
+          btnPick.className = "btn";
+          btnPick.textContent = "Browse";
+          btnPick.addEventListener("click", () => input.click());
+
+          const btnClr = document.createElement("button");
+          btnClr.type = "button";
+          btnClr.className = "btn";
+          btnClr.textContent = "Clear";
+          btnClr.addEventListener("click", () => clearView(idx, key));
+
+          input.addEventListener("change", async () => {
+            if (input.files && input.files[0]) {
+              await loadViewFile(idx, key, input.files[0]);
+            }
+          });
+
+          slot.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            slot.classList.add("dragover");
+          });
+          slot.addEventListener("dragleave", () => slot.classList.remove("dragover"));
+          slot.addEventListener("drop", async (e) => {
+            e.preventDefault();
+            slot.classList.remove("dragover");
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+              await loadViewFile(idx, key, e.dataTransfer.files[0]);
+            }
+          });
+
+          actions.appendChild(input);
+          actions.appendChild(btnPick);
+          actions.appendChild(btnClr);
+          slot.appendChild(thumb);
+          slot.appendChild(info);
+          slot.appendChild(actions);
+          elSlots.appendChild(slot);
+        });
+      }
+
+      async function loadViewFile(idx, key, file) {
+        try {
+          const buf = new Uint8Array(await file.arrayBuffer());
+          const decoded = await pngLib.decodePng(buf);
+          viewImages[idx] = decoded;
+          const slot = document.getElementById(`slot-${key}`);
+          slot.classList.add("loaded");
+          document.getElementById(`meta-${key}`).textContent = `${file.name} (${decoded.width}x${decoded.height})`;
+          const blob = new Blob([buf], { type: "image/png" });
+          const url = URL.createObjectURL(blob);
+          const thumb = document.getElementById(`thumb-${key}`);
+          if (thumb.dataset.objUrl) URL.revokeObjectURL(thumb.dataset.objUrl);
+          thumb.dataset.objUrl = url;
+          thumb.src = url;
+        } catch (err) {
+          setStatus(elBakeStatus, `Failed to load ${key}: ${err.message}`, "err");
+        }
+      }
+
+      function clearView(idx, key) {
+        viewImages[idx] = null;
+        const slot = document.getElementById(`slot-${key}`);
+        slot.classList.remove("loaded");
+        document.getElementById(`meta-${key}`).textContent = "Drop PNG here or browse";
+        const thumb = document.getElementById(`thumb-${key}`);
+        if (thumb.dataset.objUrl) {
+          URL.revokeObjectURL(thumb.dataset.objUrl);
+          delete thumb.dataset.objUrl;
+        }
+        thumb.removeAttribute("src");
+        document.getElementById(`file-${key}`).value = "";
+      }
+
+      function refreshCarControls(carId) {
+        activeCarId = carId;
+        const pack = packs.get(carId);
+        if (!pack) return;
+        const meta = pack.meta;
+
+        elBase.innerHTML = "";
+        (meta.baseColors || []).forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = c.label;
+          elBase.appendChild(opt);
+        });
+        const customOpt = document.createElement("option");
+        customOpt.value = "__custom__";
+        customOpt.textContent = "Custom Solid Color...";
+        elBase.appendChild(customOpt);
+        elCustomWrap.style.display = "none";
+
+        elFinish.innerHTML = "";
+        (meta.finishes || []).forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = f.id;
+          opt.textContent = f.label;
+          elFinish.appendChild(opt);
+        });
+        if (meta.defaultFinish) elFinish.value = meta.defaultFinish;
+
+        (meta.views || []).forEach((v) => {
+          const t = document.getElementById(`title-${v.name}`);
+          if (t) t.textContent = `${v.name.toUpperCase()} (${v.width}x${v.height})`;
+        });
+
+        elTplLinks.innerHTML = "";
+        if (pack.templatesB64) {
+          VIEW_KEYS.forEach((vk) => {
+            if (!pack.templatesB64[vk]) return;
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn";
+            b.textContent = `Template: ${vk}`;
+            b.addEventListener("click", () => {
+              const u8 = b64ToU8(pack.templatesB64[vk]);
+              triggerDownload(u8, `${meta.car}_template_${vk}.png`);
+            });
+            elTplLinks.appendChild(b);
+          });
+        }
+
+        setStatus(
+          elPackInfo,
+          `Pack ready: ${meta.displayName} (uv=${meta.uv}, ${meta.paintPixelCount.toLocaleString()} paint px)`,
+          "ok"
+        );
+        elBtnGen.disabled = false;
+        isReady = true;
+      }
+
+      function hexToRgb(hex) {
+        const h = hex.replace("#", "");
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+
+      function triggerDownload(u8, filename) {
+        const blob = new Blob([u8], { type: "image/png" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function drawPreview(width, height, rgba) {
+        // Preview draws an opaque 4x downsampled copy (avoiding browser Canvas premultiplied-alpha fade).
+        const scale = 4;
+        const pw = (width / scale) | 0;
+        const ph = (height / scale) | 0;
+        elCanvas.width = pw;
+        elCanvas.height = ph;
+        const imgData = ctx.createImageData(pw, ph);
+        const dst = imgData.data;
+        for (let y = 0; y < ph; y++) {
+          const sy = y * scale;
+          for (let x = 0; x < pw; x++) {
+            const sx = x * scale;
+            const si = (sy * width + sx) * 4;
+            const di = (y * pw + x) * 4;
+            dst[di] = rgba[si];
+            dst[di + 1] = rgba[si + 1];
+            dst[di + 2] = rgba[si + 2];
+            dst[di + 3] = 255;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      async function generateSkin() {
+        const pack = packs.get(activeCarId);
+        if (!pack) return;
+        setStatus(elBakeStatus, "Baking 2048x2048 skin...", "");
+        elBtnGen.disabled = true;
+        await new Promise((r) => setTimeout(r, 10));
+
+        try {
+          const t0 = performance.now();
+          const isCustom = elBase.value === "__custom__";
+          const res = coreLib.bakeLivery(pack, viewImages, {
+            baseColorId: isCustom ? null : elBase.value,
+            customRgb: isCustom ? hexToRgb(elCustomColor.value) : null,
+            finishId: elFinish.value,
+            blendMode: "smooth",
+          });
+          const pngBytes = await pngLib.encodePng(res.width, res.height, res.rgba);
+          const ms = Math.round(performance.now() - t0);
+
+          lastResult = res;
+          lastPngBytes = pngBytes;
+          drawPreview(res.width, res.height, res.rgba);
+          elHsvOut.textContent = `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`;
+          elBtnDownload.disabled = false;
+          elBtnCopyHsv.disabled = false;
+          setStatus(
+            elBakeStatus,
+            `Done in ${ms} ms (${(pngBytes.length / 1024).toFixed(1)} KB PNG, alpha=${res.finishAlpha})`,
+            "ok"
+          );
+        } catch (err) {
+          setStatus(elBakeStatus, `Bake error: ${err.message}`, "err");
+        } finally {
+          elBtnGen.disabled = false;
+        }
+      }
+
+      elBase.addEventListener("change", () => {
+        elCustomWrap.style.display = elBase.value === "__custom__" ? "block" : "none";
+      });
+      elCar.addEventListener("change", () => refreshCarControls(elCar.value));
+      elBtnGen.addEventListener("click", generateSkin);
+      elBtnClearAll.addEventListener("click", () => {
+        VIEW_KEYS.forEach((k, i) => clearView(i, k));
+      });
+      elBtnDownload.addEventListener("click", () => {
+        if (!lastPngBytes || !activeCarId) return;
+        triggerDownload(lastPngBytes, `${activeCarId}_livery_2048.png`);
+      });
+      elBtnCopyHsv.addEventListener("click", async () => {
+        if (!lastResult) return;
+        const txt = `colors = { { h = ${lastResult.hsv.h}, s = ${lastResult.hsv.s}, v = ${lastResult.hsv.v} } }`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          setStatus(elBakeStatus, "Copied Lua colors snippet to clipboard", "ok");
+        } catch {
+          setStatus(elBakeStatus, txt, "ok");
+        }
+      });
+
+      const elPackDirInput = document.getElementById("input-pack-dir");
+      document.getElementById("btn-load-pack").addEventListener("click", () => elPackDirInput.click());
+      elPackDirInput.addEventListener("change", async () => {
+        const files = Array.from(elPackDirInput.files || []);
+        const byName = new Map(files.map((f) => [f.name, f]));
+        const metaFile = byName.get("meta.json");
+        if (!metaFile) {
+          setStatus(elPackInfo, "Selected folder does not contain meta.json", "err");
+          return;
+        }
+        try {
+          setStatus(elPackInfo, "Loading external pack...", "");
+          const meta = JSON.parse(await metaFile.text());
+          const [baseBuf, maskBuf, shadeBuf, lutBuf] = await Promise.all([
+            byName.get(meta.files.base).arrayBuffer().then((b) => new Uint8Array(b)),
+            byName.get(meta.files.paintMask).arrayBuffer().then((b) => new Uint8Array(b)),
+            byName.get(meta.files.shade).arrayBuffer().then((b) => new Uint8Array(b)),
+            byName.get(meta.files.lut).arrayBuffer().then((b) => new Uint8Array(b)),
+          ]);
+          const pack = await decodePackBuffers(meta, baseBuf, maskBuf, shadeBuf, lutBuf, null);
+          packs.set(meta.car, pack);
+          if (!Array.from(elCar.options).some((o) => o.value === meta.car)) {
+            const opt = document.createElement("option");
+            opt.value = meta.car;
+            opt.textContent = meta.displayName || meta.car;
+            elCar.appendChild(opt);
+          }
+          elCar.value = meta.car;
+          refreshCarControls(meta.car);
+        } catch (err) {
+          setStatus(elPackInfo, `Failed to load pack: ${err.message}`, "err");
+        }
+      });
+
+      async function initEmbeddedPacks() {
+        buildViewSlots();
+        const embedded = window.TESLA_LIVERY_EMBEDDED_PACKS || {};
+        const keys = Object.keys(embedded);
+        if (keys.length === 0) {
+          setStatus(elPackInfo, "No embedded pack. Click 'Load External Pack Folder...' to select a pack.", "");
+          return;
+        }
+        for (const carId of keys) {
+          const ep = embedded[carId];
+          const pack = await decodePackBuffers(
+            ep.meta,
+            b64ToU8(ep.basePngB64),
+            b64ToU8(ep.maskPngB64),
+            b64ToU8(ep.shadePngB64),
+            b64ToU8(ep.lutB64),
+            ep.templatesB64 || null
+          );
+          packs.set(carId, pack);
+          const opt = document.createElement("option");
+          opt.value = carId;
+          opt.textContent = ep.meta.displayName || carId;
+          elCar.appendChild(opt);
+        }
+        elCar.value = keys[0];
+        refreshCarControls(keys[0]);
+      }
+
+      window.__teslaLivery = {
+        isReady: () => isReady,
+        getLastPngBytes: () => lastPngBytes,
+        getLastResult: () => lastResult,
+        generateSkin,
+      };
+
+      initEmbeddedPacks();
+    })();
+  </script>
+</body>
+</html>

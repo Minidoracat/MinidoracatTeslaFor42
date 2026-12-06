@@ -191,6 +191,9 @@ function R.mayTrack(player, v, key)
     -- Tesla keyId registry (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
     local car = (r and r.car ~= "" and r.car) or store("keyIds")[tostring(key)]
     local script = r and r.script or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
+    -- the model name is a livery's car too (carModelName; KeyActions carName, Livery.lua): with liveries of that car
+    -- registered, the keyId's records of every model decide (fail closed), not the factory car's alone
+    if script and not (r and r.script) and T.Livery.hasLiveries(script) then script = nil end
     local ok, why = api.canTrackKeyId(player, key, script)
     if ok then return true end
     return false, VM_REASONS[why] and why or "NOT_OWNER"
