@@ -704,7 +704,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [h3]Project Viewpoint (3D view)[/h3]
 {{img:31-viewpoint-en.jpg}}
 [list]
-[*] [b]Cabin details[/b]: sit in a Tesla and you see stitched seats, the steering wheel with its T badge (the Cybercab has none), the centre screen with a map, air vents, cup holders, the phone mount, floor mats and the rear-view mirror; in all ten cars and every seat.
+[*] [b]Cabin details[/b]: sit in a Tesla and you see stitched seats, each car's own steering wheel modelled on the real one (the Cybercab has none), the centre screen with a map, air vents, cup holders, the phone mount, floor mats and the rear-view mirror; in all ten cars and every seat.
 [*] [b]Only the car you sit in[/b]: other cars keep the plain look, with a dark grey cabin.
 [*] [b]Nothing changes without it[/b]: players without Project Viewpoint see the same picture and get the same performance as before.
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one in-game minute.
