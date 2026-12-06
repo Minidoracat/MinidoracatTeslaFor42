@@ -1,6 +1,6 @@
 """Expand the Tesla vehicle scripts the way the engine loads them (offline) and compare two revisions.
 
-    python scripts/vehicle_parts.py [--against REV] [--json DIR]
+    python scripts/vehicle_parts.py [--against REV] [--json DIR] [--extra DIR]
 
 Each MOD vehicle (media/scripts/vehicles/MinidoracatTesla_*.txt) is loaded like VehicleScript.Load (pz/ 42.22.2):
 `template! = X` loads X's body in place (:288-294), `template = X` copies every area, part, passenger, sound key, wheel
@@ -10,7 +10,10 @@ values override, lua and door and window replace, container / anims / models / t
 deletes the key :1135-1150), `part Seat*` merges into every part the glob matches at that point (:310-322). Vanilla
 templates come from the game's media/scripts. Prints, per car, whether the resolved part list (ids, order, every
 field), passengers, areas, scalars and sound are the same in the worktree and in REV (default main).
---json DIR also writes each car's resolved script (worktree side) for reading.
+--json DIR also writes each car's resolved script (worktree side) for reading. --extra DIR also resolves the vehicle
+scripts under DIR (another mod on our templates: a livery pack, the E2E fixture) and checks each against its
+carModelName's car: the same parts in order plus at most a trailing lightbar part (a `lightbar` block adds one when
+there is none, :350-388), the same passengers, areas, wheels, physics and attachments.
 """
 import copy
 import glob
@@ -105,6 +108,7 @@ class Script:
         self.reg = reg
         self.scalars, self.sound, self.parts, self.passengers, self.areas, self.wheels = {}, {}, {}, {}, {}, {}
         self.physics, self.skins, self.models, self.attachments, self.other = [], [], {}, {}, []
+        self.lightbar = {}
 
     # ---- VehicleScript.Load
     def load(self, block):
@@ -138,6 +142,9 @@ class Script:
                     self.physics.append(merge_block({"id": i}, el))
             elif t == "skin":
                 self.skins.append(merge_block({}, el))
+            elif t == "lightbar":                         # :350-388: values, and an empty part lightbar if none yet
+                merge_values(self.lightbar, el["values"])
+                self.parts.setdefault("lightbar", {"values": {}})
             elif t == "sound":
                 for v in el["values"]:
                     k, x = kv(v)
@@ -186,7 +193,8 @@ class Script:
     def resolved(self):
         return dict(parts=[[k, v] for k, v in self.parts.items()], passengers=self.passengers, areas=self.areas,
                     scalars=self.scalars, sound=self.sound, wheels=self.wheels, physics=self.physics,
-                    models=self.models, attachments=self.attachments, skins=self.skins, other=self.other)
+                    models=self.models, attachments=self.attachments, skins=self.skins, other=self.other,
+                    lightbar=self.lightbar)
 
 
 class Registry(dict):
@@ -260,6 +268,24 @@ def main(argv):
         for name in ("MinidoracatTeslaSolo", "MinidoracatTeslaCab", "MinidoracatTeslaSoloNoFrunk",
                      "MinidoracatTeslaCoreNoFrunk", "MinidoracatTeslaCore", "MinidoracatTeslaBase"):
             print(f"  {name} parts:", ", ".join(Registry(vanilla + list(new.values())).script(name).parts))
+    if "--extra" in argv:  # another mod's cars on our templates (a livery pack, the E2E fixture): each against its
+        # carModelName's car (worktree side): the same parts in order, plus at most a trailing light bar part
+        d = argv[argv.index("--extra") + 1]
+        extra = {os.path.relpath(p, d): open(p, encoding="utf-8").read()
+                 for p in glob.glob(os.path.join(d, "**", "*.txt"), recursive=True)}
+        ext = resolve(extra, vanilla + list(new.values()))
+        for car, r in sorted(ext.items()):
+            ids = [p for p, _ in r["parts"]]
+            base = r["scalars"].get("carModelName", "").removeprefix("Base.")
+            bids = [p for p, _ in b[base]["parts"]] if base in b else None
+            lb = ids.index("lightbar") if "lightbar" in ids else None
+            same = bids is not None and ids[:len(bids)] == bids and ids[len(bids):] in ([], ["lightbar"])
+            rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
+                    if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
+            print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "
+                  f"{lb}, lightbar {r['lightbar'] or '-'}, part order {'base + light bar' if same and lb is not None else 'same' if same else 'DIFFERENT'}"
+                  f"{', DIFF ' + ','.join(rest) if rest else ''}")
+            bad += (not same) or bool(rest)
     print("vehicle_parts:", "FAIL" if bad else "OK")
     return 1 if bad else 0
 

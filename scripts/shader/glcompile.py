@@ -5,7 +5,8 @@
 """Offline compile + link of MinidoracatTesla_vehicle (vanilla vehicle_multiuv_noreflect as control) the way
 ShaderUnit.java prepares them: #include "x" inlines x.h and adds x.glsl as an extra unit (:68-82,226-300); GL 2.1 mode
 rewrites #version 330 -> 120, layout(...) in -> attribute (:296-350). Hidden GLFW window, compatibility context.
-Also checks the reflection test: an empty texture unit 8 must read reflectionsOn = 0, a bound 4 x 4 texture 1.
+Also checks the reflection test: an empty texture unit 8 must read reflectionsOn = 0, a bound 4 x 4 texture 1; and
+draws the light bar's lens and a colZone25 paint texel to read back which TextureLightsEnables2 slot lights what.
 
   uv run scripts/shader/glcompile.py          (exit 1 on any compile / link failure; set PZ_DIR for another install)
 
@@ -65,7 +66,7 @@ def compile_(kind, src):
     return s
 
 
-def program(name, gl21, vsuffix="_static"):
+def link(name, gl21, vsuffix="_static"):
     extra = []
     units = [compile_(GL.GL_VERTEX_SHADER, prep(find(name + vsuffix + ".vert"), gl21, True, []))]
     units.append(compile_(GL.GL_FRAGMENT_SHADER, prep(find(name + ".frag"), gl21, False, extra)))
@@ -82,9 +83,87 @@ def program(name, gl21, vsuffix="_static"):
     GL.glLinkProgram(p)
     if not GL.glGetProgramiv(p, GL.GL_LINK_STATUS):
         raise RuntimeError(GL.glGetProgramInfoLog(p).decode())
+    return p
+
+
+def program(name, gl21, vsuffix="_static"):
+    p = link(name, gl21, vsuffix)
     loc = {u: GL.glGetUniformLocation(p, u) for u in ("TextureRust", "TextureMask", "TexturePainColor", "Texture", "MatrixPalette", "Alpha",
                                                        "ReflectionParam")}
     return loc
+
+
+def lightbar_pixels():
+    """MinidoracatTesla_vehicle (static, GL 3.3) drawn over the window with every vertex on one UV1 code, read back:
+    the light bar's L / R lens (UV1 u -LB_U - 0.5 - cell) lit only by its own TextureLightsEnables2 slot (2 = [2][0],
+    13 = [1][3]: uploaded transposed as the engine does, Shader.java:712-716), and a paint texel on mask colZone25
+    (our roof glass zone) under a lit lights texel stays the skin with either slot on. -> failures."""
+    import ctypes
+    import numpy as np
+    p = link("MinidoracatTesla_vehicle", False)
+    GL.glUseProgram(p)
+    u = lambda n: GL.glGetUniformLocation(p, n)   # noqa: E731
+    eye = np.identity(4, np.float32)
+    for n in ("ModelViewProjection", "transform"):
+        GL.glUniformMatrix4fv(u(n), 1, False, eye)
+    GL.glUniform3f(u("AmbientColour"), 1, 1, 1)
+    GL.glUniform3f(u("TintColour"), 1, 1, 1)
+    GL.glUniform4f(u("TexturePainColor"), 0.5, 0.5, 0.5, 1.0)
+    texs = {}
+    for unit, name, rgba in ((0, "Texture0", (0, 255, 0, 255)), (2, "TextureMask", (64, 64, 64, 255)),
+                             (3, "TextureLights", (255, 0, 0, 255))):
+        GL.glActiveTexture(GL.GL_TEXTURE0 + unit)
+        t = GL.glGenTextures(1)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, t)
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, 1, 1, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, bytes(rgba))
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MIN_FILTER, GL.GL_NEAREST)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_NEAREST)
+        GL.glUniform1i(u(name), unit)
+        texs[name] = t
+    for name in ("TextureRust", "TextureDamage1Overlay", "TextureDamage1Shell", "TextureDamage2Overlay",
+                 "TextureDamage2Shell", "TextureReflectionA", "TextureReflectionB"):
+        GL.glUniform1i(u(name), 9)                  # nothing bound: (0, 0, 0, 1) or (0, 0, 0, 0), alpha unused here
+    vb = GL.glGenBuffers(1)
+    GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vb)
+    bad = []
+
+    def draw(u1, slots):
+        # pos (x, y, 0, 1), normal (0, 0, 1, 0), uv (0.5, 0.5), uv2 (u1, 0.5): a triangle over the whole window
+        v = np.array([[x, y, 0, 1, 0, 0, 1, 0, 0.5, 0.5, u1, 0.5] for x, y in ((-1, -1), (3, -1), (-1, 3))], np.float32)
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, v, GL.GL_STATIC_DRAW)
+        for loc, size, off in ((0, 4, 0), (1, 4, 16), (2, 2, 32), (3, 2, 40)):
+            GL.glEnableVertexAttribArray(loc)
+            GL.glVertexAttribPointer(loc, size, GL.GL_FLOAT, False, 48, ctypes.c_void_p(off))
+        m = np.zeros(16, np.float32)
+        for s in slots:
+            m[s] = 1.0
+        GL.glUniformMatrix4fv(u("TextureLightsEnables2"), 1, True, m)
+        GL.glClearColor(0.3, 0.3, 0.3, 1)
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3)
+        px = GL.glReadPixels(32, 32, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE)
+        return tuple(px[:3]) if isinstance(px, bytes) else tuple(int(c) for c in np.array(px).ravel()[:3])
+
+    LB_U = 64.0
+    cases = [  # (label, UV1 u, enables2 slots set, test on (r, g, b))
+        ("L lens (red) with slot 2", -LB_U - 0.5 - 8, (2,), lambda c: c[0] > 230 and c[2] < 120),
+        ("L lens (red) with slot 13 only: off", -LB_U - 0.5 - 8, (13,), lambda c: c[0] < 90),
+        ("L lens (red), none: off", -LB_U - 0.5 - 8, (), lambda c: c[0] < 90),
+        ("R lens (blue) with slot 13", -LB_U - 0.5 - 11, (13,), lambda c: c[2] > 230 and c[0] < 120),
+        ("R lens (blue) with slot 2 only: off", -LB_U - 0.5 - 11, (2,), lambda c: c[2] < 90),
+        ("housing, both slots: unlit dark", -LB_U - 0.5 - 0, (2, 13), lambda c: max(c) < 40),
+        ("paint on colZone25 + lit lights texel, slot 2: the skin", 0.5, (2,), lambda c: c[1] > 230 and c[0] < 20),
+        ("paint on colZone25 + lit lights texel, slot 13: the skin", 0.5, (13,), lambda c: c[1] > 230 and c[0] < 20),
+    ]
+    for label, u1, slots, ok in cases:
+        c = draw(u1, slots)
+        good = ok(c)
+        print("OK  " if good else "FAIL", "lightbar pixel:", label, c)
+        if not good:
+            bad.append(label)
+    GL.glDeleteTextures(list(texs.values()))
+    GL.glUseProgram(0)
+    return bad
 
 
 glfw.init()
@@ -101,6 +180,8 @@ for name, vs in (("vehicle_multiuv_noreflect", "_static"), ("MinidoracatTesla_ve
         except Exception as e:  # noqa: BLE001
             bad += 1
             print("FAIL", name, "GL2.1" if gl21 else "GL3.3", str(e)[:2000])
+if not bad:
+    bad += len(lightbar_pixels())
 # unit 8 with nothing bound: textureSize must read <= 1 (the vertex shader's reflectionsOn = 0), with a 4 x 4 texture: 1
 VS = "#version 330\nlayout(location=0) in vec2 p; uniform sampler2D T; varying float on;\nvoid main(){ on = textureSize(T,0).x > 1 ? 1.0 : 0.0; gl_Position = vec4(p,0,1); }"
 FS = "#version 120\nvarying float on; void main(){ gl_FragColor = vec4(on, 0.0, 0.0, 1.0); }"

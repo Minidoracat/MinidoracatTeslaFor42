@@ -179,6 +179,22 @@ const vec3 CABIN[17] = vec3[17](
 	vec3(226.0, 226.0, 230.0)); // silver
 const int CABIN_SCREEN = 9;
 const float NIGHT_FLOOR = 0.12;    // cabin's lowest lighting (calibration knob)
+
+// light bar (part lightbar of a livery pack's car: model MinidoracatTesla_Lightbar, scripts/blender/skf/lightbar.py):
+// UV1 u = -LB_U - 0.5 - cell, its own palette, no texture (a part model gets the car's skin, Model.java:534-546, so
+// no skin can paint it). The lens cells LB_LENS0 + 2 x colour + side light with the engine's light bar slots: side 0
+// = L = TextureLightsEnables2 slot 2 ([2][0]), 1 = R = slot 13 ([1][3]) (BaseVehicle.java:5936-5958; slot i at
+// [i % 4][i / 4], uploaded transposed, Shader.java:712-716). Lit: the colour alone, after lighting (as vanilla's
+// lamps); off: a smoked lens of that colour under the lighting. A car without lightbar {} never sets either slot.
+const float LB_U = 64.0;
+const int LB_LENS0 = 8;
+const vec3 LB_CELL[3] = vec3[3](
+	vec3(20.0, 20.0, 22.0),     // housing: black anodised aluminium
+	vec3(12.0, 12.0, 12.0),     // feet: rubber
+	vec3(34.0, 35.0, 40.0));    // centre module: smoked
+const vec3 LB_LIT[4] = vec3[4](vec3(1.0, 0.10, 0.06), vec3(0.12, 0.32, 1.0), vec3(1.0, 0.55, 0.05), vec3(1.0, 1.0, 1.0));
+const float LB_CORE = 0.28;        // a lit lens's white core (calibration knob)
+const float LB_SMOKE = 0.16;       // an unlit lens: this much of its colour over the housing's (calibration knob)
 const float GLASS_DOOR_U = 16.0;   // pzveh.py
 const float GLASS_TINT_U = 128.0;  // pzveh.py: a car's glass tint level (GLASS_SHUT) rides UV1 u + this x the level
 
@@ -249,6 +265,24 @@ void main()
 	lighting += Light4Colour * dotprod;
 
 	vec3 TintColourNew = desaturate(TintColour, 0.3);
+
+	if (texCoords1.x < 0.5 - LB_U)
+	{
+		int cell = int(-texCoords1.x - LB_U);
+		vec3 lit = clamp(lighting, NIGHT_FLOOR, 1.0) * TintColourNew;
+		if (cell < LB_LENS0)
+		{
+			gl_FragColor = vec4(LB_CELL[cell] / 255.0 * lit, TexturePainColor.a);
+			return;
+		}
+		int k = cell - LB_LENS0;
+		int colour = k / 2;
+		vec3 c = LB_LIT[colour];
+		float on = (k - 2 * colour) == 0 ? TextureLightsEnables2[2][0] : TextureLightsEnables2[1][3];
+		vec3 off = mix(LB_CELL[0] / 255.0, c, LB_SMOKE) * lit;
+		gl_FragColor = vec4(mix(off, mix(c, vec3(1.0), LB_CORE), step(0.5, on)), TexturePainColor.a);
+		return;
+	}
 
 	if (texCoords1.x < -1.0)
 	{
@@ -343,7 +377,12 @@ void main()
 		return;
 	}
 
-	float t1en = step(0.5, dommat4(texen1, TextureLightsEnables1) + dommat4(texen2, TextureLightsEnables2) );
+	// the light bar's slots (L 2 = colZone25, R 13 = colZone24) light the light bar model only (above): colZone25 is
+	// our roof glass, and no body texel may flash with them
+	mat4 lightsEn2 = TextureLightsEnables2;
+	lightsEn2[2][0] = 0.0;
+	lightsEn2[1][3] = 0.0;
+	float t1en = step(0.5, dommat4(texen1, TextureLightsEnables1) + dommat4(texen2, lightsEn2) );
 	float t2en = step(0.5, dommat4(texen1, TextureDamage1Enables1) + dommat4(texen2, TextureDamage1Enables2) );
 	float t3en = step(0.5, dommat4(texen1, TextureDamage2Enables1) + dommat4(texen2, TextureDamage2Enables2) );
 	float t4en = step(0.5, dommat4(texen1, TextureUninstall1) + dommat4(texen2, TextureUninstall2) );

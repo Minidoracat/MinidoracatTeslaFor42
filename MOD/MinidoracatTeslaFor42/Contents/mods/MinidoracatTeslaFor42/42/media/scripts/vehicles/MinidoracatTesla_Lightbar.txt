@@ -1,0 +1,45 @@
+module Base
+{
+    /* The police-style light bar for livery packs (references/livery.md "警示燈"): vanilla's lightbar machinery -- the
+       radial's Lightbar slice and its panel, the left / right flash, the two world lights, the sirens, MP sync and the
+       saved modes -- on a livery car. A pack's vehicle, after its template! line, adds the part and a lightbar block:
+           template = MinidoracatTesla_Lightbar_<Car>/part/lightbar,
+           lightbar ( soundSiren = VehicleSiren, leftCol = 1;0;0, rightCol = 0;0;1, )   -- in braces
+       Only the part (VehicleScript.java:1190-1196): a whole template would copy its (empty) physics over the car's
+       (:1234-1241, :1298-1306). The part id must be lightbar: the engine reads that id (BaseVehicle.java:3531-3538,
+       9897-9911; VehicleCommands.lua:152,166) and a lightbar block adds an empty one when there is none
+       (VehicleScript.java:382-387). After template!, so it is the car's last part and every other part keeps its
+       index (saved part data goes by index). One template per car: one part, one mount (the model's offset).
+       The bar's look is the model's own palette (MinidoracatTesla_vehicle.frag "light bar"), no skin paints it; its
+       L / R lens follow the engine's flash. Model MinidoracatTesla_Lightbar's lenses are red (L, the car's left) and
+       blue (R): give the same leftCol / rightCol, or the world lights take vanilla's blue left / red right
+       (BaseVehicle.java:329-332, set from the script on every load :1356-1366). No item: nothing to uninstall;
+       repaired the vanilla way (a LIGHTBAR-tag
+       item and a screwdriver, ISVehicleMechanics.lua:343-352); at condition 0 the server turns lights and siren off
+       (BaseVehicle.java:3531-3538) and zombies thumping the car wear it down (:9897-9911). Template names are
+       published ids. */
+    template vehicle MinidoracatTesla_Lightbar_Cybertruck
+    {
+        part lightbar
+        {
+            /* vanilla's (template_lightbar.txt) */
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            /* no item: the model shows from the init (setAllModelsVisible would hide it, VehiclePart.java:153-155) */
+            setAllModelsVisible = false,
+            /* on the roof's crest behind the windshield, ahead of the roof rack (front y 0.30-0.32) and behind the */
+            /* RoofLight bar (y 0.568 on): bar y 0.34-0.54, z 0.631-0.727 in the body mesh's frame; offset = that / 1.82 */
+            /* (scripts/blender/skf/lightbar.py MOUNTS, its check: nothing inside the body, 1.8 cm to the deck rack) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.3466 0.2418,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+}

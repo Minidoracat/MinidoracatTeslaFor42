@@ -136,6 +136,107 @@ Events.OnGameBoot.Remove(L2.drain)
 check(API.baseOf("TestLiv_Late") == CT, "API follows the reloaded Livery module")
 T.Livery = savedL
 
+H.section("livery: the light bar part (T2) a pack takes with template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar")
+local function readAll(path)
+    local fh = io.open(path)
+    if not fh then return nil end
+    local s = fh:read("*a")
+    fh:close()
+    return s
+end
+local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/"
+local lbTxt = readAll(MEDIA .. "scripts/vehicles/MinidoracatTesla_Lightbar.txt") or ""
+local lbTpl = lbTxt:match("\n    template vehicle MinidoracatTesla_Lightbar_Cybertruck%s*(%b{})") or ""
+local lbPart = lbTpl:match("\n        part lightbar%s*(%b{})") or ""
+local lbBare = lbPart:gsub("/%*.-%*/", "")
+check(lbPart ~= "" and select(2, lbTpl:gsub("\n        part ", "")) == 1 and not lbBare:find("itemType", 1, true)
+    and not lbBare:find("category", 1, true) and lbBare:find("setAllModelsVisible = false,", 1, true)
+    and lbBare:find("init = MinidoracatTesla.Init.Lightbar,", 1, true) and not lbTpl:find("\n%s*physics")
+    and not lbTpl:find("\n%s*lightbar%s*\n"), "the template: one part, id lightbar, no item (nothing to uninstall), "
+    .. "vanilla's Other category, its model shown by the init; no physics, no lightbar block (the pack's own)")
+local lbFile = lbBare:match("model Default%s*{%s*file = ([%w_]+),")
+local lbOff = lbBare:match("offset = ([%d%.%- ]+),")
+local models = readAll(MEDIA .. "scripts/models/MinidoracatTesla_vehicles.txt") or ""
+local lbModel = lbFile and models:match("\n    model " .. lbFile .. "%s*(%b{})") or ""
+check(lbFile == "MinidoracatTesla_Lightbar" and lbOff == "0.0000 0.3466 0.2418"
+    and lbModel:find("mesh = vehicles/MinidoracatTesla_Lightbar,", 1, true)
+    and lbModel:find("shader = MinidoracatTesla_vehicle,", 1, true) and lbModel:find("static = true,", 1, true)
+    and not lbModel:find("texture", 1, true) and readAll(MEDIA .. "models_X/vehicles/MinidoracatTesla_Lightbar.fbx") ~= nil,
+    "its model: the vehicle shader (the engine's light bar slots), no texture of its own, the FBX shipped, the "
+    .. "Cybertruck mount (skf/lightbar.py) " .. tostring(lbOff))
+local frag = readAll(MEDIA .. "shaders/MinidoracatTesla_vehicle.frag") or ""
+check(frag:find("const float LB_U = 64.0;", 1, true) and frag:find("if (texCoords1.x < 0.5 - LB_U)", 1, true)
+    and frag:find("TextureLightsEnables2[2][0] : TextureLightsEnables2[1][3]", 1, true)
+    and frag:find("lightsEn2[2][0] = 0.0;", 1, true) and frag:find("lightsEn2[1][3] = 0.0;", 1, true)
+    and frag:find("dommat4(texen2, lightsEn2)", 1, true) and not frag:find("dommat4(texen2, TextureLightsEnables2)", 1, true)
+    and frag:find("noDamage = 1.0 - texen2[2][0]", 1, true),
+    "the frag: the bar's lenses read slots 2 (L) / 13 (R); the body's lamps never take those slots (colZone25 is the "
+    .. "roof glass); the roof glass branch untouched")
+-- the init: the item-less part's model shown, the cabin glass drawn after it again
+local shown, glassed = {}, 0
+local fakePart = { setModelVisible = function(_, id, on) shown[#shown + 1] = id .. "=" .. tostring(on) end }
+local savedLift = T.Liftgate
+T.Liftgate = { glassLast = function(veh) glassed = glassed + (veh == "car" and 1 or 0) end }
+T.Init.Lightbar("car", fakePart)
+T.Liftgate = savedLift
+check(table.concat(shown, ",") == "Default=true" and glassed == 1, "Init.Lightbar: model Default shown, glassLast once")
+
+H.section("livery: the E2E fixture's Patrol (T2) registers, its script layout")
+-- the family E2E fixture (testmods/TeslaLiveryT1) when the family repo sits beside this one; else the same defs here
+local FIX = "../pz-family-docs/e2e/MinidoracatTeslaFor42/testmods/TeslaLiveryT1/42/media/"
+local fixLua = readAll(FIX .. "lua/shared/TeslaLiveryT1.lua")
+local fixTxt = readAll(FIX .. "scripts/vehicles/TeslaLiveryT1.txt")
+local savedQ = MinidoracatTeslaLiveries
+MinidoracatTeslaLiveries = nil
+if fixLua then
+    assert(load(fixLua, "TeslaLiveryT1.lua"))()
+else
+    MinidoracatTeslaLiveries = { def("TeslaLivT1_Cybertruck_Mark", { name = "T1 Mark" }),
+        def("TeslaLivT1_Cybertruck_Patrol", { name = "T2 Patrol", colors = { { h = 0.667, s = 0.529, v = 0.183 } } }) }
+end
+check(true, fixLua and "(the family fixture's own Lua and script read)" or "(no family fixture beside the repo: its two defs inline)")
+local q = MinidoracatTeslaLiveries
+local nF, cntF = #H.logLines, specCount()
+L.drain()
+local PATROL, MARK = "Base.TeslaLivT1_Cybertruck_Patrol", "Base.TeslaLivT1_Cybertruck_Mark"
+mine[#mine + 1] = PATROL
+mine[#mine + 1] = MARK
+local sp = T.Specs[PATROL]
+check(type(q) == "table" and #q == 2 and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
+    and T.Specs[MARK] and specCount() == cntF + 2 and logs(nF, "livery " .. PATROL .. " on " .. CT) == 1,
+    "the fixture's queue: Mark and Patrol both registered as Cybertruck liveries, one line each")
+check(sp and #sp.colors == 1 and sp.colors[1].name == "T2 Patrol" and sp.colors[1].h == 0.667 and sp.colors[1].v == 0.183,
+    "Patrol: its paint (bake.js's damage tint) under its own name")
+local pv = H.vehicle({ script = PATROL, pack = "Base.MinidoracatTesla_CybertruckBattery", kwh = 61.5 })
+check(T.isTesla(pv) and API.liveryOf(pv) == q[2] and API.baseOf(pv) == CT, "a Patrol car is a Cybertruck (spec, liveryOf, baseOf)")
+H.removeVehicle(pv)
+if fixTxt then
+    local blk = fixTxt:gsub("/%*.-%*/", ""):match("\n%s*vehicle TeslaLivT1_Cybertruck_Patrol%s*(%b{})") or ""
+    local iBody = blk:find("template! = MinidoracatTesla_Body_Cybertruck,", 1, true)
+    local iBar = blk:find("template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,", 1, true)
+    local bar = blk:match("\n%s*lightbar%s*(%b{})") or ""
+    check(iBody and iBar and iBody < iBar and blk:find("carModelName = MinidoracatTesla_Cybertruck,", 1, true)
+        and bar:find("soundSiren = VehicleSiren,", 1, true) and bar:find("leftCol = 1;0;0,", 1, true)
+        and bar:find("rightCol = 0;0;1,", 1, true) and blk:find("texture = Vehicles/TeslaLivT1_Cybertruck_Patrol,", 1, true),
+        "the fixture script: template! first, then only the light bar part (it goes last), lightbar red / blue, its skin")
+    local mk = fixTxt:gsub("/%*.-%*/", ""):match("\n%s*vehicle TeslaLivT1_Cybertruck_Mark%s*(%b{})") or ""
+    check(mk ~= "" and not mk:find("lightbar", 1, true), "the fixture's Mark stays without a light bar (the control)")
+end
+-- refused as before: a Patrol-style def missing a field
+local function refusedP(field, want)
+    local dd = def("TestLiv_Patrol_No_" .. field)
+    dd[field] = nil
+    local before, cnt = #H.logLines, specCount()
+    local okR, whyR = API.addLivery(dd)
+    check(okR == false and whyR == want and specCount() == cnt and logs(before, "refused: " .. want) == 1,
+        "Patrol-style def without " .. field .. ": " .. want .. " (" .. tostring(whyR) .. ")")
+end
+refusedP("colors", "NO_COLORS")
+refusedP("base", "UNKNOWN_BASE")
+refusedP("api", "NO_API")
+refusedP("id", "BAD_ID")
+MinidoracatTeslaLiveries = savedQ
+
 for _, key in ipairs(mine) do forget(key) end
 H.removeVehicle(v)
 H.removeVehicle(ct)

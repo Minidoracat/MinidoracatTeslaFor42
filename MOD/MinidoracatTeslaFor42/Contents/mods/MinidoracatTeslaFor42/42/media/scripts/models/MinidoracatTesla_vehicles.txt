@@ -698,6 +698,18 @@ module Base
         scale = 0.5495,
     }
 
+    /* part lightbar (scripts/vehicles/MinidoracatTesla_Lightbar.txt, skf/lightbar.py): the vehicle shader for the */
+    /* engine's light bar slots (a non-vehicle shader gets no TextureLightsEnables, Model.java:591-593); its colours */
+    /* are the frag's own palette from UV1, the car's skin is bound but never read there. Same mesh on every car. */
+    model MinidoracatTesla_Lightbar
+    {
+        mesh = vehicles/MinidoracatTesla_Lightbar,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
     model MinidoracatTesla_ModelYL_Detail
     {
         mesh = vehicles/MinidoracatTesla_ModelYL_Detail,
