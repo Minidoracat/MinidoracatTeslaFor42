@@ -2,150 +2,56 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const root = path.resolve(__dirname, "..", "..");
-const html = fs.readFileSync(path.join(root, "scripts", "livery", "index.html"), "utf8");
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-const inlineScript = scripts[scripts.length - 1];
-new Function(inlineScript);
-
-function makeElement(tag) {
-  let _innerHTML = "";
-  const el = {
-    tagName: tag.toUpperCase(),
-    id: "",
-    className: "",
-    value: "",
-    checked: false,
-    disabled: false,
-    textContent: "",
-    style: {},
-    dataset: {},
-    children: [],
-    options: [],
-    listeners: {},
-    classList: { add() {}, remove() {} },
-    appendChild(child) {
-      el.children.push(child);
-      if (tag === "select") el.options.push(child);
-      return child;
-    },
-    addEventListener(ev, fn) {
-      el.listeners[ev] = fn;
-    },
-    removeAttribute() {},
-    remove() {},
-    getContext() {
-      return {
-        clearRect() {},
-        createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-        putImageData() {},
-      };
-    },
-    get innerHTML() { return _innerHTML; },
-    set innerHTML(val) {
-      _innerHTML = String(val);
-      if (val === "") { el.children = []; el.options = []; }
-    },
-  };
-  return el;
-}
-
-const byId = new Map();
-for (const id of [
-  "select-car", "select-base", "custom-color-wrap", "input-custom-color", "select-finish",
-  "pack-info", "template-downloads", "view-slots", "btn-generate", "btn-clear-all",
-  "btn-download", "btn-copy-hsv", "hsv-output", "bake-status", "preview-canvas",
-  "input-livery-suffix", "input-livery-name", "checkbox-lightbar", "lightbar-hint",
-  "preview-vehicle-id", "btn-add-to-pack", "input-mod-id", "input-mod-name",
-  "input-mod-desc", "pack-list", "pack-ccnc-note", "btn-download-zip",
-  "btn-clear-pack", "pack-status", "input-pack-dir", "btn-load-pack",
-]) {
-  byId.set(id, makeElement("div"));
-}
-for (const id of ["btn-generate", "btn-download", "btn-copy-hsv", "btn-add-to-pack", "btn-download-zip", "btn-clear-pack"]) {
-  byId.get(id).disabled = true;
-}
-
-const fakeDoc = {
-  getElementById: (id) => byId.get(id) || makeElement("div"),
-  createElement: (tag) => makeElement(tag),
-  head: makeElement("head"),
-  body: makeElement("body"),
-};
-
-const pngLib = require(path.join(root, "scripts", "livery", "png.js"));
-const coreLib = require(path.join(root, "scripts", "livery", "core.js"));
-const zipLib = require(path.join(root, "scripts", "livery", "zip.js"));
-const packgen = require(path.join(root, "scripts", "livery", "packgen.js"));
-
-function loadRawPack(car) {
-  const packDir = path.join(root, "temp", "livery-packs", car);
-  const meta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
-  return {
-    meta,
-    basePngB64: fs.readFileSync(path.join(packDir, meta.files.base)).toString("base64"),
-    maskPngB64: fs.readFileSync(path.join(packDir, meta.files.paintMask)).toString("base64"),
-    shadePngB64: fs.readFileSync(path.join(packDir, meta.files.shade)).toString("base64"),
-    lutB64: fs.readFileSync(path.join(packDir, meta.files.lut)).toString("base64"),
-    templatesB64: {},
-  };
-}
-
-const rawCt = loadRawPack("cybertruck");
-const rawMy = loadRawPack("model_y");
-
-// Wrap bakeLivery so we can switch cars right inside bakeLivery (simulating async car switch during bake)
-let switched = false;
-let switchPromise = null;
-const sandbox = {
-  window: null,
-  document: fakeDoc,
-  TeslaLiveryPng: pngLib,
-  TeslaLiveryCore: null,
-  TeslaLiveryZip: zipLib,
-  TeslaLiveryPackGen: packgen,
-  TeslaLiveryI18n: require(path.join(root, "scripts", "livery", "i18n.js")),
-  TESLA_LIVERY_PACK_INDEX: [],
-  TESLA_LIVERY_EMBEDDED_PACKS: { cybertruck: rawCt, model_y: rawMy },
-  atob: (s) => Buffer.from(s, "base64").toString("binary"),
-  btoa: (s) => Buffer.from(s, "binary").toString("base64"),
-  URL: { createObjectURL: () => "blob:1", revokeObjectURL() {} },
-  Blob: class {},
-  performance: { now: () => 0 },
-  setTimeout,
-  console,
-  Uint8Array, Uint16Array, Uint32Array, Float64Array, Map, Set, Array, Object, String, Number, Boolean, Error, Promise, Math, JSON,
-};
-sandbox.window = sandbox;
-sandbox.globalThis = sandbox;
-sandbox.TeslaLiveryCore = {
-  parseLut: coreLib.parseLut,
-  bakeLivery: (pack, views, opts) => coreLib.bakeLivery(pack, views, opts),
-};
-
-vm.runInNewContext(inlineScript, sandbox);
+const { bootPage, loadRawPack, pngFile } = require("./_page.js");
 
 (async () => {
-  await new Promise((r) => setTimeout(r, 80));
-  const api = sandbox.__teslaLivery;
+  const rawCt = loadRawPack("cybertruck");
+  const rawMy = loadRawPack("model_y");
+
+  const { api, get, dropSlot } = await bootPage({
+    indexList: [
+      { car: "cybertruck", displayName: "Cybertruck", file: "packs/cybertruck.js" },
+      { car: "model_y", displayName: "Model Y", file: "packs/model_y.js" },
+    ],
+    onScriptAppended(scriptEl, sandbox) {
+      const m = String(scriptEl.src).match(/packs\/([A-Za-z0-9_]+)\.js$/);
+      if (!m) return;
+      const car = m[1];
+      const delay = car === "model_y" ? 200 : 5;
+      setTimeout(() => {
+        const raw = car === "cybertruck" ? rawCt : rawMy;
+        sandbox.TESLA_LIVERY_PACKS = sandbox.TESLA_LIVERY_PACKS || {};
+        sandbox.TESLA_LIVERY_PACKS[car] = raw;
+        sandbox.__teslaLiveryOnPackLoaded(car, raw);
+        if (typeof scriptEl.onload === "function") scriptEl.onload();
+      }, delay);
+    },
+  });
+
   assert.equal(api.getActiveCar(), "cybertruck");
+  assert.equal(api.getLastResult().carId, "cybertruck");
 
-  // Start baking cybertruck, and immediately switch car during the initial await yield
-  const genPromise = api.generateSkin();
-  await api.loadCarPack("model_y");
+  // 1) Pending debounced bake on cybertruck must be cancelled when switching to model_y
+  api.scheduleBake();
+  assert.equal(api.getLastResult(), null, "scheduleBake clears stale result immediately");
+  const switchPromise = api.loadCarPack("model_y");
+  await new Promise((r) => setTimeout(r, 170));
+  assert.equal(api.getLastResult(), null, "Cancelled cybertruck timer must not produce a result while model_y is loading");
+  await switchPromise;
   assert.equal(api.getActiveCar(), "model_y");
-  await genPromise;
+  assert.equal(api.getLastResult().carId, "model_y", "Finished switch bakes model_y");
 
-  assert.equal(api.getLastResult(), null, "Stale cybertruck bake must be discarded after switching to model_y");
-  assert.equal(api.getLastPngBytes(), null, "lastPngBytes must stay null");
-  assert.equal(byId.get("btn-add-to-pack").disabled, true, "Add button must remain disabled");
-  assert.equal(byId.get("btn-download").disabled, true, "Download button must remain disabled");
-  assert.equal(byId.get("btn-copy-hsv").disabled, true, "Copy HSV button must remain disabled");
-  console.log("PASS: stale bake discarded when car switched during bake");
+  // 2) Switching car while loadViewFile is still decoding must discard the late view even if dimensions match
+  await api.loadCarPack("cybertruck");
+  const slowLeft = pngFile(2048, 768, [220, 20, 20, 255], "slow_left.png", 320);
+  const dropPromise = dropSlot("left", slowLeft);
+  await api.loadCarPack("model_y");
+  await dropPromise;
+  assert.equal(api.getActiveCar(), "model_y");
+  assert.equal(api.getLoadedViews()[0], false, "Late decoded cybertruck view must not land in model_y");
+  assert.equal(get("slot-left").classList.contains("loaded"), false, "model_y left slot must remain unloaded");
+
+  console.log("PASS: pending bake cancelled and late view decode discarded on car switch");
 })().catch((err) => {
   console.error(err);
   process.exit(1);

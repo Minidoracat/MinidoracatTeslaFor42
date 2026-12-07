@@ -54,8 +54,11 @@
       --on-primary: #ffffff;
       --link: #93c5fd;
       --ok: #22c55e;
+      --ok-bg: #132a1d;
       --warn: #f59e0b;
+      --warn-bg: #261d0f;
       --err: #f87171;
+      --err-bg: #2c1618;
       --btn-hover-bg: #263140;
       --btn-hover-border: #4a5c76;
       --danger-text: #fca5a5;
@@ -93,8 +96,11 @@
       --on-primary: #ffffff;
       --link: #1d4ed8;
       --ok: #15703a;
+      --ok-bg: #dff2e6;
       --warn: #9a4a05;
+      --warn-bg: #fcf0d8;
       --err: #b42020;
+      --err-bg: #fbe8e8;
       --btn-hover-bg: #e6ecf3;
       --btn-hover-border: #8d9cb0;
       --danger-text: #b42323;
@@ -118,39 +124,58 @@
       --notice-text: #674700;
     }
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: clip; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
     header {
-      padding: 16px 24px;
+      padding: 14px 24px;
       border-bottom: 1px solid var(--border);
       background: var(--panel);
+    }
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
     }
+    .header-brand { min-width: 0; flex: 1 1 320px; }
     header h1 {
       margin: 0;
       font-size: 18px;
       font-weight: 600;
       letter-spacing: 0.2px;
+      overflow-wrap: anywhere;
     }
     header .sub {
       font-size: 12px;
       color: var(--muted);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 0 1 auto;
     }
     .tutorial-link {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      margin-top: 8px;
-      padding: 6px 12px;
+      min-height: 40px;
+      padding: 0 12px;
       border: 1px solid var(--accent);
       border-radius: 6px;
       background: var(--badge-bg);
@@ -158,34 +183,98 @@
       font-size: 13px;
       font-weight: 600;
       text-decoration: none;
+      white-space: nowrap;
     }
     .tutorial-link:hover { text-decoration: underline; }
     .tutorial-link svg { width: 16px; height: 16px; flex: none; }
     main {
+      width: 100%;
       max-width: 1440px;
       margin: 0 auto;
       padding: 20px 24px;
-      display: grid;
-      grid-template-columns: 440px 1fr;
-      gap: 20px;
+      flex: 1 0 auto;
     }
-    @media (max-width: 1000px) {
-      main { grid-template-columns: minmax(0, 1fr); }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .steps-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .preview-col {
+      position: sticky;
+      top: 20px;
+      min-width: 0;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .preview-col { position: static; }
     }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px;
-      margin-bottom: 16px;
+      min-width: 0;
     }
-    .card h2 {
-      margin: 0 0 12px 0;
+    .step-card.is-warn { border-color: var(--warn); }
+    .step-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      margin-top: 1px;
+    }
+    .step-card.is-done .step-num {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+    .step-card.is-warn .step-num {
+      background: var(--warn-bg);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+    .step-card.is-cur .step-num {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .step-head-text { min-width: 0; flex: 1; }
+    .step-head h2 {
+      margin: 0;
       font-size: 14px;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: var(--text);
+      overflow-wrap: anywhere;
     }
+    .step-summary {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+    .step-card.is-warn .step-summary { color: var(--warn); }
     label {
       display: block;
       font-size: 12px;
@@ -197,6 +286,7 @@
     }
     select, input[type="text"] {
       width: 100%;
+      min-width: 0;
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--field-border);
@@ -208,10 +298,35 @@
       outline: none;
       border-color: var(--accent);
     }
-    .field { margin-bottom: 12px; }
+    input[type="text"].is-invalid {
+      border-color: var(--warn);
+    }
+    .field { margin-bottom: 12px; min-width: 0; }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .form-grid-2 .field { margin-bottom: 0; }
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+    .field-head label { margin-bottom: 0; }
+    .field-val {
+      font-size: 11px;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .field-val.ok { color: var(--ok); }
+    .field-val.err { color: var(--warn); }
     .row { display: flex; gap: 10px; align-items: center; }
     .row:has(> .field) { align-items: flex-end; }
-    .row > * { flex: 1; }
+    .row > * { flex: 1; min-width: 0; }
     .picker {
       position: relative;
       flex: none;
@@ -234,9 +349,48 @@
     /* the native select covers the whole control, border included, invisible: a click on the icon opens its menu */
     .picker select { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; }
     :root[data-theme="light"] .icon-moon, :root:not([data-theme="light"]) .icon-sun { display: none; }
-    @media (max-width: 640px) {
-      .picker { padding: 0; }
-      .picker-text { display: none; }
+    .adv-menu {
+      position: relative;
+      flex: none;
+    }
+    .adv-menu-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .adv-menu-btn:hover { border-color: var(--btn-hover-border); background: var(--btn-hover-bg); }
+    .adv-menu-btn svg { width: 14px; height: 14px; flex: none; }
+    .adv-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 4px);
+      min-width: 240px;
+      max-width: calc(100vw - 24px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      box-shadow: 0 8px 24px var(--shadow);
+      z-index: 30;
+    }
+    .adv-popover .btn {
+      width: 100%;
+      justify-content: flex-start;
+      border-color: transparent;
+      background: transparent;
+      text-align: left;
+    }
+    .adv-popover .btn:hover:not(:disabled) {
+      background: var(--btn-hover-bg);
+      border-color: var(--border);
     }
     .view-name { text-transform: uppercase; }
     .btn {
@@ -253,13 +407,16 @@
       font-weight: 500;
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s;
+      max-width: 100%;
     }
     .btn:hover:not(:disabled) { border-color: var(--btn-hover-border); background: var(--btn-hover-bg); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn svg { width: 16px; height: 16px; flex: none; }
     .btn-primary {
       background: var(--primary);
       border-color: var(--primary);
       color: var(--on-primary);
+      font-weight: 600;
     }
     .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
     .btn-danger {
@@ -267,19 +424,49 @@
       border-color: var(--danger-border);
     }
     .btn-danger:hover:not(:disabled) { background: var(--danger-hover-bg); border-color: var(--danger-hover-border); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .custom-color-input {
+      width: 100%;
+      height: 36px;
+      padding: 2px;
+      background: var(--panel-2);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tpl-block { margin-top: 12px; }
+    .multi-drop {
+      border: 1px dashed var(--slot-border);
+      border-radius: 8px;
+      padding: 16px 14px;
+      background: var(--panel-2);
+      text-align: center;
+      margin-bottom: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .multi-drop.dragover {
+      border-color: var(--accent);
+      background: var(--drag-bg);
+    }
+    .multi-drop-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .multi-drop .btn { margin-top: 10px; }
     .drop-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
+      gap: 8px;
     }
     .drop-slot {
       border: 1px dashed var(--slot-border);
       border-radius: 8px;
-      padding: 10px 12px;
+      padding: 8px 10px;
       background: var(--panel-2);
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
       transition: border-color 0.15s, background 0.15s;
     }
@@ -291,22 +478,91 @@
       border-style: solid;
       border-color: var(--ok-border);
     }
+    .drop-slot.bad {
+      border-style: solid;
+      border-color: var(--warn);
+    }
     .thumb {
-      width: 72px;
-      height: 38px;
+      width: 68px;
+      height: 36px;
       border-radius: 4px;
       background: repeating-conic-gradient(var(--thumb-check-a) 0% 25%, var(--thumb-check-b) 0% 50%) 50% / 12px 12px;
       object-fit: contain;
       flex-shrink: 0;
       border: 1px solid var(--border);
     }
-    .slot-info { flex: 1 1 120px; min-width: 0; }
+    .slot-info { flex: 1 1 130px; min-width: 0; }
     .slot-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
     .slot-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .drop-slot:not(.loaded) .slot-meta { white-space: normal; }
+    .slot-err { font-size: 11px; color: var(--warn); margin-top: 2px; overflow-wrap: anywhere; }
     .slot-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; }
     .slot-actions .btn { padding: 5px 9px; font-size: 12px; }
     input[type="file"].hidden-input { display: none; }
+    .step2-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+    .accessories-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .preview-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .preview-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .preview-tab.active {
+      background: var(--btn-hover-bg);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .auto-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .auto-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex: none;
+    }
+    .auto-badge.is-ok .auto-dot { background: var(--ok); }
+    .auto-badge.is-ok { color: var(--ok); }
+    .auto-badge.is-busy .auto-dot { background: var(--warn); }
+    .auto-badge.is-err .auto-dot { background: var(--err); }
+    .auto-badge.is-err { color: var(--err); }
     .preview-wrap {
       background: repeating-conic-gradient(var(--preview-check-a) 0% 25%, var(--preview-check-b) 0% 50%) 50% / 16px 16px;
       border: 1px solid var(--border);
@@ -314,23 +570,23 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 440px;
+      min-height: 360px;
       overflow: hidden;
       padding: 12px;
-      margin-bottom: 14px;
     }
     #preview-canvas {
       max-width: 100%;
-      max-height: 540px;
+      max-height: 520px;
       image-rendering: auto;
       border-radius: 4px;
       box-shadow: 0 8px 28px var(--shadow);
     }
-    .hsv-box {
+    .preview-meta { margin-top: 8px; min-height: 16px; }
+    .id-box, .hsv-box {
       background: var(--code-bg);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 10px 12px;
+      padding: 8px 10px;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       font-size: 12px;
       color: var(--code-text);
@@ -339,6 +595,18 @@
       justify-content: space-between;
       gap: 10px;
     }
+    .id-box { margin-top: 12px; }
+    .id-box span, .hsv-box span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
     .status {
       font-size: 12px;
       color: var(--muted);
@@ -346,49 +614,50 @@
       min-height: 18px;
       overflow-wrap: anywhere;
     }
+    .status:empty { display: none; }
     .status.ok { color: var(--ok); }
     .status.warn { color: var(--warn); }
     .status.err { color: var(--err); }
-    .tpl-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .tpl-links .btn { padding: 5px 10px; font-size: 12px; }
     .check-row {
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 13px;
       color: var(--text);
-      margin: 6px 0 8px;
+      margin: 6px 0;
       cursor: pointer;
     }
-    .check-row input { width: auto; margin: 0; }
+    .check-row input { width: auto; margin: 0; flex: none; }
     .hint {
       font-size: 11px;
       color: var(--muted);
-      margin-top: 3px;
+      margin-top: 4px;
+      overflow-wrap: anywhere;
     }
     .hint.warn { color: var(--warn); }
     .mono {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      overflow-wrap: break-word;
+      overflow-wrap: anywhere;
+    }
+    .pack-list-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .pack-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
     }
     .pack-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin: 10px 0 12px;
-    }
-    .pack-empty {
-      border: 1px dashed var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
     }
     .pack-item {
       background: var(--panel-2);
@@ -403,11 +672,13 @@
     .pack-item-title {
       font-size: 13px;
       font-weight: 600;
+      overflow-wrap: anywhere;
     }
-    .pack-item-body { min-width: 0; }
+    .pack-item-body { min-width: 0; flex: 1; }
     .pack-item-meta {
       font-size: 11px;
       color: var(--muted);
+      overflow-wrap: anywhere;
     }
     .badge {
       display: inline-block;
@@ -420,179 +691,344 @@
       color: var(--badge-text);
       vertical-align: middle;
     }
+    .done-box {
+      margin-top: 14px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .done-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ok);
+      overflow-wrap: anywhere;
+    }
+    .done-install {
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+    .done-id-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .done-id-row {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code-text);
+    }
+    .done-id-row span { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+    .adv-accordion {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .adv-accordion summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .adv-accordion summary::-webkit-details-marker { display: none; }
+    .adv-accordion summary::after { content: "›"; font-size: 16px; transition: transform 0.15s; }
+    .adv-accordion[open] summary::after { transform: rotate(90deg); }
+    .adv-body {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
     .notice-box {
       background: var(--notice-bg);
       border: 1px solid var(--notice-border);
       color: var(--notice-text);
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 11px;
-      margin-bottom: 12px;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
     }
-    .notice-box a + a { margin-left: 12px; }
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      padding: 14px 24px;
+    }
+    .footer-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .footer-inner a { color: var(--link); }
+    .footer-inner a + a { margin-left: 12px; }
+    @media (max-width: 640px) {
+      header { padding: 12px 14px; }
+      main { padding: 14px 12px; }
+      footer { padding: 12px 14px; }
+      .picker { padding: 0; }
+      .picker-text { display: none; }
+      .form-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1 data-i18n="title">Tesla Collection - Livery Pack Builder</h1>
-      <div class="sub" data-i18n="subtitle">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
-      <a class="tutorial-link" href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n-href="footer.tutorialUrl">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.2 5 7.6 4.5 3 4.5v13c4.6 0 7.2.5 9 2 1.8-1.5 4.4-2 9-2v-13c-4.6 0-7.2.5-9 2z" /><path d="M12 6.5v13" /></svg>
-        <span data-i18n="footer.tutorial">Step-by-step tutorial</span>
-      </a>
-    </div>
-    <div class="row" style="flex: 0 1 auto; flex-wrap: wrap;">
-      <div class="picker">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M2.5 12h19" /><path d="M12 2.5c2.6 2.7 3.9 5.9 3.9 9.5s-1.3 6.8-3.9 9.5c-2.6-2.7-3.9-5.9-3.9-9.5s1.3-6.8 3.9-9.5z" /></svg>
-        <span class="picker-text" id="lang-current"></span>
-        <select id="select-lang"></select>
+    <div class="header-inner">
+      <div class="header-brand">
+        <h1 data-i18n="title">Tesla Collection - Livery Pack Builder</h1>
+        <div class="sub" data-i18n="subtitle">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
       </div>
-      <div class="picker">
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z" /></svg>
-        <span class="picker-text" id="theme-current"></span>
-        <select id="select-theme">
-          <option value="system" data-i18n="theme.system">System</option>
-          <option value="light" data-i18n="theme.light">Light</option>
-          <option value="dark" data-i18n="theme.dark">Dark</option>
-        </select>
+      <div class="header-actions">
+        <div class="picker">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M2.5 12h19" /><path d="M12 2.5c2.6 2.7 3.9 5.9 3.9 9.5s-1.3 6.8-3.9 9.5c-2.6-2.7-3.9-5.9-3.9-9.5s1.3-6.8 3.9-9.5z" /></svg>
+          <span class="picker-text" id="lang-current"></span>
+          <select id="select-lang"></select>
+        </div>
+        <div class="picker">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z" /></svg>
+          <span class="picker-text" id="theme-current"></span>
+          <select id="select-theme">
+            <option value="system" data-i18n="theme.system">System</option>
+            <option value="light" data-i18n="theme.light">Light</option>
+            <option value="dark" data-i18n="theme.dark">Dark</option>
+          </select>
+        </div>
+        <a class="tutorial-link" href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n-href="footer.tutorialUrl">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.2 5 7.6 4.5 3 4.5v13c4.6 0 7.2.5 9 2 1.8-1.5 4.4-2 9-2v-13c-4.6 0-7.2.5-9 2z" /><path d="M12 6.5v13" /></svg>
+          <span data-i18n="footer.tutorial">Step-by-step tutorial</span>
+        </a>
+        <div class="adv-menu" id="header-adv-wrap">
+          <button class="adv-menu-btn" id="btn-header-adv" type="button" aria-expanded="false">
+            <span data-i18n="adv.menu">Advanced</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <div class="adv-popover" id="header-adv-menu" style="display:none;">
+            <button class="btn" id="btn-load-pack" type="button" data-i18n="btn.loadPack">Load External Pack Folder...</button>
+          </div>
+          <input type="file" id="input-pack-dir" class="hidden-input" webkitdirectory multiple />
+        </div>
       </div>
-      <button class="btn" id="btn-load-pack" type="button" data-i18n="btn.loadPack">Load External Pack Folder...</button>
-      <input type="file" id="input-pack-dir" class="hidden-input" webkitdirectory multiple />
     </div>
   </header>
 
   <main>
-    <section>
-      <div class="card">
-        <h2 data-i18n="sec.vehicle">1. Vehicle &amp; Finish</h2>
-        <div class="field">
-          <label for="select-car" data-i18n="label.car">Car Model</label>
-          <select id="select-car"></select>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="select-base" data-i18n="label.base">Base Paint (Unpainted Areas)</label>
-            <select id="select-base"></select>
-          </div>
-          <div class="field" id="custom-color-wrap" style="display:none; flex: 0 0 90px;">
-            <label for="input-custom-color" data-i18n="label.custom">Custom</label>
-            <input type="color" id="input-custom-color" value="#3d5a80" style="width:100%; height:36px; padding:2px; background:var(--panel-2); border:1px solid var(--border); border-radius:6px;" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="select-finish" data-i18n="label.finish">Paint Finish (Shader Alpha Flag)</label>
-          <select id="select-finish"></select>
-        </div>
-        <div id="pack-info" class="status" data-i18n="status.init">Initializing...</div>
-        <div class="tpl-links" id="template-downloads"></div>
-      </div>
-
-      <div class="card">
-        <h2 data-i18n="sec.views">2. Orthographic Views (PNG RGBA, Transparent = Base Paint)</h2>
-        <div class="drop-grid" id="view-slots"></div>
-        <div class="row" style="margin-top: 14px;">
-          <button class="btn btn-primary" id="btn-generate" type="button" disabled data-i18n="btn.generate">Generate {size}x{size} Skin</button>
-          <button class="btn" id="btn-clear-all" type="button" data-i18n="btn.clearAll">Clear All Views</button>
-        </div>
-        <div id="bake-status" class="status"></div>
-      </div>
-    </section>
-
-    <section>
-      <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-          <h2 style="margin:0;" data-i18n="sec.output">3. Output Preview &amp; Add to Pack</h2>
-          <div style="flex: 0 0 auto; display: flex; gap: 8px;">
-            <button class="btn" id="btn-download" type="button" disabled data-i18n="btn.downloadSkin">Download Skin PNG</button>
-          </div>
-        </div>
-
-        <div class="preview-wrap">
-          <canvas id="preview-canvas" width="512" height="512"></canvas>
-        </div>
-
-        <div class="field">
-          <label data-i18n="label.hsv">Damage Tint HSV (for MinidoracatTeslaLiveries Lua definition)</label>
-          <div class="hsv-box">
-            <span id="hsv-output">h = -, s = -, v = -</span>
-            <button class="btn" id="btn-copy-hsv" type="button" style="padding:4px 10px; font-size:12px;" disabled data-i18n="btn.copyLua">Copy Lua</button>
-          </div>
-        </div>
-
-        <div class="row">
-          <div class="field">
-            <label for="input-livery-suffix" data-i18n="label.suffix">Livery ID Suffix (ASCII letters, digits, _)</label>
-            <input type="text" id="input-livery-suffix" placeholder="e.g. Camo" data-i18n-placeholder="ph.suffix" />
+    <div class="workspace">
+      <section class="steps-col">
+        <div class="card step-card is-cur" id="step-1">
+          <div class="step-head">
+            <span class="step-num" id="step1-num">1</span>
+            <div class="step-head-text">
+              <h2 data-i18n="step.s1Title">Vehicle &amp; Finish</h2>
+              <div class="step-summary" id="step1-summary" data-i18n="step.s1Pending">Select a car model</div>
+            </div>
           </div>
           <div class="field">
-            <label for="input-livery-name" data-i18n="label.liveryName">In-Game Display Name</label>
-            <input type="text" id="input-livery-name" placeholder="e.g. Urban Camo" data-i18n-placeholder="ph.liveryName" />
+            <label for="select-car" data-i18n="label.car">Car Model</label>
+            <select id="select-car"></select>
+          </div>
+          <div class="form-grid-2">
+            <div class="row">
+              <div class="field" style="margin-bottom:0;">
+                <label for="select-base" data-i18n="label.base">Base Paint (Unpainted Areas)</label>
+                <select id="select-base"></select>
+              </div>
+              <div class="field" id="custom-color-wrap" style="display:none; flex: 0 0 72px; margin-bottom:0;">
+                <label for="input-custom-color" data-i18n="label.custom">Custom</label>
+                <input type="color" id="input-custom-color" class="custom-color-input" value="#3d5a80" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="select-finish" data-i18n="label.finish">Paint Finish</label>
+              <select id="select-finish"></select>
+            </div>
+          </div>
+          <div class="tpl-block">
+            <button class="btn" id="btn-download-tpl-zip" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+              <span data-i18n="tpl.downloadZip">Download 5 Wireframe Templates (.zip)</span>
+            </button>
+            <div class="hint" data-i18n="tpl.hint">Draw on a new layer above the template, hide the template layer before exporting, and save as a transparent PNG.</div>
+          </div>
+          <div id="pack-info" class="status" data-i18n="status.init">Initializing...</div>
+        </div>
+
+        <div class="card step-card" id="step-2">
+          <div class="step-head">
+            <span class="step-num" id="step2-num">2</span>
+            <div class="step-head-text">
+              <h2 data-i18n="step.s2Title">Views &amp; Accessories</h2>
+              <div class="step-summary" id="step2-summary" data-i18n="step.s2Empty">No views yet (base paint only)</div>
+            </div>
+          </div>
+          <div class="multi-drop" id="multi-drop-zone">
+            <div class="multi-drop-title" data-i18n="drop.title">Drop up to 5 PNGs here together</div>
+            <div class="hint" data-i18n="drop.hint">Filenames containing left, right, top, front, or rear are placed into matching slots automatically.</div>
+            <input type="file" id="input-multi-files" class="hidden-input" accept="image/png" multiple />
+            <button class="btn btn-sm" id="btn-pick-files" type="button" data-i18n="drop.pick">Choose Files</button>
+          </div>
+          <div id="unmatched-files" class="status warn"></div>
+          <div class="drop-grid" id="view-slots"></div>
+          <div class="step2-toolbar">
+            <button class="btn btn-sm" id="btn-clear-all" type="button" data-i18n="btn.clearAll">Clear All Views</button>
+          </div>
+          <div id="bake-status" class="status"></div>
+          <div class="accessories-box">
+            <label class="check-row" for="checkbox-lightbar">
+              <input type="checkbox" id="checkbox-lightbar" />
+              <span data-i18n="lightbar.include">Include Police Lightbar (uses main MOD lightbar part template)</span>
+            </label>
+            <div class="hint" id="lightbar-hint"></div>
+            <label class="check-row" for="checkbox-pushbar" id="row-pushbar" style="display:none;">
+              <input type="checkbox" id="checkbox-pushbar" />
+              <span data-i18n="pushbar.include">Include Police Push Bar (hidden while the car has the Bull Bar Kit fitted)</span>
+            </label>
+            <label class="check-row" for="checkbox-taxi-sign" id="row-taxi-sign" style="display:none;">
+              <input type="checkbox" id="checkbox-taxi-sign" />
+              <span data-i18n="taxiSign.include">Include Taxi Roof Sign (lights up with the headlights; takes the lightbar's place)</span>
+            </label>
           </div>
         </div>
 
-        <label class="check-row" for="checkbox-lightbar">
-          <input type="checkbox" id="checkbox-lightbar" />
-          <span data-i18n="lightbar.include">Include Police Lightbar (uses main MOD lightbar part template)</span>
-        </label>
-        <div class="hint" id="lightbar-hint"></div>
-        <label class="check-row" for="checkbox-pushbar" id="row-pushbar" style="display:none;">
-          <input type="checkbox" id="checkbox-pushbar" />
-          <span data-i18n="pushbar.include">Include Police Push Bar (hidden while the car has the Bull Bar Kit fitted)</span>
-        </label>
-        <label class="check-row" for="checkbox-taxi-sign" id="row-taxi-sign" style="display:none;">
-          <input type="checkbox" id="checkbox-taxi-sign" />
-          <span data-i18n="taxiSign.include">Include Taxi Roof Sign (lights up with the headlights; takes the lightbar's place)</span>
-        </label>
-        <div class="hint mono" id="preview-vehicle-id" style="margin-top:6px;">Vehicle ID: -</div>
-
-        <div class="row" style="margin-top: 12px;">
-          <button class="btn btn-primary" id="btn-add-to-pack" type="button" disabled data-i18n="btn.addToPack">Add to Mod Pack</button>
-        </div>
-        <div id="add-status" class="status"></div>
-      </div>
-
-      <div class="card">
-        <h2 data-i18n="sec.pack">4. Mod Pack Builder (.zip)</h2>
-        <div class="row">
-          <div class="field">
-            <label for="input-mod-id" data-i18n="label.modId">Mod ID (ASCII letters, digits, _)</label>
-            <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" />
+        <div class="card step-card" id="step-3">
+          <div class="step-head">
+            <span class="step-num" id="step3-num">3</span>
+            <div class="step-head-text">
+              <h2 data-i18n="step.s3Title">Name &amp; Download</h2>
+              <div class="step-summary" id="step3-summary" data-i18n="step.s3NeedFields">Fill in the names to download</div>
+            </div>
           </div>
-          <div class="field">
-            <label for="input-mod-name" data-i18n="label.modName">Mod Name</label>
-            <input type="text" id="input-mod-name" placeholder="e.g. My Tesla Liveries" data-i18n-placeholder="ph.modName" />
+
+          <div class="form-grid-2">
+            <div class="field">
+              <div class="field-head">
+                <label for="input-livery-name" data-i18n="label.liveryName">In-Game Display Name</label>
+                <span class="field-val" id="val-livery-name"></span>
+              </div>
+              <input type="text" id="input-livery-name" placeholder="e.g. Urban Camo" data-i18n-placeholder="ph.liveryName" />
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="input-livery-suffix" data-i18n="label.suffix">Livery ID Suffix (ASCII letters, digits, _)</label>
+                <span class="field-val" id="val-suffix"></span>
+              </div>
+              <input type="text" id="input-livery-suffix" placeholder="e.g. Camo" data-i18n-placeholder="ph.suffix" />
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="input-mod-id" data-i18n="label.modId">Mod ID (ASCII letters, digits, _)</label>
+                <span class="field-val" id="val-mod-id"></span>
+              </div>
+              <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" />
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="input-mod-name" data-i18n="label.modName">Mod Name (optional)</label>
+              </div>
+              <input type="text" id="input-mod-name" placeholder="Defaults to Mod ID if left blank" data-i18n-placeholder="ph.modName" />
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <label for="input-mod-desc" data-i18n="label.modDesc">Mod Description (optional, single line)</label>
-          <input type="text" id="input-mod-desc" placeholder="Custom Tesla liveries for MinidoracatTeslaFor42." />
+
+          <div class="id-box">
+            <span class="mono" id="preview-vehicle-id">Vehicle ID: -</span>
+            <button class="btn btn-sm" id="btn-copy-vehicle-id" type="button" disabled data-i18n="field.copy">Copy</button>
+          </div>
+          <div class="hint" data-i18n="field.idImmutable">Mod ID and Vehicle ID cannot be changed after publishing; changing them turns cars in existing saves into random vehicles.</div>
+
+          <div class="action-row">
+            <button class="btn btn-primary" id="btn-download-zip" type="button" disabled data-i18n="btn.downloadZip">Download Mod Pack (.zip)</button>
+            <button class="btn" id="btn-add-to-pack" type="button" disabled data-i18n="btn.addToPack">+ Add Another Livery to Pack</button>
+          </div>
+          <div id="add-status" class="status"></div>
+          <div id="pack-status" class="status"></div>
+
+          <div class="pack-list-wrap" id="pack-list-wrap" style="display:none;">
+            <div class="pack-list-head">
+              <span id="pack-list-title"></span>
+              <button class="btn btn-sm btn-danger" id="btn-clear-pack" type="button" disabled data-i18n="btn.clearPack">Clear Pack</button>
+            </div>
+            <div class="pack-list" id="pack-list"></div>
+          </div>
+
+          <div class="done-box" id="download-done" style="display:none;">
+            <div class="done-title" id="done-title"></div>
+            <div class="done-install" id="done-install"></div>
+            <div class="hint" id="done-spawn-title" data-i18n="done.spawnTitle">Vehicle IDs (for admin spawn / server):</div>
+            <div class="done-id-list" id="done-id-list"></div>
+          </div>
+
+          <details class="adv-accordion" id="adv-section">
+            <summary><span data-i18n="adv.summary">Advanced: Mod description, Download Skin PNG, Damage Tint HSV</span></summary>
+            <div class="adv-body">
+              <div class="field" style="margin-bottom:0;">
+                <label for="input-mod-desc" data-i18n="label.modDesc">Mod Description (optional, single line)</label>
+                <input type="text" id="input-mod-desc" placeholder="Custom Tesla liveries for MinidoracatTeslaFor42." />
+              </div>
+              <div>
+                <button class="btn btn-sm" id="btn-download" type="button" disabled data-i18n="btn.downloadSkin">Download Skin PNG</button>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label data-i18n="label.hsv">Damage Tint HSV (for MinidoracatTeslaLiveries Lua definition)</label>
+                <div class="hsv-box">
+                  <span id="hsv-output">h = -, s = -, v = -</span>
+                  <button class="btn btn-sm" id="btn-copy-hsv" type="button" disabled data-i18n="btn.copyLua">Copy Lua</button>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="notice-box" id="pack-notice">
           <span data-i18n="pack.notice">Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to another random vehicle).</span>
-          <span id="pack-ccnc-note" style="display:none;"><strong> CC BY-NC 4.0:</strong> <span data-i18n="pack.ccnc">Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span></span>
+          <span id="pack-ccnc-note" style="display:none;"><strong>CC BY-NC 4.0:</strong> <span data-i18n="pack.ccnc">Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span></span>
         </div>
+      </section>
 
-        <div class="pack-list" id="pack-list"></div>
-
-        <div class="row">
-          <button class="btn btn-primary" id="btn-download-zip" type="button" disabled data-i18n="btn.downloadZip">Download Mod Pack (.zip)</button>
-          <button class="btn" id="btn-clear-pack" type="button" disabled data-i18n="btn.clearPack">Clear Pack</button>
+      <aside class="preview-col">
+        <div class="card preview-card">
+          <div class="preview-bar">
+            <div class="preview-tabs" id="preview-tabs">
+              <button class="preview-tab active" id="tab-flat" type="button" data-i18n="preview.tabFlat">Flat Texture</button>
+            </div>
+            <div class="auto-badge" id="preview-auto-status">
+              <span class="auto-dot"></span>
+              <span id="preview-auto-text" data-i18n="preview.statusLoading">Loading...</span>
+            </div>
+          </div>
+          <div class="preview-wrap" id="preview-flat-wrap">
+            <canvas id="preview-canvas" width="512" height="512"></canvas>
+          </div>
+          <div class="preview-meta hint" id="preview-meta"></div>
         </div>
-        <div id="pack-status" class="status"></div>
-      </div>
-    </section>
-    <p class="notice-box">
-      <span data-i18n="credits.text">The templates and shading on this page are made from the car models of Minidoracat Tesla Collection. Several of
-      those models are other artists' work under CC BY 4.0 or CC BY-NC 4.0: their names, links and licences are in</span>
-      <a style="color: inherit;" href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>
-      <br />
-      <a style="color: inherit;" href="https://github.com/Minidoracat/MinidoracatTeslaFor42/issues" target="_blank" rel="noopener" data-i18n="footer.report">Please report translation issues</a>
-      <a style="color: inherit;" href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n="footer.tutorial" data-i18n-href="footer.tutorialUrl">Step-by-step tutorial</a>
-    </p>
+      </aside>
+    </div>
   </main>
+
+  <footer>
+    <div class="footer-inner">
+      <span data-i18n="credits.text">The templates and shading on this page are made from the car models of Minidoracat Tesla Collection. Several of those models are other artists' work under CC BY 4.0 or CC BY-NC 4.0: their names, links and licences are in</span>
+      <a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>
+      <a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/issues" target="_blank" rel="noopener" data-i18n="footer.report">Please report translation issues</a>
+      <a href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n="footer.tutorial" data-i18n-href="footer.tutorialUrl">Step-by-step tutorial</a>
+    </div>
+  </footer>
 
   <!-- BUNDLE_SCRIPTS_START -->
   <script src="i18n.js"></script>
@@ -616,23 +1052,30 @@
       const packGenLib = window.TeslaLiveryPackGen;
       const i18n = window.TeslaLiveryI18n;
       const { t, setText, setRaw } = i18n;
-      // errors a user can cause carry a code (packgen.js, png.js): shown in the page language, the rest in English
       const errText = (e) => (e && e.code && i18n.has("err." + e.code) ? t("err." + e.code, e.params) : e.message);
 
       const VIEW_KEYS = ["left", "right", "top", "front", "rear"];
+      const LAST_MOD_KEY = "teslaLiveryLastMod";
       const packs = new Map();
-      const externalPacks = new Set(); // loaded from a folder: no script to load them again from, so never evicted
+      const externalPacks = new Set();
       const indexMap = new Map();
       const loadingPromises = new Map();
 
       let activeCarId = null;
       let requestedCarId = null;
       let viewImages = [null, null, null, null, null];
+      let viewErrors = [null, null, null, null, null];
+      let viewSeq = [0, 0, 0, 0, 0];
+      let unmatchedFiles = [];
+      let decodingCount = 0;
+      let bakeTimer = null;
+      let pendingBake = false;
       let lastPngBytes = null;
       let lastResult = null;
       let lastZipBytes = null;
       let packEntries = [];
       let isReady = false;
+      const fieldTouched = { modId: false, suffix: false, name: false };
 
       const elCar = document.getElementById("select-car");
       const elBase = document.getElementById("select-base");
@@ -640,19 +1083,30 @@
       const elCustomColor = document.getElementById("input-custom-color");
       const elFinish = document.getElementById("select-finish");
       const elPackInfo = document.getElementById("pack-info");
-      const elTplLinks = document.getElementById("template-downloads");
+      const elBtnTplZip = document.getElementById("btn-download-tpl-zip");
+
+      const elMultiDrop = document.getElementById("multi-drop-zone");
+      const elMultiInput = document.getElementById("input-multi-files");
+      const elBtnPickFiles = document.getElementById("btn-pick-files");
+      const elUnmatched = document.getElementById("unmatched-files");
       const elSlots = document.getElementById("view-slots");
-      const elBtnGen = document.getElementById("btn-generate");
       const elBtnClearAll = document.getElementById("btn-clear-all");
+      const elBakeStatus = document.getElementById("bake-status");
+
+      const elCanvas = document.getElementById("preview-canvas");
+      const ctx = elCanvas.getContext("2d");
+      const elPreviewAuto = document.getElementById("preview-auto-status");
+      const elPreviewAutoText = document.getElementById("preview-auto-text");
+      const elPreviewMeta = document.getElementById("preview-meta");
       const elBtnDownload = document.getElementById("btn-download");
       const elBtnCopyHsv = document.getElementById("btn-copy-hsv");
       const elHsvOut = document.getElementById("hsv-output");
-      const elBakeStatus = document.getElementById("bake-status");
-      const elCanvas = document.getElementById("preview-canvas");
-      const ctx = elCanvas.getContext("2d");
 
       const elSuffix = document.getElementById("input-livery-suffix");
       const elLiveryName = document.getElementById("input-livery-name");
+      const elValSuffix = document.getElementById("val-suffix");
+      const elValName = document.getElementById("val-livery-name");
+      const elValModId = document.getElementById("val-mod-id");
       const elLightbar = document.getElementById("checkbox-lightbar");
       const elLightbarHint = document.getElementById("lightbar-hint");
       const elPushbar = document.getElementById("checkbox-pushbar");
@@ -660,17 +1114,38 @@
       const elRowPushbar = document.getElementById("row-pushbar");
       const elRowTaxiSign = document.getElementById("row-taxi-sign");
       const elPreviewVehId = document.getElementById("preview-vehicle-id");
+      const elBtnCopyVehId = document.getElementById("btn-copy-vehicle-id");
       const elBtnAddToPack = document.getElementById("btn-add-to-pack");
 
       const elModId = document.getElementById("input-mod-id");
       const elModName = document.getElementById("input-mod-name");
       const elModDesc = document.getElementById("input-mod-desc");
+      const elPackListWrap = document.getElementById("pack-list-wrap");
+      const elPackListTitle = document.getElementById("pack-list-title");
       const elPackList = document.getElementById("pack-list");
       const elPackCcNc = document.getElementById("pack-ccnc-note");
       const elBtnDownloadZip = document.getElementById("btn-download-zip");
       const elBtnClearPack = document.getElementById("btn-clear-pack");
       const elPackStatus = document.getElementById("pack-status");
       const elAddStatus = document.getElementById("add-status");
+
+      const elDoneBox = document.getElementById("download-done");
+      const elDoneTitle = document.getElementById("done-title");
+      const elDoneInstall = document.getElementById("done-install");
+      const elDoneIdList = document.getElementById("done-id-list");
+
+      const elStep1 = document.getElementById("step-1");
+      const elStep2 = document.getElementById("step-2");
+      const elStep3 = document.getElementById("step-3");
+      const elStep1Num = document.getElementById("step1-num");
+      const elStep2Num = document.getElementById("step2-num");
+      const elStep3Num = document.getElementById("step3-num");
+      const elStep1Summary = document.getElementById("step1-summary");
+      const elStep2Summary = document.getElementById("step2-summary");
+      const elStep3Summary = document.getElementById("step3-summary");
+
+      const elBtnHeaderAdv = document.getElementById("btn-header-adv");
+      const elHeaderAdvMenu = document.getElementById("header-adv-menu");
 
       function b64ToU8(b64) {
         const bin = atob(b64);
@@ -724,20 +1199,310 @@
         el.className = "status";
       }
 
-      // a baked skin stands only for the car, views and paint it was baked with: any change drops it, so a stale skin
-      // never reaches the pack. stale: the status says to bake again; otherwise the old "done" line is cleared
-      function invalidateSkin(stale) {
-        clearStatus(elAddStatus); // the last Add result spoke of the skin this change leaves behind
-        if (!lastResult) return;
+      function setPreviewBadge(state, key, vars) {
+        elPreviewAuto.className = "auto-badge" + (state ? " is-" + state : "");
+        setText(elPreviewAutoText, key, vars);
+      }
+
+      function updateActionButtons() {
+        const readyNow = Boolean(isReady && activeCarId && decodingCount === 0 && packs.has(activeCarId));
+        elBtnAddToPack.disabled = !readyNow;
+        elBtnDownloadZip.disabled = !readyNow;
+        const hasBaked = Boolean(lastResult && lastResult.carId === activeCarId);
+        elBtnDownload.disabled = !readyNow || !hasBaked;
+        elBtnCopyHsv.disabled = !readyNow || !hasBaked;
+      }
+
+      function getCurrentBaseLabel() {
+        const pack = packs.get(activeCarId);
+        if (!pack) return "";
+        if (elBase.value === "__custom__") return t("base.custom");
+        const c = (pack.meta.baseColors || []).find((x) => x.id === elBase.value);
+        if (!c) return elBase.value || "";
+        if (c.rgb == null) {
+          const pName = i18n.has("paint." + c.id) ? t("paint." + c.id) : c.id;
+          return t("base.original", { name: pName });
+        }
+        return i18n.has("color." + c.id) ? t("color." + c.id) : c.label;
+      }
+
+      function getCurrentFinishLabel() {
+        const pack = packs.get(activeCarId);
+        if (!pack) return "";
+        const f = (pack.meta.finishes || []).find((x) => x.id === elFinish.value);
+        if (!f) return elFinish.value || "";
+        return i18n.has("finish." + f.id) ? t("finish." + f.id) : f.label;
+      }
+
+      function checkEntryConflicts(modId, candidateVid) {
+        for (const existing of packEntries) {
+          const existingVid = packGenLib.makeVehicleId(modId, existing.car, existing.suffix, existing.meta);
+          if (existingVid === candidateVid) {
+            throw Object.assign(new Error(`Duplicate vehicle ID: "${candidateVid}"`), { code: "duplicateId", params: { id: candidateVid } });
+          }
+          if (existingVid.toLowerCase() === candidateVid.toLowerCase()) {
+            throw Object.assign(
+              new Error(`Vehicle ID "${candidateVid}" conflicts with existing "${existingVid}" (differs only by letter case)`),
+              { code: "idCaseConflict", params: { id: candidateVid, existing: existingVid } }
+            );
+          }
+        }
+      }
+
+      function inspectNamingFields() {
+        const modRaw = elModId.value;
+        const sufRaw = elSuffix.value;
+        const nameRaw = elLiveryName.value;
+        let modErr = null;
+        let modId = null;
+        try { modId = packGenLib.validateModId(modRaw); } catch (e) { modErr = e; }
+
+        let sufErr = null;
+        let suffix = null;
+        try { suffix = packGenLib.validateSuffix(sufRaw); } catch (e) { sufErr = e; }
+
+        if (!sufErr && modId && suffix && activeCarId) {
+          const pack = packs.get(activeCarId);
+          try {
+            const vid = packGenLib.makeVehicleId(modId, activeCarId, suffix, pack ? pack.meta : null);
+            checkEntryConflicts(modId, vid);
+          } catch (e) {
+            sufErr = e;
+          }
+        }
+
+        let nameErr = null;
+        try { packGenLib.validateSingleLine(nameRaw, "Livery display name", "nameRequired"); } catch (e) { nameErr = e; }
+
+        return { modErr, modId, sufErr, suffix, nameErr };
+      }
+
+      function renderFieldStatus(inputEl, badgeEl, err, touched) {
+        const hasValue = inputEl.value.trim() !== "";
+        if (!hasValue && !touched) {
+          setRaw(badgeEl, "");
+          badgeEl.className = "field-val";
+          inputEl.classList.remove("is-invalid");
+          return;
+        }
+        if (err) {
+          setText(badgeEl, err && err.code && i18n.has("err." + err.code) ? "err." + err.code : "status.error",
+            err && err.code && i18n.has("err." + err.code) ? err.params : { msg: err.message });
+          badgeEl.className = "field-val err";
+          inputEl.classList.add("is-invalid");
+        } else {
+          setText(badgeEl, "field.ok");
+          badgeEl.className = "field-val ok";
+          inputEl.classList.remove("is-invalid");
+        }
+      }
+
+      function updateFieldValidation(forceAll) {
+        const st = inspectNamingFields();
+        renderFieldStatus(elModId, elValModId, st.modErr, forceAll || fieldTouched.modId);
+        renderFieldStatus(elSuffix, elValSuffix, st.sufErr, forceAll || fieldTouched.suffix);
+        renderFieldStatus(elLiveryName, elValName, st.nameErr, forceAll || fieldTouched.name);
+        updateVehicleIdPreview(st);
+        updateStepStates(st);
+        return st;
+      }
+
+      function updateStepStates(namingState) {
+        const st = namingState || inspectNamingFields();
+        const pack = activeCarId ? packs.get(activeCarId) : null;
+
+        // Step 1
+        elStep1.classList.remove("is-done", "is-warn", "is-cur");
+        if (isReady && pack) {
+          elStep1.classList.add("is-done");
+          setRaw(elStep1Num, "✓");
+          setText(elStep1Summary, "step.s1Summary", {
+            car: () => pack.meta.displayName || activeCarId,
+            base: () => getCurrentBaseLabel(),
+            finish: () => getCurrentFinishLabel(),
+          });
+        } else {
+          elStep1.classList.add("is-cur");
+          setRaw(elStep1Num, "1");
+          setText(elStep1Summary, "step.s1Pending");
+        }
+
+        // Step 2
+        elStep2.classList.remove("is-done", "is-warn", "is-cur");
+        const loadedCount = viewImages.filter(Boolean).length;
+        const firstErrIdx = viewErrors.findIndex(Boolean);
+        if (firstErrIdx >= 0) {
+          elStep2.classList.add("is-warn");
+          setRaw(elStep2Num, "!");
+          const errKey = VIEW_KEYS[firstErrIdx];
+          setText(elStep2Summary, "step.s2Issue", {
+            count: loadedCount,
+            issue: () => t("step.s2ViewErr", { view: t("view." + errKey) }),
+          });
+        } else if (loadedCount > 0) {
+          elStep2.classList.add("is-done");
+          setRaw(elStep2Num, "✓");
+          setText(elStep2Summary, "step.s2Count", { count: loadedCount });
+        } else {
+          if (isReady) elStep2.classList.add("is-cur");
+          setRaw(elStep2Num, "2");
+          setText(elStep2Summary, "step.s2Empty");
+        }
+
+        // Step 3
+        elStep3.classList.remove("is-done", "is-warn", "is-cur");
+        const draftStarted = elSuffix.value.trim() !== "" || elLiveryName.value.trim() !== "" || packEntries.length === 0;
+        const draftValid = !st.modErr && !st.sufErr && !st.nameErr;
+        const hasAnyInputError =
+          (fieldTouched.modId && st.modErr) ||
+          (fieldTouched.suffix && st.sufErr) ||
+          (fieldTouched.name && st.nameErr);
+
+        const readyCount = packEntries.length + (draftStarted && draftValid ? 1 : 0);
+        if (hasAnyInputError && (!packEntries.length || draftStarted)) {
+          elStep3.classList.add("is-warn");
+          setRaw(elStep3Num, "!");
+          setText(elStep3Summary, "step.s3FixErrors");
+        } else if (!st.modErr && (draftValid || (packEntries.length > 0 && !draftStarted))) {
+          elStep3.classList.add("is-done");
+          setRaw(elStep3Num, "✓");
+          setText(elStep3Summary, "step.s3Ready", { count: readyCount });
+        } else {
+          setRaw(elStep3Num, "3");
+          setText(elStep3Summary, "step.s3NeedFields");
+        }
+      }
+
+      function updateCcNcNote() {
+        let hasNc = packEntries.some((entry) => {
+          try {
+            return packGenLib.resolveCarInfo(entry.car, entry.meta).nonCommercial;
+          } catch {
+            return false;
+          }
+        });
+        if (!hasNc && activeCarId) {
+          const pack = packs.get(activeCarId);
+          try {
+            hasNc = packGenLib.resolveCarInfo(activeCarId, pack ? pack.meta : null).nonCommercial;
+          } catch {}
+        }
+        elPackCcNc.style.display = hasNc ? "inline" : "none";
+      }
+
+      function cancelScheduledBake() {
+        if (bakeTimer !== null) {
+          clearTimeout(bakeTimer);
+          bakeTimer = null;
+        }
+        pendingBake = false;
+      }
+
+      function resetBakedPreview() {
         lastResult = null;
         lastPngBytes = null;
-        elHsvOut.textContent = "h = -, s = -, v = -";
-        elBtnDownload.disabled = true;
-        elBtnCopyHsv.disabled = true;
-        elBtnAddToPack.disabled = true;
+        setRaw(elHsvOut, "h = -, s = -, v = -");
+        setRaw(elPreviewMeta, "");
         ctx.clearRect(0, 0, elCanvas.width, elCanvas.height);
-        if (stale) setStatus(elBakeStatus, "status.stale", null, "warn");
-        else clearStatus(elBakeStatus);
+        updateActionButtons();
+      }
+
+      function bakeNow() {
+        cancelScheduledBake();
+        if (!isReady || !activeCarId || activeCarId !== requestedCarId) {
+          return null;
+        }
+        const pack = packs.get(activeCarId);
+        if (!pack) return null;
+
+        try {
+          const t0 = performance.now();
+          const isCustom = elBase.value === "__custom__";
+          const res = coreLib.bakeLivery(pack, viewImages, {
+            baseColorId: isCustom ? null : elBase.value,
+            customRgb: isCustom ? hexToRgb(elCustomColor.value) : null,
+            finishId: elFinish.value,
+            blendMode: "smooth",
+          });
+          const ms = Math.round(performance.now() - t0);
+
+          res.carId = activeCarId;
+          res.uv = pack.meta.uv;
+          res.meta = {
+            car: pack.meta.car,
+            scriptName: pack.meta.scriptName,
+            displayName: pack.meta.displayName,
+            license: pack.meta.license || null,
+          };
+          lastResult = res;
+          lastPngBytes = null;
+          drawPreview(res.width, res.height, res.rgba);
+          setRaw(elHsvOut, `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`);
+          setPreviewBadge("ok", "preview.statusUpdated");
+          setText(elPreviewMeta, "preview.meta", { size: String(res.width), ms: String(ms) });
+          updateActionButtons();
+          updateStepStates();
+          return res;
+        } catch (err) {
+          lastResult = null;
+          lastPngBytes = null;
+          setPreviewBadge("err", "preview.statusError");
+          setStatus(elBakeStatus, "status.bakeError", { msg: () => errText(err) }, "err");
+          updateActionButtons();
+          throw err;
+        }
+      }
+
+      function scheduleBake() {
+        clearStatus(elAddStatus);
+        clearStatus(elBakeStatus);
+        resetBakedPreview();
+        if (bakeTimer !== null) {
+          clearTimeout(bakeTimer);
+          bakeTimer = null;
+        }
+        if (!isReady || !activeCarId || !packs.has(activeCarId)) {
+          pendingBake = false;
+          return;
+        }
+        pendingBake = true;
+        setPreviewBadge("busy", "preview.statusUpdating");
+        bakeTimer = setTimeout(() => {
+          bakeTimer = null;
+          if (pendingBake) {
+            try { bakeNow(); } catch {}
+          }
+        }, 150);
+      }
+
+      function flushBake() {
+        if (bakeTimer !== null) {
+          clearTimeout(bakeTimer);
+          bakeTimer = null;
+        }
+        if (pendingBake || (!lastResult && isReady && activeCarId && packs.has(activeCarId))) {
+          return bakeNow();
+        }
+        return lastResult;
+      }
+
+      function ensurePngBytes() {
+        const res = flushBake();
+        if (!res || res.carId !== activeCarId) {
+          throw new Error("No baked skin available for the active car");
+        }
+        if (!lastPngBytes) {
+          lastPngBytes = packGenLib.encodeDeterministicPng(res.width, res.height, res.rgba);
+        }
+        return lastPngBytes;
+      }
+
+      function renderUnmatchedFiles() {
+        if (unmatchedFiles.length === 0) {
+          clearStatus(elUnmatched);
+          return;
+        }
+        setStatus(elUnmatched, "drop.unmatched", { files: unmatchedFiles.join(", ") }, "warn");
       }
 
       function buildViewSlots() {
@@ -750,7 +1515,7 @@
           const thumb = document.createElement("img");
           thumb.className = "thumb";
           thumb.id = `thumb-${key}`;
-          thumb.alt = ""; // the slot's title names the view; an empty slot shows no broken-image text
+          thumb.alt = "";
 
           const info = document.createElement("div");
           info.className = "slot-info";
@@ -768,8 +1533,13 @@
           meta.className = "slot-meta";
           meta.id = `meta-${key}`;
           setText(meta, "slot.empty");
+          const errEl = document.createElement("div");
+          errEl.className = "slot-err";
+          errEl.id = `err-${key}`;
+          errEl.style.display = "none";
           info.appendChild(title);
           info.appendChild(meta);
+          info.appendChild(errEl);
 
           const actions = document.createElement("div");
           actions.className = "slot-actions";
@@ -821,11 +1591,18 @@
       }
 
       async function loadViewFile(idx, key, file) {
+        const expectedCar = activeCarId;
+        const seq = ++viewSeq[idx];
+        decodingCount++;
+        updateActionButtons();
         try {
           const buf = new Uint8Array(await file.arrayBuffer());
           const decoded = await pngLib.decodePng(buf);
-          // the bake reads a view by its share of the width and height: a cropped or resized image lands off its place
-          const pack = packs.get(activeCarId);
+          // A car switch or slot clear/replacement during async decode discards the late result.
+          if (activeCarId !== expectedCar || requestedCarId !== expectedCar || viewSeq[idx] !== seq) {
+            return false;
+          }
+          const pack = packs.get(expectedCar);
           const want = pack && (pack.meta.views || []).find((v) => v.name === key);
           if (want && (decoded.width !== want.width || decoded.height !== want.height)) {
             throw Object.assign(
@@ -834,27 +1611,59 @@
             );
           }
           viewImages[idx] = decoded;
-          invalidateSkin(true);
+          viewErrors[idx] = null;
           const slot = document.getElementById(`slot-${key}`);
           slot.classList.add("loaded");
+          slot.classList.remove("bad");
           setRaw(document.getElementById(`meta-${key}`), `${file.name} (${decoded.width}x${decoded.height})`);
+          const errEl = document.getElementById(`err-${key}`);
+          setRaw(errEl, "");
+          errEl.style.display = "none";
           const blob = new Blob([buf], { type: "image/png" });
           const url = URL.createObjectURL(blob);
           const thumb = document.getElementById(`thumb-${key}`);
           if (thumb.dataset.objUrl) URL.revokeObjectURL(thumb.dataset.objUrl);
           thumb.dataset.objUrl = url;
           thumb.src = url;
+          scheduleBake();
+          updateStepStates();
+          return true;
         } catch (err) {
-          setStatus(elBakeStatus, "status.loadViewFailed", { view: () => t("view." + key), msg: () => errText(err) }, "err");
+          if (activeCarId === expectedCar && requestedCarId === expectedCar && viewSeq[idx] === seq) {
+            viewErrors[idx] = err;
+            const slot = document.getElementById(`slot-${key}`);
+            slot.classList.add("bad");
+            slot.classList.remove("loaded");
+            const errEl = document.getElementById(`err-${key}`);
+            if (err && err.code && i18n.has("err." + err.code)) {
+              setText(errEl, "err." + err.code, err.params);
+            } else {
+              setRaw(errEl, err.message || String(err));
+            }
+            errEl.style.display = "block";
+            setStatus(elBakeStatus, "status.loadViewFailed", { view: () => t("view." + key), msg: () => errText(err) }, "err");
+            updateStepStates();
+          }
+          return false;
+        } finally {
+          decodingCount = Math.max(0, decodingCount - 1);
+          updateActionButtons();
         }
       }
 
-      function clearView(idx, key) {
-        if (viewImages[idx]) invalidateSkin(true);
+      function clearView(idx, key, opts) {
+        const silent = Boolean(opts && opts.silent);
+        viewSeq[idx]++;
+        const had = Boolean(viewImages[idx] || viewErrors[idx]);
         viewImages[idx] = null;
+        viewErrors[idx] = null;
         const slot = document.getElementById(`slot-${key}`);
         slot.classList.remove("loaded");
+        slot.classList.remove("bad");
         setText(document.getElementById(`meta-${key}`), "slot.empty");
+        const errEl = document.getElementById(`err-${key}`);
+        setRaw(errEl, "");
+        errEl.style.display = "none";
         const thumb = document.getElementById(`thumb-${key}`);
         if (thumb.dataset.objUrl) {
           URL.revokeObjectURL(thumb.dataset.objUrl);
@@ -862,25 +1671,68 @@
         }
         thumb.removeAttribute("src");
         document.getElementById(`file-${key}`).value = "";
+        if (!silent) {
+          if (had) scheduleBake();
+          updateStepStates();
+        }
       }
 
-      function updateVehicleIdPreview() {
+      function viewOfFile(name) {
+        const base = String(name || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+        const hits = VIEW_KEYS.filter((k) => new RegExp(`(^|[^a-z])${k}([^a-z]|$)`, "i").test(base));
+        return hits.length === 1 ? hits[0] : null;
+      }
+
+      async function loadDroppedFiles(files) {
+        const list = Array.from(files || []);
+        unmatchedFiles = [];
+        const matched = [];
+        const unmatched = [];
+        const tasks = [];
+        for (const f of list) {
+          const key = viewOfFile(f.name);
+          if (key) {
+            const idx = VIEW_KEYS.indexOf(key);
+            tasks.push(
+              loadViewFile(idx, key, f).then((ok) => {
+                if (ok) matched.push({ key, name: f.name });
+              })
+            );
+          } else {
+            unmatched.push(f.name);
+          }
+        }
+        await Promise.all(tasks);
+        unmatchedFiles = unmatched;
+        renderUnmatchedFiles();
+        return { matched, unmatched };
+      }
+
+      function getCurrentVehicleIdRaw() {
         const modIdRaw = elModId.value.trim() || "<ModId>";
         const suffixRaw = elSuffix.value.trim() || "<Suffix>";
-        if (!activeCarId) {
-          setText(elPreviewVehId, "preview.vehicleId", { id: "-" });
-          return;
-        }
+        if (!activeCarId) return null;
         const pack = packs.get(activeCarId);
         let pascal = activeCarId;
         try {
           pascal = packGenLib.resolveCarInfo(activeCarId, pack ? pack.meta : null).pascal;
         } catch {}
-        setText(elPreviewVehId, "preview.vehicleId", { id: `${modIdRaw}_${pascal}_${suffixRaw}` });
+        return `${modIdRaw}_${pascal}_${suffixRaw}`;
+      }
+
+      function updateVehicleIdPreview(namingState) {
+        const st = namingState || inspectNamingFields();
+        const vid = getCurrentVehicleIdRaw();
+        if (!vid) {
+          setRaw(elPreviewVehId, "Vehicle ID: -");
+          elBtnCopyVehId.disabled = true;
+          return;
+        }
+        setText(elPreviewVehId, "preview.vehicleId", { id: vid });
+        elBtnCopyVehId.disabled = Boolean(st.modErr || st.sufErr);
       }
 
       function updateLightbarHint() {
-        // the push bar and taxi sign rows only for the cars that have the part (unticked when hidden)
         for (const [row, box, has] of [[elRowPushbar, elPushbar, packGenLib.hasPushBarTemplate],
                                        [elRowTaxiSign, elTaxiSign, packGenLib.hasTaxiSignTemplate]]) {
           const on = Boolean(activeCarId) && has(activeCarId);
@@ -893,7 +1745,6 @@
           return;
         }
         const supported = packGenLib.hasLightbarTemplate(activeCarId);
-        // no mount on this car: the box cannot stay ticked (adding the livery would refuse it)
         elLightbar.disabled = !supported;
         if (!supported) elLightbar.checked = false;
         const pack = packs.get(activeCarId);
@@ -909,9 +1760,37 @@
           elLightbarHint.className = "hint warn";
         }
       }
-      // the taxi sign sits on the lightbar's roof mount: ticking one unticks the other
       elLightbar.addEventListener("change", () => { if (elLightbar.checked) elTaxiSign.checked = false; });
       elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; });
+
+      function downloadTemplateZip() {
+        const pack = activeCarId ? packs.get(activeCarId) : null;
+        if (!pack || !pack.templatesB64) {
+          throw new Error("Templates are not available for the active car");
+        }
+        const meta = pack.meta;
+        const folder = `${meta.car}_templates`;
+        const entries = [];
+        for (const vk of VIEW_KEYS) {
+          if (!pack.templatesB64[vk]) continue;
+          entries.push({
+            path: `${folder}/${meta.car}_template_${vk}.png`,
+            data: b64ToU8(pack.templatesB64[vk]),
+          });
+        }
+        if (entries.length === 0) {
+          throw new Error("Templates are not available for the active car");
+        }
+        const sizes = (meta.views || []).map((v) => `- ${t("view." + v.name)} (${v.name}): ${v.width}x${v.height}`).join("\n");
+        const readmeText = t("tpl.readme", { car: meta.displayName || meta.car, sizes }) + "\n";
+        entries.push({
+          path: `${folder}/README.txt`,
+          data: new TextEncoder().encode(readmeText),
+        });
+        const zipBytes = zipLib.buildZip(entries);
+        triggerDownload(zipBytes, `${meta.car}_templates.zip`, "application/zip");
+        return zipBytes;
+      }
 
       function refreshCarControls(carId) {
         const switched = carId !== activeCarId;
@@ -920,11 +1799,15 @@
         if (!pack) return;
         const meta = pack.meta;
 
-        // each car has its own templates: the views and the skin made for another car never carry over
+        cancelScheduledBake();
+        resetBakedPreview();
+        clearStatus(elAddStatus);
+
         if (switched) {
           const hadViews = viewImages.some(Boolean);
-          viewImages.forEach((img, i) => { if (img) clearView(i, VIEW_KEYS[i]); });
-          invalidateSkin();
+          unmatchedFiles = [];
+          renderUnmatchedFiles();
+          VIEW_KEYS.forEach((vk, i) => clearView(i, vk, { silent: true }));
           if (hadViews) setStatus(elBakeStatus, "status.viewsCleared", null, "warn");
           else clearStatus(elBakeStatus);
         }
@@ -933,10 +1816,13 @@
         (meta.baseColors || []).forEach((c) => {
           const opt = document.createElement("option");
           opt.value = c.id;
-          // the original-paint entry is named after the car's own colour; colours a folder pack adds keep its label
-          if (c.rgb == null) setText(opt, "base.original", { name: c.id });
-          else if (i18n.has("color." + c.id)) setText(opt, "color." + c.id);
-          else opt.textContent = c.label;
+          if (c.rgb == null) {
+            setText(opt, "base.original", { name: () => (i18n.has("paint." + c.id) ? t("paint." + c.id) : c.id) });
+          } else if (i18n.has("color." + c.id)) {
+            setText(opt, "color." + c.id);
+          } else {
+            opt.textContent = c.label;
+          }
           elBase.appendChild(opt);
         });
         const customOpt = document.createElement("option");
@@ -949,7 +1835,7 @@
         (meta.finishes || []).forEach((f) => {
           const opt = document.createElement("option");
           opt.value = f.id;
-          if (i18n.has("finish." + f.id)) setText(opt, "finish." + f.id, { alpha: String(f.alpha) });
+          if (i18n.has("finish." + f.id)) setText(opt, "finish." + f.id);
           else opt.textContent = f.label;
           elFinish.appendChild(opt);
         });
@@ -960,28 +1846,15 @@
           if (sizeEl) setRaw(sizeEl, ` (${v.width}x${v.height})`);
         });
 
-        elTplLinks.innerHTML = "";
-        if (pack.templatesB64) {
-          VIEW_KEYS.forEach((vk) => {
-            if (!pack.templatesB64[vk]) return;
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "btn";
-            setText(b, "tpl.button", { view: () => t("view." + vk) });
-            b.addEventListener("click", () => {
-              const u8 = b64ToU8(pack.templatesB64[vk]);
-              triggerDownload(u8, `${meta.car}_template_${vk}.png`, "image/png");
-            });
-            elTplLinks.appendChild(b);
-          });
-        }
+        const hasTemplates = Boolean(pack.templatesB64 && VIEW_KEYS.some((vk) => pack.templatesB64[vk]));
+        elBtnTplZip.disabled = !hasTemplates;
 
         updateLightbarHint();
-        updateVehicleIdPreview();
+        updateCcNcNote();
         setStatus(elPackInfo, "status.packReady", { name: meta.displayName, uv: String(meta.uv), px: meta.paintPixelCount }, "ok");
-        setText(elBtnGen, "btn.generate", { size: String(meta.skinSize || 2048) });
-        elBtnGen.disabled = false;
         isReady = true;
+        updateFieldValidation(false);
+        bakeNow();
       }
 
       const pendingScriptResolvers = new Map();
@@ -993,7 +1866,6 @@
         }
       };
 
-      // decoded packs only: a load still on its way stays in loadingPromises until it settles (loadCarPack)
       function evictOtherPacks(keepCarId) {
         for (const k of Array.from(packs.keys())) {
           if (k !== keepCarId && !externalPacks.has(k)) packs.delete(k);
@@ -1049,6 +1921,7 @@
 
       async function loadCarPack(carId) {
         requestedCarId = carId;
+        cancelScheduledBake();
         if (packs.has(carId)) {
           evictOtherPacks(carId);
           refreshCarControls(carId);
@@ -1062,8 +1935,9 @@
           return null;
         }
 
-        elBtnGen.disabled = true;
         isReady = false;
+        resetBakedPreview();
+        setPreviewBadge("busy", "preview.statusLoading");
         setStatus(elPackInfo, "status.loadingPack", { name: (entry && entry.displayName) || (embeddedRaw && embeddedRaw.meta && embeddedRaw.meta.displayName) || carId }, "");
 
         let promise = loadingPromises.get(carId);
@@ -1080,7 +1954,6 @@
         try {
           const decoded = await promise;
           loadingPromises.delete(carId);
-          // a folder pack of this car loaded meanwhile stays the one in use: its controls are not reset
           if (requestedCarId === carId && !externalPacks.has(carId)) {
             packs.set(carId, decoded);
             evictOtherPacks(carId);
@@ -1089,6 +1962,7 @@
           return externalPacks.has(carId) ? packs.get(carId) : decoded;
         } catch (err) {
           loadingPromises.delete(carId);
+          setPreviewBadge("err", "preview.statusError");
           setStatus(elPackInfo, "status.loadPackFailed", { car: carId, msg: () => errText(err) }, "err");
           throw err;
         }
@@ -1112,7 +1986,6 @@
       }
 
       function drawPreview(width, height, rgba) {
-        // Preview draws an opaque 4x downsampled copy (avoiding browser Canvas premultiplied-alpha fade).
         const scale = 4;
         const pw = (width / scale) | 0;
         const ph = (height / scale) | 0;
@@ -1135,78 +2008,20 @@
         ctx.putImageData(imgData, 0, 0);
       }
 
-      async function generateSkin() {
-        const carId = activeCarId;
-        const pack = packs.get(carId);
-        if (!pack) return;
-        setStatus(elBakeStatus, "status.baking", { size: String(pack.meta.skinSize || 2048) }, "");
-        elBtnGen.disabled = true;
-        await new Promise((r) => setTimeout(r, 10));
-        if (activeCarId !== carId || requestedCarId !== carId) {
-          elBtnGen.disabled = !isReady;
-          return;
-        }
-
-        try {
-          const t0 = performance.now();
-          const isCustom = elBase.value === "__custom__";
-          const res = coreLib.bakeLivery(pack, viewImages, {
-            baseColorId: isCustom ? null : elBase.value,
-            customRgb: isCustom ? hexToRgb(elCustomColor.value) : null,
-            finishId: elFinish.value,
-            blendMode: "smooth",
-          });
-          const pngBytes = packGenLib.encodeDeterministicPng(res.width, res.height, res.rgba);
-          const ms = Math.round(performance.now() - t0);
-
-          if (activeCarId !== carId || requestedCarId !== carId) {
-            return;
-          }
-
-          res.carId = carId;
-          res.uv = pack.meta.uv;
-          res.meta = {
-            car: pack.meta.car,
-            scriptName: pack.meta.scriptName,
-            displayName: pack.meta.displayName,
-            license: pack.meta.license || null,
-          };
-          lastResult = res;
-          lastPngBytes = pngBytes;
-          drawPreview(res.width, res.height, res.rgba);
-          setRaw(elHsvOut, `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`);
-          elBtnDownload.disabled = false;
-          elBtnCopyHsv.disabled = false;
-          elBtnAddToPack.disabled = false;
-          setStatus(
-            elBakeStatus,
-            "status.bakeDone",
-            { ms: String(ms), kb: (pngBytes.length / 1024).toFixed(1), alpha: String(res.finishAlpha) },
-            "ok"
-          );
-        } catch (err) {
-          if (activeCarId === carId) {
-            setStatus(elBakeStatus, "status.bakeError", { msg: () => errText(err) }, "err");
-          }
-        } finally {
-          elBtnGen.disabled = !isReady;
-        }
-      }
-
       function renderPackList() {
         elPackList.innerHTML = "";
-        let hasNc = false;
         const modIdPreview = elModId.value.trim() || "<ModId>";
 
         if (packEntries.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "pack-empty";
-          setText(empty, "pack.empty");
-          elPackList.appendChild(empty);
+          elPackListWrap.style.display = "none";
+          elBtnClearPack.disabled = true;
         } else {
+          elPackListWrap.style.display = "";
+          elBtnClearPack.disabled = false;
+          setText(elPackListTitle, "field.packListTitle", { count: packEntries.length });
+
           packEntries.forEach((entry, idx) => {
             const info = packGenLib.resolveCarInfo(entry.car, entry.meta);
-            if (info.nonCommercial) hasNc = true;
 
             const item = document.createElement("div");
             item.className = "pack-item";
@@ -1239,13 +2054,12 @@
 
             const rm = document.createElement("button");
             rm.type = "button";
-            rm.className = "btn btn-danger";
-            rm.style.padding = "5px 10px";
-            rm.style.fontSize = "12px";
+            rm.className = "btn btn-sm btn-danger";
             setText(rm, "btn.remove");
             rm.addEventListener("click", () => {
               packEntries.splice(idx, 1);
               renderPackList();
+              updateFieldValidation(false);
               setStatus(elPackStatus, "status.removed", null, "");
             });
 
@@ -1255,43 +2069,104 @@
           });
         }
 
-        elPackCcNc.style.display = hasNc ? "inline" : "none";
-        elBtnDownloadZip.disabled = packEntries.length === 0;
-        elBtnClearPack.disabled = packEntries.length === 0;
+        updateCcNcNote();
+        updateActionButtons();
+      }
+
+      async function copyTextWithFeedback(txt, btnEl, statusEl) {
+        try {
+          await navigator.clipboard.writeText(txt);
+          if (btnEl) {
+            setText(btnEl, "field.copied");
+            setTimeout(() => setText(btnEl, "field.copy"), 1500);
+          }
+          if (statusEl) setStatus(statusEl, "field.copiedId", { id: txt.replace(/^Base\./, "") }, "ok");
+        } catch {
+          if (statusEl) {
+            setRaw(statusEl, txt);
+            statusEl.className = "status ok";
+          }
+        }
+      }
+
+      function renderDownloadDone(zipName, modId, vehicleIds) {
+        elDoneBox.style.display = "";
+        setText(elDoneTitle, "done.title", { file: zipName, count: vehicleIds.length });
+        setText(elDoneInstall, "done.install", { modId });
+        elDoneIdList.innerHTML = "";
+        for (const vid of vehicleIds) {
+          const row = document.createElement("div");
+          row.className = "done-id-row";
+          const span = document.createElement("span");
+          span.textContent = `Base.${vid}`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm";
+          setText(btn, "field.copy");
+          btn.addEventListener("click", () => copyTextWithFeedback(`Base.${vid}`, btn, elPackStatus));
+          row.appendChild(span);
+          row.appendChild(btn);
+          elDoneIdList.appendChild(row);
+        }
+      }
+
+      function restoreModFields() {
+        try {
+          const raw = localStorage.getItem(LAST_MOD_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return;
+          if (!elModId.value && typeof parsed.modId === "string" && parsed.modId.trim()) {
+            try {
+              elModId.value = packGenLib.validateModId(parsed.modId);
+            } catch {}
+          }
+          if (!elModName.value && typeof parsed.modName === "string" && parsed.modName.trim() && !/[\r\n]/.test(parsed.modName)) {
+            elModName.value = parsed.modName.trim();
+          }
+        } catch {}
+      }
+
+      function saveModFields(modId, modName) {
+        try {
+          localStorage.setItem(LAST_MOD_KEY, JSON.stringify({ modId, modName }));
+        } catch {}
+      }
+
+      function buildDraftEntry(modId) {
+        if (decodingCount > 0) {
+          throw new Error("Wait for image decoding to finish");
+        }
+        if (!isReady || !activeCarId || !packs.has(activeCarId)) {
+          throw new Error("Load a car pack first");
+        }
+        const res = flushBake();
+        if (!res || res.carId !== activeCarId) {
+          throw new Error("No baked skin available for the active car");
+        }
+        const candidate = {
+          car: activeCarId,
+          suffix: elSuffix.value,
+          name: elLiveryName.value,
+          uv: res.uv,
+          hsv: res.hsv,
+          pngBytes: ensurePngBytes(),
+          lightbar: elLightbar.checked,
+          pushbar: elPushbar.checked,
+          taxiSign: elTaxiSign.checked,
+          meta: res.meta,
+        };
+        const validated = packGenLib.validateEntry(modId, candidate);
+        checkEntryConflicts(modId, validated.vehicleId);
+        return { validated, meta: candidate.meta };
       }
 
       function addCurrentToPack() {
         try {
-          if (!lastPngBytes || !lastResult || lastResult.carId !== activeCarId) {
-            throw new Error("Generate a skin for the active car first");
-          }
+          if (decodingCount > 0) throw new Error("Wait for image decoding to finish");
+          if (!isReady || !activeCarId || !packs.has(activeCarId)) throw new Error("Load a car pack first");
           const modId = packGenLib.validateModId(elModId.value);
-          const candidate = {
-            car: activeCarId,
-            suffix: elSuffix.value,
-            name: elLiveryName.value,
-            uv: lastResult.uv,
-            hsv: lastResult.hsv,
-            pngBytes: lastPngBytes,
-            lightbar: elLightbar.checked,
-            pushbar: elPushbar.checked,
-            taxiSign: elTaxiSign.checked,
-            meta: lastResult.meta,
-          };
-          const validated = packGenLib.validateEntry(modId, candidate);
-
-          for (const existing of packEntries) {
-            const existingVid = packGenLib.makeVehicleId(modId, existing.car, existing.suffix, existing.meta);
-            if (existingVid === validated.vehicleId) {
-              throw Object.assign(new Error(`Duplicate vehicle ID: "${validated.vehicleId}"`), { code: "duplicateId", params: { id: validated.vehicleId } });
-            }
-            if (existingVid.toLowerCase() === validated.vehicleId.toLowerCase()) {
-              throw Object.assign(
-                new Error(`Vehicle ID "${validated.vehicleId}" conflicts with existing "${existingVid}" (differs only by letter case)`),
-                { code: "idCaseConflict", params: { id: validated.vehicleId, existing: existingVid } }
-              );
-            }
-          }
+          const { validated, meta } = buildDraftEntry(modId);
 
           packEntries.push({
             car: validated.info.car,
@@ -1303,13 +2178,18 @@
             lightbar: validated.lightbar,
             pushbar: validated.pushbar,
             taxiSign: validated.taxiSign,
-            meta: candidate.meta,
+            meta,
           });
+          elSuffix.value = "";
+          elLiveryName.value = "";
+          fieldTouched.suffix = false;
+          fieldTouched.name = false;
           renderPackList();
+          updateFieldValidation(false);
           setStatus(elAddStatus, "status.added", { id: validated.vehicleId, count: packEntries.length }, "ok");
           return validated.vehicleId;
         } catch (err) {
-          // next to the Add button: the pack card's status line is often below the screen
+          updateFieldValidation(true);
           setStatus(elAddStatus, "status.error", { msg: () => errText(err) }, "err");
           throw err;
         }
@@ -1317,12 +2197,37 @@
 
       function downloadPackZip() {
         try {
+          if (decodingCount > 0) throw new Error("Wait for image decoding to finish");
+          if (!isReady || !activeCarId || !packs.has(activeCarId)) throw new Error("Load a car pack first");
           const modId = packGenLib.validateModId(elModId.value);
+          const includeDraft =
+            packEntries.length === 0 ||
+            elSuffix.value.trim() !== "" ||
+            elLiveryName.value.trim() !== "";
+
+          let entriesToBuild = packEntries.slice();
+          if (includeDraft) {
+            const { validated, meta } = buildDraftEntry(modId);
+            entriesToBuild.push({
+              car: validated.info.car,
+              suffix: validated.suffix,
+              name: validated.name,
+              uv: validated.uv,
+              hsv: validated.hsv,
+              pngBytes: validated.pngBytes,
+              lightbar: validated.lightbar,
+              pushbar: validated.pushbar,
+              taxiSign: validated.taxiSign,
+              meta,
+            });
+          }
+
+          const modName = elModName.value.trim() || modId;
           const built = packGenLib.buildPackFiles({
             modId,
-            modName: elModName.value.trim() || modId,
+            modName,
             description: elModDesc.value,
-            entries: packEntries,
+            entries: entriesToBuild,
           });
           const zipEntries = built.files.map((f) => ({
             path: `${built.modId}/${f.path}`,
@@ -1330,52 +2235,131 @@
           }));
           const zipBytes = zipLib.buildZip(zipEntries);
           lastZipBytes = zipBytes;
-          triggerDownload(zipBytes, `${built.modId}.zip`, "application/zip");
+          const zipFile = `${built.modId}.zip`;
+          triggerDownload(zipBytes, zipFile, "application/zip");
+          saveModFields(modId, elModName.value.trim());
+          renderDownloadDone(zipFile, built.modId, built.vehicleIds);
           setStatus(
             elPackStatus,
             "status.downloaded",
-            { file: `${built.modId}.zip`, kb: (zipBytes.length / 1024).toFixed(1), count: built.vehicleIds.length },
+            { file: zipFile, kb: (zipBytes.length / 1024).toFixed(1), count: built.vehicleIds.length },
             "ok"
           );
           return zipBytes;
         } catch (err) {
+          updateFieldValidation(true);
           setStatus(elPackStatus, "status.error", { msg: () => errText(err) }, "err");
           throw err;
         }
       }
 
+      // Guard accidental file drops outside dropzones so browsers on file:// never navigate away.
+      if (typeof document.addEventListener === "function") {
+        document.addEventListener("dragover", (e) => e.preventDefault());
+        document.addEventListener("drop", (e) => e.preventDefault());
+        document.addEventListener("click", (e) => {
+          const wrap = document.getElementById("header-adv-wrap");
+          if (elHeaderAdvMenu.style.display !== "none" && wrap && typeof wrap.contains === "function" && !wrap.contains(e.target)) {
+            elHeaderAdvMenu.style.display = "none";
+            elBtnHeaderAdv.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+
+      elBtnHeaderAdv.addEventListener("click", () => {
+        const open = elHeaderAdvMenu.style.display === "none";
+        elHeaderAdvMenu.style.display = open ? "" : "none";
+        elBtnHeaderAdv.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+
       elBase.addEventListener("change", () => {
         elCustomWrap.style.display = elBase.value === "__custom__" ? "block" : "none";
-        invalidateSkin(true);
+        scheduleBake();
+        updateStepStates();
       });
-      elFinish.addEventListener("change", () => invalidateSkin(true));
-      elCustomColor.addEventListener("input", () => invalidateSkin(true));
+      elFinish.addEventListener("change", () => {
+        scheduleBake();
+        updateStepStates();
+      });
+      elCustomColor.addEventListener("input", () => scheduleBake());
       elCar.addEventListener("change", () => {
         loadCarPack(elCar.value).catch(() => {});
       });
+
       elModId.addEventListener("input", () => {
-        updateVehicleIdPreview();
+        fieldTouched.modId = true;
+        updateFieldValidation(false);
         renderPackList();
       });
-      elSuffix.addEventListener("input", updateVehicleIdPreview);
-      elBtnGen.addEventListener("click", generateSkin);
-      elBtnClearAll.addEventListener("click", () => {
-        VIEW_KEYS.forEach((k, i) => clearView(i, k));
+      elSuffix.addEventListener("input", () => {
+        fieldTouched.suffix = true;
+        updateFieldValidation(false);
       });
-      elBtnDownload.addEventListener("click", () => {
-        if (!lastPngBytes || !activeCarId) return;
-        triggerDownload(lastPngBytes, `${activeCarId}_livery_${lastResult.width}.png`, "image/png");
+      elLiveryName.addEventListener("input", () => {
+        fieldTouched.name = true;
+        updateFieldValidation(false);
       });
-      elBtnCopyHsv.addEventListener("click", async () => {
-        if (!lastResult) return;
-        const txt = `colors = { { h = ${lastResult.hsv.h}, s = ${lastResult.hsv.s}, v = ${lastResult.hsv.v} } }`;
-        try {
-          await navigator.clipboard.writeText(txt);
-          setStatus(elBakeStatus, "status.copied", null, "ok");
-        } catch {
-          setRaw(elBakeStatus, txt); // no clipboard (http): the snippet itself, to copy by hand
-          elBakeStatus.className = "status ok";
+
+      elBtnTplZip.addEventListener("click", () => {
+        try { downloadTemplateZip(); } catch {}
+      });
+
+      elBtnPickFiles.addEventListener("click", () => elMultiInput.click());
+      elMultiInput.addEventListener("change", async () => {
+        if (elMultiInput.files && elMultiInput.files.length > 0) {
+          await loadDroppedFiles(elMultiInput.files);
+          elMultiInput.value = "";
         }
+      });
+      elMultiDrop.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        elMultiDrop.classList.add("dragover");
+      });
+      elMultiDrop.addEventListener("dragleave", () => elMultiDrop.classList.remove("dragover"));
+      elMultiDrop.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        elMultiDrop.classList.remove("dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          return loadDroppedFiles(e.dataTransfer.files);
+        }
+      });
+
+      elBtnClearAll.addEventListener("click", () => {
+        const had = viewImages.some(Boolean) || viewErrors.some(Boolean);
+        unmatchedFiles = [];
+        renderUnmatchedFiles();
+        VIEW_KEYS.forEach((k, i) => clearView(i, k, { silent: true }));
+        if (had) scheduleBake();
+        updateStepStates();
+      });
+
+      elBtnDownload.addEventListener("click", () => {
+        try {
+          const png = ensurePngBytes();
+          if (!lastResult || !activeCarId) return;
+          triggerDownload(png, `${activeCarId}_livery_${lastResult.width}.png`, "image/png");
+        } catch {}
+      });
+
+      elBtnCopyHsv.addEventListener("click", async () => {
+        try {
+          const res = flushBake();
+          if (!res) return;
+          const txt = `colors = { { h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} } }`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            setStatus(elBakeStatus, "status.copied", null, "ok");
+          } catch {
+            setRaw(elBakeStatus, txt);
+            elBakeStatus.className = "status ok";
+          }
+        } catch {}
+      });
+
+      elBtnCopyVehId.addEventListener("click", () => {
+        const vid = getCurrentVehicleIdRaw();
+        if (!vid) return;
+        copyTextWithFeedback(`Base.${vid}`, elBtnCopyVehId, elAddStatus);
       });
 
       elBtnAddToPack.addEventListener("click", () => {
@@ -1387,12 +2371,18 @@
       elBtnClearPack.addEventListener("click", () => {
         packEntries = [];
         lastZipBytes = null;
+        elDoneBox.style.display = "none";
         renderPackList();
+        updateFieldValidation(false);
         setStatus(elPackStatus, "status.cleared", null, "");
       });
 
       const elPackDirInput = document.getElementById("input-pack-dir");
-      document.getElementById("btn-load-pack").addEventListener("click", () => elPackDirInput.click());
+      document.getElementById("btn-load-pack").addEventListener("click", () => {
+        elHeaderAdvMenu.style.display = "none";
+        elBtnHeaderAdv.setAttribute("aria-expanded", "false");
+        elPackDirInput.click();
+      });
       elPackDirInput.addEventListener("change", async () => {
         const files = Array.from(elPackDirInput.files || []);
         const byName = new Map(files.map((f) => [f.name, f]));
@@ -1451,10 +2441,10 @@
       });
 
       async function initPacks() {
-        setText(elBtnGen, "btn.generate", { size: "2048" }); // until a car loads (its pack says its size)
         buildViewSlots();
+        restoreModFields();
         renderPackList();
-        updateVehicleIdPreview();
+        updateFieldValidation(false);
 
         const indexList = Array.isArray(window.TESLA_LIVERY_PACK_INDEX)
           ? window.TESLA_LIVERY_PACK_INDEX
@@ -1473,10 +2463,10 @@
           return;
         }
 
-        // Fallback for legacy single-file TESLA_LIVERY_EMBEDDED_PACKS if present
         const embedded = window.TESLA_LIVERY_EMBEDDED_PACKS || {};
         const keys = Object.keys(embedded);
         if (keys.length === 0) {
+          setPreviewBadge("", "preview.statusLoading");
           setStatus(elPackInfo, "status.noPack", null, "");
           return;
         }
@@ -1495,13 +2485,21 @@
         getActiveCar: () => activeCarId,
         getLoadedViews: () => viewImages.map(Boolean),
         loadCarPack,
+        scheduleBake,
+        flushBake,
         getLastPngBytes: () => lastPngBytes,
         getLastResult: () => lastResult,
         getLastZipBytes: () => lastZipBytes,
         getPackEntries: () => packEntries.slice(),
-        generateSkin,
         addCurrentToPack,
         downloadPackZip,
+        downloadTemplateZip,
+        viewOfFile,
+        loadDroppedFiles,
+        getDebugCacheState: () => ({
+          cachedPacks: Array.from(packs.keys()),
+          loadingPacks: Array.from(loadingPromises.keys()),
+        }),
       };
 
       initPacks().catch((err) => {

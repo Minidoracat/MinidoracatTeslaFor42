@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Page language tables (scripts/livery/i18n.js) against index.html and the error codes of packgen.js / png.js.
+// Page language tables (scripts/livery/i18n.js) against index.html and the error codes of packgen.js / png.js / zip.js.
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -12,6 +12,7 @@ const read = (f) => fs.readFileSync(path.join(dir, f), "utf8");
 const i18n = require(path.join(dir, "i18n.js"));
 const packgen = require(path.join(dir, "packgen.js"));
 const pngLib = require(path.join(dir, "png.js"));
+const zipLib = require(path.join(dir, "zip.js"));
 const html = read("index.html");
 const i18nSrc = read("i18n.js");
 const { DICT } = i18n;
@@ -25,7 +26,12 @@ const CODES = ["en", "zh-Hant", "zh-Hans", "ja", "ko", "ru", "es", "pt", "tr", "
 assert.deepEqual(i18n.LANGS.map((l) => l[0]), CODES, "LANGS must be exactly the 12 page languages");
 assert.deepEqual(Object.keys(DICT).sort(), [...CODES].sort(), "DICT languages must match LANGS");
 
-// 2) same keys and placeholders as English, no empty text
+// 2) same keys and placeholders as English, no empty text, and non-en must not copy English verbatim
+const SAME_AS_EN_ALLOW = new Set([
+  "step.s1Summary",     // "{car} · {base} · {finish}"
+  "status.error",       // "{msg}"
+  "footer.tutorialUrl", // localized only for languages with dedicated tutorial pages
+]);
 const enKeys = new Set(Object.keys(en));
 for (const code of CODES) {
   const table = DICT[code];
@@ -35,6 +41,9 @@ for (const code of CODES) {
   for (const k of keys) {
     assert(typeof table[k] === "string" && table[k].trim(), `${code} ${k}: empty`);
     assert(sameSet(holes(table[k]), holes(en[k])), `${code} ${k}: placeholders differ from English`);
+    if (code !== "en" && !SAME_AS_EN_ALLOW.has(k)) {
+      assert.notEqual(table[k], en[k], `${code} ${k}: copied English verbatim`);
+    }
     // 3) text only: nothing that ends an inline <script> or reads as markup
     assert(!/<\/|<!--|<br/i.test(table[k]), `${code} ${k}: contains markup`);
   }
@@ -57,12 +66,16 @@ for (const src of [html, i18nSrc.slice(i18nSrc.indexOf("const own ="))]) {
     /\bt\(\s*"([^"]+)"/g,
     /\bsetText\([^,]+,\s*"([^"]+)"/g,
     /\bsetStatus\(\s*[\w.]+,\s*"([^"]+)"/g,
+    /\bsetPreviewBadge\([^,]+,\s*"([^"]+)"/g,
     /(?<!\w|searchParams\.)has\(\s*"([^"]+)"/g,
   ]) {
     for (const m of src.matchAll(re)) note(m[1]);
   }
 }
 for (const v of ["left", "right", "top", "front", "rear"]) literal.add("view." + v);
+// S3b throws packNotEmpty from index.html when dropping an existing zip onto a non-empty pack list.
+const S3B_PENDING_CODES = new Set(["packNotEmpty"]);
+for (const c of S3B_PENDING_CODES) literal.add("err." + c);
 for (const k of literal) assert(enKeys.has(k), `index.html uses unknown key "${k}"`);
 for (const p of prefixes) assert([...enKeys].some((k) => k.startsWith(p)), `no key under prefix "${p}"`);
 for (const k of enKeys) {
@@ -91,7 +104,7 @@ for (const m of markup.matchAll(/<a\b[^>]*\sdata-i18n-href="([^"]+)"[^>]*>/g)) {
 }
 
 // 6b) static text outside keyed elements stays untranslated on purpose: only these technical strings
-const UNKEYED = ["h = -, s = -, v = -", "Vehicle ID: -", "CC BY-NC 4.0:", "CREDITS.md"];
+const UNKEYED = ["h = -, s = -, v = -", "Vehicle ID: -", "CC BY-NC 4.0:", "CREDITS.md", "1", "2", "3"];
 const unkeyed = markup
   .replace(/<!--[\s\S]*?-->|<(style|script|title)\b[\s\S]*?<\/\1>/g, "")
   .replace(/<(\w+)\b[^>]*\sdata-i18n="[^"]+"[^>]*>[^<]*<\/\1>/g, "")
@@ -107,8 +120,8 @@ for (const [name, src] of [["index.html", html], ["i18n.js", i18nSrc]]) {
 }
 
 // 8) error codes and err.* keys match one to one; codes keep the English message and read in every language
-const codes = new Set();
-for (const f of ["packgen.js", "png.js", "index.html"]) {
+const codes = new Set(S3B_PENDING_CODES);
+for (const f of ["packgen.js", "png.js", "zip.js", "index.html"]) {
   const src = read(f);
   for (const m of src.matchAll(/\bcode: "(\w+)"/g)) codes.add(m[1]);
   for (const m of src.matchAll(/checkForbiddenIdSubstrings\([^)]*,\s*"(\w+)"\)/g)) codes.add(m[1]);
@@ -119,10 +132,10 @@ assert(sameSet(codes, errKeys), `error codes ${[...codes].sort()} vs err.* keys 
 
 // 8b) each code's params are exactly the placeholders of its err.* text; a code thrown from a helper
 // that receives it as an argument stands for every code its callers pass
-const paramChecked = new Set();
-for (const f of ["packgen.js", "png.js", "index.html"]) {
+const paramChecked = new Set(S3B_PENDING_CODES);
+for (const f of ["packgen.js", "png.js", "zip.js", "index.html"]) {
   const src = read(f);
-  for (const m of src.matchAll(/\{\s*code(?::\s*"(\w+)")?\s*(?:,\s*params:\s*\{([^{}]*)\})?\s*\}/g)) {
+  for (const m of src.matchAll(/\{\s*code(?::\s*"(\w+)")?\s*(?:,\s*params:\s*\{([^{}]*)\})?,?\s*\}/g)) {
     let siteCodes = [m[1]];
     if (!m[1]) {
       const fn = [...src.slice(0, m.index).matchAll(/\bfunction (\w+)\(/g)].pop()[1];
@@ -189,6 +202,10 @@ const triggered = [
     /^Taxi sign is not supported for .+ \(no MinidoracatTesla_TaxiSign_ModelY template in the main MOD; supported: .+\)$/],
   [caught(() => packgen.validateEntry("MyPack", entry({ car: "model_3", taxiSign: true, lightbar: true }))), "taxiSignWithLightbar",
     "The taxi sign and the police lightbar sit on the same roof mount: choose one"],
+  [caught(() => packgen.openPackFiles([])), "packNotFound", "No 42/mod.info found in zip"],
+  [caught(() => packgen.openPackFiles([{ name: "a/42/mod.info", bytes: new Uint8Array(0) }, { name: "b/42/mod.info", bytes: new Uint8Array(0) }])), "packAmbiguous", "Multiple 42/mod.info files found in zip"],
+  [caught(() => packgen.loadExistingPack((p) => p === "42/mod.info" ? new TextEncoder().encode("id=TestPack\n") : null)), "packEdited",
+    /^This livery pack was edited by hand/],
 ];
 // CLI-only messages stay codeless
 assert.equal(caught(() => packgen.validateSingleLine("", "Mod name")).code, undefined, "validateSingleLine without a code must stay codeless");
@@ -211,6 +228,9 @@ for (const [err, code, message] of triggered) {
     assert.equal(err.message, message);
     triggered.push([err, code, message]);
   }
+  const zipErr = await zipLib.readZip(new Uint8Array(16)).then(() => null, (e) => e);
+  assert.equal(zipErr.code, "zipNotZip");
+  triggered.push([zipErr, "zipNotZip", zipErr.message]);
   for (const code of CODES) {
     i18n.setLang(code);
     for (const [err] of triggered) {
