@@ -111,6 +111,12 @@ The game tells some cars by words in the vehicle id, so: a trailer livery's id m
 must be a vehicle of your pack whose `carModelName` is its `base`, and `colors` has exactly one entry for each `skin`
 of that vehicle.
 
+Other words in the id change which zombies carry the car's key, because the game matches the id against the zombie's
+outfit: an id with `Police`, `Fire` or `Spiffo` puts the key only on zombies in that outfit, and `Ranger`, `Lights`,
+`Fossoil`, `Mail`, `Mccoy`, `Taxi`, `Van`, `Pickup`, `Small`, `Normal`, `SUV`, `Sports`, `Luxury` and `Modern` each pick
+their own set of outfits (`Luxury` and `Modern` also give the car a red radio). Leave these words out, or use them on
+purpose: `Police` in a patrol car's id is a good fit.
+
 If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] livery <id> refused: <reason>`:
 `NOT_A_TABLE`, `NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`,
 `UNKNOWN_BASE`, `NO_COLORS`, `BAD_COLOR` (also: not one colour per skin), `DUPLICATE_ID`, `NO_SCRIPT` (no vehicle of
@@ -153,7 +159,8 @@ end
 The check keeps the car out of the world when the player's Tesla Collection is too old for your pack (`1` is your
 livery's `api`) or does not have that car: it would spawn as an empty shell, or as a car that is not a Tesla. Zone
 names are in the game's `media/lua/shared/VehicleZoneDefinition.lua` (`parkingstall`, `good`, `police`, `fire`,
-`ambulance`, `spiffo`, `fossoil`...).
+`ambulance`, `spiffo`, `fossoil`...). Use zones whose name is all lower case: the game looks zones up in lower case, so
+rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
 
 ## 5. Rules that keep saves safe
 

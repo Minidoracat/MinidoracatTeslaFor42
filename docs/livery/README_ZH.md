@@ -94,6 +94,10 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
 `burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`；`colors` 的筆數要和那台車的 `skin` 數相同。
 
+ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍的服裝比對）：含 `Police`、`Fire`、`Spiffo` 的車，鑰匙只會在穿那種服裝的殭屍身上；
+`Ranger`、`Lights`、`Fossoil`、`Mail`、`Mccoy`、`Taxi`、`Van`、`Pickup`、`Small`、`Normal`、`SUV`、`Sports`、`Luxury`、`Modern` 也各自對應一組服裝
+（`Luxury`、`Modern` 另外會把收音機換成紅色款）。不要無意間用到這些字，或者刻意用：警車外觀的 ID 含 `Police` 就很合適。
+
 外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NOT_A_TABLE`、`NO_API`、`API_TOO_NEW`
 （玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`（也包括 `colors` 筆數和 skin 數不同）、`DUPLICATE_ID`、`NO_SCRIPT`
 （沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。被拒絕的外觀，車還在遊戲裡，但已經不是特斯拉（沒有儀表、不能充電、App 看不到）：發布前把每一條拒絕都修好。
@@ -129,7 +133,8 @@ end
 ```
 
 這個檢查是為了：玩家的 Tesla Collection 比你的外觀包需要的舊（`1` 是你的外觀的 `api`）或沒有那台車時，車不會生成（否則會生出沒有零件的空殼，或不是特斯拉的車）。區域名稱在遊戲的
-`media/lua/shared/VehicleZoneDefinition.lua`（`parkingstall`、`good`、`police`、`fire`、`ambulance`、`spiffo`、`fossoil`…）。
+`media/lua/shared/VehicleZoneDefinition.lua`（`parkingstall`、`good`、`police`、`fire`、`ambulance`、`spiffo`、`fossoil`…）。只用名稱全小寫的區域：
+遊戲查表前會把區域名稱轉成小寫，寫進名稱含大寫的區域（`luxuryDealership`、`middleClass`）的車不會生成。
 
 ## 5. 保護存檔的規則
 
