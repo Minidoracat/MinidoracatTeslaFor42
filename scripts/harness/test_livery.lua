@@ -112,9 +112,12 @@ refused(def("TestLiv_Box", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID",
 refused(def("TestLiv_TrailerPark_Mark"), "BAD_ID", "a car's id with Trailer in it (the engine would tow it as a trailer)")
 refused(def("TestLiv_BurntOrange"), "BAD_ID", "an id with Burnt in it (the engine would take it for a wreck)")
 refused(def("TestLiv_SemiTrailer_Smashed", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "Smashed, a trailer's id too")
+refused(def("TestLiv_burnt_look"), "BAD_ID", "burnt in any case (IsoChunk and getRandomVehicleScript lower-case the name)")
 refused(def("TestLiv_Heavy", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = "2" } } }), "BAD_COLOR", "a weight that is no number")
 refused(def("TestLiv_Half", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 0.5 } } }), "BAD_COLOR", "a weight below 1")
-refused(def("TestLiv_Hue1", { colors = { { h = 1, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue of 1 (its whole part is the doors' bits)")
+refused(def("TestLiv_Hue1", { colors = { { h = 0.99999999, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue above 0.999 (1 as a float: its whole part is the doors' bits)")
+refused(def("TestLiv_Sum", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 1073741824 }, { h = 0.2, s = 0.6, v = 0.5, weight = 1073741824 } } }),
+    "BAD_COLOR", "weights that add up past ZombRand's 32-bit bound")
 refused(def("TestLiv_NaN", { colors = { { h = 0 / 0, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue that is no number")
 refused(def("TestLiv_Bright", { colors = { { h = 0.1, s = 0.6, v = 1.5 } } }), "BAD_COLOR", "a value above 1")
 local ghost = def("TestLiv_Ghost")

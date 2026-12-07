@@ -198,14 +198,17 @@ end
 function R.mayTrack(player, v, key)
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return true end
-    if v then return R.vmAllows(player, v, TRACK) end
+    -- a keyId two Teslas share (K.register "dups"): the record and the alerts are both cars', so every
+    -- VehicleManager record with that keyId has to allow it (no script)
+    local dup = store("dups")[tostring(key)]
+    if v and not dup then return R.vmAllows(player, v, TRACK) end
     if type(api.canTrackKeyId) ~= "function" then return false, "UNVERIFIED" end
     local r = R.record(key)
     -- no r.script (records from before it, or no record yet: alerts need none): a livery's own script ("livs", so the
     -- factory car's records never answer for it), else the model name from the record or the Tesla keyId registry
     -- (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
     local car = (r and r.car ~= "" and r.car) or store("keyIds")[tostring(key)]
-    local script = r and r.script or store("livs")[tostring(key)] or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
+    local script = not dup and (r and r.script or store("livs")[tostring(key)] or (car and T.Specs["Base." .. car] and "Base." .. car)) or nil
     local ok, why = api.canTrackKeyId(player, key, script)
     if ok then return true end
     return false, VM_REASONS[why] and why or "NOT_OWNER"

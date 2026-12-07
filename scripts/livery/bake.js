@@ -127,6 +127,15 @@ function loadExistingModDir(modDir) {
     }
     entry.pngBytes = new Uint8Array(fs.readFileSync(texPath));
   }
+  // mod.info and README.txt are written again on every build: one the author changed is kept as it is
+  const asWritten = packgen.buildPackFiles({
+    modId: parsed.modId, modName: parsed.modName, description: parsed.description, entries: parsed.entries,
+  });
+  parsed.keep = ["42/mod.info", "README.txt"].filter((rel) => {
+    const p = path.join(modDir, rel);
+    const want = Buffer.from(asWritten.files.find((f) => f.path === rel).data).toString("utf8");
+    return fs.existsSync(p) && fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want;
+  });
   return parsed;
 }
 
@@ -285,6 +294,10 @@ async function main() {
     });
 
     for (const f of builtPack.files) {
+      if (existingMod && existingMod.keep.includes(f.path)) {
+        console.error(`Kept ${f.path} as it is (edited by hand): add the new livery to it yourself.`);
+        continue;
+      }
       const dest = path.join(modDir, f.path);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, f.data);

@@ -84,8 +84,8 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 }
 ```
 
-`colors`: `h` is 0 up to but not 1, `s` and `v` are 0 to 1; a `weight` (how often the game picks that skin) is a whole
-number from 1. `name`: the game's Lua reader breaks letters outside ASCII written straight into a `.lua` file. The tool
+`colors`: `h` is 0 to 0.999, `s` and `v` are 0 to 1; a `weight` (how often the game picks that skin) is a whole
+number from 1, and the weights of one livery add up to 2147483647 at most. `name`: the game's Lua reader breaks letters outside ASCII written straight into a `.lua` file. The tool
 writes them as byte escapes (`"\233\131\189"`); if you write the file by hand, keep the name in ASCII or copy the
 tool's escaped form.
 
@@ -104,8 +104,8 @@ tool's escaped form.
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no |
 
 The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
-`colors`), no other id may, and no id may contain `Burnt` or `Smashed`. Each `id` must be a vehicle of your pack whose
-`carModelName` is its `base`.
+`colors`), no other id may, and no id may contain `burnt` or `smashed` in any mix of upper and lower case. Each `id`
+must be a vehicle of your pack whose `carModelName` is its `base`.
 
 If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] livery <id> refused: <reason>`:
 `NOT_A_TABLE`, `NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`,
@@ -156,8 +156,9 @@ The check keeps the car out of the world when the player's Tesla Collection is t
 - **Only add skins at the end.** A car remembers its skin by number; `colors` follows the same order.
 - **Start every id with your Mod ID.** Two packs with the same vehicle id break each other.
 - **A pack you edited by hand stays hand-made.** The command line tool adds a livery to an existing pack only when the
-  pack's files are exactly what it wrote; otherwise it stops and changes nothing, so it never drops your edits or ids.
-  Two ids that differ only in upper and lower case are refused.
+  pack's vehicle script and `Liveries.lua` are exactly what it wrote; otherwise it stops and changes nothing, so it
+  never drops your edits or ids. A `mod.info` or `README.txt` you changed is kept as it is. Two ids that differ only
+  in upper and lower case are refused.
 - **`uv`**: when Tesla Collection changes a car's texture layout, the log says
   `made for UV 1 of its car, now 2 (its texture needs baking again)`. Bake your five pictures again with the current
   tool and publish an update; the ids stay the same.

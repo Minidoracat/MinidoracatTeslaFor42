@@ -109,7 +109,10 @@ R.state(holder, KEY)
 local fromRecord = asked[#asked].script
 check(noLivery == "Base.MinidoracatTesla_Cybertruck" and withLivery == LKEY and fromRecord == "Base.Other",
     "registry says Cybertruck: its records only; the keyId was a livery: that livery's; a record: its own script")
-reg[tostring(KEY)], T.Store.get("livs")[tostring(KEY)] = nil, nil
+T.Store.get("dups")[tostring(KEY)] = true -- two Teslas drew this keyId (K.register): the record is the last one's only
+R.state(holder, KEY)
+check(asked[#asked].script == nil, "a keyId two Teslas share: every VehicleManager record of it is asked (no script)")
+reg[tostring(KEY)], T.Store.get("livs")[tostring(KEY)], T.Store.get("dups")[tostring(KEY)] = nil, nil, nil
 T.Store.get("seen")[tostring(KEY)] = rec
 rec.car, rec.script = "MinidoracatTesla_ModelY", "Base.MinidoracatTesla_ModelY"
 

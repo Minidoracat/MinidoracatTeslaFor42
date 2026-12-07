@@ -433,6 +433,7 @@
 
       const VIEW_KEYS = ["left", "right", "top", "front", "rear"];
       const packs = new Map();
+      const externalPacks = new Set(); // loaded from a folder: no script to load them again from, so never evicted
       const indexMap = new Map();
       const loadingPromises = new Map();
 
@@ -743,12 +744,10 @@
         }
       };
 
+      // decoded packs only: a load still on its way stays in loadingPromises until it settles (loadCarPack)
       function evictOtherPacks(keepCarId) {
         for (const k of Array.from(packs.keys())) {
-          if (k !== keepCarId) packs.delete(k);
-        }
-        for (const k of Array.from(loadingPromises.keys())) {
-          if (k !== keepCarId) loadingPromises.delete(k);
+          if (k !== keepCarId && !externalPacks.has(k)) packs.delete(k);
         }
         if (window.TESLA_LIVERY_PACKS) {
           for (const k of Object.keys(window.TESLA_LIVERY_PACKS)) {
@@ -831,12 +830,11 @@
 
         try {
           const decoded = await promise;
+          loadingPromises.delete(carId);
           if (requestedCarId === carId) {
-            packs.set(carId, decoded);
+            if (!externalPacks.has(carId)) packs.set(carId, decoded);
             evictOtherPacks(carId);
             refreshCarControls(carId);
-          } else {
-            loadingPromises.delete(carId);
           }
           return decoded;
         } catch (err) {
@@ -1170,6 +1168,7 @@
             Object.keys(templatesB64).length > 0 ? templatesB64 : null
           );
           packs.set(meta.car, pack);
+          externalPacks.add(meta.car);
           evictOtherPacks(meta.car);
           if (!Array.from(elCar.options).some((o) => o.value === meta.car)) {
             const opt = document.createElement("option");

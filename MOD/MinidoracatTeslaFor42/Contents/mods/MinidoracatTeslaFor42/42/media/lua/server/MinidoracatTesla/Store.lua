@@ -13,7 +13,7 @@ local T = MinidoracatTesla
 local St = {}
 T.Store = St
 St.SYSTEM = "MinidoracatTeslaApp" -- named after its first user, the phone app; the file name is in saves now
-St.KEYS = { "seen", "alerts", "inbox", "keyIds", "phones", "ids", "livs" }
+St.KEYS = { "seen", "alerts", "inbox", "keyIds", "phones", "ids", "livs", "dups" }
 -- Global ModData tables of older saves: moved in once, then removed so they are neither saved nor served again
 St.LEGACY = { inbox = "MinidoracatTesla_Inbox", keyIds = "MinidoracatTesla_KeyIds" }
 -- ponytail: the whole system is serialized into SliceY's fixed 10 MiB buffer (SliceY.java:10). save() truncates the

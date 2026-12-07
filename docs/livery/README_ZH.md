@@ -74,7 +74,7 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 }
 ```
 
-`colors`：`h` 是 0 到小於 1，`s`、`v` 是 0 到 1；`weight`（遊戲選到那個 skin 的機率比重）是 1 以上的整數。`name`：遊戲的 Lua 讀取器會把
+`colors`：`h` 是 0 到 0.999，`s`、`v` 是 0 到 1；`weight`（遊戲選到那個 skin 的機率比重）是 1 以上的整數，同一款外觀的 `weight` 加起來最多 2147483647。`name`：遊戲的 Lua 讀取器會把
 直接寫在 `.lua` 檔裡的非 ASCII 字（中文、日文）讀壞。工具會寫成位元組跳脫（`"\233\131\189"`）；手寫檔案時名稱用英數字，或照抄工具寫出的跳脫形式。
 
 | 車身範本 | `base` | 警示燈 |
@@ -92,7 +92,7 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 |
 
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
-`Burnt` 或 `Smashed`。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`。
+`burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`。
 
 外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NOT_A_TABLE`、`NO_API`、`API_TOO_NEW`
 （玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`、`DUPLICATE_ID`、`NO_SCRIPT`
@@ -136,8 +136,8 @@ end
 - **提醒玩家不要從進行中的存檔移除你的外觀包。** 遊戲會把那些車換成別的隨機車款，前車廂裡的東西會不見；之後裝回外觀包也變不回來。
 - **skin 只能加在最後。** 車用序號記自己的 skin；`colors` 照同樣的順序。
 - **每個 ID 都用你的 Mod ID 開頭。** 兩個外觀包用了同一個車輛 ID 會互相弄壞。
-- **手改過的外觀包之後都要手改。** 指令工具只在外觀包的檔案和它自己寫出的完全一樣時才追加；不一樣就停下、什麼都不改，所以不會弄丟你改的內容或 ID。
-  只差大小寫的兩個 ID 會被拒絕。
+- **手改過的外觀包之後都要手改。** 指令工具只在外觀包的車輛腳本和 `Liveries.lua` 跟它自己寫出的完全一樣時才追加；不一樣就停下、什麼都不改，所以不會弄丟你改的內容或 ID。
+  你改過的 `mod.info`、`README.txt` 會原樣保留。只差大小寫的兩個 ID 會被拒絕。
 - **`uv`**：Tesla Collection 改了某台車的貼圖版面時，log 會寫
   `made for UV 1 of its car, now 2 (its texture needs baking again)`。用當時的工具把五張圖重烘一次、發布更新；ID 不變。
 - 多人：伺服器和每位玩家的外觀包版本要相同。

@@ -121,8 +121,13 @@
 
   function resolveFromMeta(meta) {
     if (!meta || typeof meta !== "object") return null;
+    const sm = meta.scriptName ? String(meta.scriptName).match(/^(?:Base\.)?MinidoracatTesla_([A-Za-z0-9_]+)$/) : null;
     if (meta.car) {
       const key = ALIAS_TO_CAR[String(meta.car).trim().toLowerCase()];
+      const byScript = sm ? ALIAS_TO_CAR[sm[1].toLowerCase()] : null;
+      if (key && byScript && key !== byScript) {
+        throw new Error(`Pack meta.json names two cars: car "${meta.car}" and scriptName "${meta.scriptName}"`);
+      }
       if (key) return CAR_INFO[key];
     }
     if (meta.scriptName) {
@@ -149,6 +154,9 @@
 
   function resolveCarInfo(car, meta) {
     const fromMeta = resolveFromMeta(meta);
+    if (meta && typeof meta === "object" && (meta.car || meta.scriptName) && !fromMeta) {
+      throw new Error(`Pack meta.json does not name a known car (car "${meta.car}", scriptName "${meta.scriptName}")`);
+    }
     if (car) {
       const norm = String(car).trim().toLowerCase();
       const key = ALIAS_TO_CAR[norm];
@@ -494,16 +502,15 @@
   }
 
   // --- Validation & Generators ---
-  // Engine identifies trailer/burnt/smashed vehicles via case-sensitive substring of vehicle script name.
-  const FORBIDDEN_ID_SUBSTRINGS = ["Trailer", "Burnt", "Smashed"];
-
+  // The engine tells a trailer by "Trailer" in the vehicle script name (case-sensitive) and a wreck by
+  // "burnt" / "smashed" in any case (IsoChunk.java:1028, ScriptManager.java:861).
   function checkForbiddenIdSubstrings(val, label) {
-    for (const word of FORBIDDEN_ID_SUBSTRINGS) {
-      if (val.includes(word)) {
-        throw new Error(
-          `${label} "${val}" cannot contain "${word}" (PZ engine treats vehicle script names containing Trailer, Burnt, or Smashed as special vehicle states)`
-        );
-      }
+    const low = val.toLowerCase();
+    const word = val.includes("Trailer") ? "Trailer" : low.includes("burnt") ? "Burnt" : low.includes("smashed") ? "Smashed" : null;
+    if (word) {
+      throw new Error(
+        `${label} "${val}" cannot contain "${word}" (PZ engine treats vehicle script names containing Trailer, Burnt, or Smashed as special vehicle states)`
+      );
     }
   }
 
@@ -899,7 +906,8 @@
         const baseM = blk.match(/\bbase\s*=\s*"([^"]+)"/);
         const uvM = blk.match(/\buv\s*=\s*(\d+)/);
         const nameM = blk.match(/\bname\s*=\s*"((?:[^"\\]|\\.)*)"/);
-        const hsvM = blk.match(/\bh\s*=\s*([-0-9.]+)\s*,\s*s\s*=\s*([-0-9.]+)\s*,\s*v\s*=\s*([-0-9.]+)/);
+        // the colors line only: a livery's name may read like "h = 0, s = 0, v = 0"
+        const hsvM = blk.match(/^\s*colors\s*=\s*\{\s*\{\s*h\s*=\s*([-0-9.e]+)\s*,\s*s\s*=\s*([-0-9.e]+)\s*,\s*v\s*=\s*([-0-9.e]+)/m);
         if (!idM || !baseM || !uvM || !nameM || !hsvM) continue;
 
         const vehicleId = idM[1];

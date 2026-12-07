@@ -24,7 +24,7 @@
 
 - **Cybertruck 的 V 鍵圓盤「開啟車頂燈條」改叫「開啟車頂照明燈」**：和外觀包的「警示燈」分清楚；功能不變。
 
-> 技術要點：每台車的腳本拆成「車身範本＋原車」，車輛 ID、零件、座位與存檔都不變。外觀包用 `template! = MinidoracatTesla_Body_<車>`＋`carModelName` 寫新車輛，並把登記資料加進全域佇列 `MinidoracatTeslaLiveries`（`api = 1`）；警示燈用 `template = MinidoracatTesla_Lightbar_<車>/part/lightbar`＋原版 `lightbar {}`。從進行中的存檔移除外觀包，遊戲會把那些車換成隨機原版車（引擎行為，裝回也變不回來）；伺服器會在那台車載入時清掉它的鑰匙與 App 紀錄。Semi 拖車的貼圖重排（左右側牆各自一塊），原廠外觀不變。
+> 技術要點：每台車的腳本拆成「車身範本＋原車」，車輛 ID、零件、座位與存檔都不變。外觀包用 `template! = MinidoracatTesla_Body_<車>`＋`carModelName` 寫新車輛，並把登記資料加進全域佇列 `MinidoracatTeslaLiveries`（`api = 1`）；警示燈用 `template = MinidoracatTesla_Lightbar_<車>/part/lightbar`＋原版 `lightbar {}`。從進行中的存檔移除外觀包，遊戲會把那些車換成別的隨機車款（引擎行為，裝回也變不回來）；伺服器會在那台車載入時清掉它的鑰匙與 App 紀錄。Semi 拖車的貼圖重排（左右側牆各自一塊），原廠外觀不變。
 
 ## [42.22.2-0.15.5] - 2026-12-06
 

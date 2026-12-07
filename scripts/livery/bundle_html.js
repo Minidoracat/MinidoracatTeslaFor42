@@ -133,7 +133,7 @@ function resolveSafePackFile(packDirReal, rawName, label, required) {
 
 function buildPackPayload(packDir, noTemplates) {
   const packDirReal = fs.realpathSync(packDir);
-  const meta = JSON.parse(fs.readFileSync(path.join(packDirReal, "meta.json"), "utf8"));
+  const meta = JSON.parse(fs.readFileSync(resolveSafePackFile(packDirReal, "meta.json", "meta.json", true), "utf8"));
   if (!meta || !meta.files || typeof meta.files !== "object") {
     throw new Error(`Invalid meta.json in ${packDir}: missing files object`);
   }

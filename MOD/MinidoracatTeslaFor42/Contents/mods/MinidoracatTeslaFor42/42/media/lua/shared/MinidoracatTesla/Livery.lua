@@ -23,8 +23,8 @@ local L = T.Livery or {}
 T.Livery = L
 
 L.API = 1
--- the bodies a livery can take: "Base.<car>" -> its UV revision (scripts/livery/packs.json; verify_mod.py keeps the two
--- alike). Each has a body template (template vehicle MinidoracatTesla_Body_<Car> in its script file); a livery of
+-- the bodies a livery can take: "Base.<car>" -> its UV revision (scripts/livery/packs.json; scripts/livery_check.py
+-- keeps the two alike). Each has a body template (template vehicle MinidoracatTesla_Body_<Car> in its script file); a livery of
 -- anything else would inherit nothing (VehicleScript.java:289-291 logs "template not found", the car has no parts).
 -- The revision goes up when a body's UV layout changes: a texture baked for the old one no longer fits.
 L.UV = {
@@ -48,10 +48,11 @@ local function refuse(def, why, ...)
     return false, why
 end
 
--- h in [0, 1): the hue's whole part carries the doors' shader bits (Liftgate.lua); NaN fails every comparison
-local function unit(x, top) return type(x) == "number" and x >= 0 and (x < 1 or (top and x == 1)) end
+-- h up to 0.999 (three decimals, as the factory paints): the hue's whole part carries the doors' shader bits
+-- (Liftgate.lua) and the car keeps it as a float, where 0.99999999 is 1. NaN fails every comparison.
+local function unit(x, top) return type(x) == "number" and x >= 0 and x <= top end
 local function goodColor(c)
-    return type(c) == "table" and unit(c.h, false) and unit(c.s, true) and unit(c.v, true)
+    return type(c) == "table" and unit(c.h, 0.999) and unit(c.s, 1) and unit(c.v, 1)
         -- T.pickColor adds the weights up for ZombRand: whole numbers from 1
         and (c.weight == nil or (type(c.weight) == "number" and c.weight >= 1 and c.weight % 1 == 0))
 end
@@ -67,15 +68,22 @@ function L.add(def)
     if not (base and L.UV[base]) then return refuse(def, "UNKNOWN_BASE", tostring(def.base)) end
     local spec = T.Specs[base] -- nil: the trailer
     -- the engine tells a trailer, a burnt and a smashed car by the script name (BaseVehicle.java:9272, 10117, 10387,
-    -- 11639; CarController.java:389), vanilla's menus and TowLink.lua too
+    -- 11639; CarController.java:389; lower-cased for the wrecks in IsoChunk.java:1028, ScriptManager.java:861),
+    -- vanilla's menus and TowLink.lua too
     local trailer = def.id:find("Trailer", 1, true) ~= nil
     if trailer ~= (spec == nil) then return refuse(def, "BAD_ID", "a trailer's id contains Trailer, no other does") end
-    if def.id:find("Burnt", 1, true) or def.id:find("Smashed", 1, true) then return refuse(def, "BAD_ID", "Burnt / Smashed") end
+    local low = def.id:lower()
+    if low:find("burnt", 1, true) or low:find("smashed", 1, true) then return refuse(def, "BAD_ID", "Burnt / Smashed") end
     if spec then
         if type(def.colors) ~= "table" or #def.colors == 0 then return refuse(def, "NO_COLORS") end
+        local total = 0
         for i, c in ipairs(def.colors) do
             if not goodColor(c) then return refuse(def, "BAD_COLOR", "colors[" .. i .. "]") end
+            total = total + (c.weight or 1)
         end
+        -- ZombRand cuts its bound to an int and answers 0 for anything past it (LuaManager.java:7004,
+        -- RandAbstract.java:15-30): T.pickColor would only ever draw the first colour
+        if total > 2147483647 then return refuse(def, "BAD_COLOR", "the weights add up to more than 2147483647") end
     end
     local key = "Base." .. def.id
     local had = L.byId[key]

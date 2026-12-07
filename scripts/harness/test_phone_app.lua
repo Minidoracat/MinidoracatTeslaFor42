@@ -686,7 +686,24 @@ do
     check(marked == LIV and livs["6006"] == nil and ids["6006"] == "MinidoracatTesla_ModelY",
         "a livery car's keyId keeps its script name; the engine made it a factory Model Y: no mark, the registry says Model Y")
     F.vehicles[lc:getId()] = nil
-    for _, k in ipairs({ "6003", "6004", "6006" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k], livs[k] = nil, nil, nil, nil end
+    -- keyIds are random: the same one on a second Tesla model while the first is still a script is two cars' ("dups")
+    local dups = T.Store.get("dups")
+    local function model(c, name)
+        c.script = "Base." .. name
+        function c:getScript() return { getCarModelName = function() return nil end, getName = function() return name end } end
+        F.fire("OnSpawnVehicleEnd", c)
+    end
+    local dc = tesla(6007)
+    model(dc, "MinidoracatTesla_ModelY")
+    model(dc, "MinidoracatTesla_ModelY")
+    local alone = dups["6007"]
+    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = {}
+    model(dc, "MinidoracatTesla_Model3")
+    check(alone == nil and dups["6006"] == nil and dups["6007"] == true and ids["6007"] == "MinidoracatTesla_ModelY",
+        "the same car again, or a livery whose script is gone: one car; a second model with the first still a script: marked two cars'")
+    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = nil
+    F.vehicles[dc:getId()] = nil
+    for _, k in ipairs({ "6003", "6004", "6006", "6007" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k], livs[k], dups[k] = nil, nil, nil, nil, nil end
 end
 d = act(owner, "unlock")
 check(d.why == "NOT_LOADED", "unloaded: actions refused (NOT_LOADED) even with the grid up")
