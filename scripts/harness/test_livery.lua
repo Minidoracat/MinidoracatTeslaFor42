@@ -94,11 +94,13 @@ local function refused(dd, want, label)
         and #H.logLines == before + 1, label .. ": false, " .. want .. ", one log line, no entry (" .. tostring(whyR) .. ")")
 end
 refused(def("TestLiv_Nope", { base = "MinidoracatTesla_Nope" }), "UNKNOWN_BASE", "unknown base")
-refused(def("TestLiv_Y", { base = "MinidoracatTesla_ModelY" }), "UNKNOWN_BASE", "a car with no body template yet")
+refused(def("TestLiv_Van", { base = "Base.StepVan" }), "UNKNOWN_BASE", "a vanilla car")
 refused(def("TestLiv_OnLivery", { base = "TestLiv_Cybertruck_Mark" }), "UNKNOWN_BASE", "a livery's livery")
+refused(def("TestLiv_Box", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "a trailer livery whose id lacks Trailer")
 refused(def("TestLiv_Cybertruck_Mark", { name = "Other" }), "DUPLICATE_ID", "an id taken by another pack's livery")
 check(T.Specs[KEY].livery == d, "...the first one stays")
 refused(def("MinidoracatTesla_ModelY"), "DUPLICATE_ID", "an id of a factory car")
+refused(def("MinidoracatTesla_SemiTrailer", { base = "MinidoracatTesla_SemiTrailer" }), "DUPLICATE_ID", "the factory trailer's id")
 refused(def("TestLiv_New", { api = 2 }), "API_TOO_NEW", "api newer than ours")
 refused(def("TestLiv_NoColors", { colors = {} }), "NO_COLORS", "colors empty")
 refused(def("TestLiv_NoColors2", { colors = false }), "NO_COLORS", "colors missing")
@@ -106,6 +108,55 @@ refused(def("TestLiv_BadColor", { colors = { { h = 0.1, s = 0.2 } } }), "BAD_COL
 refused(def("TestLiv_NoApi", { api = false }), "NO_API", "no api")
 refused(def("Bad Id"), "BAD_ID", "an id with a space")
 refused("x", "NOT_A_TABLE", "not a table")
+
+H.section("livery: every car's script is a body template plus its paints; the UV table names them all")
+local VEH = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/vehicles/"
+local nUV = 0
+for base in pairs(L.UV) do
+    nUV = nUV + 1
+    local name = base:sub(6)
+    local fh = io.open(VEH .. name .. ".txt")
+    local txt = fh and fh:read("*a") or ""
+    if fh then fh:close() end
+    local bodyName = "MinidoracatTesla_Body_" .. name:sub(#"MinidoracatTesla_" + 1)
+    local tb = txt:match("\n    template vehicle " .. bodyName .. "%s*(%b{})") or ""
+    local vb = (txt:match("\n    vehicle " .. name .. "%s*(%b{})") or ""):gsub("/%*.-%*/", "")
+    check(tb ~= "" and not tb:find("\n%s*skin%s*\n") and vb:find("template! = " .. bodyName .. ",", 1, true)
+        and vb:find("\n%s*skin%s*\n") and (T.Specs[base] ~= nil or base == L.TRAILER),
+        name .. ": template vehicle " .. bodyName .. " without skins, the car takes it and has the skins")
+end
+local nSpecs = 0
+for key, sp in pairs(T.Specs) do
+    if not sp.livery then
+        nSpecs = nSpecs + 1
+        check(L.UV[key] ~= nil, key .. " has a UV revision (a body a livery can take)")
+    end
+end
+check(nUV == nSpecs + 1 and L.UV[L.TRAILER] == 1, "the UV table: every Tesla and the trailer (" .. nUV .. ")")
+
+H.section("livery: a UV revision other than the car's is a warning, the livery still registers")
+local nU = #H.logLines
+check(API.addLivery(def("TestLiv_OldUv", { base = "MinidoracatTesla_ModelY", uv = 0 })) == true
+    and T.Specs["Base.TestLiv_OldUv"].model == "ModelY" and logs(nU, "made for UV 0 of its car, now 1") == 1
+    and #H.logLines == nU + 2, "uv 0 on a car at 1: registered (a Model Y), one warning besides its line")
+mine[#mine + 1] = "Base.TestLiv_OldUv"
+nU = #H.logLines
+check(API.addLivery(def("TestLiv_NoUv", { uv = false })) == true and logs(nU, "made for UV false") == 1, "no uv: the warning too")
+mine[#mine + 1] = "Base.TestLiv_NoUv"
+
+H.section("livery: the trailer's (no Tesla: no spec, only its base)")
+local TR = "Base.MinidoracatTesla_SemiTrailer"
+local nT, cntT = #H.logLines, specCount()
+local td = def("TestLiv_SemiTrailer_Snack", { base = "MinidoracatTesla_SemiTrailer", colors = false })
+check(API.addLivery(td) == true and specCount() == cntT and T.Specs["Base.TestLiv_SemiTrailer_Snack"] == nil
+    and logs(nT, "livery Base.TestLiv_SemiTrailer_Snack on " .. TR) == 1 and #H.logLines == nT + 1,
+    "registered without colors: no Specs entry (the trailer is no Tesla), one log line")
+mine[#mine + 1] = "Base.TestLiv_SemiTrailer_Snack"
+local tv = H.vehicle({ script = "Base.TestLiv_SemiTrailer_Snack" })
+check(not T.isTesla(tv) and API.liveryOf(tv) == td and API.baseOf(tv) == TR and API.baseOf(TR) == TR
+    and L.hasLiveries(TR) and not L.hasLiveries("Base.MinidoracatTesla_Semi"),
+    "a livery trailer: no Tesla, liveryOf its def, baseOf the trailer (the factory trailer's too)")
+H.removeVehicle(tv)
 
 H.section("livery: the queue (a pack's Lua before or after ours)")
 local savedL = T.Livery
@@ -132,8 +183,8 @@ MinidoracatTeslaLiveries = nil
 L2.drain()
 check(true, "no queue: nothing, no error")
 Events.OnGameBoot.Remove(L2.drain)
--- the API's functions go to T.Livery at call time: they follow the reloaded module
-check(API.baseOf("TestLiv_Late") == CT, "API follows the reloaded Livery module")
+-- the API's functions go to T.Livery at call time: they follow the reloaded module (which registered Early itself)
+check(API.baseOf("TestLiv_Early") == CT and API.liveryOf("TestLiv_Early") == early, "API follows the reloaded Livery module")
 T.Livery = savedL
 
 H.section("livery: the light bar part (T2) a pack takes with template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar")
@@ -180,6 +231,27 @@ T.Liftgate = { glassLast = function(veh) glassed = glassed + (veh == "car" and 1
 T.Init.Lightbar("car", fakePart)
 T.Liftgate = savedLift
 check(table.concat(shown, ",") == "Default=true" and glassed == 1, "Init.Lightbar: model Default shown, glassLast once")
+-- one template per car that takes the bar, each the same part with its own mount; the pack tool offers the bar for
+-- exactly these (scripts/livery/packgen.js LIGHTBAR_CARS, keys = lower-case car names with _ after "model")
+local lbCars, lbBad = {}, {}
+for car, tpl in lbTxt:gmatch("\n    template vehicle MinidoracatTesla_Lightbar_([%w]+)%s*(%b{})") do
+    local bare = tpl:gsub("/%*.-%*/", "")
+    lbCars[#lbCars + 1] = (car:lower():gsub("^model", "model_"))
+    if not (L.UV["Base.MinidoracatTesla_" .. car] and T.Specs["Base.MinidoracatTesla_" .. car]
+        and select(2, bare:gsub("\n        part ", "")) == 1 and bare:find("\n        part lightbar%s")
+        and bare:find("file = MinidoracatTesla_Lightbar,", 1, true) and bare:find("offset = [%d%.%-]+ [%d%.%-]+ [%d%.%-]+,")
+        and bare:find("setAllModelsVisible = false,", 1, true) and bare:find("init = MinidoracatTesla.Init.Lightbar,", 1, true)
+        and not bare:find("itemType", 1, true)) then lbBad[#lbBad + 1] = car end
+end
+table.sort(lbCars)
+local toolCars = {}
+for c in ((readAll("scripts/livery/packgen.js") or ""):match("const LIGHTBAR_CARS = %[(.-)%]") or ""):gmatch('"([%w_]+)"') do
+    toolCars[#toolCars + 1] = c
+end
+table.sort(toolCars)
+check(#lbCars == 8 and #lbBad == 0, "eight cars take the bar, each template the same one part on a Tesla's body ("
+    .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
+check(table.concat(toolCars, ",") == table.concat(lbCars, ","), "the pack tool offers the bar for the same cars (" .. table.concat(toolCars, ",") .. ")")
 
 H.section("livery: the E2E fixture's Patrol (T2) registers, its script layout")
 -- the family E2E fixture (testmods/TeslaLiveryT1) when the family repo sits beside this one; else the same defs here

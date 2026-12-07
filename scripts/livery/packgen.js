@@ -1,0 +1,842 @@
+// Zero-dependency livery mod pack generator + deterministic pure-JS PNG encoder (UMD for Bun/Node and Browser).
+// Ensures CLI (bake.js) and Browser (index.html) produce byte-identical mod pack files including PNGs.
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.TeslaLiveryPackGen = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  // Cars that have `template vehicle MinidoracatTesla_Lightbar_<Car>` in the main MOD
+  // (MOD/.../media/scripts/vehicles/MinidoracatTesla_Lightbar.txt); scripts/harness/test_livery.lua keeps the two alike.
+  const LIGHTBAR_CARS = ["cybertruck", "model_3", "model_y", "model_yl", "model_s", "model_x", "cybercab", "semi"];
+
+  const CAR_INFO = {
+    model_y: {
+      car: "model_y",
+      pascal: "ModelY",
+      base: "MinidoracatTesla_ModelY",
+      displayName: "Tesla Model Y (Performance)",
+      nonCommercial: true,
+      credit:
+        '"2026 Tesla Model Y Performance" by BloxBloger (https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847) — CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)',
+    },
+    model_yl: {
+      car: "model_yl",
+      pascal: "ModelYL",
+      base: "MinidoracatTesla_ModelYL",
+      displayName: "Tesla Model Y L",
+      nonCommercial: true,
+      credit:
+        '"2025 Tesla Model Y" by BloxBloger (https://sketchfab.com/3d-models/2025-tesla-model-y-619601e7800d418da5922c4fa7833f74) — CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)',
+    },
+    model_3: {
+      car: "model_3",
+      pascal: "Model3",
+      base: "MinidoracatTesla_Model3",
+      displayName: "Tesla Model 3 (Performance)",
+      nonCommercial: false,
+      credit:
+        '"2024 Tesla Model 3" by RBLXSupercars (https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0), re-posted by brandonleong28 — CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)',
+    },
+    model_s: {
+      car: "model_s",
+      pascal: "ModelS",
+      base: "MinidoracatTesla_ModelS",
+      displayName: "Tesla Model S (Plaid)",
+      nonCommercial: false,
+      credit:
+        '"Tesla Model S Plaid" by ValentunW (Lals) (https://sketchfab.com/3d-models/tesla-model-s-plaid-9de8855fae324e6cbbb83c9b5288c961) — CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)',
+    },
+    model_x: {
+      car: "model_x",
+      pascal: "ModelX",
+      base: "MinidoracatTesla_ModelX",
+      displayName: "Tesla Model X (Plaid)",
+      nonCommercial: false,
+      credit:
+        '"Tesla Model X" by Abdul.Hannan (https://sketchfab.com/3d-models/tesla-model-x-6a5469a1b776431cb1e1e17a72a2c4f5) — CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)',
+    },
+    cybertruck: {
+      car: "cybertruck",
+      pascal: "Cybertruck",
+      base: "MinidoracatTesla_Cybertruck",
+      displayName: "Tesla Cybertruck (Cyberbeast)",
+      nonCommercial: false,
+      credit:
+        '"Tesla CyberTruck" by adamsochi2010 (Mr3DDD) (https://sketchfab.com/3d-models/tesla-cybertruck-e95c44b87b57467098c82ba9f316f36d) — CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)',
+    },
+    roadster: {
+      car: "roadster",
+      pascal: "Roadster",
+      base: "MinidoracatTesla_Roadster",
+      displayName: "Tesla Roadster (2.5 Sport)",
+      nonCommercial: false,
+      credit:
+        '"2008 Tesla Roadster" by the 86 guy (https://sketchfab.com/3d-models/2008-tesla-roadster-317dabbe5e824948a92091f7bd39c2de) — CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)',
+    },
+    roadster2: {
+      car: "roadster2",
+      pascal: "Roadster2",
+      base: "MinidoracatTesla_Roadster2",
+      displayName: "Tesla Roadster Rocket",
+      nonCommercial: false,
+      credit: null,
+    },
+    cybercab: {
+      car: "cybercab",
+      pascal: "Cybercab",
+      base: "MinidoracatTesla_Cybercab",
+      displayName: "Tesla Cybercab",
+      nonCommercial: false,
+      credit: null,
+    },
+    semi: {
+      car: "semi",
+      pascal: "Semi",
+      base: "MinidoracatTesla_Semi",
+      displayName: "Tesla Semi (Long Range)",
+      nonCommercial: false,
+      credit: null,
+    },
+    semi_trailer: {
+      car: "semi_trailer",
+      pascal: "SemiTrailer",
+      base: "MinidoracatTesla_SemiTrailer",
+      displayName: "Tesla Semi 53ft Trailer",
+      nonCommercial: false,
+      credit: null,
+    },
+  };
+
+  const ALIAS_TO_CAR = {};
+  for (const [k, info] of Object.entries(CAR_INFO)) {
+    ALIAS_TO_CAR[k.toLowerCase()] = k;
+    ALIAS_TO_CAR[info.pascal.toLowerCase()] = k;
+    ALIAS_TO_CAR[info.base.toLowerCase()] = k;
+    ALIAS_TO_CAR[("Base." + info.base).toLowerCase()] = k;
+  }
+
+  function resolveCarInfo(car, meta) {
+    if (car) {
+      const key = ALIAS_TO_CAR[String(car).trim().toLowerCase()];
+      if (key) return CAR_INFO[key];
+    }
+    if (meta && meta.scriptName) {
+      const m = String(meta.scriptName).match(/^(?:Base\.)?MinidoracatTesla_([A-Za-z0-9_]+)$/);
+      if (m) {
+        const pascal = m[1];
+        const aliasKey = ALIAS_TO_CAR[pascal.toLowerCase()];
+        if (aliasKey) return CAR_INFO[aliasKey];
+        const normCar = String(car || pascal).trim().toLowerCase();
+        return {
+          car: normCar,
+          pascal,
+          base: "MinidoracatTesla_" + pascal,
+          displayName: meta.displayName || "Tesla " + pascal,
+          nonCommercial: false,
+          credit: meta.license && meta.license.sourceModel
+            ? `${meta.license.sourceModel}${meta.license.sourceLicense ? " — " + meta.license.sourceLicense : ""}`
+            : null,
+        };
+      }
+    }
+    throw new Error(`Unknown Tesla car model: "${car}"`);
+  }
+
+  function hasLightbarTemplate(car) {
+    if (!car) return false;
+    const norm = ALIAS_TO_CAR[String(car).trim().toLowerCase()] || String(car).trim().toLowerCase();
+    return LIGHTBAR_CARS.includes(norm);
+  }
+
+  // --- Deterministic pure-JS PNG encoder (Sub filter + fixed-Huffman LZ77 deflate + Adler-32 + CRC32) ---
+  const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function writeU32BE(b, o, v) {
+    b[o] = (v >>> 24) & 0xff;
+    b[o + 1] = (v >>> 16) & 0xff;
+    b[o + 2] = (v >>> 8) & 0xff;
+    b[o + 3] = v & 0xff;
+  }
+
+  function makePngChunk(tag, data) {
+    const out = new Uint8Array(12 + data.length);
+    writeU32BE(out, 0, data.length);
+    out[4] = tag.charCodeAt(0);
+    out[5] = tag.charCodeAt(1);
+    out[6] = tag.charCodeAt(2);
+    out[7] = tag.charCodeAt(3);
+    out.set(data, 8);
+    const c = crc32(out.subarray(4, 8 + data.length));
+    writeU32BE(out, 8 + data.length, c);
+    return out;
+  }
+
+  function reverseBits(v, len) {
+    let r = 0;
+    for (let i = 0; i < len; i++) {
+      r = (r << 1) | ((v >>> i) & 1);
+    }
+    return r;
+  }
+
+  // RFC 1951 Section 3.2.6 fixed Huffman tables (pre-reversed for LSB-first bit writer)
+  const FIXED_LIT_CODES = new Uint16Array(288);
+  const FIXED_LIT_LENS = new Uint8Array(288);
+  for (let i = 0; i <= 143; i++) {
+    FIXED_LIT_CODES[i] = reverseBits(0x30 + i, 8);
+    FIXED_LIT_LENS[i] = 8;
+  }
+  for (let i = 144; i <= 255; i++) {
+    FIXED_LIT_CODES[i] = reverseBits(0x190 + (i - 144), 9);
+    FIXED_LIT_LENS[i] = 9;
+  }
+  for (let i = 256; i <= 279; i++) {
+    FIXED_LIT_CODES[i] = reverseBits(i - 256, 7);
+    FIXED_LIT_LENS[i] = 7;
+  }
+  for (let i = 280; i <= 287; i++) {
+    FIXED_LIT_CODES[i] = reverseBits(0xc0 + (i - 280), 8);
+    FIXED_LIT_LENS[i] = 8;
+  }
+
+  const FIXED_DIST_CODES = new Uint16Array(30);
+  for (let i = 0; i < 30; i++) {
+    FIXED_DIST_CODES[i] = reverseBits(i, 5);
+  }
+
+  const LEN_BASE = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13,
+    15, 17, 19, 23, 27, 31, 35, 43, 51, 59,
+    67, 83, 99, 115, 131, 163, 195, 227, 258,
+  ];
+  const LEN_EXTRA = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
+    1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
+    4, 4, 4, 4, 5, 5, 5, 5, 0,
+  ];
+
+  // Lookup table for match length 3..258 -> symbol index (0..28 representing codes 257..285)
+  const LEN_TO_IDX = new Uint8Array(259);
+  for (let i = 0; i < 29; i++) {
+    const start = LEN_BASE[i];
+    const end = i === 28 ? 258 : LEN_BASE[i + 1] - 1;
+    for (let l = start; l <= end; l++) {
+      LEN_TO_IDX[l] = i;
+    }
+  }
+
+  const DIST_BASE = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25,
+    33, 49, 65, 97, 129, 193, 257, 385, 513, 769,
+    1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+  ];
+  const DIST_EXTRA = [
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3,
+    4, 4, 5, 5, 6, 6, 7, 7, 8, 8,
+    9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+  ];
+
+  function distToCode(d) {
+    if (d <= 256) {
+      let lo = 0;
+      let hi = 16;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (DIST_BASE[mid] <= d) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    }
+    let lo = 16;
+    let hi = 30;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (DIST_BASE[mid] <= d) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  function adler32(bytes) {
+    let s1 = 1;
+    let s2 = 0;
+    const len = bytes.length;
+    let i = 0;
+    while (i < len) {
+      const end = Math.min(i + 5552, len);
+      while (i < end) {
+        s1 += bytes[i++];
+        s2 += s1;
+      }
+      s1 %= 65521;
+      s2 %= 65521;
+    }
+    return ((s2 << 16) | s1) >>> 0;
+  }
+
+  function deflateZlibDeterministic(raw) {
+    const n = raw.length;
+    let buf = new Uint8Array(Math.max(1024, (n >> 2) + 1024));
+    let bytePos = 0;
+    let bitBuf = 0;
+    let bitCount = 0;
+
+    function ensureCap(extraBytes) {
+      if (bytePos + extraBytes <= buf.length) return;
+      let newLen = buf.length * 2;
+      while (newLen < bytePos + extraBytes) newLen *= 2;
+      const next = new Uint8Array(newLen);
+      next.set(buf.subarray(0, bytePos));
+      buf = next;
+    }
+
+    function writeBits(val, len) {
+      bitBuf |= (val << bitCount);
+      bitCount += len;
+      if (bitCount >= 8) {
+        ensureCap(8);
+        while (bitCount >= 8) {
+          buf[bytePos++] = bitBuf & 0xff;
+          bitBuf >>>= 8;
+          bitCount -= 8;
+        }
+      }
+    }
+
+    // Zlib header (CM=8, CINFO=7, FCHECK so 0x7801 % 31 === 0)
+    buf[bytePos++] = 0x78;
+    buf[bytePos++] = 0x01;
+
+    // Single final fixed-Huffman deflate block: BFINAL=1, BTYPE=01 (LSB-first: 0b011 = 3)
+    writeBits(1, 1);
+    writeBits(1, 2);
+
+    // Deterministic 3-byte hash LZ77 encoder with 32 KiB window and 4-deep hash chain
+    const HASH_BITS = 15;
+    const HASH_SIZE = 1 << HASH_BITS;
+    const HASH_MASK = HASH_SIZE - 1;
+    const head = new Int32Array(HASH_SIZE).fill(-1);
+    const prev = new Int32Array(n).fill(-1);
+    const MAX_CHAIN = 4;
+
+    let pos = 0;
+    while (pos < n) {
+      let bestLen = 0;
+      let bestDist = 0;
+
+      if (pos + 2 < n) {
+        const h = ((raw[pos] << 10) ^ (raw[pos + 1] << 5) ^ raw[pos + 2]) & HASH_MASK;
+        let cand = head[h];
+        prev[pos] = cand;
+        head[h] = pos;
+
+        const maxLen = Math.min(258, n - pos);
+        let chain = 0;
+        while (cand >= 0 && chain < MAX_CHAIN) {
+          const dist = pos - cand;
+          if (dist > 32768) break;
+          if (
+            raw[cand] === raw[pos] &&
+            raw[cand + 1] === raw[pos + 1] &&
+            raw[cand + 2] === raw[pos + 2]
+          ) {
+            let l = 3;
+            while (l < maxLen && raw[cand + l] === raw[pos + l]) l++;
+            if (l > bestLen) {
+              bestLen = l;
+              bestDist = dist;
+              if (bestLen === maxLen) break;
+            }
+          }
+          cand = prev[cand];
+          chain++;
+        }
+      }
+
+      if (bestLen >= 3) {
+        const lIdx = LEN_TO_IDX[bestLen];
+        const lSym = 257 + lIdx;
+        writeBits(FIXED_LIT_CODES[lSym], FIXED_LIT_LENS[lSym]);
+        const lExtra = LEN_EXTRA[lIdx];
+        if (lExtra > 0) {
+          writeBits(bestLen - LEN_BASE[lIdx], lExtra);
+        }
+
+        const dSym = distToCode(bestDist);
+        writeBits(FIXED_DIST_CODES[dSym], 5);
+        const dExtra = DIST_EXTRA[dSym];
+        if (dExtra > 0) {
+          writeBits(bestDist - DIST_BASE[dSym], dExtra);
+        }
+
+        const endMatch = Math.min(pos + bestLen, n - 2);
+        for (let k = pos + 1; k < endMatch; k++) {
+          const hk = ((raw[k] << 10) ^ (raw[k + 1] << 5) ^ raw[k + 2]) & HASH_MASK;
+          prev[k] = head[hk];
+          head[hk] = k;
+        }
+        pos += bestLen;
+      } else {
+        const lit = raw[pos];
+        writeBits(FIXED_LIT_CODES[lit], FIXED_LIT_LENS[lit]);
+        pos++;
+      }
+    }
+
+    // End of block (256)
+    writeBits(FIXED_LIT_CODES[256], FIXED_LIT_LENS[256]);
+    if (bitCount > 0) {
+      ensureCap(2);
+      buf[bytePos++] = bitBuf & 0xff;
+      bitBuf = 0;
+      bitCount = 0;
+    }
+
+    // Adler-32 trailer (Big Endian)
+    ensureCap(4);
+    const ad = adler32(raw);
+    writeU32BE(buf, bytePos, ad);
+    bytePos += 4;
+
+    return buf.subarray(0, bytePos);
+  }
+
+  function encodeDeterministicPng(width, height, rgba) {
+    const rowBytes = width * 4;
+    const raw = new Uint8Array(height * (1 + rowBytes));
+    // Sub filter (type 1) matches png.js for high compression on 2048x2048 skins.
+    for (let y = 0; y < height; y++) {
+      const dstRow = y * (1 + rowBytes);
+      const srcRow = y * rowBytes;
+      raw[dstRow] = 1;
+      for (let i = 0; i < 4; i++) {
+        raw[dstRow + 1 + i] = rgba[srcRow + i];
+      }
+      for (let i = 4; i < rowBytes; i++) {
+        raw[dstRow + 1 + i] = (rgba[srcRow + i] - rgba[srcRow + i - 4]) & 0xff;
+      }
+    }
+
+    const idatData = deflateZlibDeterministic(raw);
+    const ihdr = new Uint8Array(13);
+    writeU32BE(ihdr, 0, width);
+    writeU32BE(ihdr, 4, height);
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = 6; // RGBA
+    ihdr[10] = 0;
+    ihdr[11] = 0;
+    ihdr[12] = 0;
+
+    const cIHDR = makePngChunk("IHDR", ihdr);
+    const cIDAT = makePngChunk("IDAT", idatData);
+    const cIEND = makePngChunk("IEND", new Uint8Array(0));
+
+    const out = new Uint8Array(PNG_SIG.length + cIHDR.length + cIDAT.length + cIEND.length);
+    let off = 0;
+    out.set(PNG_SIG, off); off += PNG_SIG.length;
+    out.set(cIHDR, off); off += cIHDR.length;
+    out.set(cIDAT, off); off += cIDAT.length;
+    out.set(cIEND, off);
+    return out;
+  }
+
+  // --- Validation & Generators ---
+  function validateModId(modId) {
+    if (typeof modId !== "string" || !modId.trim()) {
+      throw new Error("Mod ID is required");
+    }
+    const id = modId.trim();
+    if (!/^[A-Za-z0-9_]+$/.test(id)) {
+      throw new Error(`Invalid Mod ID "${modId}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
+    }
+    const lower = id.toLowerCase();
+    if (lower === "minidoracatteslafor42" || lower === "minidoracattesla") {
+      throw new Error(`Invalid Mod ID "${id}": cannot collide with the main MOD ID`);
+    }
+    return id;
+  }
+
+  function validateSuffix(suffix) {
+    if (typeof suffix !== "string" || !suffix.trim()) {
+      throw new Error("Livery ID suffix is required");
+    }
+    const s = suffix.trim();
+    if (!/^[A-Za-z0-9_]+$/.test(s)) {
+      throw new Error(`Invalid livery ID suffix "${suffix}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
+    }
+    return s;
+  }
+
+  function validateSingleLine(val, label) {
+    if (typeof val !== "string" || !val.trim()) {
+      throw new Error(`${label} is required`);
+    }
+    if (/[\r\n]/.test(val)) {
+      throw new Error(`${label} must be a single line (no line breaks)`);
+    }
+    return val.trim();
+  }
+
+  function makeVehicleId(modId, car, suffix, meta) {
+    const cleanModId = validateModId(modId);
+    const cleanSuffix = validateSuffix(suffix);
+    const info = resolveCarInfo(car, meta);
+    return `${cleanModId}_${info.pascal}_${cleanSuffix}`;
+  }
+
+  function validateEntry(modId, entry) {
+    if (!entry || typeof entry !== "object") {
+      throw new Error("Invalid livery entry object");
+    }
+    const info = resolveCarInfo(entry.car, entry.meta);
+    const suffix = validateSuffix(entry.suffix);
+    const name = validateSingleLine(entry.name, "Livery display name");
+    const uv = Number(entry.uv);
+    if (!Number.isInteger(uv) || uv < 1) {
+      throw new Error(`Invalid uv revision for "${suffix}": ${entry.uv}`);
+    }
+    const hsv = entry.hsv;
+    if (!hsv || !Number.isFinite(hsv.h) || !Number.isFinite(hsv.s) || !Number.isFinite(hsv.v)) {
+      throw new Error(`Invalid damage HSV for "${suffix}"`);
+    }
+    const pngBytes = entry.pngBytes;
+    if (!(pngBytes instanceof Uint8Array) || pngBytes.length < 8) {
+      throw new Error(`Missing baked PNG bytes for "${suffix}"`);
+    }
+    const lightbar = Boolean(entry.lightbar);
+    if (lightbar && !hasLightbarTemplate(info.car)) {
+      const supported = LIGHTBAR_CARS.map((c) => (CAR_INFO[c] ? CAR_INFO[c].pascal : c)).join(", ");
+      throw new Error(
+        `Lightbar is not supported for ${info.displayName} yet (no MinidoracatTesla_Lightbar_${info.pascal} template in the main MOD; currently supported: ${supported})`
+      );
+    }
+    const vehicleId = `${validateModId(modId)}_${info.pascal}_${suffix}`;
+    return {
+      info,
+      suffix,
+      vehicleId,
+      name,
+      uv,
+      hsv: { h: hsv.h, s: hsv.s, v: hsv.v },
+      pngBytes,
+      lightbar,
+    };
+  }
+
+  function escapeLuaString(s) {
+    return String(s)
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\r/g, "\\r")
+      .replace(/\n/g, "\\n");
+  }
+
+  function unescapeLuaString(s) {
+    let out = "";
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "\\" && i + 1 < s.length) {
+        const nxt = s[i + 1];
+        if (nxt === "n") { out += "\n"; i++; continue; }
+        if (nxt === "r") { out += "\r"; i++; continue; }
+        if (nxt === "\\" || nxt === '"' || nxt === "'") { out += nxt; i++; continue; }
+      }
+      out += s[i];
+    }
+    return out;
+  }
+
+  function buildModInfoText(modId, modName, description) {
+    const lines = [
+      `name=${modName}`,
+      `id=${modId}`,
+      `require=\\MinidoracatTeslaFor42`,
+      `versionMin=42.21.0`,
+      `description=${description}`,
+    ];
+    return lines.join("\n") + "\n";
+  }
+
+  function buildVehicleScriptText(validatedEntries) {
+    const blocks = validatedEntries.map((e) => {
+      const lines = [
+        `    vehicle ${e.vehicleId}`,
+        `    {`,
+        `        template! = MinidoracatTesla_Body_${e.info.pascal},`,
+        `        carModelName = ${e.info.base},`,
+      ];
+      if (e.lightbar) {
+        lines.push(
+          `        template = MinidoracatTesla_Lightbar_${e.info.pascal}/part/lightbar,`,
+          `        lightbar`,
+          `        {`,
+          `            soundSiren = VehicleSiren,`,
+          `            leftCol = 1;0;0,`,
+          `            rightCol = 0;0;1,`,
+          `        }`
+        );
+      }
+      lines.push(
+        `        skin`,
+        `        {`,
+        `            texture = Vehicles/${e.vehicleId},`,
+        `        }`,
+        `    }`
+      );
+      return lines.join("\n");
+    });
+    return `module Base\n{\n${blocks.join("\n")}\n}\n`;
+  }
+
+  function buildLiveriesLuaText(validatedEntries) {
+    const lines = [
+      "-- Generated by Tesla Collection Livery Tool.",
+      "-- Do not rename or delete vehicle IDs after publishing: existing saves reference them by ID.",
+      "MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}",
+    ];
+    for (const e of validatedEntries) {
+      lines.push(
+        "MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {",
+        "    api = 1,",
+        `    id = "${e.vehicleId}",`,
+        `    base = "${e.info.base}",`,
+        `    uv = ${e.uv},`,
+        `    name = "${escapeLuaString(e.name)}",`,
+        `    colors = { { h = ${e.hsv.h}, s = ${e.hsv.s}, v = ${e.hsv.v} } },`,
+        "}"
+      );
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function buildReadmeText(modId, modName, validatedEntries) {
+    const hasNonCommercial = validatedEntries.some((e) => e.info.nonCommercial);
+    const uniqueCars = [];
+    const seenCar = new Set();
+    for (const e of validatedEntries) {
+      if (!seenCar.has(e.info.car)) {
+        seenCar.add(e.info.car);
+        uniqueCars.push(e.info);
+      }
+    }
+
+    const lines = [
+      `${modName} (${modId})`,
+      "=".repeat(modName.length + modId.length + 3),
+      "",
+      "Custom livery pack for Project Zomboid Build 42 (requires Minidoracat Tesla Collection: MinidoracatTeslaFor42).",
+      "",
+      "Included Liveries:",
+      ...validatedEntries.map(
+        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? ", lightbar" : ""})`
+      ),
+      "",
+      "Installation",
+      "------------",
+      "1. Subscribe to / install MinidoracatTeslaFor42 (Tesla Collection for B42).",
+      `2. Local install (Singleplayer): place the "${modId}" folder inside:`,
+      "   %USERPROFILE%\\Zomboid\\mods\\",
+      `   (Ensure "${modId}/42/mod.info" exists.)`,
+      "3. Multiplayer server: upload this mod to Steam Workshop (or copy it to the server's mods folder) and add both mods in server .ini:",
+      `   Mods=\\MinidoracatTeslaFor42;\\${modId}`,
+      "",
+      "WARNING: Removing This Mod From an Existing Save",
+      "-----------------------------------------------",
+      "- NEVER remove this livery pack from a save while any of its vehicles still exist in the world.",
+      "- If removed, Project Zomboid cannot find the vehicle script and permanently converts each affected vehicle into a random vanilla vehicle; items stored in the front trunk (frunk) will be lost, and re-adding the mod later will NOT restore them.",
+      "- Before uninstalling, salvage, destroy, or otherwise remove all vehicles added by this pack from your save.",
+      "- Once published, never rename or delete vehicle IDs in this pack.",
+      "",
+      "License & Attribution",
+      "---------------------",
+      "- The Tesla Model Y and Model Y L body models in MinidoracatTeslaFor42 are derived from CC BY-NC 4.0 works by BloxBloger.",
+      "- Therefore, any livery pack that includes Model Y or Model Y L liveries MUST remain non-commercial and keep proper attribution.",
+    ];
+
+    if (hasNonCommercial) {
+      lines.push("- THIS PACK INCLUDES MODEL Y / MODEL Y L: NON-COMMERCIAL USE ONLY (CC BY-NC 4.0).");
+    }
+
+    const creditedCars = uniqueCars.filter((c) => c.credit);
+    if (creditedCars.length > 0) {
+      lines.push("", "Source 3D model attributions (for the underlying vehicle body meshes):");
+      for (const c of creditedCars) {
+        lines.push(`- ${c.displayName}: ${c.credit}`);
+      }
+    }
+
+    return lines.join("\n") + "\n";
+  }
+
+  function buildPackFiles(spec) {
+    if (!spec || typeof spec !== "object") {
+      throw new Error("Missing pack specification");
+    }
+    const modId = validateModId(spec.modId);
+    const modName = validateSingleLine(spec.modName || modId, "Mod name");
+    const rawDesc = spec.description !== undefined && spec.description !== null && String(spec.description).trim() !== ""
+      ? spec.description
+      : `Custom Tesla liveries for MinidoracatTeslaFor42 (${modId}).`;
+    const description = validateSingleLine(rawDesc, "Mod description");
+
+    if (!Array.isArray(spec.entries) || spec.entries.length === 0) {
+      throw new Error("At least one livery entry is required to build a mod pack");
+    }
+
+    const validated = [];
+    const seenIds = new Set();
+    for (const rawEntry of spec.entries) {
+      const v = validateEntry(modId, rawEntry);
+      const lowerId = v.vehicleId.toLowerCase();
+      if (seenIds.has(lowerId)) {
+        throw new Error(`Duplicate vehicle ID in pack: "${v.vehicleId}"`);
+      }
+      seenIds.add(lowerId);
+      validated.push(v);
+    }
+
+    const enc = new TextEncoder();
+    const noAnimText =
+      `Placeholder so the B42 animation media scan (AdvancedAnimator, also on MP/dedicated servers) can enter this folder without logging a missing-directory error. ${modId} does not add any animation sets.\n`;
+    const noActText =
+      `Placeholder so the B42 animation media scan (AdvancedAnimator, also on MP/dedicated servers) can enter this folder without logging a missing-directory error. ${modId} does not add any animation groups.\n`;
+
+    const files = [
+      { path: "42/mod.info", data: enc.encode(buildModInfoText(modId, modName, description)) },
+      { path: `42/media/scripts/vehicles/${modId}.txt`, data: enc.encode(buildVehicleScriptText(validated)) },
+      { path: `42/media/lua/shared/${modId}/Liveries.lua`, data: enc.encode(buildLiveriesLuaText(validated)) },
+      { path: `42/media/AnimSets/${modId}_no_animsets.txt`, data: enc.encode(noAnimText) },
+      { path: `42/media/actiongroups/${modId}_no_actiongroups.txt`, data: enc.encode(noActText) },
+      { path: `common/media/AnimSets/${modId}_no_animsets.txt`, data: enc.encode(noAnimText) },
+      { path: `common/media/actiongroups/${modId}_no_actiongroups.txt`, data: enc.encode(noActText) },
+      { path: "README.txt", data: enc.encode(buildReadmeText(modId, modName, validated)) },
+    ];
+
+    for (const e of validated) {
+      files.push({
+        path: `42/media/textures/Vehicles/${e.vehicleId}.png`,
+        data: e.pngBytes,
+      });
+    }
+
+    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+
+    return {
+      modId,
+      modName,
+      description,
+      vehicleIds: validated.map((e) => e.vehicleId),
+      files,
+    };
+  }
+
+  function parseExistingPackTexts(modInfoText, luaText, scriptText) {
+    const infoMap = {};
+    for (const rawLine of String(modInfoText || "").split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const eq = line.indexOf("=");
+      if (eq > 0) {
+        infoMap[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+      }
+    }
+    const modId = infoMap.id ? validateModId(infoMap.id) : null;
+    const modName = infoMap.name || modId;
+    const description = infoMap.description || "";
+
+    const lightbarMap = {};
+    if (scriptText) {
+      const vehRe = /\bvehicle\s+([A-Za-z0-9_]+)\s*\{/g;
+      let m;
+      while ((m = vehRe.exec(scriptText)) !== null) {
+        const vid = m[1];
+        let depth = 1;
+        let idx = m.index + m[0].length;
+        while (idx < scriptText.length && depth > 0) {
+          if (scriptText[idx] === "{") depth++;
+          else if (scriptText[idx] === "}") depth--;
+          idx++;
+        }
+        const block = scriptText.slice(m.index + m[0].length, idx - 1);
+        lightbarMap[vid] = /\/part\/lightbar\b/.test(block) || /\blightbar\s*\{/.test(block);
+      }
+    }
+
+    const entries = [];
+    if (luaText) {
+      const entryRe = /MinidoracatTeslaLiveries\[#MinidoracatTeslaLiveries\s*\+\s*1\]\s*=\s*\{([\s\S]*?)\n\}/g;
+      let m;
+      while ((m = entryRe.exec(luaText)) !== null) {
+        const blk = m[1];
+        const idM = blk.match(/\bid\s*=\s*"([^"]+)"/);
+        const baseM = blk.match(/\bbase\s*=\s*"([^"]+)"/);
+        const uvM = blk.match(/\buv\s*=\s*(\d+)/);
+        const nameM = blk.match(/\bname\s*=\s*"((?:[^"\\]|\\.)*)"/);
+        const hsvM = blk.match(/\bh\s*=\s*([-0-9.]+)\s*,\s*s\s*=\s*([-0-9.]+)\s*,\s*v\s*=\s*([-0-9.]+)/);
+        if (!idM || !baseM || !uvM || !nameM || !hsvM) continue;
+
+        const vehicleId = idM[1];
+        const base = baseM[1];
+        const carInfo = resolveCarInfo(base);
+        const prefix = `${modId}_${carInfo.pascal}_`;
+        const suffix = vehicleId.startsWith(prefix)
+          ? vehicleId.slice(prefix.length)
+          : vehicleId.replace(new RegExp(`^.*?_${carInfo.pascal}_`), "");
+
+        entries.push({
+          vehicleId,
+          car: carInfo.car,
+          suffix,
+          name: unescapeLuaString(nameM[1]),
+          uv: parseInt(uvM[1], 10),
+          hsv: {
+            h: parseFloat(hsvM[1]),
+            s: parseFloat(hsvM[2]),
+            v: parseFloat(hsvM[3]),
+          },
+          lightbar: Boolean(lightbarMap[vehicleId]),
+        });
+      }
+    }
+
+    return { modId, modName, description, entries };
+  }
+
+  return {
+    LIGHTBAR_CARS,
+    CAR_INFO,
+    resolveCarInfo,
+    hasLightbarTemplate,
+    encodeDeterministicPng,
+    validateModId,
+    validateSuffix,
+    validateSingleLine,
+    makeVehicleId,
+    validateEntry,
+    buildPackFiles,
+    parseExistingPackTexts,
+  };
+});

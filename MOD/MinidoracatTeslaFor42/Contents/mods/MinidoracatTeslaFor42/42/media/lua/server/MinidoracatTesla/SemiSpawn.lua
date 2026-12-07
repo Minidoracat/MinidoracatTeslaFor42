@@ -297,7 +297,7 @@ local function carsNear(z, car)
         local v = it:next()
         local x, y = v:getX(), v:getY()
         if x >= z.x and x < z.x + z.w and y >= z.y and y < z.y + z.h and math.floor(v:getZ()) == 0
-            and v:getScriptName() == car.script and T.stopped(v) then
+            and T.Livery.baseOf(v) == car.script and T.stopped(v) then -- a livery of it too (Livery.lua)
             return nil
         end
         if x >= x0 - S.NEAR and x <= x1 + 1 + S.NEAR and y >= y0 - S.NEAR and y <= y1 + 1 + S.NEAR then out[#out + 1] = v end

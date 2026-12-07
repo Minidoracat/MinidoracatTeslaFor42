@@ -6,8 +6,11 @@
 -- Public format (MinidoracatTeslaAPI.LIVERY_API = 1; fields are only ever added, unknown ones ignored):
 --   MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
 --   MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = { api = 1, id = "MyPack_Cybertruck_Camo",
---       base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Urban Camo", colors = { { h =, s =, v =, name?, weight? } } }
+--       base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Urban Camo", colors = { { h =, s =, v =, name?, weight? } },
+--       picture? = "media/textures/MyPack/app_Cybertruck_Camo.png" }
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
+--   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.
+--   A livery of the trailer (base MinidoracatTesla_SemiTrailer) needs no colors; its id must contain "Trailer".
 -- A pack queues instead of calling the API: its Lua may run before ours (a server's Mods= order without require;
 -- LuaManager.java:1152-1196 loads mod by mod). The queue is read when this file loads and again on OnGameBoot, which
 -- comes after every mod's shared Lua (GameServer.java:1536, IngameState.java:1076, Core.java:3553) and before any car.
@@ -18,9 +21,18 @@ local L = T.Livery or {}
 T.Livery = L
 
 L.API = 1
--- the cars that have a body template (scripts/vehicles/MinidoracatTesla_<Car>.txt): a livery of another car would
--- inherit nothing (VehicleScript.java:289-291 logs "template not found", the car has no parts)
-L.BODIES = { ["Base.MinidoracatTesla_Cybertruck"] = true }
+-- the bodies a livery can take: "Base.<car>" -> its UV revision (scripts/livery/packs.json; verify_mod.py keeps the two
+-- alike). Each has a body template (template vehicle MinidoracatTesla_Body_<Car> in its script file); a livery of
+-- anything else would inherit nothing (VehicleScript.java:289-291 logs "template not found", the car has no parts).
+-- The revision goes up when a body's UV layout changes: a texture baked for the old one no longer fits.
+L.UV = {
+    ["Base.MinidoracatTesla_ModelY"] = 1, ["Base.MinidoracatTesla_ModelYL"] = 1, ["Base.MinidoracatTesla_Model3"] = 1,
+    ["Base.MinidoracatTesla_ModelS"] = 1, ["Base.MinidoracatTesla_ModelX"] = 1, ["Base.MinidoracatTesla_Cybertruck"] = 1,
+    ["Base.MinidoracatTesla_Roadster"] = 1, ["Base.MinidoracatTesla_Cybercab"] = 1, ["Base.MinidoracatTesla_Semi"] = 1,
+    ["Base.MinidoracatTesla_Roadster2"] = 1, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
+}
+-- the one body that is no Tesla (Core.lua Specs): its liveries get no spec, only their base (the Semi's hitch asks)
+L.TRAILER = "Base.MinidoracatTesla_SemiTrailer"
 -- "Base.<id>" -> the def registered for it; kept on T so a reload of this file does not take a queued table again as
 -- a duplicate
 L.byId = L.byId or {}
@@ -46,15 +58,28 @@ function L.add(def)
     if def.api > L.API then return refuse(def, "API_TOO_NEW", "api " .. def.api .. " > " .. L.API) end
     if type(def.id) ~= "string" or not def.id:match("^[%w_]+$") then return refuse(def, "BAD_ID") end
     local base = type(def.base) == "string" and full(def.base) or nil
-    local spec = base and T.Specs[base]
-    if not (spec and L.BODIES[base]) or spec.livery then return refuse(def, "UNKNOWN_BASE", tostring(def.base)) end
-    if type(def.colors) ~= "table" or #def.colors == 0 then return refuse(def, "NO_COLORS") end
-    for i, c in ipairs(def.colors) do
-        if not goodColor(c) then return refuse(def, "BAD_COLOR", "colors[" .. i .. "]") end
+    if not (base and L.UV[base]) then return refuse(def, "UNKNOWN_BASE", tostring(def.base)) end
+    local spec = T.Specs[base] -- nil: the trailer
+    -- the engine tells a trailer by its script name (BaseVehicle.java:10117, 10387), TowLink.lua too
+    if not spec and not def.id:find("Trailer", 1, true) then return refuse(def, "BAD_ID", "a trailer's id contains Trailer") end
+    if spec then
+        if type(def.colors) ~= "table" or #def.colors == 0 then return refuse(def, "NO_COLORS") end
+        for i, c in ipairs(def.colors) do
+            if not goodColor(c) then return refuse(def, "BAD_COLOR", "colors[" .. i .. "]") end
+        end
     end
     local key = "Base." .. def.id
     local had = L.byId[key]
-    if (had and had ~= def) or (not had and T.Specs[key]) then return refuse(def, "DUPLICATE_ID") end
+    if (had and had ~= def) or (not had and (T.Specs[key] or L.UV[key])) then return refuse(def, "DUPLICATE_ID") end
+    L.byId[key] = def
+    if not had and def.uv ~= L.UV[base] then
+        T.log("livery " .. key .. ": made for UV " .. tostring(def.uv) .. " of its car, now " .. L.UV[base]
+            .. " (its texture needs baking again)")
+    end
+    if not spec then
+        if not had then T.log("livery " .. key .. " on " .. base) end
+        return true
+    end
     local s = {}
     for k, v in pairs(spec) do s[k] = v end
     local colors = {}
@@ -65,7 +90,6 @@ function L.add(def)
     s.colors, s.base, s.livery = colors, base, def
     T.Specs[key] = s
     T.CarPartNames[key] = T.CarPartNames[base]
-    L.byId[key] = def
     if not had then T.log("livery " .. key .. " on " .. base .. ", " .. #colors .. " paint(s)") end
     return true
 end
@@ -88,23 +112,22 @@ end
 -- the livery def of a car or script name; nil for a factory Tesla or any other car
 function L.of(v)
     local name = scriptName(v)
-    local s = name and T.Specs[name]
-    return s and s.livery or nil
+    return name and L.byId[name] or nil
 end
 
--- the factory Tesla a car or script name is ("Base.MinidoracatTesla_Cybertruck" for its liveries too); nil for a car
--- that is not a Tesla
+-- the factory car a car or script name is ("Base.MinidoracatTesla_Cybertruck" for its liveries too, the trailer's for
+-- the trailer and its liveries); nil for any other car
 function L.baseOf(v)
     local name = scriptName(v)
-    local s = name and T.Specs[name]
-    return s and (s.base or name) or nil
+    local def = name and L.byId[name]
+    if def then return full(def.base) end
+    return name and (T.Specs[name] or L.UV[name]) and name or nil
 end
 
 -- some livery of factory car `base` ("Base.MinidoracatTesla_<Car>") is registered
 function L.hasLiveries(base)
-    for key in pairs(L.byId) do
-        local s = T.Specs[key]
-        if s and s.base == base then return true end
+    for _, def in pairs(L.byId) do
+        if full(def.base) == base then return true end
     end
     return false
 end

@@ -31,7 +31,7 @@ local pos, vel = Vector3f.new(), Vector3f.new()
 
 -- every build is a new body: no wait carries over from before (an unload and reload within the minute, an id reused)
 function SR.onSpawn(v)
-    if v:getScriptName() == SR.SCRIPT then SR.cars[v:getId()], SR.logged[v:getId()] = 0, nil end
+    if T.Livery.baseOf(v) == SR.SCRIPT then SR.cars[v:getId()], SR.logged[v:getId()] = 0, nil end -- its liveries too
 end
 Events.OnSpawnVehicleEnd.Add(SR.onSpawn)
 
@@ -89,7 +89,7 @@ function SR.minute()
     local gone
     for id in pairs(SR.cars) do
         local v = getVehicleById(id)
-        if v and v:getScriptName() == SR.SCRIPT then
+        if v and T.Livery.baseOf(v) == SR.SCRIPT then
             SR.settle(v)
         else
             gone = gone or {}

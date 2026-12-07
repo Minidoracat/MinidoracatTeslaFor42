@@ -163,6 +163,15 @@ local other = car(SR.SCRIPT)
 other.script = "Base.PickUpTruck" -- its id given to another car
 SR.minute()
 check(other.sleeps == 0 and SR.cars[other:getId()] == nil, "an id now on another car: dropped")
+local LRED = "Base.TestLivRest_Semi_Red"
+check(T.Livery.add({ api = 1, id = "TestLivRest_Semi_Red", base = "MinidoracatTesla_Semi", uv = 1,
+    colors = { { h = 0, s = 0.8, v = 0.6 } } }), "fixture: a Semi livery")
+local red = car(LRED)
+twice()
+check(red.sleeps == 1, "a livery of the Semi (the same body under another id) rocking: put to sleep too")
+H.removeVehicle(red)
+SR.minute()
+T.Specs[LRED], T.CarPartNames[LRED], T.Livery.byId[LRED] = nil, nil, nil
 
 H.section("semi rest: the script keeps the front wheels' parked brake off")
 check(H.scriptValue("vehicles/MinidoracatTesla_Semi.txt", "stoppingMovementForce") == 0,

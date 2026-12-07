@@ -20,6 +20,8 @@ local T = MinidoracatTesla
 local SH = {}
 T.SemiHitch = SH
 SH.TRACTOR, SH.TRAILER = "Base.MinidoracatTesla_Semi", "Base.MinidoracatTesla_SemiTrailer"
+-- which of the two a vehicle is, its liveries too (Livery.lua); nil for any other
+local function kind(v) return T.Livery.baseOf(v) end
 SH.FIFTH_WHEEL, SH.KINGPIN = "mtsemi_fifthwheel", "mtsemi_kingpin"
 -- as vanilla (ISVehicleMenu.lua:580-581): the server option only exists in MP
 function SH.disabled()
@@ -34,14 +36,14 @@ ContainerButtonIcons.SemiTrailerCargo = ContainerButtonIcons.TrailerTrunk
 -- alone (BaseVehicle.java:10354-10391); vanilla looks on the vehicle's own level (ISVehicleTrailerUtils.lua:3-10).
 local function level(v) return math.floor(v:getZ()) end
 function SH.pair(vehicle)
-    local name = vehicle:getScriptName()
+    local name = kind(vehicle)
     local want = (name == SH.TRACTOR and SH.TRAILER) or (name == SH.TRAILER and SH.TRACTOR) or nil
     if not want then return nil end
     local z = level(vehicle)
     local it = getCell():getVehicles():iterator()
     while it:hasNext() do
         local o = it:next()
-        if o ~= vehicle and o:getScriptName() == want and level(o) == z then
+        if o ~= vehicle and kind(o) == want and level(o) == z then
             local a, b = vehicle, o
             if want == SH.TRACTOR then a, b = o, vehicle end
             if a:canAttachTrailer(b, SH.FIFTH_WHEEL, SH.KINGPIN) then return a, b end
@@ -90,7 +92,7 @@ end
 -- ISVehicleMenu.onTrailerPathFail, which does not exist)
 local origWalk = ISVehicleTrailerUtils.walkToTrailer
 function ISVehicleTrailerUtils.walkToTrailer(playerObj, vehicle, attachment, nextAction)
-    if ISVehicleMechanics.cheat or attachment ~= SH.FIFTH_WHEEL or vehicle:getScriptName() ~= SH.TRACTOR then
+    if ISVehicleMechanics.cheat or attachment ~= SH.FIFTH_WHEEL or kind(vehicle) ~= SH.TRACTOR then
         return origWalk(playerObj, vehicle, attachment, nextAction)
     end
     local spots = SH.standPoints(vehicle, vehicle:getVehicleTowing() or nextAction and nextAction.vehicleB)
@@ -144,7 +146,7 @@ end
 local origStart, origPerform = ISPathFindAction.start, ISPathFindAction.perform
 function ISPathFindAction:start()
     local g = self.goal
-    if g and g[1] == "VehicleAdjacent" and g[2]:getScriptName() == SH.TRAILER then
+    if g and g[1] == "VehicleAdjacent" and kind(g[2]) == SH.TRAILER then
         self.semiTrailer = g[2]
         self.goal = { "Nearest", SH.mechSpots(g[2]) }
         if not self.onFailFunc then self.onFailFunc, self.onFailArgs = SH.noSpot, { self.character } end
@@ -184,7 +186,7 @@ SH.NEAR = 4
 local origDetach = ISDetachTrailerFromVehicle.perform
 function ISDetachTrailerFromVehicle:perform()
     local v, c, h = self.vehicle, self.character, self.hitchPos
-    if self.attachment ~= SH.FIFTH_WHEEL or v:getScriptName() ~= SH.TRACTOR then return origDetach(self) end
+    if self.attachment ~= SH.FIFTH_WHEEL or kind(v) ~= SH.TRACTOR then return origDetach(self) end
     self:stopSound()
     local dx, dy = c:getX() - h:x(), c:getY() - h:y()
     local seated = c:getVehicle() == v
@@ -234,7 +236,7 @@ function ISVehicleMenu.getVehicleToInteractWith(playerObj)
     local it = getCell():getVehicles():iterator()
     while it:hasNext() do
         local o = it:next()
-        if o:getScriptName() == SH.TRACTOR and level(o) == z then
+        if kind(o) == SH.TRACTOR and level(o) == z then
             hitchW = hitchW or Vector3f.new()
             local h = o:getTowingLocalPos(SH.FIFTH_WHEEL, hitchW)
             if h then
@@ -261,7 +263,7 @@ function ISVehicleMenu.showRadialMenu(playerObj)
     local sc = UIManager.getSpeedControls()
     if sc and sc:getCurrentGameSpeed() == 0 then return end
     local v = playerObj:getVehicle()
-    if not v or v:getScriptName() ~= SH.TRACTOR or not v:isDriver(playerObj) or not T.stopped(v) then return end
+    if not v or kind(v) ~= SH.TRACTOR or not v:isDriver(playerObj) or not T.stopped(v) then return end
     local towed = v:getVehicleTowing()
     if towed then
         menu:addSlice(getText("ContextMenu_Vehicle_DetachTrailer", ISVehicleMenu.getVehicleDisplayName(towed)),

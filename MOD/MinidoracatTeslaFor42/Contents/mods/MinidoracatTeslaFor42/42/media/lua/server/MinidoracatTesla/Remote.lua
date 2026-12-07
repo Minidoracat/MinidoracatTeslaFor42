@@ -129,10 +129,29 @@ end
 
 function R.record(keyId) return store("seen")[tostring(keyId)] end
 
+-- A Tesla's keyId on a car that is none: a livery whose pack was removed comes back as a random vanilla car, for good
+-- (BaseVehicle.java:1541-1548, 1596-1617; livery.md "移除外觀包的後果"), so nothing of ours is left for that keyId: the
+-- key registry (KeyActions K.register; K.sweep would make its vanilla key a key card), the record and the alerts go.
+-- Not for a trailer (one that carried a Tesla keeps its keyId, R.mayTrack) nor a car that still names a Tesla
+-- (carModelName: a livery whose def was refused, e.g. a pack newer than this mod).
+local function turned(v)
+    local s = v:getScript()
+    return not v:getScriptName():find("Trailer", 1, true)
+        and T.Specs["Base." .. tostring(s:getCarModelName() or s:getName())] == nil
+end
+
 -- OnSpawnVehicleEnd fires on every load, new or from the save (BaseVehicle.java:904, 7952-7964)
 function R.onLoad(v)
-    if not T.isTesla(v) then return end
-    loaded[tostring(v:getKeyId())] = v:getId()
+    local key = tostring(v:getKeyId())
+    if not T.isTesla(v) then
+        local ids = store("keyIds")
+        if ids[key] and turned(v) then
+            ids[key], store("seen")[key], store("alerts")[key], loaded[key] = nil, nil, nil, nil
+            T.log("key=" .. key .. " is now " .. v:getScriptName() .. " (its mod was removed): forgotten")
+        end
+        return
+    end
+    loaded[key] = v:getId()
     R.remember(v)
 end
 Events.OnSpawnVehicleEnd.Add(R.onLoad)

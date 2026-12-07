@@ -1040,9 +1040,10 @@ function App:read()
     self.script = script
     self.paintName, self.model = paint and paint.name, spec and spec.model
     self.carSpr = spec and "car_" .. spec.model -- top view glyph on the summon radar and the maps
-    -- a livery has no picture of its own: its car's first paint
-    local pic = spec and (spec.livery and T.Specs[spec.base].colors[1].name or paint.name)
-    self.carTex = pic and carTexture(spec.appCar .. pic)
+    -- a livery: its own picture (Livery.lua `picture`); without one, or the file missing, its car's first paint
+    local lv = spec and spec.livery
+    local pic = spec and (lv and T.Specs[spec.base].colors[1].name or paint.name)
+    self.carTex = (lv and type(lv.picture) == "string" and getTexture(lv.picture)) or (pic and carTexture(spec.appCar .. pic))
     -- the controls page's cells for this car (GRID_NEED; no frunk cell without a front trunk, no liftgate cell without
     -- a rear trunk: T.hasFrunk, T.hasTrunk)
     local grid = {}

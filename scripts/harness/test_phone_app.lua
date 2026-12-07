@@ -640,6 +640,34 @@ R.onLoad(wild)
 R.remember(wild)
 check(db.md.seen["7777"] == nil, "a loaded car the app never asked about gets no record")
 F.vehicles[wild:getId()] = nil
+-- a livery whose pack was removed loads as a random vanilla car with the same keyId (livery.md T3): the key registry,
+-- the record and the alerts of that keyId go; a trailer with a Tesla's keyId, or a car that still names a Tesla, not
+do
+    local ids = T.Store.get("keyIds")
+    local function was(key) -- a Tesla the app knew, with an alert
+        ids[key], db.md.seen[key] = "MinidoracatTesla_Cybertruck", { car = "MinidoracatTesla_Cybertruck", script = "Base.Gone_Cybertruck_Camo" }
+        T.Store.get("alerts")[key] = { { key = tonumber(key) } }
+    end
+    local function now(key, script, model)
+        local c = F.vehicle({ keyId = tonumber(key) })
+        c.script = script
+        function c:getScript() return { getCarModelName = function() return model end, getName = function() return script:sub(6) end } end
+        local n = #H.logLines
+        F.fire("OnSpawnVehicleEnd", c)
+        return #H.logLines - n
+    end
+    was("6001")
+    check(now("6001", "Base.StepVan", nil) == 1 and ids["6001"] == nil and db.md.seen["6001"] == nil
+        and T.Store.get("alerts")["6001"] == nil, "a known keyId now on a vanilla car: registry, record and alerts dropped, one log line")
+    check(now("6001", "Base.StepVan", nil) == 0, "...loading again: nothing, no log")
+    was("6002")
+    check(now("6002", "Base.TrailerCover", nil) == 0 and ids["6002"] and db.md.seen["6002"], "on a trailer: kept")
+    was("6003")
+    check(now("6003", "Base.OtherPack_Cybertruck_New", "MinidoracatTesla_Cybertruck") == 0 and ids["6003"] and db.md.seen["6003"],
+        "on a car that still names a Tesla (a livery not registered): kept")
+    check(now("6004", "Base.StepVan", nil) == 0, "a vanilla car's own keyId: nothing")
+    for _, k in ipairs({ "6002", "6003" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k] = nil, nil, nil end
+end
 d = act(owner, "unlock")
 check(d.why == "NOT_LOADED", "unloaded: actions refused (NOT_LOADED) even with the grid up")
 local other = tesla(4242) -- the id is reused by another car: never mistaken for ours
@@ -2522,6 +2550,17 @@ check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk,tonneau,powers
 a:setPage("home")
 state({ car = "MinidoracatTesla_Cybertruck", script = false, skin = 0, tonneau = true })
 check(a.paintName == "Stainless" and a.script == "Base.MinidoracatTesla_Cybertruck", "no script in the record: the Cybertruck's paint")
+-- its own picture (def.picture); the file missing (getTexture nil): the Cybertruck's first picture again
+ldef.picture = "media/textures/TestLivApp/app_mark.png"
+state({ car = "MinidoracatTesla_Cybertruck", script = LKEY, skin = 0, tonneau = true })
+check(a.carTex and a.carTex.path == ldef.picture, "livery with a picture: its own in the app")
+local realTex = getTexture
+getTexture = function(p) if p ~= ldef.picture then return realTex(p) end end
+state({ car = "MinidoracatTesla_Cybertruck", script = LKEY, skin = 0, tonneau = true, pct = 79 })
+check(a.carTex and a.carTex.path == "media/textures/MinidoracatTesla/HUD/app_car_cybertruck_Stainless.png",
+    "...the picture's file missing: the Cybertruck's first picture")
+getTexture = realTex
+ldef.picture = nil
 local savedVML = T.VMLink
 T.VMLink = { cars = function() return { { oid = "livoid", script = LKEY } } end }
 local rows = App.cars(0, me)

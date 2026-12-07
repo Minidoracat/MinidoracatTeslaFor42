@@ -428,7 +428,7 @@ function HUD:readSlow()
     local dd = rp and rp:getDeviceData()
     st.radio = dd ~= nil and dd:getIsTurnedOn()
     local tw = self.towSpr and v:getVehicleTowing() -- a tractor only: the cars never ask
-    st.tow = tw and tw:getScriptName() == self.towScript or false
+    st.tow = tw and T.Livery.baseOf(tw) == self.towScript or false -- a livery of the trailer too
     local md = part and part:getModData()
     st.camp = md ~= nil and md.camp ~= nil
     -- thrusters: the air tank in 5 % steps (Thruster.lua H.air), nil on a car without them

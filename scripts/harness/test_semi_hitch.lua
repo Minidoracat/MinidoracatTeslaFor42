@@ -107,9 +107,9 @@ local function car(script)
     function v:getVehicleTowedBy() return self.towedBy end
     function v:isDriver(p) return self.driver == p end
     function v:getCurrentSpeedKmHour() return self.kmh or 0 end
-    function v:canAttachTrailer(b, attA, attB)
-        return hitchable and self.script == "Base.MinidoracatTesla_Semi" and b.script == "Base.MinidoracatTesla_SemiTrailer"
-            and attA == "mtsemi_fifthwheel" and attB == "mtsemi_kingpin"
+    function v:canAttachTrailer(b, attA, attB) -- the attachments are the body's: a livery of either has them too
+        return hitchable and self.script:find("_Semi") ~= nil and not self.script:find("Trailer")
+            and b.script:find("_SemiTrailer") ~= nil and attA == "mtsemi_fifthwheel" and attB == "mtsemi_kingpin"
     end
     local b = BOX[script] or { 1.8, 4.5, 0 }
     local ext, com = Vector3f.new(), Vector3f.new()
@@ -185,6 +185,25 @@ local n1 = #H.clientSent
 SH.Attach:new(p, semi, trailer, "mtsemi_fifthwheel", "mtsemi_kingpin"):attachTrailer()
 check(#H.clientSent == n1, "floors apart when the action starts: nothing sent")
 trailer.z = 0
+-- liveries of the two (Livery.lua: new vehicle ids on the same bodies) hitch like them, with each other and with the
+-- factory ones
+local T = MinidoracatTesla
+local LSEMI, LTRAILER = "Base.TestLivHitch_Semi_Red", "Base.TestLivHitch_SemiTrailer_Snack"
+check(T.Livery.add({ api = 1, id = "TestLivHitch_Semi_Red", base = "MinidoracatTesla_Semi", uv = 1,
+        colors = { { h = 0, s = 0.8, v = 0.6 } } })
+    and T.Livery.add({ api = 1, id = "TestLivHitch_SemiTrailer_Snack", base = "MinidoracatTesla_SemiTrailer", uv = 1 }),
+    "fixture: a Semi livery and a trailer livery")
+semi.script = LSEMI
+s = outside(trailer)
+check(#s == 2 and s[2].args[2] == semi and s[2].args[3] == trailer, "a livery Semi and the factory trailer: the slice")
+trailer.script = LTRAILER
+s = outside(semi)
+check(#s == 2 and s[2].text == "ContextMenu_Vehicle_AttachTrailer" and s[2].args[2] == semi and s[2].args[3] == trailer,
+    "a livery Semi and a livery trailer: the slice, the Semi tows")
+semi.script = "Base.MinidoracatTesla_Semi"
+check(#outside(trailer) == 2, "the factory Semi and a livery trailer: the slice")
+trailer.script = "Base.MinidoracatTesla_SemiTrailer"
+T.Specs[LSEMI], T.CarPartNames[LSEMI], T.Livery.byId[LSEMI], T.Livery.byId[LTRAILER] = nil, nil, nil, nil
 
 H.section("Semi hitch: server option DisableTrailerTowing (as vanilla, MP only)")
 H.side(true, false)

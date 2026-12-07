@@ -42,4 +42,151 @@ module Base
             }
         }
     }
+
+    template vehicle MinidoracatTesla_Lightbar_Model3
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* roof glass crown front half: bar y -0.35..-0.15, z 0.5329-0.6289 (check: 0.95 cm underside clearance, 10.2 cm to doors) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.2928 -0.1374,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_ModelY
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* roof glass crown front half: bar y -0.35..-0.15, z 0.6027-0.6987 (check: 1.15 cm underside clearance, 9.9 cm to doors) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.3312 -0.1374,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_ModelYL
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* roof glass crown front half: bar y -0.30..-0.10, z 0.6205-0.7165 (check: 1.83 cm underside clearance, 10.2 cm to doors) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.3409 -0.1099,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_ModelS
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* roof glass crown front half: bar y -0.35..-0.15, z 0.5274-0.6234 (check: 0.75 cm underside clearance, 14.2 cm to doors) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.2898 -0.1374,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_ModelX
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* ahead of the falcon wing doors (which reach y -0.236): bar y -0.20..0.00, z 0.5928-0.6888 (6.1 cm sweep clearance) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.3257 -0.0549,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_Cybercab
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* fixed roof between butterfly doors (|x| >= 0.495 there): bar y -0.10..0.10, z 0.5188-0.6148 (7.0 cm sweep clearance) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.2851 0.0000,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_Lightbar_Semi
+    {
+        part lightbar
+        {
+            mechanicArea = Engine,
+            area = SeatFrontLeft,
+            durability = 1,
+            setAllModelsVisible = false,
+            /* front of the cab roof fairing plateau: bar y 0.75..0.95, z 1.5770-1.6730 (2.20 cm underside clearance) */
+            model Default
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.8665 0.4670,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.Lightbar,
+            }
+        }
+    }
 }

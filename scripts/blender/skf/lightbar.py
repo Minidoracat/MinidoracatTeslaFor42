@@ -56,10 +56,26 @@ LENS_X = (CENTRE_X + 0.006, HALF - 0.024)
 # 0.55, pre-centre; geometry.json centre_y -0.00696, zmid 0.8534): y 0.568-0.658, z 0.543-0.602. The roof's crest is at y 0.40
 # (z 0.628 centred, flat across to |x| 0.54) and falls 4 cm by y 0.52 (the glass): bar y 0.34-0.54, level, its front feet
 # over the falling glass (scratch roof profile, 2026-12-07).
-MOUNTS = {"cybertruck": dict(body="MinidoracatTesla_Cybertruck", shell=("MinidoracatTesla_Cybertruck_Glass",), y=0.44,
-                             others=("MinidoracatTesla_Cybertruck_Doors", "MinidoracatTesla_Cybertruck_RoofRack",
-                                     "MinidoracatTesla_Cybertruck_RoofRackDeck", "MinidoracatTesla_Cybertruck_Glass"),
-                             roofbar=dict(y=(0.568, 0.658), z=(0.543, 0.602), x=0.55))}
+MOUNTS = {
+    "cybertruck": dict(body="MinidoracatTesla_Cybertruck", shell=("MinidoracatTesla_Cybertruck_Glass",), y=0.44,
+                       others=("MinidoracatTesla_Cybertruck_Doors", "MinidoracatTesla_Cybertruck_RoofRack",
+                               "MinidoracatTesla_Cybertruck_RoofRackDeck", "MinidoracatTesla_Cybertruck_Glass"),
+                       roofbar=dict(y=(0.568, 0.658), z=(0.543, 0.602), x=0.55)),
+    "model_3":    dict(body="MinidoracatTesla_Model3", shell=("MinidoracatTesla_Model3_Glass",), y=-0.25,
+                       others=("MinidoracatTesla_Model3_Doors",), armor="MinidoracatTesla_Model3_Armor"),
+    "model_y":    dict(body="MinidoracatTesla_ModelY", shell=("MinidoracatTesla_ModelY_Glass",), y=-0.25,
+                       others=("MinidoracatTesla_ModelY_Doors",), armor="MinidoracatTesla_ModelY_Armor"),
+    "model_yl":   dict(body="MinidoracatTesla_ModelYL", shell=("MinidoracatTesla_ModelYL_Glass",), y=-0.20,
+                       others=("MinidoracatTesla_ModelYL_Doors",), armor="MinidoracatTesla_ModelYL_Armor"),
+    "model_s":    dict(body="MinidoracatTesla_ModelS", shell=("MinidoracatTesla_ModelS_Glass",), y=-0.25,
+                       others=("MinidoracatTesla_ModelS_Doors",), armor="MinidoracatTesla_ModelS_Armor"),
+    "model_x":    dict(body="MinidoracatTesla_ModelX", shell=("MinidoracatTesla_ModelX_Glass",), y=-0.10,
+                       others=("MinidoracatTesla_ModelX_Doors",)),
+    "cybercab":   dict(body="MinidoracatTesla_Cybercab", shell=("MinidoracatTesla_Cybercab_Glass",), y=0.00,
+                       others=("MinidoracatTesla_Cybercab_Doors",)),
+    "semi":       dict(body="MinidoracatTesla_Semi", shell=("MinidoracatTesla_Semi_Glass",), y=0.85,
+                       others=("MinidoracatTesla_Semi_Doors",)),
+}
 GAP = 0.003           # the highest roof point under the feet to the feet's underside
 
 
@@ -151,14 +167,274 @@ def surface(name):
     return V, T
 
 
-def check_mount(car, m, V):
+def read_fbx_named(path):
+    """-> [(name, verts, tris)] in mesh coords (same axis transform as pv.read_fbx)."""
+    from io_scene_fbx import parse_fbx
+    kids = lambda e, name: [c for c in e.elems if c.id == name.encode()]  # noqa: E731
+    root = parse_fbx.parse(path)[0]
+    out = []
+    for g in kids(kids(root, "Objects")[0], "Geometry"):
+        nm = g.props[1].decode(errors="ignore").split("\x00")[0] if len(g.props) > 1 and isinstance(
+            g.props[1], (bytes, bytearray)) else ""
+        V = np.array(kids(g, "Vertices")[0].props[0]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]
+        pvi = np.array(kids(g, "PolygonVertexIndex")[0].props[0])
+        T = np.where(pvi < 0, -pvi - 1, pvi).reshape(-1, 3)
+        out.append((nm, V, T))
+    return out
+
+
+def check_doors_sweep(doors_name, P, lb_tris):
+    """Evaluate all closing animations in *_Doors.fbx and return (min_dist, any_overlap, per_door_min)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    path = os.path.join(pv.VEH_DIR, doors_name + ".fbx")
+    bpy.ops.import_scene.fbx(filepath=path)
+    scene = bpy.context.scene
+    arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    actions = list(bpy.data.actions)
+    lb_bvh = BVHTree.FromPolygons([Vector(p) for p in P], lb_tris.tolist())
+    min_d, any_ov, per_door = 9.999, False, {}
+    if not arms or not actions:
+        return min_d, any_ov, per_door
+    aobj = arms[0]
+    if not aobj.animation_data:
+        aobj.animation_data_create()
+    for act in actions:
+        aobj.animation_data.action = act
+        r0, r1 = int(act.frame_range[0]), int(act.frame_range[1])
+        step = 2 if (r1 - r0) >= 40 else max(1, (r1 - r0) // 8)
+        frames = sorted(set(list(range(r0, r1 + 1, step)) + [r1]))
+        targets = [m for m in meshes if m.name in act.name] or meshes
+        for f in frames:
+            scene.frame_set(f)
+            deps = bpy.context.evaluated_depsgraph_get()
+            for m in targets:
+                ev = m.evaluated_get(deps)
+                me = ev.to_mesh()
+                co = np.empty(len(me.vertices) * 3)
+                me.vertices.foreach_get("co", co)
+                co = co.reshape(-1, 3)
+                M = np.array(ev.matrix_world)
+                co = (co @ M[:3, :3].T) + M[:3, 3]
+                co = co[:, [0, 2, 1]] * [1.0, -1.0, 1.0]
+                tris = [list(p.vertices) for p in me.polygons]
+                ev.to_mesh_clear()
+                db = BVHTree.FromPolygons([Vector(p) for p in co], tris)
+                ov = bool(db.overlap(lb_bvh))
+                d = float(min(db.find_nearest(Vector(p))[3] for p in P))
+                any_ov = any_ov or ov
+                if d < min_d:
+                    min_d = d
+                prev = per_door.get(m.name, 9.999)
+                if d < prev:
+                    per_door[m.name] = round(d, 4)
+    return round(min_d, 4), bool(any_ov), per_door
+
+
+def _draw_segments(buf, x0, y0, x1, y1, color, thick=1):
+    """Vectorized Bresenham/sampled line drawing on HxWx3 uint8 buffer (y down)."""
+    if len(x0) == 0:
+        return
+    h, w, _ = buf.shape
+    dx = np.abs(x1 - x0)
+    dy = np.abs(y1 - y0)
+    steps = int(max(dx.max(initial=1), dy.max(initial=1)))
+    steps = max(1, min(steps, max(h, w)))
+    t = np.linspace(0.0, 1.0, steps + 1, dtype=np.float32)[None, :]
+    xs = np.rint(x0[:, None] + (x1 - x0)[:, None] * t).astype(np.int32).ravel()
+    ys = np.rint(y0[:, None] + (y1 - y0)[:, None] * t).astype(np.int32).ravel()
+    ok = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+    xs, ys = xs[ok], ys[ok]
+    if thick <= 1:
+        buf[ys, xs] = color
+    else:
+        for oy in range(-(thick // 2), (thick + 1) // 2):
+            for ox in range(-(thick // 2), (thick + 1) // 2):
+                xx = np.clip(xs + ox, 0, w - 1)
+                yy = np.clip(ys + oy, 0, h - 1)
+                buf[yy, xx] = color
+
+
+def _unique_edges(tris, max_edges=18000):
+    e = np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+    e = np.sort(e, axis=1)
+    e = np.unique(e, axis=0)
+    if len(e) > max_edges:
+        idx = np.linspace(0, len(e) - 1, max_edges, dtype=np.int32)
+        e = e[idx]
+    return e
+
+
+def _draw_lightbar(buf, P, tris, cells, map_fn):
+    """Draw lightbar faces/edges in black housing + red(L) / blue(R) / dark centre."""
+    palette = {HOUSING: (35, 38, 42), FOOT: (20, 20, 24), CENTRE: (85, 90, 98),
+               LENS0 + 2 * COLOUR["red"] + 0: (225, 45, 45),
+               LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235)}
+    for t, c in zip(tris, cells):
+        pts = P[t]
+        px, py = map_fn(pts)
+        col = palette.get(int(c), (60, 60, 60))
+        x0, x1 = int(max(0, np.floor(px.min()))), int(min(buf.shape[1] - 1, np.ceil(px.max())))
+        y0, y1 = int(max(0, np.floor(py.min()))), int(min(buf.shape[0] - 1, np.ceil(py.max())))
+        if x1 > x0 and y1 > y0:
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+            d0 = (px[1] - px[0]) * (gy - py[0]) - (py[1] - py[0]) * (gx - px[0])
+            d1 = (px[2] - px[1]) * (gy - py[1]) - (py[2] - py[1]) * (gx - px[1])
+            d2 = (px[0] - px[2]) * (gy - py[2]) - (py[0] - py[2]) * (gx - px[2])
+            inside = ((d0 >= -1e-4) & (d1 >= -1e-4) & (d2 >= -1e-4)) | (
+                (d0 <= 1e-4) & (d1 <= 1e-4) & (d2 <= 1e-4))
+            buf[gy[inside], gx[inside]] = col
+    e = _unique_edges(tris, max_edges=5000)
+    px, py = map_fn(P)
+    _draw_segments(buf, px[e[:, 0]], py[e[:, 0]], px[e[:, 1]], py[e[:, 1]], (10, 10, 12), thick=1)
+
+
+def render_preview(car, m, bv_body, bt_body, bv_glass, bt_glass, bvh_roof, P, lb_tris, lb_cells, y0, z0, out_png):
+    """Orthographic side (full + zoom) and top preview PNG via numpy + bpy.data.images."""
+    W, H = 1600, 900
+    buf = np.full((H, W, 3), 245, np.uint8)
+    dv, dt = surface(m["body"] + "_Doors")
+    # Extra optional meshes (Cybertruck roof racks)
+    extra = []
+    for name in m["others"]:
+        if name.endswith("_Doors") or name.endswith("_Glass"):
+            continue
+        p = os.path.join(pv.VEH_DIR, name + ".fbx")
+        if os.path.isfile(p):
+            extra.append(surface(name))
+
+    # Panel boxes: left-top side full, left-bottom side zoom, right top-view full
+    panels = [
+        (20, 20, 840, 420),     # side full
+        (20, 460, 840, 880),    # side zoom around lightbar
+        (880, 20, 1580, 880),   # top full
+    ]
+    for x0, y0p, x1, y1p in panels:
+        buf[y0p:y1p, x0:x1] = (252, 252, 254)
+        buf[y0p:y0p + 2, x0:x1] = (180, 185, 192)
+        buf[y1p - 2:y1p, x0:x1] = (180, 185, 192)
+        buf[y0p:y1p, x0:x0 + 2] = (180, 185, 192)
+        buf[y0p:y1p, x1 - 2:x1] = (180, 185, 192)
+
+    all_v = np.concatenate([bv_body, bv_glass, P])
+    ymin, ymax = float(all_v[:, 1].min()), float(all_v[:, 1].max())
+    zmin, zmax = float(all_v[:, 2].min()), float(all_v[:, 2].max())
+    xmin, xmax = float(all_v[:, 0].min()), float(all_v[:, 0].max())
+
+    def fit_map(px0, py0, px1, py1, umin, umax, vmin, vmax, flip_v=True):
+        uw, vh = max(1e-4, umax - umin), max(1e-4, vmax - vmin)
+        pw, ph = (px1 - px0 - 24), (py1 - py0 - 24)
+        sc = min(pw / uw, ph / vh)
+        cx, cy = (px0 + px1) * 0.5, (py0 + py1) * 0.5
+        cu, cv = (umin + umax) * 0.5, (vmin + vmax) * 0.5
+        def _fn(u, v):
+            su = cx + (u - cu) * sc
+            sv = cy - (v - cv) * sc if flip_v else cy + (v - cv) * sc
+            return su, sv
+        return _fn, sc
+
+    # 1. Side full (Y -> x, Z -> y)
+    m_sf, _ = fit_map(*panels[0], ymin - 0.15, ymax + 0.15, zmin - 0.08, zmax + 0.14)
+    for verts, tris, col, th in [
+        (bv_body, np.array(bt_body), (175, 180, 188), 1),
+        (dv, np.array(dt), (225, 145, 50), 1),
+        (bv_glass, np.array(bt_glass), (95, 165, 205), 1),
+    ]:
+        e = _unique_edges(tris, 14000)
+        sx, sy = m_sf(verts[:, 1], verts[:, 2])
+        _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], col, th)
+    for ev, et in extra:
+        e = _unique_edges(np.array(et), 4000)
+        sx, sy = m_sf(ev[:, 1], ev[:, 2])
+        _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], (110, 80, 180), 2)
+    _draw_lightbar(buf, P, lb_tris, lb_cells, lambda pts: m_sf(pts[:, 1], pts[:, 2]))
+
+    # 2. Side zoom (Y in [y0 - 0.55, y0 + 0.55], Z in [z0 - 0.14, z0 + 0.18])
+    zy0, zy1 = y0 - 0.55, y0 + 0.55
+    zz0, zz1 = z0 - 0.14, z0 + 0.18
+    m_sz, _ = fit_map(*panels[1], zy0, zy1, zz0, zz1)
+    # Clip body/doors/glass edges near zoom box
+    for verts, tris, col, th in [
+        (bv_body, np.array(bt_body), (185, 190, 198), 1),
+        (dv, np.array(dt), (225, 145, 50), 2),
+        (bv_glass, np.array(bt_glass), (95, 165, 205), 1),
+    ]:
+        e = _unique_edges(tris, 20000)
+        v0, v1 = verts[e[:, 0]], verts[e[:, 1]]
+        ok = (np.maximum(v0[:, 1], v1[:, 1]) >= zy0) & (np.minimum(v0[:, 1], v1[:, 1]) <= zy1) & (
+            np.maximum(v0[:, 2], v1[:, 2]) >= zz0) & (np.minimum(v0[:, 2], v1[:, 2]) <= zz1)
+        e = e[ok]
+        if len(e):
+            sx, sy = m_sz(verts[:, 1], verts[:, 2])
+            _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], col, th)
+    for ev, et in extra:
+        e = _unique_edges(np.array(et), 8000)
+        sx, sy = m_sz(ev[:, 1], ev[:, 2])
+        _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], (110, 80, 180), 2)
+    # Roof centerline (x=0) and foot-line (x=0.37) exact profiles in zoom view
+    ys_prof = np.linspace(zy0, zy1, 220)
+    for x_prof, col, th in [(0.0, (25, 25, 30), 2), (HALF - FOOT_IN[0], (40, 140, 85), 2)]:
+        pts_p = []
+        for yp in ys_prof:
+            h = bvh_roof.ray_cast(Vector((x_prof, float(yp), 5.0)), Vector((0, 0, -1)))
+            if h[0] is not None and zz0 - 0.05 <= h[0].z <= zz1 + 0.05:
+                pts_p.append((float(yp), h[0].z))
+        if len(pts_p) >= 2:
+            pa = np.array(pts_p)
+            px, py = m_sz(pa[:, 0], pa[:, 1])
+            _draw_segments(buf, px[:-1], py[:-1], px[1:], py[1:], col, th)
+    _draw_lightbar(buf, P, lb_tris, lb_cells, lambda pts: m_sz(pts[:, 1], pts[:, 2]))
+
+    # 3. Top full (X -> x, Y -> y, +Y up)
+    m_tf, _ = fit_map(*panels[2], xmin - 0.15, xmax + 0.15, ymin - 0.15, ymax + 0.15)
+    for verts, tris, col, th in [
+        (bv_body, np.array(bt_body), (185, 190, 198), 1),
+        (bv_glass, np.array(bt_glass), (105, 175, 215), 1),
+        (dv, np.array(dt), (225, 145, 50), 1),
+    ]:
+        e = _unique_edges(tris, 14000)
+        sx, sy = m_tf(verts[:, 0], verts[:, 1])
+        _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], col, th)
+    # Highlight roof-height door edges (falcon / butterfly / upper door frames)
+    z_roof_cut = float(np.concatenate([bv_body, bv_glass])[:, 2].max()) - 0.25
+    ed = _unique_edges(np.array(dt), 24000)
+    hi = (dv[ed[:, 0], 2] >= z_roof_cut) | (dv[ed[:, 1], 2] >= z_roof_cut)
+    ed_hi = ed[hi]
+    if len(ed_hi):
+        sx, sy = m_tf(dv[:, 0], dv[:, 1])
+        _draw_segments(buf, sx[ed_hi[:, 0]], sy[ed_hi[:, 0]], sx[ed_hi[:, 1]], sy[ed_hi[:, 1]], (225, 70, 20), 2)
+    for ev, et in extra:
+        e = _unique_edges(np.array(et), 4000)
+        sx, sy = m_tf(ev[:, 0], ev[:, 1])
+        _draw_segments(buf, sx[e[:, 0]], sy[e[:, 0]], sx[e[:, 1]], sy[e[:, 1]], (110, 80, 180), 2)
+    _draw_lightbar(buf, P, lb_tris, lb_cells, lambda pts: m_tf(pts[:, 0], pts[:, 1]))
+
+    # Write PNG via bpy.data.images (RGBA bottom-up)
+    rgba = np.empty((H, W, 4), dtype=np.float32)
+    rgba[:, :, :3] = buf[::-1].astype(np.float32) / 255.0
+    rgba[:, :, 3] = 1.0
+    img = bpy.data.images.new(f"preview_{car}", width=W, height=H, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
+    img.filepath_raw = out_png
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def check_mount(car, m, V, lb_tris, lb_cells, preview_dir):
     """Where the bar sits on this car: the feet's underside GAP over the highest roof point under the four feet;
     then no vertex inside the body (a ray up from it meets nothing of the body) and its clearances."""
-    bv, bt = surface(m["body"])
+    bv_body, bt_body = surface(m["body"])
+    bv, bt = bv_body, list(bt_body)
+    bv_glass_list, bt_glass_list, goff = [], [], 0
     for name in m.get("shell", ()):   # the body's own glass in another model (roof, windows): part of the roof
         gv, gt = surface(name)
+        bt_glass_list.extend((np.array(gt) + goff).tolist())
+        bv_glass_list.append(gv)
+        goff += len(gv)
         bt = bt + (np.array(gt) + len(bv)).tolist()
         bv = np.concatenate([bv, gv])
+    bv_glass = np.concatenate(bv_glass_list) if bv_glass_list else np.zeros((0, 3))
     bvh = BVHTree.FromPolygons([Vector(p) for p in bv], bt)
     y0 = m["y"]
     fx, fy = HALF - FOOT_IN[0], DEPTH / 2 - FOOT_IN[1]
@@ -178,15 +454,25 @@ def check_mount(car, m, V):
     P = np.array(V) + [0.0, y0, z0]
     inside = sum(bvh.ray_cast(Vector(p) + Vector((0, 0, 1e-4)), Vector((0, 0, 1)))[0] is not None for p in P)
     under = [bvh.ray_cast(Vector(p), Vector((0, 0, -1))) for p in P]
+    # Dense grid under the housing underside (z = BASE[0]) so curved roof peaks at x=0 cannot clip between corners
+    hs_clrs = []
+    for hx in np.linspace(-HALF, HALF, 37):
+        for hy in np.linspace(-DEPTH / 2, DEPTH / 2, 9):
+            if abs(hx) + abs(hy) <= HALF + DEPTH / 2 - CHAMFER + 1e-6:
+                hit = bvh.ray_cast(Vector((float(hx), y0 + float(hy), 5.0)), Vector((0, 0, -1)))
+                if hit[0] is not None:
+                    hs_clrs.append((z0 + BASE[0]) - hit[0].z)
     res = dict(offset_mesh=[0.0, round(y0, 4), round(z0, 4)],
                offset_script=[0.0, round(z0 / SCALE, 4), round(y0 / SCALE, 4)],
                bbox=[P.min(0).round(4).tolist(), P.max(0).round(4).tolist()],
                roof_under_feet=[round(min(roof), 4), round(max(roof), 4)], roof_per_foot=feet, vertices_inside_body=int(inside),
                lowest_vertex_over_body=round(min(h[3] for h in under if h[0] is not None), 4),
                housing_over_roof=round(min(h[3] for p, h in zip(P, under)
-                                           if h[0] is not None and p[2] - z0 >= BASE[0] - 1e-6), 4))
-    probe = bvh.ray_cast(Vector((0.3, 0.6, 5.0)), Vector((0, 0, -1)))
-    res["body_z_at_x0.3_y0.6 (the RoofLight bar's top)"] = round(probe[0].z, 4) if probe[0] else None
+                                           if h[0] is not None and p[2] - z0 >= BASE[0] - 1e-6), 4),
+               housing_underside_min_clearance=round(min(hs_clrs), 4) if hs_clrs else None)
+    if m.get("roofbar"):
+        probe = bvh.ray_cast(Vector((0.3, 0.6, 5.0)), Vector((0, 0, -1)))
+        res["body_z_at_x0.3_y0.6 (the RoofLight bar's top)"] = round(probe[0].z, 4) if probe[0] else None
     probe = bvh.ray_cast(Vector((0.0, y0, 5.0)), Vector((0, 0, -1)))
     res["roof_z_at_x0_y_mount"] = round(probe[0].z, 4) if probe[0] else None
     others = {}
@@ -200,9 +486,34 @@ def check_mount(car, m, V):
                             bbox=[lo.round(4).tolist(), hi.round(4).tolist()],
                             bbox_overlap=bool(np.all(P.max(0) >= lo) and np.all(P.min(0) <= hi)))
     res["others"] = others
+    # Door opening bounds near roof height and full animation sweep check
+    doors_name = m["body"] + "_Doors"
+    z_roof_cut = float(bv[:, 2].max()) - 0.25
+    door_roof = {}
+    for dnm, dv, _ in read_fbx_named(os.path.join(pv.VEH_DIR, doors_name + ".fbx")):
+        hi = dv[dv[:, 2] >= z_roof_cut]
+        if len(hi):
+            door_roof[dnm] = dict(x=[round(float(hi[:, 0].min()), 4), round(float(hi[:, 0].max()), 4)],
+                                  y=[round(float(hi[:, 1].min()), 4), round(float(hi[:, 1].max()), 4)],
+                                  z=[round(float(hi[:, 2].min()), 4), round(float(hi[:, 2].max()), 4)])
+    res["doors_roof_opening"] = door_roof
+    sweep_min, sweep_ov, sweep_per_door = check_doors_sweep(doors_name, P, lb_tris)
+    closed_min = others[doors_name]["min_distance"] if doors_name in others else sweep_min
+    res["door_open_sweep_min_distance"] = sweep_min
+    res["door_open_sweep_overlap"] = sweep_ov
+    res["door_open_sweep_per_door"] = sweep_per_door
+    res["door_opening_min_distance"] = round(min(closed_min, sweep_min), 4)
+    if m.get("armor") and os.path.isfile(os.path.join(pv.VEH_DIR, m["armor"] + ".fbx")):
+        av, at = surface(m["armor"])
+        ab = BVHTree.FromPolygons([Vector(p) for p in av], at)
+        alo, ahi = av.min(0), av.max(0)
+        res["armor_roof"] = dict(min_distance=round(min(ab.find_nearest(Vector(p))[3] for p in P), 4),
+                                 bbox_overlap=bool(np.all(P.max(0) >= alo) and np.all(P.min(0) <= ahi)))
     rb = m.get("roofbar")
     if rb:
         res["roofbar"] = dict(y=rb["y"], z=rb["z"], half_x=rb["x"], y_gap=round(rb["y"][0] - float(P[:, 1].max()), 4))
+    render_preview(car, m, bv_body, bt_body, bv_glass, bt_glass_list, bvh, P, lb_tris, lb_cells, y0, z0,
+                   os.path.join(preview_dir, f"preview_{car}.png"))
     return res
 
 
@@ -211,9 +522,21 @@ def main():
         bpy.data.objects.remove(ob)
     V, F, C = build()
     ob = make_object(V, F, C)
+    tmp = os.path.join(pv.REPO, "temp", "lightbar")
+    os.makedirs(tmp, exist_ok=True)
     out = os.path.join(pv.VEH_DIR, NAME + ".fbx")
-    pv.export_fbx(ob, out)
-    rv, rt, ru1 = pv.read_fbx(out)[0]
+    tmp_out = os.path.join(tmp, NAME + ".tmp.fbx")
+    pv.export_fbx(ob, tmp_out)
+    rv, rt, ru1 = pv.read_fbx(tmp_out)[0]
+    lb_cells = [int(round(-u - LB_U - 0.5)) for u in ru1.reshape(-1, 3)[:, 0]]
+    if os.path.isfile(out):
+        ov, ot, ou1 = pv.read_fbx(out)[0]
+        if np.array_equal(rv, ov) and np.array_equal(rt, ot) and np.array_equal(ru1, ou1):
+            os.remove(tmp_out)
+        else:
+            os.replace(tmp_out, out)
+    else:
+        os.replace(tmp_out, out)
     cells = sorted({int(round(-u - LB_U - 0.5)) for u in ru1})
     lens_x = {s: [round(x, 4) for x in sorted((sx * LENS_X[0], sx * LENS_X[1]))] for s, sx in (("L", -1), ("R", 1))}
     report = dict(file=os.path.relpath(out, pv.REPO).replace("\\", "/"), tris=int(len(rt)), verts=int(len(rv)),
@@ -222,17 +545,19 @@ def main():
     if abs(float(rv.min(0)[2])) > 1e-5 or cells != sorted(set(C)):
         raise SystemExit(f"readback: origin z {rv.min(0)[2]}, cells {cells} (want {sorted(set(C))})")
     for car, m in MOUNTS.items():
-        r = check_mount(car, m, rv)
+        r = check_mount(car, m, rv, rt, lb_cells, tmp)
         report["mounts"][car] = r
         if r["vertices_inside_body"]:
             raise SystemExit(f"{car}: {r['vertices_inside_body']} vertices inside the body")
+        if r["housing_underside_min_clearance"] is None or r["housing_underside_min_clearance"] <= 0:
+            raise SystemExit(f"{car}: housing underside clearance <= 0 ({r['housing_underside_min_clearance']})")
+        if r["door_open_sweep_overlap"] or r["door_opening_min_distance"] < 0.005:
+            raise SystemExit(f"{car}: door sweep collision ({r['door_opening_min_distance']}, overlap={r['door_open_sweep_overlap']})")
         for name, o in r["others"].items():
             if o["min_distance"] < 0.005:
                 raise SystemExit(f"{car}: touches {name} ({o['min_distance']})")
         if r.get("roofbar") and r["roofbar"]["y_gap"] <= 0:
             raise SystemExit(f"{car}: overlaps the RoofLight bar in y")
-    tmp = os.path.join(pv.REPO, "temp", "lightbar")
-    os.makedirs(tmp, exist_ok=True)
     json.dump(report, open(os.path.join(tmp, "check.json"), "w"), indent=1)
     print("LIGHTBAR", json.dumps(report))
     for car, r in report["mounts"].items():
