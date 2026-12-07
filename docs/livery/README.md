@@ -15,10 +15,11 @@ older do not have it), and an image editor that saves PNG with transparency.
 
 Open the tool: https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
 
-It runs in your browser; your pictures are not uploaded anywhere.
+It runs in your browser; your pictures are not uploaded anywhere. The interface follows your browser's language; switch
+it in the top-right corner.
 
-1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (gloss,
-   stainless, matte or soft).
+1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (Gloss,
+   Stainless, Matte / Satin, Soft Gloss or Extra Soft; the semi trailer has Trailer Paint only).
 2. **Orthographic Views**: download the car's five line-art templates (left, right, top, front, rear) and draw on
    them. Keep each picture at its template's size and leave the areas you do not paint transparent. Drop your five PNGs
    back in and press **Generate 2048x2048 Skin**. A view you leave empty stays base paint.

@@ -135,6 +135,7 @@ const sandbox = {
   TeslaLiveryCore: coreLib,
   TeslaLiveryZip: zipLib,
   TeslaLiveryPackGen: packgen,
+  TeslaLiveryI18n: require(path.join(root, "scripts", "livery", "i18n.js")),
   TESLA_LIVERY_PACK_INDEX: [
     { car: "cybertruck", displayName: "Cybertruck", file: "packs/cybertruck.js" },
     { car: "model_y", displayName: "Model Y", file: "packs/model_y.js" },

@@ -75,7 +75,7 @@
     if (typeof DecompressionStream !== "undefined") {
       return runWebStream(new DecompressionStream("deflate"), data);
     }
-    throw new Error("No zlib inflate support available");
+    throw Object.assign(new Error("No zlib inflate support available"), { code: "browserTooOld" });
   }
 
   async function deflateZlib(u8) {
@@ -87,7 +87,7 @@
     if (typeof CompressionStream !== "undefined") {
       return runWebStream(new CompressionStream("deflate"), data);
     }
-    throw new Error("No zlib deflate support available");
+    throw Object.assign(new Error("No zlib deflate support available"), { code: "browserTooOld" });
   }
 
   function readU32BE(b, o) {
@@ -115,7 +115,7 @@
     const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
     for (let i = 0; i < 8; i++) {
       if (bytes[i] !== PNG_SIG[i]) {
-        throw new Error("Invalid PNG signature");
+        throw Object.assign(new Error("Invalid PNG signature"), { code: "pngNotPng" });
       }
     }
 
@@ -145,7 +145,7 @@
         colorType = chunk[9];
         interlace = chunk[12];
         if (interlace !== 0) {
-          throw new Error("Interlaced PNG is not supported");
+          throw Object.assign(new Error("Interlaced PNG is not supported"), { code: "pngInterlaced" });
         }
       } else if (type === "PLTE") {
         palette = chunk;

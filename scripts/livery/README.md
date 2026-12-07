@@ -5,12 +5,13 @@ Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin and B42 livery mod pa
 ## Files
 
 - `export_pack.py`: Blender Python script that exports a vehicle's non-mesh livery pack (`meta.json`, `base.png`, `paint_mask.png`, `shade.png`, `lut.bin`, and 5 orthographic line-art `template_*.png` files) without modifying `MOD/` or `convert.py`.
+- `i18n.js`: Interface strings for the web tool in 12 languages (`DICT`), language pick (`?lang=` > saved choice > browser languages > English) and `setText`/`apply` helpers. Never used by the CLI or the generated mod files.
 - `png.js`: Zero-dependency lossless PNG/zlib decoder/encoder shared by Bun CLI and Browser (bypasses HTML5 Canvas premultiplied alpha).
 - `core.js`: Zero-dependency projection core (`parseLut`, `sampleBilinear`, `bakeLivery`, `rgbToDamageHsv`).
 - `zip.js`: Zero-dependency deterministic STORE ZIP builder (`crc32`, `buildZip`).
 - `packgen.js`: Shared B42 livery mod pack template generator, validation rules, and deterministic pure-JS PNG encoder (ensuring CLI and Browser produce byte-identical mod files).
 - `bake.js`: Bun CLI entrypoint (single PNG output and/or B42 mod pack folder output with multi-livery accumulation).
-- `index.html`: Standalone English UI (`file://` and `https://` compatible) with lazy per-car pack loading, multi-livery pack builder, and `.zip` download.
+- `index.html`: Standalone UI in 12 languages (`file://` and `https://` compatible) with lazy per-car pack loading, multi-livery pack builder, and `.zip` download.
 - `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js`) for dynamic per-car loading.
 
 ## Export a Vehicle Pack
@@ -88,6 +89,10 @@ The guides link to `https://minidoracat.github.io/MinidoracatTeslaFor42/livery/`
 
 - **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into another random vehicle, losing frunk contents permanently). Never rename or delete published vehicle IDs.
 - **CC BY-NC 4.0**: The Model Y and Model Y L body models in `MinidoracatTeslaFor42` are derived from CC BY-NC 4.0 models by BloxBloger. Packs containing Model Y / Model Y L liveries must be non-commercial and include attribution (automatically written to `README.txt`).
+
+## Translations
+
+Every interface string lives in `DICT` in `i18n.js`; English (`en`) is the reference. To fix a translation, edit that language's entry; to add a string, add the key to every language with the same `{placeholders}` and mark the element with `data-i18n` (or call `setText`/`setStatus` in `index.html`). Values are inserted as plain text, never HTML. Error codes (`code` on errors thrown by `packgen.js`, `png.js` and `index.html`) map to `err.<code>` keys; the English `Error` messages and the CLI output stay as they are. `check_20_i18n.js` checks key sets, placeholders, references and codes.
 
 ## Checks
 

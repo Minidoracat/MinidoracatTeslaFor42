@@ -108,6 +108,7 @@ const sandbox = {
   TeslaLiveryCore: null,
   TeslaLiveryZip: zipLib,
   TeslaLiveryPackGen: packgen,
+  TeslaLiveryI18n: require(path.join(root, "scripts", "livery", "i18n.js")),
   TESLA_LIVERY_PACK_INDEX: [],
   TESLA_LIVERY_EMBEDDED_PACKS: { cybertruck: rawCt, model_y: rawMy },
   atob: (s) => Buffer.from(s, "base64").toString("binary"),

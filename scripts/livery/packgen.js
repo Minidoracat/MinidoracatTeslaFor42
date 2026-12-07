@@ -504,47 +504,47 @@
   // --- Validation & Generators ---
   // The engine tells a trailer by "Trailer" in the vehicle script name (case-sensitive) and a wreck by
   // "burnt" / "smashed" in any case (IsoChunk.java:1028, ScriptManager.java:861).
-  function checkForbiddenIdSubstrings(val, label) {
+  function checkForbiddenIdSubstrings(val, label, code) {
     const low = val.toLowerCase();
     const word = val.includes("Trailer") ? "Trailer" : low.includes("burnt") ? "Burnt" : low.includes("smashed") ? "Smashed" : null;
     if (word) {
-      throw new Error(
+      throw Object.assign(new Error(
         `${label} "${val}" cannot contain "${word}" (PZ engine treats vehicle script names containing Trailer, Burnt, or Smashed as special vehicle states)`
-      );
+      ), { code, params: { value: val, word } });
     }
   }
 
   function validateModId(modId) {
     if (typeof modId !== "string" || !modId.trim()) {
-      throw new Error("Mod ID is required");
+      throw Object.assign(new Error("Mod ID is required"), { code: "modIdRequired" });
     }
     const id = modId.trim();
     if (!/^[A-Za-z0-9_]+$/.test(id)) {
-      throw new Error(`Invalid Mod ID "${modId}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
+      throw Object.assign(new Error(`Invalid Mod ID "${modId}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`), { code: "modIdChars", params: { value: modId } });
     }
-    checkForbiddenIdSubstrings(id, "Mod ID");
+    checkForbiddenIdSubstrings(id, "Mod ID", "modIdForbidden");
     const lower = id.toLowerCase();
     if (lower === "minidoracatteslafor42" || lower === "minidoracattesla") {
-      throw new Error(`Invalid Mod ID "${id}": cannot collide with the main MOD ID`);
+      throw Object.assign(new Error(`Invalid Mod ID "${id}": cannot collide with the main MOD ID`), { code: "modIdReserved", params: { value: id } });
     }
     return id;
   }
 
   function validateSuffix(suffix) {
     if (typeof suffix !== "string" || !suffix.trim()) {
-      throw new Error("Livery ID suffix is required");
+      throw Object.assign(new Error("Livery ID suffix is required"), { code: "suffixRequired" });
     }
     const s = suffix.trim();
     if (!/^[A-Za-z0-9_]+$/.test(s)) {
-      throw new Error(`Invalid livery ID suffix "${suffix}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
+      throw Object.assign(new Error(`Invalid livery ID suffix "${suffix}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`), { code: "suffixChars", params: { value: suffix } });
     }
-    checkForbiddenIdSubstrings(s, "Livery ID suffix");
+    checkForbiddenIdSubstrings(s, "Livery ID suffix", "suffixForbidden");
     return s;
   }
 
-  function validateSingleLine(val, label) {
+  function validateSingleLine(val, label, code) {
     if (typeof val !== "string" || !val.trim()) {
-      throw new Error(`${label} is required`);
+      throw Object.assign(new Error(`${label} is required`), code && { code });
     }
     if (/[\r\n]/.test(val)) {
       throw new Error(`${label} must be a single line (no line breaks)`);
@@ -569,7 +569,7 @@
       throw new Error(`Cannot build a livery pack for "${info.car}": not a Tesla Collection car this tool knows`);
     }
     const suffix = validateSuffix(entry.suffix);
-    const name = validateSingleLine(entry.name, "Livery display name");
+    const name = validateSingleLine(entry.name, "Livery display name", "nameRequired");
     const uv = Number(entry.uv);
     if (!Number.isInteger(uv) || uv < 1) {
       throw new Error(`Invalid uv revision for "${suffix}": ${entry.uv}`);
@@ -590,9 +590,9 @@
     const lightbar = Boolean(entry.lightbar);
     if (lightbar && !hasLightbarTemplate(info.car)) {
       const supported = LIGHTBAR_CARS.map((c) => (CAR_INFO[c] ? CAR_INFO[c].pascal : c)).join(", ");
-      throw new Error(
+      throw Object.assign(new Error(
         `Lightbar is not supported for ${info.displayName} yet (no MinidoracatTesla_Lightbar_${info.pascal} template in the main MOD; currently supported: ${supported})`
-      );
+      ), { code: "lightbarUnsupported", params: { car: info.displayName, supported } });
     }
     const vehicleId = `${validateModId(modId)}_${info.pascal}_${suffix}`;
     return {

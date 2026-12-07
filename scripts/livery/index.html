@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tesla Collection - Livery Pack Builder</title>
+  <title data-i18n="title">Tesla Collection - Livery Pack Builder</title>
   <style>
     :root {
       --bg: #0f1318;
@@ -55,7 +55,7 @@
       gap: 20px;
     }
     @media (max-width: 1000px) {
-      main { grid-template-columns: 1fr; }
+      main { grid-template-columns: minmax(0, 1fr); }
     }
     .card {
       background: var(--panel);
@@ -95,7 +95,10 @@
     }
     .field { margin-bottom: 12px; }
     .row { display: flex; gap: 10px; align-items: center; }
+    .row:has(> .field) { align-items: flex-end; }
     .row > * { flex: 1; }
+    #select-lang { width: auto; flex: 0 0 auto; }
+    .view-name { text-transform: uppercase; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -126,7 +129,7 @@
     .btn-danger:hover:not(:disabled) { background: #3f1d1d; border-color: #7f1d1d; }
     .drop-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px;
     }
     .drop-slot {
@@ -137,6 +140,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
       transition: border-color 0.15s, background 0.15s;
     }
     .drop-slot.dragover {
@@ -156,10 +160,11 @@
       flex-shrink: 0;
       border: 1px solid var(--border);
     }
-    .slot-info { flex: 1; min-width: 0; }
-    .slot-title { font-size: 13px; font-weight: 600; }
+    .slot-info { flex: 1 1 120px; min-width: 0; }
+    .slot-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
     .slot-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .slot-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .drop-slot:not(.loaded) .slot-meta { white-space: normal; }
+    .slot-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; }
     .slot-actions .btn { padding: 5px 9px; font-size: 12px; }
     input[type="file"].hidden-input { display: none; }
     .preview-wrap {
@@ -199,6 +204,7 @@
       color: var(--muted);
       margin-top: 8px;
       min-height: 18px;
+      overflow-wrap: anywhere;
     }
     .status.ok { color: var(--ok); }
     .status.warn { color: var(--warn); }
@@ -228,6 +234,7 @@
     .hint.warn { color: var(--warn); }
     .mono {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      overflow-wrap: break-word;
     }
     .pack-list {
       display: flex;
@@ -257,6 +264,7 @@
       font-size: 13px;
       font-weight: 600;
     }
+    .pack-item-body { min-width: 0; }
     .pack-item-meta {
       font-size: 11px;
       color: var(--muted);
@@ -286,11 +294,12 @@
 <body>
   <header>
     <div>
-      <h1>Tesla Collection - Livery Pack Builder</h1>
-      <div class="sub">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
+      <h1 data-i18n="title">Tesla Collection - Livery Pack Builder</h1>
+      <div class="sub" data-i18n="subtitle">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
     </div>
-    <div class="row" style="flex: 0 0 auto;">
-      <button class="btn" id="btn-load-pack" type="button">Load External Pack Folder...</button>
+    <div class="row" style="flex: 0 1 auto; flex-wrap: wrap;">
+      <select id="select-lang"></select>
+      <button class="btn" id="btn-load-pack" type="button" data-i18n="btn.loadPack">Load External Pack Folder...</button>
       <input type="file" id="input-pack-dir" class="hidden-input" webkitdirectory multiple />
     </div>
   </header>
@@ -298,35 +307,35 @@
   <main>
     <section>
       <div class="card">
-        <h2>1. Vehicle &amp; Finish</h2>
+        <h2 data-i18n="sec.vehicle">1. Vehicle &amp; Finish</h2>
         <div class="field">
-          <label for="select-car">Car Model</label>
+          <label for="select-car" data-i18n="label.car">Car Model</label>
           <select id="select-car"></select>
         </div>
         <div class="row">
           <div class="field">
-            <label for="select-base">Base Paint (Unpainted Areas)</label>
+            <label for="select-base" data-i18n="label.base">Base Paint (Unpainted Areas)</label>
             <select id="select-base"></select>
           </div>
           <div class="field" id="custom-color-wrap" style="display:none; flex: 0 0 90px;">
-            <label for="input-custom-color">Custom</label>
+            <label for="input-custom-color" data-i18n="label.custom">Custom</label>
             <input type="color" id="input-custom-color" value="#3d5a80" style="width:100%; height:36px; padding:2px; background:var(--panel-2); border:1px solid var(--border); border-radius:6px;" />
           </div>
         </div>
         <div class="field">
-          <label for="select-finish">Paint Finish (Shader Alpha Flag)</label>
+          <label for="select-finish" data-i18n="label.finish">Paint Finish (Shader Alpha Flag)</label>
           <select id="select-finish"></select>
         </div>
-        <div id="pack-info" class="status">Initializing...</div>
+        <div id="pack-info" class="status" data-i18n="status.init">Initializing...</div>
         <div class="tpl-links" id="template-downloads"></div>
       </div>
 
       <div class="card">
-        <h2>2. Orthographic Views (PNG RGBA, Transparent = Base Paint)</h2>
+        <h2 data-i18n="sec.views">2. Orthographic Views (PNG RGBA, Transparent = Base Paint)</h2>
         <div class="drop-grid" id="view-slots"></div>
         <div class="row" style="margin-top: 14px;">
-          <button class="btn btn-primary" id="btn-generate" type="button" disabled>Generate 2048x2048 Skin</button>
-          <button class="btn" id="btn-clear-all" type="button">Clear All Views</button>
+          <button class="btn btn-primary" id="btn-generate" type="button" disabled data-i18n="btn.generate">Generate 2048x2048 Skin</button>
+          <button class="btn" id="btn-clear-all" type="button" data-i18n="btn.clearAll">Clear All Views</button>
         </div>
         <div id="bake-status" class="status"></div>
       </div>
@@ -335,9 +344,9 @@
     <section>
       <div class="card">
         <div class="row" style="margin-bottom: 10px;">
-          <h2 style="margin:0;">3. Output Preview &amp; Add to Pack</h2>
+          <h2 style="margin:0;" data-i18n="sec.output">3. Output Preview &amp; Add to Pack</h2>
           <div style="flex: 0 0 auto; display: flex; gap: 8px;">
-            <button class="btn" id="btn-download" type="button" disabled>Download Skin PNG</button>
+            <button class="btn" id="btn-download" type="button" disabled data-i18n="btn.downloadSkin">Download Skin PNG</button>
           </div>
         </div>
 
@@ -346,77 +355,78 @@
         </div>
 
         <div class="field">
-          <label>Damage Tint HSV (for MinidoracatTeslaLiveries Lua definition)</label>
+          <label data-i18n="label.hsv">Damage Tint HSV (for MinidoracatTeslaLiveries Lua definition)</label>
           <div class="hsv-box">
             <span id="hsv-output">h = -, s = -, v = -</span>
-            <button class="btn" id="btn-copy-hsv" type="button" style="padding:4px 10px; font-size:12px;" disabled>Copy Lua</button>
+            <button class="btn" id="btn-copy-hsv" type="button" style="padding:4px 10px; font-size:12px;" disabled data-i18n="btn.copyLua">Copy Lua</button>
           </div>
         </div>
 
         <div class="row">
           <div class="field">
-            <label for="input-livery-suffix">Livery ID Suffix (ASCII letters, digits, _)</label>
-            <input type="text" id="input-livery-suffix" placeholder="e.g. Camo" />
+            <label for="input-livery-suffix" data-i18n="label.suffix">Livery ID Suffix (ASCII letters, digits, _)</label>
+            <input type="text" id="input-livery-suffix" placeholder="e.g. Camo" data-i18n-placeholder="ph.suffix" />
           </div>
           <div class="field">
-            <label for="input-livery-name">In-Game Display Name</label>
-            <input type="text" id="input-livery-name" placeholder="e.g. Urban Camo" />
+            <label for="input-livery-name" data-i18n="label.liveryName">In-Game Display Name</label>
+            <input type="text" id="input-livery-name" placeholder="e.g. Urban Camo" data-i18n-placeholder="ph.liveryName" />
           </div>
         </div>
 
         <label class="check-row" for="checkbox-lightbar">
           <input type="checkbox" id="checkbox-lightbar" />
-          <span>Include Police Lightbar (uses main MOD lightbar part template)</span>
+          <span data-i18n="lightbar.include">Include Police Lightbar (uses main MOD lightbar part template)</span>
         </label>
         <div class="hint" id="lightbar-hint"></div>
         <div class="hint mono" id="preview-vehicle-id" style="margin-top:6px;">Vehicle ID: -</div>
 
         <div class="row" style="margin-top: 12px;">
-          <button class="btn btn-primary" id="btn-add-to-pack" type="button" disabled>Add to Mod Pack</button>
+          <button class="btn btn-primary" id="btn-add-to-pack" type="button" disabled data-i18n="btn.addToPack">Add to Mod Pack</button>
         </div>
       </div>
 
       <div class="card">
-        <h2>4. Mod Pack Builder (.zip)</h2>
+        <h2 data-i18n="sec.pack">4. Mod Pack Builder (.zip)</h2>
         <div class="row">
           <div class="field">
-            <label for="input-mod-id">Mod ID (ASCII letters, digits, _)</label>
-            <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" />
+            <label for="input-mod-id" data-i18n="label.modId">Mod ID (ASCII letters, digits, _)</label>
+            <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" />
           </div>
           <div class="field">
-            <label for="input-mod-name">Mod Name</label>
-            <input type="text" id="input-mod-name" placeholder="e.g. My Tesla Liveries" />
+            <label for="input-mod-name" data-i18n="label.modName">Mod Name</label>
+            <input type="text" id="input-mod-name" placeholder="e.g. My Tesla Liveries" data-i18n-placeholder="ph.modName" />
           </div>
         </div>
         <div class="field">
-          <label for="input-mod-desc">Mod Description (optional, single line)</label>
+          <label for="input-mod-desc" data-i18n="label.modDesc">Mod Description (optional, single line)</label>
           <input type="text" id="input-mod-desc" placeholder="Custom Tesla liveries for MinidoracatTeslaFor42." />
         </div>
 
         <div class="notice-box" id="pack-notice">
-          Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to another random vehicle).
-          <span id="pack-ccnc-note" style="display:none;"><strong> CC BY-NC 4.0:</strong> Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span>
+          <span data-i18n="pack.notice">Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to another random vehicle).</span>
+          <span id="pack-ccnc-note" style="display:none;"><strong> CC BY-NC 4.0:</strong> <span data-i18n="pack.ccnc">Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span></span>
         </div>
 
-        <div class="pack-list" id="pack-list">
-          <div class="pack-empty">No liveries added yet. Generate a skin above and click "Add to Mod Pack".</div>
-        </div>
+        <div class="pack-list" id="pack-list"></div>
 
         <div class="row">
-          <button class="btn btn-primary" id="btn-download-zip" type="button" disabled>Download Mod Pack (.zip)</button>
-          <button class="btn" id="btn-clear-pack" type="button" disabled>Clear Pack</button>
+          <button class="btn btn-primary" id="btn-download-zip" type="button" disabled data-i18n="btn.downloadZip">Download Mod Pack (.zip)</button>
+          <button class="btn" id="btn-clear-pack" type="button" disabled data-i18n="btn.clearPack">Clear Pack</button>
         </div>
         <div id="pack-status" class="status"></div>
       </div>
     </section>
     <p class="notice-box">
-      The templates and shading on this page are made from the car models of Minidoracat Tesla Collection. Several of
-      those models are other artists' work under CC BY 4.0 or CC BY-NC 4.0: their names, links and licences are in
-      <a style="color: inherit;" href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>.
+      <span data-i18n="credits.text">The templates and shading on this page are made from the car models of Minidoracat Tesla Collection. Several of
+      those models are other artists' work under CC BY 4.0 or CC BY-NC 4.0: their names, links and licences are in</span>
+      <a style="color: inherit;" href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>
+      <br />
+      <a style="color: inherit;" href="https://github.com/Minidoracat/MinidoracatTeslaFor42/issues" target="_blank" rel="noopener" data-i18n="footer.report">Please report translation issues</a>
     </p>
   </main>
 
   <!-- BUNDLE_SCRIPTS_START -->
+  <script src="i18n.js"></script>
   <script src="png.js"></script>
   <script src="core.js"></script>
   <script src="zip.js"></script>
@@ -435,6 +445,10 @@
       const coreLib = window.TeslaLiveryCore;
       const zipLib = window.TeslaLiveryZip;
       const packGenLib = window.TeslaLiveryPackGen;
+      const i18n = window.TeslaLiveryI18n;
+      const { t, setText, setRaw } = i18n;
+      // errors a user can cause carry a code (packgen.js, png.js): shown in the page language, the rest in English
+      const errText = (e) => (e && e.code && i18n.has("err." + e.code) ? t("err." + e.code, e.params) : e.message);
 
       const VIEW_KEYS = ["left", "right", "top", "front", "rear"];
       const packs = new Map();
@@ -526,8 +540,8 @@
         };
       }
 
-      function setStatus(el, msg, cls) {
-        el.textContent = msg;
+      function setStatus(el, key, vars, cls) {
+        setText(el, key, vars);
         el.className = "status" + (cls ? " " + cls : "");
       }
 
@@ -548,11 +562,17 @@
           const title = document.createElement("div");
           title.className = "slot-title";
           title.id = `title-${key}`;
-          title.textContent = key.toUpperCase();
+          const viewName = document.createElement("span");
+          viewName.className = "view-name";
+          setText(viewName, "view." + key);
+          const viewSize = document.createElement("span");
+          viewSize.id = `size-${key}`;
+          title.appendChild(viewName);
+          title.appendChild(viewSize);
           const meta = document.createElement("div");
           meta.className = "slot-meta";
           meta.id = `meta-${key}`;
-          meta.textContent = "Drop PNG here or browse";
+          setText(meta, "slot.empty");
           info.appendChild(title);
           info.appendChild(meta);
 
@@ -567,13 +587,13 @@
           const btnPick = document.createElement("button");
           btnPick.type = "button";
           btnPick.className = "btn";
-          btnPick.textContent = "Browse";
+          setText(btnPick, "btn.browse");
           btnPick.addEventListener("click", () => input.click());
 
           const btnClr = document.createElement("button");
           btnClr.type = "button";
           btnClr.className = "btn";
-          btnClr.textContent = "Clear";
+          setText(btnClr, "btn.clear");
           btnClr.addEventListener("click", () => clearView(idx, key));
 
           input.addEventListener("change", async () => {
@@ -612,7 +632,7 @@
           viewImages[idx] = decoded;
           const slot = document.getElementById(`slot-${key}`);
           slot.classList.add("loaded");
-          document.getElementById(`meta-${key}`).textContent = `${file.name} (${decoded.width}x${decoded.height})`;
+          setRaw(document.getElementById(`meta-${key}`), `${file.name} (${decoded.width}x${decoded.height})`);
           const blob = new Blob([buf], { type: "image/png" });
           const url = URL.createObjectURL(blob);
           const thumb = document.getElementById(`thumb-${key}`);
@@ -620,7 +640,7 @@
           thumb.dataset.objUrl = url;
           thumb.src = url;
         } catch (err) {
-          setStatus(elBakeStatus, `Failed to load ${key}: ${err.message}`, "err");
+          setStatus(elBakeStatus, "status.loadViewFailed", { view: () => t("view." + key), msg: () => errText(err) }, "err");
         }
       }
 
@@ -628,7 +648,7 @@
         viewImages[idx] = null;
         const slot = document.getElementById(`slot-${key}`);
         slot.classList.remove("loaded");
-        document.getElementById(`meta-${key}`).textContent = "Drop PNG here or browse";
+        setText(document.getElementById(`meta-${key}`), "slot.empty");
         const thumb = document.getElementById(`thumb-${key}`);
         if (thumb.dataset.objUrl) {
           URL.revokeObjectURL(thumb.dataset.objUrl);
@@ -642,7 +662,7 @@
         const modIdRaw = elModId.value.trim() || "<ModId>";
         const suffixRaw = elSuffix.value.trim() || "<Suffix>";
         if (!activeCarId) {
-          elPreviewVehId.textContent = "Vehicle ID: -";
+          setText(elPreviewVehId, "preview.vehicleId", { id: "-" });
           return;
         }
         const pack = packs.get(activeCarId);
@@ -650,21 +670,26 @@
         try {
           pascal = packGenLib.resolveCarInfo(activeCarId, pack ? pack.meta : null).pascal;
         } catch {}
-        elPreviewVehId.textContent = `Vehicle ID: ${modIdRaw}_${pascal}_${suffixRaw}`;
+        setText(elPreviewVehId, "preview.vehicleId", { id: `${modIdRaw}_${pascal}_${suffixRaw}` });
       }
 
       function updateLightbarHint() {
         if (!activeCarId) {
-          elLightbarHint.textContent = "";
+          setRaw(elLightbarHint, "");
           elLightbarHint.className = "hint";
           return;
         }
         const supported = packGenLib.hasLightbarTemplate(activeCarId);
+        const pack = packs.get(activeCarId);
+        let car = activeCarId;
+        try {
+          car = packGenLib.resolveCarInfo(activeCarId, pack ? pack.meta : null).displayName;
+        } catch {}
         if (supported) {
-          elLightbarHint.textContent = `Lightbar template available for ${activeCarId}.`;
+          setText(elLightbarHint, "lightbar.available", { car });
           elLightbarHint.className = "hint";
         } else {
-          elLightbarHint.textContent = `${activeCarId} has no light bar mount (both Roadsters and the trailer have none).`;
+          setText(elLightbarHint, "lightbar.unavailable", { car });
           elLightbarHint.className = "hint warn";
         }
       }
@@ -690,12 +715,15 @@
         (meta.baseColors || []).forEach((c) => {
           const opt = document.createElement("option");
           opt.value = c.id;
-          opt.textContent = c.label;
+          // the original-paint entry is named after the car's own colour; colours a folder pack adds keep its label
+          if (c.rgb == null) setText(opt, "base.original", { name: c.id });
+          else if (i18n.has("color." + c.id)) setText(opt, "color." + c.id);
+          else opt.textContent = c.label;
           elBase.appendChild(opt);
         });
         const customOpt = document.createElement("option");
         customOpt.value = "__custom__";
-        customOpt.textContent = "Custom Solid Color...";
+        setText(customOpt, "base.custom");
         elBase.appendChild(customOpt);
         elCustomWrap.style.display = "none";
 
@@ -703,14 +731,15 @@
         (meta.finishes || []).forEach((f) => {
           const opt = document.createElement("option");
           opt.value = f.id;
-          opt.textContent = f.label;
+          if (i18n.has("finish." + f.id)) setText(opt, "finish." + f.id, { alpha: String(f.alpha) });
+          else opt.textContent = f.label;
           elFinish.appendChild(opt);
         });
         if (meta.defaultFinish) elFinish.value = meta.defaultFinish;
 
         (meta.views || []).forEach((v) => {
-          const t = document.getElementById(`title-${v.name}`);
-          if (t) t.textContent = `${v.name.toUpperCase()} (${v.width}x${v.height})`;
+          const sizeEl = document.getElementById(`size-${v.name}`);
+          if (sizeEl) setRaw(sizeEl, ` (${v.width}x${v.height})`);
         });
 
         elTplLinks.innerHTML = "";
@@ -720,7 +749,7 @@
             const b = document.createElement("button");
             b.type = "button";
             b.className = "btn";
-            b.textContent = `Template: ${vk}`;
+            setText(b, "tpl.button", { view: () => t("view." + vk) });
             b.addEventListener("click", () => {
               const u8 = b64ToU8(pack.templatesB64[vk]);
               triggerDownload(u8, `${meta.car}_template_${vk}.png`, "image/png");
@@ -731,11 +760,7 @@
 
         updateLightbarHint();
         updateVehicleIdPreview();
-        setStatus(
-          elPackInfo,
-          `Pack ready: ${meta.displayName} (uv=${meta.uv}, ${meta.paintPixelCount.toLocaleString()} paint px)`,
-          "ok"
-        );
+        setStatus(elPackInfo, "status.packReady", { name: meta.displayName, uv: String(meta.uv), px: meta.paintPixelCount }, "ok");
         elBtnGen.disabled = false;
         isReady = true;
       }
@@ -797,7 +822,7 @@
           s.onerror = () => {
             s.remove();
             pendingScriptResolvers.delete(entry.car);
-            reject(new Error(`Failed to load pack script "${entry.file}"`));
+            reject(Object.assign(new Error(`Failed to load pack script "${entry.file}"`), { code: "packScriptFailed", params: { file: entry.file } }));
           };
           document.head.appendChild(s);
         });
@@ -814,13 +839,13 @@
         const entry = indexMap.get(carId);
         const embeddedRaw = window.TESLA_LIVERY_EMBEDDED_PACKS && window.TESLA_LIVERY_EMBEDDED_PACKS[carId];
         if (!entry && !embeddedRaw) {
-          setStatus(elPackInfo, `Unknown car pack "${carId}"`, "err");
+          setStatus(elPackInfo, "status.unknownPack", { car: carId }, "err");
           return null;
         }
 
         elBtnGen.disabled = true;
         isReady = false;
-        setStatus(elPackInfo, `Loading ${(entry && entry.displayName) || (embeddedRaw && embeddedRaw.meta && embeddedRaw.meta.displayName) || carId} pack...`, "");
+        setStatus(elPackInfo, "status.loadingPack", { name: (entry && entry.displayName) || (embeddedRaw && embeddedRaw.meta && embeddedRaw.meta.displayName) || carId }, "");
 
         let promise = loadingPromises.get(carId);
         if (!promise) {
@@ -845,7 +870,7 @@
           return externalPacks.has(carId) ? packs.get(carId) : decoded;
         } catch (err) {
           loadingPromises.delete(carId);
-          setStatus(elPackInfo, `Failed to load ${carId}: ${err.message}`, "err");
+          setStatus(elPackInfo, "status.loadPackFailed", { car: carId, msg: () => errText(err) }, "err");
           throw err;
         }
       }
@@ -895,7 +920,7 @@
         const carId = activeCarId;
         const pack = packs.get(carId);
         if (!pack) return;
-        setStatus(elBakeStatus, "Baking 2048x2048 skin...", "");
+        setStatus(elBakeStatus, "status.baking", null, "");
         elBtnGen.disabled = true;
         await new Promise((r) => setTimeout(r, 10));
         if (activeCarId !== carId || requestedCarId !== carId) {
@@ -930,18 +955,19 @@
           lastResult = res;
           lastPngBytes = pngBytes;
           drawPreview(res.width, res.height, res.rgba);
-          elHsvOut.textContent = `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`;
+          setRaw(elHsvOut, `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`);
           elBtnDownload.disabled = false;
           elBtnCopyHsv.disabled = false;
           elBtnAddToPack.disabled = false;
           setStatus(
             elBakeStatus,
-            `Done in ${ms} ms (${(pngBytes.length / 1024).toFixed(1)} KB PNG, alpha=${res.finishAlpha})`,
+            "status.bakeDone",
+            { ms: String(ms), kb: (pngBytes.length / 1024).toFixed(1), alpha: String(res.finishAlpha) },
             "ok"
           );
         } catch (err) {
           if (activeCarId === carId) {
-            setStatus(elBakeStatus, `Bake error: ${err.message}`, "err");
+            setStatus(elBakeStatus, "status.bakeError", { msg: () => errText(err) }, "err");
           }
         } finally {
           elBtnGen.disabled = !isReady;
@@ -956,7 +982,7 @@
         if (packEntries.length === 0) {
           const empty = document.createElement("div");
           empty.className = "pack-empty";
-          empty.textContent = 'No liveries added yet. Generate a skin above and click "Add to Mod Pack".';
+          setText(empty, "pack.empty");
           elPackList.appendChild(empty);
         } else {
           packEntries.forEach((entry, idx) => {
@@ -967,6 +993,7 @@
             item.className = "pack-item";
 
             const left = document.createElement("div");
+            left.className = "pack-item-body";
             const title = document.createElement("div");
             title.className = "pack-item-title";
             const idSpan = document.createElement("span");
@@ -976,7 +1003,7 @@
             if (entry.lightbar) {
               const badge = document.createElement("span");
               badge.className = "badge";
-              badge.textContent = "LIGHTBAR";
+              setText(badge, "pack.badge");
               title.appendChild(badge);
             }
 
@@ -993,11 +1020,11 @@
             rm.className = "btn btn-danger";
             rm.style.padding = "5px 10px";
             rm.style.fontSize = "12px";
-            rm.textContent = "Remove";
+            setText(rm, "btn.remove");
             rm.addEventListener("click", () => {
               packEntries.splice(idx, 1);
               renderPackList();
-              setStatus(elPackStatus, "Removed livery from mod pack.", "");
+              setStatus(elPackStatus, "status.removed", null, "");
             });
 
             item.appendChild(left);
@@ -1032,11 +1059,12 @@
           for (const existing of packEntries) {
             const existingVid = packGenLib.makeVehicleId(modId, existing.car, existing.suffix, existing.meta);
             if (existingVid === validated.vehicleId) {
-              throw new Error(`Duplicate vehicle ID: "${validated.vehicleId}"`);
+              throw Object.assign(new Error(`Duplicate vehicle ID: "${validated.vehicleId}"`), { code: "duplicateId", params: { id: validated.vehicleId } });
             }
             if (existingVid.toLowerCase() === validated.vehicleId.toLowerCase()) {
-              throw new Error(
-                `Vehicle ID "${validated.vehicleId}" conflicts with existing "${existingVid}" (differs only by letter case)`
+              throw Object.assign(
+                new Error(`Vehicle ID "${validated.vehicleId}" conflicts with existing "${existingVid}" (differs only by letter case)`),
+                { code: "idCaseConflict", params: { id: validated.vehicleId, existing: existingVid } }
               );
             }
           }
@@ -1052,10 +1080,10 @@
             meta: candidate.meta,
           });
           renderPackList();
-          setStatus(elPackStatus, `Added Base.${validated.vehicleId} (${packEntries.length} total)`, "ok");
+          setStatus(elPackStatus, "status.added", { id: validated.vehicleId, count: packEntries.length }, "ok");
           return validated.vehicleId;
         } catch (err) {
-          setStatus(elPackStatus, err.message, "err");
+          setStatus(elPackStatus, "status.error", { msg: () => errText(err) }, "err");
           throw err;
         }
       }
@@ -1078,12 +1106,13 @@
           triggerDownload(zipBytes, `${built.modId}.zip`, "application/zip");
           setStatus(
             elPackStatus,
-            `Downloaded ${built.modId}.zip (${(zipBytes.length / 1024).toFixed(1)} KB, ${built.vehicleIds.length} vehicle(s))`,
+            "status.downloaded",
+            { file: `${built.modId}.zip`, kb: (zipBytes.length / 1024).toFixed(1), count: built.vehicleIds.length },
             "ok"
           );
           return zipBytes;
         } catch (err) {
-          setStatus(elPackStatus, err.message, "err");
+          setStatus(elPackStatus, "status.error", { msg: () => errText(err) }, "err");
           throw err;
         }
       }
@@ -1112,9 +1141,10 @@
         const txt = `colors = { { h = ${lastResult.hsv.h}, s = ${lastResult.hsv.s}, v = ${lastResult.hsv.v} } }`;
         try {
           await navigator.clipboard.writeText(txt);
-          setStatus(elBakeStatus, "Copied Lua colors snippet to clipboard", "ok");
+          setStatus(elBakeStatus, "status.copied", null, "ok");
         } catch {
-          setStatus(elBakeStatus, txt, "ok");
+          setRaw(elBakeStatus, txt); // no clipboard (http): the snippet itself, to copy by hand
+          elBakeStatus.className = "status ok";
         }
       });
 
@@ -1128,7 +1158,7 @@
         packEntries = [];
         lastZipBytes = null;
         renderPackList();
-        setStatus(elPackStatus, "Cleared mod pack entries.", "");
+        setStatus(elPackStatus, "status.cleared", null, "");
       });
 
       const elPackDirInput = document.getElementById("input-pack-dir");
@@ -1138,11 +1168,11 @@
         const byName = new Map(files.map((f) => [f.name, f]));
         const metaFile = byName.get("meta.json");
         if (!metaFile) {
-          setStatus(elPackInfo, "Selected folder does not contain meta.json", "err");
+          setStatus(elPackInfo, "status.noMetaJson", null, "err");
           return;
         }
         try {
-          setStatus(elPackInfo, "Loading external pack...", "");
+          setStatus(elPackInfo, "status.loadingExternal", null, "");
           const meta = JSON.parse(await metaFile.text());
           const [baseBuf, maskBuf, shadeBuf, lutBuf] = await Promise.all([
             byName.get(meta.files.base).arrayBuffer().then((b) => new Uint8Array(b)),
@@ -1186,13 +1216,14 @@
           requestedCarId = meta.car;
           refreshCarControls(meta.car);
         } catch (err) {
-          setStatus(elPackInfo, `Failed to load pack: ${err.message}`, "err");
+          setStatus(elPackInfo, "status.externalFailed", { msg: () => errText(err) }, "err");
         }
       });
 
       async function initPacks() {
         buildViewSlots();
         renderPackList();
+        updateVehicleIdPreview();
 
         const indexList = Array.isArray(window.TESLA_LIVERY_PACK_INDEX)
           ? window.TESLA_LIVERY_PACK_INDEX
@@ -1215,7 +1246,7 @@
         const embedded = window.TESLA_LIVERY_EMBEDDED_PACKS || {};
         const keys = Object.keys(embedded);
         if (keys.length === 0) {
-          setStatus(elPackInfo, "No car pack loaded. Click 'Load External Pack Folder...' to select a pack.", "");
+          setStatus(elPackInfo, "status.noPack", null, "");
           return;
         }
         for (const carId of keys) {
@@ -1242,7 +1273,7 @@
       };
 
       initPacks().catch((err) => {
-        setStatus(elPackInfo, `Initialization error: ${err.message}`, "err");
+        setStatus(elPackInfo, "status.initError", { msg: () => errText(err) }, "err");
       });
     })();
   </script>

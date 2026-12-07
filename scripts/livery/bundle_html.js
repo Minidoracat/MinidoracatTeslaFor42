@@ -226,7 +226,7 @@ function main() {
   const indexJsContent = `window.TESLA_LIVERY_PACK_INDEX = ${JSON.stringify(indexEntries, null, 2)};\n`;
 
   let html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const scriptNames = ["png.js", "core.js", "zip.js", "packgen.js"];
+  const scriptNames = ["i18n.js", "png.js", "core.js", "zip.js", "packgen.js"];
   const scriptsBlock = scriptNames
     .map((fn) => `<script>\n${fs.readFileSync(path.join(__dirname, fn), "utf8")}\n</script>`)
     .join("\n  ");
