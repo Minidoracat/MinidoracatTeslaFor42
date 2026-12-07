@@ -189,9 +189,9 @@ trailer.z = 0
 -- factory ones
 local T = MinidoracatTesla
 local LSEMI, LTRAILER = "Base.TestLivHitch_Semi_Red", "Base.TestLivHitch_SemiTrailer_Snack"
-check(T.Livery.add({ api = 1, id = "TestLivHitch_Semi_Red", base = "MinidoracatTesla_Semi", uv = 1,
+check(H.livery({ api = 1, id = "TestLivHitch_Semi_Red", base = "MinidoracatTesla_Semi", uv = 1,
         colors = { { h = 0, s = 0.8, v = 0.6 } } })
-    and T.Livery.add({ api = 1, id = "TestLivHitch_SemiTrailer_Snack", base = "MinidoracatTesla_SemiTrailer", uv = 1 }),
+    and H.livery({ api = 1, id = "TestLivHitch_SemiTrailer_Snack", base = "MinidoracatTesla_SemiTrailer", uv = 1 }),
     "fixture: a Semi livery and a trailer livery")
 semi.script = LSEMI
 s = outside(trailer)

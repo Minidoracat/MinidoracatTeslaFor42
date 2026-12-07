@@ -22,10 +22,11 @@ It runs in your browser; your pictures are not uploaded anywhere.
 2. **Orthographic Views**: download the car's five line-art templates (left, right, top, front, rear) and draw on
    them. Keep each picture at its template's size and leave the areas you do not paint transparent. Drop your five PNGs
    back in and press **Generate 2048x2048 Skin**. A view you leave empty stays base paint.
-3. **Output Preview & Add to Pack**: check the result, give the livery an ID suffix (`A-Z a-z 0-9 _`) and the name
-   players see in the phone app, tick the light bar if you want one, and press **Add to Mod Pack**. Repeat steps 1-3
-   for more liveries, on the same car or others.
-4. **Mod Pack Builder**: fill in the Mod ID and name and press **Download Mod Pack (.zip)**.
+3. **Output Preview & Add to Pack**: check the result, fill in the Mod ID under **Mod Pack Builder** (every vehicle id
+   starts with it), give the livery an ID suffix (`A-Z a-z 0-9 _`) and the name players see in the phone app, tick
+   the light bar if you want one, and press **Add to Mod Pack**. Repeat steps 1-3 for more liveries, on the same car
+   or others.
+4. **Mod Pack Builder**: fill in the pack's name and press **Download Mod Pack (.zip)**.
 
 Unzip into `%USERPROFILE%\Zomboid\mods\`, enable both mods and start a game. The pack does not put its cars in the
 world by itself: spawn one from the debug or admin vehicle spawner (`Base.<ModId>_<Car>_<Suffix>`), or add it to the
@@ -83,6 +84,11 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 }
 ```
 
+`colors`: `h` is 0 up to but not 1, `s` and `v` are 0 to 1; a `weight` (how often the game picks that skin) is a whole
+number from 1. `name`: the game's Lua reader breaks letters outside ASCII written straight into a `.lua` file. The tool
+writes them as byte escapes (`"\233\131\189"`); if you write the file by hand, keep the name in ASCII or copy the
+tool's escaped form.
+
 | Body template | `base` | Light bar |
 |---|---|---|
 | `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | yes |
@@ -97,11 +103,14 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no |
 
-A trailer livery's vehicle id must contain `Trailer` (the game tells trailers by name) and needs no `colors`.
+The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
+`colors`), no other id may, and no id may contain `Burnt` or `Smashed`. Each `id` must be a vehicle of your pack whose
+`carModelName` is its `base`.
 
 If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] livery <id> refused: <reason>`:
-`NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`, `UNKNOWN_BASE`,
-`NO_COLORS`, `BAD_COLOR`, `DUPLICATE_ID`.
+`NOT_A_TABLE`, `NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`,
+`UNKNOWN_BASE`, `NO_COLORS`, `BAD_COLOR`, `DUPLICATE_ID`, `NO_SCRIPT` (no vehicle of that id, or its `carModelName` is
+not the `base`).
 
 ## 3. Light bar
 
@@ -142,10 +151,13 @@ The check keeps the car out of the world when the player's Tesla Collection is t
 ## 5. Rules that keep saves safe
 
 - **Never rename or delete a vehicle id you have published.** Saves store cars by id.
-- **Tell players not to remove your pack from a running save.** The game turns each of its cars into a random
-  vanilla car and what was in the front trunk is lost; putting the pack back does not bring them back.
+- **Tell players not to remove your pack from a running save.** The game turns each of its cars into another random
+  car and what was in the front trunk is lost; putting the pack back does not bring them back.
 - **Only add skins at the end.** A car remembers its skin by number; `colors` follows the same order.
 - **Start every id with your Mod ID.** Two packs with the same vehicle id break each other.
+- **A pack you edited by hand stays hand-made.** The command line tool adds a livery to an existing pack only when the
+  pack's files are exactly what it wrote; otherwise it stops and changes nothing, so it never drops your edits or ids.
+  Two ids that differ only in upper and lower case are refused.
 - **`uv`**: when Tesla Collection changes a car's texture layout, the log says
   `made for UV 1 of its car, now 2 (its texture needs baking again)`. Bake your five pictures again with the current
   tool and publish an update; the ids stay the same.

@@ -10,10 +10,19 @@ H.side(false, true)
 
 local CT = "Base.MinidoracatTesla_Cybertruck"
 local LIVERY = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/Livery.lua"
+-- the pack's vehicle script of an id: carModelName `model` (false: a script that names no car; nil: no script)
+local stubbed = {}
+local function script(id, model)
+    stubbed[#stubbed + 1] = "Base." .. id
+    H.vehicleScripts["Base." .. id] = model ~= nil and { getCarModelName = function() return model or nil end } or nil
+end
 local function def(id, t)
     local d = { api = 1, id = id, base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Test Mark",
         colors = { { h = 0.1, s = 0.6, v = 0.5 } } }
     for k, v in pairs(t or {}) do d[k] = v end
+    if type(d.id) == "string" and type(d.base) == "string" and not T.Specs["Base." .. d.id] and not L.UV["Base." .. d.id] then
+        script(d.id, (d.base:gsub("^Base%.", ""))) -- as the pack tool writes it
+    end
     return d
 end
 local function logs(from, text)
@@ -81,7 +90,10 @@ check(API.liveryOf(v) == d and API.liveryOf(KEY) == d and API.liveryOf("TestLiv_
 H.removeVehicle(vanilla)
 check(API.baseOf(v) == CT and API.baseOf(KEY) == CT and API.baseOf(ct) == CT and API.baseOf("MinidoracatTesla_Cybertruck") == CT
     and API.baseOf("Base.CarNormal") == nil and API.baseOf(nil) == nil, "baseOf: the Cybertruck for both; nil for others")
-check(L.hasLiveries(CT) and not L.hasLiveries("Base.MinidoracatTesla_ModelY"), "hasLiveries: the Cybertruck's only")
+local wd = def("TestLiv_Weighted", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 3 }, { h = 0.2, s = 0.6, v = 0.5 } } })
+check(API.addLivery(wd) == true and T.pickColor(T.Specs["Base.TestLiv_Weighted"].colors) == 1,
+    "weights (whole numbers from 1) reach T.pickColor: 3 + 1, the middle draw is the first paint")
+forget("Base.TestLiv_Weighted")
 local n1 = #H.logLines
 check(API.addLivery(d) == true and #H.logLines == n1 and specCount() == specs0 + 1,
     "the same def again (queue read twice, a reload): true, nothing new, no log")
@@ -97,6 +109,23 @@ refused(def("TestLiv_Nope", { base = "MinidoracatTesla_Nope" }), "UNKNOWN_BASE",
 refused(def("TestLiv_Van", { base = "Base.StepVan" }), "UNKNOWN_BASE", "a vanilla car")
 refused(def("TestLiv_OnLivery", { base = "TestLiv_Cybertruck_Mark" }), "UNKNOWN_BASE", "a livery's livery")
 refused(def("TestLiv_Box", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "a trailer livery whose id lacks Trailer")
+refused(def("TestLiv_TrailerPark_Mark"), "BAD_ID", "a car's id with Trailer in it (the engine would tow it as a trailer)")
+refused(def("TestLiv_BurntOrange"), "BAD_ID", "an id with Burnt in it (the engine would take it for a wreck)")
+refused(def("TestLiv_SemiTrailer_Smashed", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "Smashed, a trailer's id too")
+refused(def("TestLiv_Heavy", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = "2" } } }), "BAD_COLOR", "a weight that is no number")
+refused(def("TestLiv_Half", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 0.5 } } }), "BAD_COLOR", "a weight below 1")
+refused(def("TestLiv_Hue1", { colors = { { h = 1, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue of 1 (its whole part is the doors' bits)")
+refused(def("TestLiv_NaN", { colors = { { h = 0 / 0, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue that is no number")
+refused(def("TestLiv_Bright", { colors = { { h = 0.1, s = 0.6, v = 1.5 } } }), "BAD_COLOR", "a value above 1")
+local ghost = def("TestLiv_Ghost")
+script("TestLiv_Ghost", nil)
+refused(ghost, "NO_SCRIPT", "an id with no vehicle script (a typo between the Lua and the script)")
+local van = def("TestLiv_VanLike")
+script("TestLiv_VanLike", false)
+refused(van, "NO_SCRIPT", "an id whose script is somebody else's car (no carModelName)")
+local other = def("TestLiv_OnModelY")
+script("TestLiv_OnModelY", "MinidoracatTesla_ModelY")
+refused(other, "NO_SCRIPT", "an id whose script is on another body than its base")
 refused(def("TestLiv_Cybertruck_Mark", { name = "Other" }), "DUPLICATE_ID", "an id taken by another pack's livery")
 check(T.Specs[KEY].livery == d, "...the first one stays")
 refused(def("MinidoracatTesla_ModelY"), "DUPLICATE_ID", "an id of a factory car")
@@ -153,8 +182,7 @@ check(API.addLivery(td) == true and specCount() == cntT and T.Specs["Base.TestLi
     "registered without colors: no Specs entry (the trailer is no Tesla), one log line")
 mine[#mine + 1] = "Base.TestLiv_SemiTrailer_Snack"
 local tv = H.vehicle({ script = "Base.TestLiv_SemiTrailer_Snack" })
-check(not T.isTesla(tv) and API.liveryOf(tv) == td and API.baseOf(tv) == TR and API.baseOf(TR) == TR
-    and L.hasLiveries(TR) and not L.hasLiveries("Base.MinidoracatTesla_Semi"),
+check(not T.isTesla(tv) and API.liveryOf(tv) == td and API.baseOf(tv) == TR and API.baseOf(TR) == TR,
     "a livery trailer: no Tesla, liveryOf its def, baseOf the trailer (the factory trailer's too)")
 H.removeVehicle(tv)
 
@@ -260,6 +288,8 @@ local fixLua = readAll(FIX .. "lua/shared/TeslaLiveryT1.lua")
 local fixTxt = readAll(FIX .. "scripts/vehicles/TeslaLiveryT1.txt")
 local savedQ = MinidoracatTeslaLiveries
 MinidoracatTeslaLiveries = nil
+script("TeslaLivT1_Cybertruck_Mark", "MinidoracatTesla_Cybertruck")
+script("TeslaLivT1_Cybertruck_Patrol", "MinidoracatTesla_Cybertruck")
 if fixLua then
     assert(load(fixLua, "TeslaLiveryT1.lua"))()
 else
@@ -310,6 +340,7 @@ refusedP("id", "BAD_ID")
 MinidoracatTeslaLiveries = savedQ
 
 for _, key in ipairs(mine) do forget(key) end
+for _, key in ipairs(stubbed) do H.vehicleScripts[key] = nil end
 H.removeVehicle(v)
 H.removeVehicle(ct)
-check(specCount() == specs0 and not L.hasLiveries(CT), "cleanup: Specs as before")
+check(specCount() == specs0 and next(L.byId) == nil, "cleanup: Specs and the registry as before")

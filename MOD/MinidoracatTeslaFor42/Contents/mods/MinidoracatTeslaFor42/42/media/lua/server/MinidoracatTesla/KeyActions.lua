@@ -32,11 +32,14 @@ local function carName(vehicle)
     return s:getCarModelName() or s:getName()
 end
 
--- OnSpawnVehicleEnd fires on every load, new or from the save (BaseVehicle.java:904, 7952-7964)
+-- OnSpawnVehicleEnd fires on every load, new or from the save (BaseVehicle.java:904, 7952-7964). A livery pack's car
+-- also leaves its script name ("livs"): the one proof of which car a keyId was once its pack is gone (Remote R.onLoad,
+-- R.mayTrack). A keyId that was a livery follows the car it is now (the engine may make it another Tesla, R.onLoad).
 function K.register(vehicle)
     if not T.isTesla(vehicle) then return end
-    local reg, id = registry(), tostring(vehicle:getKeyId())
-    if not reg[id] then reg[id] = carName(vehicle) end
+    local reg, livs, id = registry(), T.Store.get("livs"), tostring(vehicle:getKeyId())
+    if not reg[id] or livs[id] then reg[id] = carName(vehicle) end
+    livs[id] = T.Livery.of(vehicle) and vehicle:getScriptName() or nil
 end
 Events.OnSpawnVehicleEnd.Add(K.register)
 

@@ -5,6 +5,7 @@
 --   inbox: account -> offline alerts (Inbox.lua); keyIds: tostring(keyId) -> car model (KeyActions.lua)
 --   phones: tostring(phone key item id) -> keyIds in pairing order, every phone key paired since app v2 (Keys.pairedWith)
 --   ids: account name -> { sid, src, at }: the SteamID a name is bound to on a Steam server (St.verify, Core T.account)
+--   livs: tostring(keyId) -> full script name, only for a livery pack's car (KeyActions K.register; Remote.lua)
 if isClient() then return end
 require "MinidoracatTesla/Core"
 
@@ -12,7 +13,7 @@ local T = MinidoracatTesla
 local St = {}
 T.Store = St
 St.SYSTEM = "MinidoracatTeslaApp" -- named after its first user, the phone app; the file name is in saves now
-St.KEYS = { "seen", "alerts", "inbox", "keyIds", "phones", "ids" }
+St.KEYS = { "seen", "alerts", "inbox", "keyIds", "phones", "ids", "livs" }
 -- Global ModData tables of older saves: moved in once, then removed so they are neither saved nor served again
 St.LEGACY = { inbox = "MinidoracatTesla_Inbox", keyIds = "MinidoracatTesla_KeyIds" }
 -- ponytail: the whole system is serialized into SliceY's fixed 10 MiB buffer (SliceY.java:10). save() truncates the

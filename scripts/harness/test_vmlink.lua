@@ -95,23 +95,21 @@ local fromReg = asked[#asked].script
 reg[tostring(KEY)] = nil
 cmds.appAlerts(holder, { key = KEY })
 check(fromReg == "Base.MinidoracatTesla_ModelY" and asked[#asked].script == nil, "no record: the model from the keyId registry, else keyId only")
--- the registry names a livery (Livery.lua) by its car (carModelName): with a Cybertruck livery registered, a
--- Cybertruck name asks by keyId only (every record of the keyId decides), not the factory car's records alone
+-- a livery (Livery.lua) is named by its car in the registry (carModelName) and by its own script in "livs" (KeyActions
+-- K.register): that script is asked, never the factory car's (whose records would not be this car's)
 reg[tostring(KEY)] = "MinidoracatTesla_Cybertruck"
 cmds.appAlerts(holder, { key = KEY })
 local noLivery = asked[#asked].script
 local LKEY = "Base.TestLivVM_Cybertruck_Mark"
-assert(T.Livery.add({ api = 1, id = "TestLivVM_Cybertruck_Mark", base = "MinidoracatTesla_Cybertruck", uv = 1,
-    colors = { { h = 0.1, s = 0.6, v = 0.5 } } }))
+T.Store.get("livs")[tostring(KEY)] = LKEY -- its pack may be gone by now: nothing is looked up
 cmds.appAlerts(holder, { key = KEY })
 local withLivery = asked[#asked].script
-T.Store.get("seen")[tostring(KEY)] = { car = "MinidoracatTesla_Cybertruck", script = LKEY, x = 1, y = 2, z = 0, pct = 50, h = 1 }
+T.Store.get("seen")[tostring(KEY)] = { car = "MinidoracatTesla_Cybertruck", script = "Base.Other", x = 1, y = 2, z = 0, pct = 50, h = 1 }
 R.state(holder, KEY)
 local fromRecord = asked[#asked].script
-check(noLivery == "Base.MinidoracatTesla_Cybertruck" and withLivery == nil and fromRecord == LKEY,
-    "registry says Cybertruck: its records only; with a Cybertruck livery around: keyId only; a record: its own script")
-T.Specs[LKEY], T.CarPartNames[LKEY], T.Livery.byId[LKEY] = nil, nil, nil
-reg[tostring(KEY)] = nil
+check(noLivery == "Base.MinidoracatTesla_Cybertruck" and withLivery == LKEY and fromRecord == "Base.Other",
+    "registry says Cybertruck: its records only; the keyId was a livery: that livery's; a record: its own script")
+reg[tostring(KEY)], T.Store.get("livs")[tostring(KEY)] = nil, nil
 T.Store.get("seen")[tostring(KEY)] = rec
 rec.car, rec.script = "MinidoracatTesla_ModelY", "Base.MinidoracatTesla_ModelY"
 

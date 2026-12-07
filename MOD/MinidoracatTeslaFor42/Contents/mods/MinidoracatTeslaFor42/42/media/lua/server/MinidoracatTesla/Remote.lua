@@ -129,25 +129,20 @@ end
 
 function R.record(keyId) return store("seen")[tostring(keyId)] end
 
--- A Tesla's keyId on a car that is none: a livery whose pack was removed comes back as a random vanilla car, for good
--- (BaseVehicle.java:1541-1548, 1596-1617; livery.md "移除外觀包的後果"), so nothing of ours is left for that keyId: the
--- key registry (KeyActions K.register; K.sweep would make its vanilla key a key card), the record and the alerts go.
--- Not for a trailer (one that carried a Tesla keeps its keyId, R.mayTrack) nor a car that still names a Tesla
--- (carModelName: a livery whose def was refused, e.g. a pack newer than this mod).
-local function turned(v)
-    local s = v:getScript()
-    return not v:getScriptName():find("Trailer", 1, true)
-        and T.Specs["Base." .. tostring(s:getCarModelName() or s:getName())] == nil
-end
-
+-- A livery whose pack was removed comes back as a random car, for good (BaseVehicle.java:1541-1548, 1596-1617;
+-- livery.md "移除外觀包的後果"), so nothing of ours is left for that keyId: the key registry (KeyActions K.register;
+-- K.sweep would make its vanilla key a key card), the record and the alerts go. Only when the keyId was a livery
+-- ("livs") whose script no longer exists: a keyId is a random number (BaseVehicle.java:552), any car may share a
+-- Tesla's, and a trailer that carried one keeps it (R.mayTrack). A livery whose def was refused keeps its script.
 -- OnSpawnVehicleEnd fires on every load, new or from the save (BaseVehicle.java:904, 7952-7964)
 function R.onLoad(v)
     local key = tostring(v:getKeyId())
     if not T.isTesla(v) then
-        local ids = store("keyIds")
-        if ids[key] and turned(v) then
-            ids[key], store("seen")[key], store("alerts")[key], loaded[key] = nil, nil, nil, nil
-            T.log("key=" .. key .. " is now " .. v:getScriptName() .. " (its mod was removed): forgotten")
+        local livs = store("livs")
+        local was = livs[key]
+        if was and getScriptManager():getVehicle(was) == nil then
+            store("keyIds")[key], store("seen")[key], store("alerts")[key], loaded[key], livs[key] = nil, nil, nil, nil, nil
+            T.log("key=" .. key .. " was " .. was .. ", now " .. v:getScriptName() .. " (its mod was removed): forgotten")
         end
         return
     end
@@ -206,13 +201,11 @@ function R.mayTrack(player, v, key)
     if v then return R.vmAllows(player, v, TRACK) end
     if type(api.canTrackKeyId) ~= "function" then return false, "UNVERIFIED" end
     local r = R.record(key)
-    -- no r.script (records from before it, or no record yet: alerts need none): the model name from the record or the
-    -- Tesla keyId registry (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
+    -- no r.script (records from before it, or no record yet: alerts need none): a livery's own script ("livs", so the
+    -- factory car's records never answer for it), else the model name from the record or the Tesla keyId registry
+    -- (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
     local car = (r and r.car ~= "" and r.car) or store("keyIds")[tostring(key)]
-    local script = r and r.script or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
-    -- the model name is a livery's car too (carModelName; KeyActions carName, Livery.lua): with liveries of that car
-    -- registered, the keyId's records of every model decide (fail closed), not the factory car's alone
-    if script and not (r and r.script) and T.Livery.hasLiveries(script) then script = nil end
+    local script = r and r.script or store("livs")[tostring(key)] or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
     local ok, why = api.canTrackKeyId(player, key, script)
     if ok then return true end
     return false, VM_REASONS[why] and why or "NOT_OWNER"

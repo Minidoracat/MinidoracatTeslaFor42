@@ -17,9 +17,9 @@
 1. **Vehicle & Finish**：選車、底色（沒畫的地方顯示的車漆）、漆面（gloss 亮面、stainless 不鏽鋼、matte 消光、soft 柔光）。
 2. **Orthographic Views**：下載那台車的五張線稿模板（左、右、頂、前、後），在上面畫。每張圖保持模板的尺寸，不上色的地方留透明。
    把五張 PNG 拖回去，按 **Generate 2048x2048 Skin**。沒放圖的視圖就是底色。
-3. **Output Preview & Add to Pack**：看結果，填這款外觀的 ID 後綴（英數字與底線）和玩家在手機 App 看到的名稱，要警示燈就勾起來，
-   按 **Add to Mod Pack**。還要做別款（同一台車或別台）就重複步驟 1–3。
-4. **Mod Pack Builder**：填 Mod ID 與名稱，按 **Download Mod Pack (.zip)**。
+3. **Output Preview & Add to Pack**：看結果，先在 **Mod Pack Builder** 填 Mod ID（每個車輛 ID 都用它開頭），再填這款外觀的 ID
+   後綴（英數字與底線）和玩家在手機 App 看到的名稱，要警示燈就勾起來，按 **Add to Mod Pack**。還要做別款（同一台車或別台）就重複步驟 1–3。
+4. **Mod Pack Builder**：填外觀包的名稱，按 **Download Mod Pack (.zip)**。
 
 解壓縮到 `%USERPROFILE%\Zomboid\mods\`，兩個 MOD 都啟用後開始遊戲。外觀包不會自己把車放進世界：用除錯或管理員的載具生成器生一台
 （`Base.<ModId>_<車>_<後綴>`），或加進生成表（第 4 節）。
@@ -74,6 +74,9 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 }
 ```
 
+`colors`：`h` 是 0 到小於 1，`s`、`v` 是 0 到 1；`weight`（遊戲選到那個 skin 的機率比重）是 1 以上的整數。`name`：遊戲的 Lua 讀取器會把
+直接寫在 `.lua` 檔裡的非 ASCII 字（中文、日文）讀壞。工具會寫成位元組跳脫（`"\233\131\189"`）；手寫檔案時名稱用英數字，或照抄工具寫出的跳脫形式。
+
 | 車身範本 | `base` | 警示燈 |
 |---|---|---|
 | `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | 有 |
@@ -88,10 +91,12 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 |
 
-拖車外觀的車輛 ID 一定要含 `Trailer`（遊戲用名稱認拖車），不用寫 `colors`。
+遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
+`Burnt` 或 `Smashed`。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`。
 
-外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NO_API`、`API_TOO_NEW`（玩家的
-Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`、`DUPLICATE_ID`。
+外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NOT_A_TABLE`、`NO_API`、`API_TOO_NEW`
+（玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`、`DUPLICATE_ID`、`NO_SCRIPT`
+（沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。
 
 ## 3. 警示燈
 
@@ -128,9 +133,11 @@ end
 ## 5. 保護存檔的規則
 
 - **發布過的車輛 ID 不要改名、不要刪。** 存檔用 ID 記車。
-- **提醒玩家不要從進行中的存檔移除你的外觀包。** 遊戲會把那些車換成隨機的原版車，前車廂裡的東西會不見；之後裝回外觀包也變不回來。
+- **提醒玩家不要從進行中的存檔移除你的外觀包。** 遊戲會把那些車換成別的隨機車款，前車廂裡的東西會不見；之後裝回外觀包也變不回來。
 - **skin 只能加在最後。** 車用序號記自己的 skin；`colors` 照同樣的順序。
 - **每個 ID 都用你的 Mod ID 開頭。** 兩個外觀包用了同一個車輛 ID 會互相弄壞。
+- **手改過的外觀包之後都要手改。** 指令工具只在外觀包的檔案和它自己寫出的完全一樣時才追加；不一樣就停下、什麼都不改，所以不會弄丟你改的內容或 ID。
+  只差大小寫的兩個 ID 會被拒絕。
 - **`uv`**：Tesla Collection 改了某台車的貼圖版面時，log 會寫
   `made for UV 1 of its car, now 2 (its texture needs baking again)`。用當時的工具把五張圖重烘一次、發布更新；ID 不變。
 - 多人：伺服器和每位玩家的外觀包版本要相同。

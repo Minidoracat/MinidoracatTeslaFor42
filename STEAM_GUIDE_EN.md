@@ -714,7 +714,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [list]
 [*] [b]What they are[/b]: separate mods that add special looks to these cars (police, taxi, camouflage, a company fleet). Each livery is its own car: it drives, charges, locks and shows in the Tesla app like the factory car, and the app shows the livery's name.
 [*] [b]Light bar[/b]: a livery can carry a red and blue light bar on the roof (every car but the two Roadsters); its lights and siren work from the V radial menu like a vanilla police car's.
-[*] [b]Do not remove a pack from a running save[/b]: the game turns that pack's cars into random vanilla cars and what was in the front trunk is lost; putting the pack back does not bring them back.
+[*] [b]Do not remove a pack from a running save[/b]: the game turns that pack's cars into other random cars and what was in the front trunk is lost; putting the pack back does not bring them back.
 [*] [b]Make your own[/b]: draw five flat pictures of the car and the web tool builds the mod. Guide: https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README.md
 [/list]
 === ⚙️ Sandbox options and defaults

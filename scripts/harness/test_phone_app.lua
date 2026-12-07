@@ -640,33 +640,53 @@ R.onLoad(wild)
 R.remember(wild)
 check(db.md.seen["7777"] == nil, "a loaded car the app never asked about gets no record")
 F.vehicles[wild:getId()] = nil
--- a livery whose pack was removed loads as a random vanilla car with the same keyId (livery.md T3): the key registry,
--- the record and the alerts of that keyId go; a trailer with a Tesla's keyId, or a car that still names a Tesla, not
+-- a livery whose pack was removed loads as a random car with the same keyId (livery.md T3): the key registry, the
+-- record and the alerts of that keyId go, only when the keyId was a livery ("livs") whose script is gone
 do
-    local ids = T.Store.get("keyIds")
-    local function was(key) -- a Tesla the app knew, with an alert
-        ids[key], db.md.seen[key] = "MinidoracatTesla_Cybertruck", { car = "MinidoracatTesla_Cybertruck", script = "Base.Gone_Cybertruck_Camo" }
-        T.Store.get("alerts")[key] = { { key = tonumber(key) } }
+    local ids, livs = T.Store.get("keyIds"), T.Store.get("livs")
+    local GONE = "Base.Gone_Cybertruck_Camo"
+    local function was(key, liv) -- a Tesla the app knew, with an alert
+        ids[key], db.md.seen[key] = "MinidoracatTesla_Cybertruck", { car = "MinidoracatTesla_Cybertruck", script = liv or "Base.MinidoracatTesla_Cybertruck" }
+        T.Store.get("alerts")[key], livs[key] = { { key = tonumber(key) } }, liv
     end
-    local function now(key, script, model)
+    local function now(key, script)
         local c = F.vehicle({ keyId = tonumber(key) })
         c.script = script
-        function c:getScript() return { getCarModelName = function() return model end, getName = function() return script:sub(6) end } end
         local n = #H.logLines
         F.fire("OnSpawnVehicleEnd", c)
         return #H.logLines - n
     end
-    was("6001")
-    check(now("6001", "Base.StepVan", nil) == 1 and ids["6001"] == nil and db.md.seen["6001"] == nil
-        and T.Store.get("alerts")["6001"] == nil, "a known keyId now on a vanilla car: registry, record and alerts dropped, one log line")
-    check(now("6001", "Base.StepVan", nil) == 0, "...loading again: nothing, no log")
-    was("6002")
-    check(now("6002", "Base.TrailerCover", nil) == 0 and ids["6002"] and db.md.seen["6002"], "on a trailer: kept")
-    was("6003")
-    check(now("6003", "Base.OtherPack_Cybertruck_New", "MinidoracatTesla_Cybertruck") == 0 and ids["6003"] and db.md.seen["6003"],
-        "on a car that still names a Tesla (a livery not registered): kept")
-    check(now("6004", "Base.StepVan", nil) == 0, "a vanilla car's own keyId: nothing")
-    for _, k in ipairs({ "6002", "6003" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k] = nil, nil, nil end
+    local function kept(key) return ids[key] and db.md.seen[key] and T.Store.get("alerts")[key] end
+    was("6001", GONE)
+    check(now("6001", "Base.StepVan") == 1 and ids["6001"] == nil and db.md.seen["6001"] == nil
+        and T.Store.get("alerts")["6001"] == nil and livs["6001"] == nil,
+        "a livery's keyId on another car, its script gone: registry, record, alerts and the mark dropped, one log line")
+    check(now("6001", "Base.StepVan") == 0, "...loading again: nothing, no log")
+    was("6002", GONE)
+    check(now("6002", "Base.TrailerCover") == 1 and not kept("6002"), "...on a trailer too (the car it carried is gone)")
+    was("6003", GONE)
+    H.vehicleScripts[GONE] = {}
+    check(now("6003", "Base.StepVan") == 0 and kept("6003") and livs["6003"] == GONE,
+        "the pack still there (another car drew the same keyId, or the def was refused): kept")
+    H.vehicleScripts[GONE] = nil
+    was("6004")
+    check(now("6004", "Base.StepVan") == 0 and kept("6004"), "a factory Tesla's keyId on a vanilla car (the same random number): kept")
+    check(now("6005", "Base.StepVan") == 0, "a vanilla car's own keyId: nothing")
+    -- K.register (the same event): a livery car leaves its script; a keyId that was one follows the car it is now
+    local LIV = "Base.TestLivApp_Cybertruck_Mark"
+    T.Specs[LIV], T.Livery.byId[LIV] = T.Specs["Base.MinidoracatTesla_Cybertruck"], {}
+    local lc = tesla(6006)
+    lc.script = LIV
+    F.fire("OnSpawnVehicleEnd", lc)
+    local marked = livs["6006"]
+    T.Specs[LIV], T.Livery.byId[LIV] = nil, nil
+    lc.script = "Base.MinidoracatTesla_ModelY"
+    function lc:getScript() return { getCarModelName = function() return nil end, getName = function() return "MinidoracatTesla_ModelY" end } end
+    F.fire("OnSpawnVehicleEnd", lc)
+    check(marked == LIV and livs["6006"] == nil and ids["6006"] == "MinidoracatTesla_ModelY",
+        "a livery car's keyId keeps its script name; the engine made it a factory Model Y: no mark, the registry says Model Y")
+    F.vehicles[lc:getId()] = nil
+    for _, k in ipairs({ "6003", "6004", "6006" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k], livs[k] = nil, nil, nil, nil end
 end
 d = act(owner, "unlock")
 check(d.why == "NOT_LOADED", "unloaded: actions refused (NOT_LOADED) even with the grid up")
@@ -2536,7 +2556,7 @@ do
 local LKEY = "Base.TestLivApp_Cybertruck_Mark"
 local ldef = { api = 1, id = "TestLivApp_Cybertruck_Mark", base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Test Mark",
     colors = { { h = 0.1, s = 0.6, v = 0.5 } } }
-check(T.Livery.add(ldef), "fixture: a Cybertruck livery")
+check(H.livery(ldef), "fixture: a Cybertruck livery")
 a:setPage("home")
 state({ car = "MinidoracatTesla_Cybertruck", script = LKEY, skin = 0, tonneau = true })
 check(a.paintName == "Test Mark" and a.script == LKEY and a.model == "Cybertruck" and a.carSpr == "car_Cybertruck"

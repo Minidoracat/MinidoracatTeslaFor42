@@ -10,7 +10,9 @@
 --       picture? = "media/textures/MyPack/app_Cybertruck_Camo.png" }
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
 --   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.
---   A livery of the trailer (base MinidoracatTesla_SemiTrailer) needs no colors; its id must contain "Trailer".
+--   A livery of the trailer (base MinidoracatTesla_SemiTrailer) needs no colors; its id must contain "Trailer", no
+--   other id may; none may contain "Burnt" or "Smashed" (the engine reads all three out of the script name).
+--   The id is the pack's own vehicle script, with carModelName = its base.
 -- A pack queues instead of calling the API: its Lua may run before ours (a server's Mods= order without require;
 -- LuaManager.java:1152-1196 loads mod by mod). The queue is read when this file loads and again on OnGameBoot, which
 -- comes after every mod's shared Lua (GameServer.java:1536, IngameState.java:1076, Core.java:3553) and before any car.
@@ -46,12 +48,16 @@ local function refuse(def, why, ...)
     return false, why
 end
 
+-- h in [0, 1): the hue's whole part carries the doors' shader bits (Liftgate.lua); NaN fails every comparison
+local function unit(x, top) return type(x) == "number" and x >= 0 and (x < 1 or (top and x == 1)) end
 local function goodColor(c)
-    return type(c) == "table" and type(c.h) == "number" and type(c.s) == "number" and type(c.v) == "number"
+    return type(c) == "table" and unit(c.h, false) and unit(c.s, true) and unit(c.v, true)
+        -- T.pickColor adds the weights up for ZombRand: whole numbers from 1
+        and (c.weight == nil or (type(c.weight) == "number" and c.weight >= 1 and c.weight % 1 == 0))
 end
 
 -- -> true, or false and the reason (NOT_A_TABLE, NO_API, API_TOO_NEW, BAD_ID, UNKNOWN_BASE, NO_COLORS, BAD_COLOR,
--- DUPLICATE_ID); every refusal writes one log line
+-- DUPLICATE_ID, NO_SCRIPT); every refusal writes one log line
 function L.add(def)
     if type(def) ~= "table" then return refuse(nil, "NOT_A_TABLE") end
     if type(def.api) ~= "number" then return refuse(def, "NO_API") end
@@ -60,8 +66,11 @@ function L.add(def)
     local base = type(def.base) == "string" and full(def.base) or nil
     if not (base and L.UV[base]) then return refuse(def, "UNKNOWN_BASE", tostring(def.base)) end
     local spec = T.Specs[base] -- nil: the trailer
-    -- the engine tells a trailer by its script name (BaseVehicle.java:10117, 10387), TowLink.lua too
-    if not spec and not def.id:find("Trailer", 1, true) then return refuse(def, "BAD_ID", "a trailer's id contains Trailer") end
+    -- the engine tells a trailer, a burnt and a smashed car by the script name (BaseVehicle.java:9272, 10117, 10387,
+    -- 11639; CarController.java:389), vanilla's menus and TowLink.lua too
+    local trailer = def.id:find("Trailer", 1, true) ~= nil
+    if trailer ~= (spec == nil) then return refuse(def, "BAD_ID", "a trailer's id contains Trailer, no other does") end
+    if def.id:find("Burnt", 1, true) or def.id:find("Smashed", 1, true) then return refuse(def, "BAD_ID", "Burnt / Smashed") end
     if spec then
         if type(def.colors) ~= "table" or #def.colors == 0 then return refuse(def, "NO_COLORS") end
         for i, c in ipairs(def.colors) do
@@ -71,6 +80,10 @@ function L.add(def)
     local key = "Base." .. def.id
     local had = L.byId[key]
     if (had and had ~= def) or (not had and (T.Specs[key] or L.UV[key])) then return refuse(def, "DUPLICATE_ID") end
+    -- its own script on that body, else the id would make somebody else's car a Tesla (scripts load before any Lua:
+    -- GameWindow.java:203/982, GameServer.java:1487/1509, IngameState.java:1047/1069)
+    local vs = getScriptManager():getVehicle(key)
+    if not vs or "Base." .. tostring(vs:getCarModelName()) ~= base then return refuse(def, "NO_SCRIPT") end
     L.byId[key] = def
     if not had and def.uv ~= L.UV[base] then
         T.log("livery " .. key .. ": made for UV " .. tostring(def.uv) .. " of its car, now " .. L.UV[base]
@@ -122,14 +135,6 @@ function L.baseOf(v)
     local def = name and L.byId[name]
     if def then return full(def.base) end
     return name and (T.Specs[name] or L.UV[name]) and name or nil
-end
-
--- some livery of factory car `base` ("Base.MinidoracatTesla_<Car>") is registered
-function L.hasLiveries(base)
-    for _, def in pairs(L.byId) do
-        if full(def.base) == base then return true end
-    end
-    return false
 end
 
 -- Part lightbar's init (template vehicle MinidoracatTesla_Lightbar_<Car>, scripts/vehicles/MinidoracatTesla_Lightbar.txt),

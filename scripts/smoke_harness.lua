@@ -85,6 +85,14 @@ function ZombRand(a, b) if b then return a + math.floor((b - a) * rand) end retu
 
 function getText(key, ...) return key end
 function getTextOrNull(key) return key end
+-- vehicle scripts by full name: Livery.lua L.add asks for a livery's own, Remote R.onLoad whether one still exists
+H.vehicleScripts = {}
+function getScriptManager() return { getVehicle = function(_, name) return H.vehicleScripts[name] end } end
+-- a test's livery fixture: its script as the pack tool writes it (carModelName = the base), then registered
+function H.livery(def)
+    H.vehicleScripts["Base." .. def.id] = { getCarModelName = function() return def.base end }
+    return MinidoracatTesla.Livery.add(def)
+end
 -- MOD log lines (print) are kept, not shown; test output uses io.write
 function print(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end H.logLines[#H.logLines + 1] = table.concat(t, " ") end
 

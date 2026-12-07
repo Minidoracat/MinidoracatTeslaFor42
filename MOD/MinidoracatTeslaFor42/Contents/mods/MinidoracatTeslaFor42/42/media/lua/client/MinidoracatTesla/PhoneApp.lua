@@ -195,8 +195,9 @@ function App.paint(car, skin, script)
     local colors = spec.colors
     return (type(skin) == "number" and colors[skin + 1]) or colors[1], spec, script
 end
--- the official paint names stay as Tesla writes them ("Stealth Grey"), in every language
-local function paintLabel(paint) return (paint.name:gsub("(%l)(%u)", "%1 %2")) end
+-- the official paint names stay as Tesla writes them ("Stealth Grey"), in every language; a livery's name is its
+-- author's, shown as written
+local function paintLabel(paint, spec) return spec.livery and paint.name or (paint.name:gsub("(%l)(%u)", "%1 %2")) end
 -- "Model Y · Pearl White": the car model (the phone key's mirror, else the app's last view) and, once the app has
 -- seen the car, its paint. KeysUI's "Remove from phone" entries use it too. The model, not the vehicle name ("Tesla
 -- Cybertruck · Satin Iridescent Purple" ran past the car list's row even in English)
@@ -207,7 +208,7 @@ function App.carLabel(keyId, car)
     -- Specs label where the split would be wrong (ModelYL -> "Model Y L", not "Model YL"), else ModelY -> Model Y
     local name = spec and (spec.label or spec.model:gsub("(%l)([%u%d])", "%1 %2")) or txt("Title")
     if not (paint and st and st.skin) then return name end
-    return name .. getText("IGUI_MinidoracatTesla_Sep") .. paintLabel(paint)
+    return name .. getText("IGUI_MinidoracatTesla_Sep") .. paintLabel(paint, spec)
 end
 -- this car's version of a text key: the Model 3's trunk lid is not a liftgate (Core.lua T.CarPartNames)
 local function carKey(script, key) return script and T.partNameKey(script, key) or key end
