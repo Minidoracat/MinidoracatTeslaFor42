@@ -146,11 +146,21 @@
       color: var(--muted);
     }
     .tutorial-link {
-      display: inline-block;
-      margin-top: 2px;
-      font-size: 12px;
-      color: var(--link);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 12px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
     }
+    .tutorial-link:hover { text-decoration: underline; }
+    .tutorial-link svg { width: 16px; height: 16px; flex: none; }
     main {
       max-width: 1440px;
       margin: 0 auto;
@@ -427,7 +437,10 @@
     <div>
       <h1 data-i18n="title">Tesla Collection - Livery Pack Builder</h1>
       <div class="sub" data-i18n="subtitle">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
-      <a class="tutorial-link" href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n="footer.tutorial" data-i18n-href="footer.tutorialUrl">Step-by-step tutorial</a>
+      <a class="tutorial-link" href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial.html" target="_blank" rel="noopener" data-i18n-href="footer.tutorialUrl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.2 5 7.6 4.5 3 4.5v13c4.6 0 7.2.5 9 2 1.8-1.5 4.4-2 9-2v-13c-4.6 0-7.2.5-9 2z" /><path d="M12 6.5v13" /></svg>
+        <span data-i18n="footer.tutorial">Step-by-step tutorial</span>
+      </a>
     </div>
     <div class="row" style="flex: 0 1 auto; flex-wrap: wrap;">
       <div class="picker">
