@@ -133,8 +133,8 @@ Each is a part the main MOD draws: tick it in the tool, or pass `--lightbar`, `-
 in this order: light bar, push bar, taxi sign, then the skins. Write each `/part/<id>` exactly: a whole-vehicle
 `template =` would replace the car's collision shapes.
 
-The push bar and the taxi sign need a Tesla Collection version whose update notes list them. On an older one the car
-still loads, without the part, and `console.txt` has a line `template "..." not found`.
+The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later. On an older one the car still loads,
+without the part, and `console.txt` has a line `template "..." not found`.
 
 ### Light bar
 

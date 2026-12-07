@@ -714,6 +714,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]是什麼[/b]：另外的 MOD，替這些車加上特殊外觀（警車、計程車、迷彩、公司車隊）。每款外觀是獨立的一台車：開車、充電、上鎖、特斯拉 App 都和原廠車一樣，App 會顯示外觀的名稱。
 [*] [b]警示燈[/b]：外觀可以在車頂加紅藍警示燈（兩台 Roadster 以外的車都能加）；燈和警笛在 V 鍵圓盤操作，和原版警車一樣。
+[*] [b]警車推桿與計程車頂燈[/b]：Cybertruck、Model 3、Model Y、Model X 的外觀可以在車頭加警車推桿（只是外觀；裝防撞桿套件時換成防撞桿）；Model 3 的外觀可以在車頂加黃底的 TAXI 燈箱，開大燈時亮，和警示燈二選一。
 [*] [b]不要從進行中的存檔移除外觀包[/b]：遊戲會把那個外觀包的車換成別的隨機車款，前車廂裡的東西會不見；之後裝回去也變不回來。
 [*] [b]自己做[/b]：畫五張車子的平面圖，網頁工具就會做出 MOD。說明：https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md
 [/list]
