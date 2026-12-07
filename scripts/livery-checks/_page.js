@@ -75,6 +75,9 @@ function pngFile(w, h, fill, name, delayMs) {
       }
       return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     },
+    slice(start, end) {
+      return { arrayBuffer: async () => bytes.slice(start, end).buffer };
+    },
   };
 }
 
@@ -87,6 +90,9 @@ function zipFile(bytes, name, delayMs) {
         await new Promise((r) => setTimeout(r, delayMs));
       }
       return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    },
+    slice(start, end) {
+      return { arrayBuffer: async () => u8.slice(start, end).buffer };
     },
   };
 }

@@ -11,11 +11,13 @@ function makeFake3dRuntime(opts = {}) {
   const calls = [];
   let createdCount = 0;
   let decodeGate = null; // { car, promise }: decodeModel for that car waits until released
+  const state = { failSkin: false }; // true: the viewer throws while it applies a skin
   const fakeViewer = {
     setModel(m) {
       calls.push(["setModel", m ? m.car : null]);
     },
     setSkin(rgba, w, h) {
+      if (state.failSkin) throw new Error("GL boom");
       calls.push(["setSkin", w, h, rgba ? rgba.length : 0]);
     },
     setFinish(alpha) {
@@ -49,6 +51,7 @@ function makeFake3dRuntime(opts = {}) {
     calls,
     getCreatedCount: () => createdCount,
     fakeThree,
+    state,
     fake3d,
     holdDecode(car) {
       let release;
@@ -155,6 +158,14 @@ function makeFakeModelB64(car) {
   await p2.dropMulti([zipFile(initialZipBytes, "ViaStep2.zip")]);
   assert.equal(p2.api.getPackEntries().length, 2, "Step 2 multi-drop routes PK\\x03\\x04 zip to loadExistingZip");
   assert.equal(p2.get("input-mod-id").readOnly, true);
+
+  // The lock holds even when the field's value changes behind its readonly attribute
+  p2.get("input-mod-id").value = "Hacked";
+  p2.fire("input-livery-suffix", "input", "Tamper");
+  p2.fire("input-livery-name", "input", "Tamper");
+  const tamperItems = await zipLib.readZip(p2.api.downloadPackZip());
+  assert(tamperItems.every((x) => x.name.startsWith("ReloadMod28/")), "A changed Mod ID field must not rename a read-back pack");
+  p2.get("input-mod-id").value = "ReloadMod28";
   console.log("PASS (A): 2-car -> reload -> 3-car merge, byte preservation, Mod ID lock/unlock, packNotEmpty, and Step 2 zip routing");
 
   // =========================================================================
@@ -415,7 +426,97 @@ function makeFakeModelB64(car) {
   pFail.fire("input-livery-name", "input", "Still Ok");
   assert(pFail.api.downloadPackZip() instanceof Uint8Array, "3D script failure does not block download");
 
-  console.log("PASS (C): 3D lazy load, race guard, finish/parts, invisible skip, credit, and all 4 fallbacks verified");
+  // Fallback 5: the viewer throwing while it applies a new skin drops to the flat texture; baking and download go on
+  const rtBoom = makeFake3dRuntime();
+  const pBoom = await bootPage({
+    indexList: [{ car: "cybertruck", displayName: "Cybertruck", file: "packs/cybertruck.js", model: "packs/cybertruck.model.js" }],
+    onScriptAppended(scriptEl, sandbox) {
+      const src = String(scriptEl.src);
+      setTimeout(() => {
+        if (src === "vendor/three.min.js") sandbox.TeslaLiveryThree = rtBoom.fakeThree;
+        else if (src === "viewer3d.js") sandbox.TeslaLivery3D = rtBoom.fake3d;
+        else if (src === "packs/cybertruck.js") {
+          sandbox.TESLA_LIVERY_PACKS = { cybertruck: rawPacks.cybertruck };
+          sandbox.__teslaLiveryOnPackLoaded("cybertruck", rawPacks.cybertruck);
+        } else if (src === "packs/cybertruck.model.js") {
+          const b64 = makeFakeModelB64("cybertruck");
+          sandbox.TESLA_LIVERY_MODELS = { cybertruck: b64 };
+          sandbox.__teslaLiveryOnModelLoaded("cybertruck", b64);
+        }
+        if (scriptEl.onload) scriptEl.onload();
+      }, 2);
+    },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(pBoom.api.getPreviewState().viewerModelCarId, "cybertruck");
+  rtBoom.state.failSkin = true;
+  pBoom.fire("select-base", "change", "red");
+  pBoom.fire("input-mod-id", "input", "BoomMod");
+  pBoom.fire("input-livery-suffix", "input", "Boom");
+  pBoom.fire("input-livery-name", "input", "Boom");
+  assert(pBoom.api.downloadPackZip() instanceof Uint8Array, "A viewer error while applying the skin must not block download");
+  assert(pBoom.api.downloadPackZip() instanceof Uint8Array, "...nor the next download");
+  assert.equal(pBoom.api.getPreviewState().disabled, true);
+  assert.equal(pBoom.api.getPreviewState().fallbackKey, "preview.fallbackLoadFailed");
+
+  console.log("PASS (C): 3D lazy load, race guard, finish/parts, invisible skip, credit, and all 5 fallbacks verified");
+
+  // =========================================================================
+  // Part D: dropped files and the done box
+  // =========================================================================
+  const viewSize = (car, v) => {
+    const o = rawPacks[car].meta.views.find((x) => x.name === v);
+    return [o.width, o.height];
+  };
+  const pD = await bootPage({
+    indexList: [
+      { car: "cybertruck", displayName: "Cybertruck", file: "packs/cybertruck.js", model: null },
+      { car: "model_y", displayName: "Model Y", file: "packs/model_y.js", model: null },
+    ],
+    onScriptAppended(scriptEl, sandbox) {
+      const m = String(scriptEl.src).match(/^packs\/([A-Za-z0-9_]+)\.js$/);
+      if (!m) return;
+      setTimeout(() => {
+        sandbox.TESLA_LIVERY_PACKS = sandbox.TESLA_LIVERY_PACKS || {};
+        sandbox.TESLA_LIVERY_PACKS[m[1]] = rawPacks[m[1]];
+        sandbox.__teslaLiveryOnPackLoaded(m[1], rawPacks[m[1]]);
+        if (scriptEl.onload) scriptEl.onload();
+      }, 40);
+    },
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(pD.api.getActiveCar(), "cybertruck");
+  const [lw, lh] = viewSize("cybertruck", "left");
+  const [rw, rh] = viewSize("cybertruck", "right");
+  const dropRes = await pD.api.loadDroppedFiles([
+    pngFile(lw, lh, [255, 0, 0, 255], "left.png"),
+    zipFile(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]), "broken.zip"),
+    pngFile(rw, rh, [0, 0, 255, 255], "right.png"),
+    pngFile(lw, lh, [0, 255, 0, 255], "my left (1).png"),
+  ]);
+  const dropViews = pD.api.getLoadedViews();
+  assert.equal(dropViews[0] && dropViews[1], true, "PNGs dropped after a broken zip still reach their slots");
+  assert.equal(pD.get("zip-drop-status").className, "status err", "The broken zip reports on the zip status line");
+  assert.deepEqual([...dropRes.unmatched], ["my left (1).png"], "A second picture for the same view is listed as unplaced");
+
+  const switching = pD.api.loadCarPack("model_y"); // its pack arrives 40 ms later
+  const [yw, yh] = viewSize("model_y", "left");
+  const earlyRes = await pD.api.loadDroppedFiles([pngFile(yw, yh, [255, 0, 0, 255], "left.png")]);
+  assert.deepEqual([...earlyRes.matched], []);
+  assert.equal(pD.get("bake-status").textContent, pD.i18n.t("status.dropWhileLoading"), "A drop while the car pack loads says so");
+  await switching;
+  await new Promise((r) => setTimeout(r, 60));
+
+  pD.fire("input-mod-id", "input", "DraftNote");
+  pD.fire("input-livery-suffix", "input", "First");
+  pD.fire("input-livery-name", "input", "First");
+  pD.api.downloadPackZip();
+  assert.notEqual(pD.get("done-draft-note").style.display, "none", "The done box warns that the livery on screen is not in the list");
+  assert(pD.get("done-draft-note").textContent.includes(pD.i18n.t("btn.addToPack")), "The warning names the add button");
+  pD.api.addCurrentToPack();
+  pD.api.downloadPackZip();
+  assert.equal(pD.get("done-draft-note").style.display, "none", "No warning when everything downloaded is in the list");
+  console.log("PASS (D): broken zip in a drop, duplicate view, drop while loading, draft warning");
 })().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -205,7 +205,8 @@ rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
   car and what was in the front trunk is lost; putting the pack back does not bring them back.
 - **Only add skins at the end.** A car remembers its skin by number; `colors` follows the same order.
 - **Start every id with your Mod ID.** Two packs with the same vehicle id break each other.
-- **A pack you edited by hand stays hand-made.** The command line tool adds a livery to an existing pack only when the
+- **A pack you edited by hand stays hand-made.** The command line tool and the web tool (when you drop the pack's zip
+  back in) add a livery to an existing pack only when the
   pack's vehicle script and `Liveries.lua` are exactly what it wrote; otherwise it stops and changes nothing, so it
   never drops your edits or ids. A `mod.info` or `README.txt` you changed is kept as it is. Two ids that differ only
   in upper and lower case are refused.

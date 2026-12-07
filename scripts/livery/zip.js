@@ -52,7 +52,7 @@
   const MAX_ENTRIES = 2000;
   const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
   const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
-  const _utf8Dec = new TextDecoder("utf-8");
+  const _utf8Strict = new TextDecoder("utf-8", { fatal: true });
 
   let _nodeZlib = null;
   function getNodeZlib() {
@@ -193,7 +193,13 @@
         corrupt("", "central directory entry truncated");
       }
 
-      const name = _utf8Dec.decode(u8.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, "/");
+      let name;
+      try {
+        // strict: a name in a legacy code page (Big5, CP437) would come back as mojibake and be written back that way
+        name = _utf8Strict.decode(u8.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, "/");
+      } catch {
+        throw Object.assign(new Error("ZIP file names must be UTF-8"), { code: "zipUnsupported" });
+      }
       pos += 46 + nameLen + extraLen + commentLen;
 
       if ((flags & 0x0001) !== 0 || (flags & 0x0040) !== 0) {

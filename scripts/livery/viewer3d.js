@@ -71,6 +71,7 @@
     const stream = new DecompressionStream("deflate");
     const writer = stream.writable.getWriter();
     const writePromise = writer.write(data).then(() => writer.close());
+    writePromise.catch(() => {}); // a bad stream also fails reader.read(), which reports it; this one would go unhandled
     const reader = stream.readable.getReader();
     const chunks = [];
     let total = 0;
@@ -370,8 +371,6 @@
       throw new Error("WebGL2 is required for 3D preview");
     }
 
-    container.appendChild(canvas);
-
     const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true });
     const dpr = typeof window !== "undefined" && window.devicePixelRatio ? Math.min(window.devicePixelRatio, 2) : 1;
     renderer.setPixelRatio(dpr);
@@ -385,13 +384,18 @@
     const scene = new THREE.Scene();
     const hasIBL = typeof THREE.PMREMGenerator === "function" && typeof THREE.RoomEnvironment === "function";
     let envRT = null;
-    if (hasIBL) {
+    // The PMREM environment map is a render target: a lost WebGL context leaves it black, so it is rebuilt on restore.
+    function buildEnvironment() {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const roomEnv = new THREE.RoomEnvironment();
+      if (envRT) envRT.dispose();
       envRT = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
       roomEnv.dispose();
       pmrem.dispose();
+    }
+    if (hasIBL) {
+      buildEnvironment();
       scene.add(new THREE.HemisphereLight(0xffffff, 0x48505a, 0.95));
       const sun = new THREE.DirectionalLight(0xffffff, 1.25);
       sun.position.set(3, 5, 4);
@@ -459,6 +463,15 @@
       render();
     }
     controls.addEventListener("change", onControlsChange);
+
+    // three re-uploads geometry and textures by itself after a context restore (its own listener runs first);
+    // nothing redraws until the next change, and the environment map has to be rebuilt.
+    function onContextRestored() {
+      if (disposed) return;
+      if (hasIBL) buildEnvironment();
+      render();
+    }
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
 
     function syncSize() {
       if (disposed) return;
@@ -695,6 +708,7 @@
         window.removeEventListener("resize", syncSize);
       }
       controls.removeEventListener("change", onControlsChange);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       controls.dispose();
       clearModel();
       paintMaterial.dispose();
@@ -710,6 +724,7 @@
       }
     }
 
+    container.appendChild(canvas); // last, so a failure above leaves no orphan canvas behind
     render();
 
     return {

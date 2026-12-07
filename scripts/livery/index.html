@@ -814,6 +814,12 @@
       margin-top: 4px;
       overflow-wrap: anywhere;
     }
+    .done-warn {
+      font-size: 12px;
+      color: var(--warn);
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
     .done-id-list {
       display: flex;
       flex-direction: column;
@@ -1082,6 +1088,7 @@
           <div class="done-box" id="download-done" style="display:none;">
             <div class="done-title" id="done-title"></div>
             <div class="done-install" id="done-install"></div>
+            <div class="done-warn" id="done-draft-note" style="display:none;"></div>
             <div class="hint" id="done-spawn-title" data-i18n="done.spawnTitle">Vehicle IDs (for admin spawn / server):</div>
             <div class="done-id-list" id="done-id-list"></div>
             <div class="kept-notes" id="kept-notes" style="display:none;"></div>
@@ -1118,8 +1125,8 @@
         <div class="card preview-card">
           <div class="preview-bar">
             <div class="preview-tabs" id="preview-tabs">
-              <button class="preview-tab active" id="tab-3d" type="button" data-i18n="preview.tab3d">3D Car Preview</button>
-              <button class="preview-tab" id="tab-flat" type="button" data-i18n="preview.tabFlat">Flat Texture</button>
+              <button class="preview-tab active" id="tab-3d" type="button" aria-pressed="true" data-i18n="preview.tab3d">3D Car Preview</button>
+              <button class="preview-tab" id="tab-flat" type="button" aria-pressed="false" data-i18n="preview.tabFlat">Flat Texture</button>
             </div>
             <div class="auto-badge" id="preview-auto-status">
               <span class="auto-dot"></span>
@@ -1127,7 +1134,7 @@
             </div>
           </div>
           <div class="preview-3d-wrap" id="preview-3d-wrap">
-            <div id="preview-3d-stage"></div>
+            <div id="preview-3d-stage" role="img" aria-labelledby="tab-3d"></div>
             <div class="preview-3d-overlay" id="preview-3d-loading" style="display:none;" data-i18n="preview.loading3d">Loading 3D model...</div>
           </div>
           <div class="preview-wrap" id="preview-flat-wrap" style="display:none;">
@@ -1206,6 +1213,7 @@
       let viewer3dInstance = null;
       let viewerModelCarId = null;
       let modelLoadToken = 0;
+      let modelLoadingCarId = null; // the car whose model is being fetched, so a tab toggle does not fetch it again
       let skinDirtyFor3d = false;
       let runtimeLoadPromise = null;
       let runtimeLoadError = null;
@@ -1282,6 +1290,7 @@
       const elDoneBox = document.getElementById("download-done");
       const elDoneTitle = document.getElementById("done-title");
       const elDoneInstall = document.getElementById("done-install");
+      const elDoneDraftNote = document.getElementById("done-draft-note");
       const elDoneIdList = document.getElementById("done-id-list");
       const elKeptNotes = document.getElementById("kept-notes");
 
@@ -1676,37 +1685,13 @@
         });
       }
 
-      async function inflateZlibForModel(compressed) {
-        if (typeof DecompressionStream !== "undefined") {
-          const stream = new DecompressionStream("deflate");
-          const writer = stream.writable.getWriter();
-          const writePromise = writer.write(compressed).then(() => writer.close());
-          const reader = stream.readable.getReader();
-          const chunks = [];
-          let total = 0;
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            total += value.byteLength;
-          }
-          await writePromise;
-          const out = new Uint8Array(total);
-          let off = 0;
-          for (let i = 0; i < chunks.length; i++) {
-            out.set(chunks[i], off);
-            off += chunks[i].byteLength;
-          }
-          return out;
-        }
-        return pngLib.inflateZlib(compressed);
-      }
-
       function applyPreviewModeDisplay(mode) {
         previewMode = mode;
         const is3d = mode === "3d";
         elTab3d.classList.toggle("active", is3d);
         elTabFlat.classList.toggle("active", !is3d);
+        elTab3d.setAttribute("aria-pressed", String(is3d));
+        elTabFlat.setAttribute("aria-pressed", String(!is3d));
         elPreview3dWrap.style.display = is3d ? "" : "none";
         elPreviewFlatWrap.style.display = is3d ? "none" : "";
         elPreview3dHint.style.display = is3d ? "" : "none";
@@ -1741,6 +1726,7 @@
 
       function clear3dModelNow() {
         modelLoadToken++;
+        modelLoadingCarId = null;
         viewerModelCarId = null;
         skinDirtyFor3d = false;
         elPreview3dLoading.style.display = "none";
@@ -1755,18 +1741,29 @@
         return f && typeof f.alpha === "number" ? f.alpha : 252;
       }
 
+      // A 3D failure must never block baking or downloading: fall back to the flat texture instead.
+      function run3d(fn) {
+        try {
+          fn();
+        } catch (err) {
+          disable3dPreview("preview.fallbackLoadFailed", { msg: () => errText(err) });
+        }
+      }
+
       function apply3dFinish() {
         if (!viewer3dInstance || !viewerModelCarId || viewerModelCarId !== activeCarId) return;
-        viewer3dInstance.setFinish(getCurrentFinishAlpha());
+        run3d(() => viewer3dInstance.setFinish(getCurrentFinishAlpha()));
       }
 
       function apply3dParts() {
         if (!viewer3dInstance || !viewerModelCarId || viewerModelCarId !== activeCarId) return;
-        viewer3dInstance.setParts({
-          lightbar: elLightbar.checked,
-          pushbar: elPushbar.checked,
-          taxiSign: elTaxiSign.checked,
-        });
+        run3d(() =>
+          viewer3dInstance.setParts({
+            lightbar: elLightbar.checked,
+            pushbar: elPushbar.checked,
+            taxiSign: elTaxiSign.checked,
+          })
+        );
       }
 
       function apply3dSkinIfReady() {
@@ -1778,8 +1775,10 @@
           skinDirtyFor3d = true;
           return;
         }
-        viewer3dInstance.setSkin(lastResult.rgba, lastResult.width, lastResult.height);
-        skinDirtyFor3d = false;
+        run3d(() => {
+          viewer3dInstance.setSkin(lastResult.rgba, lastResult.width, lastResult.height);
+          skinDirtyFor3d = false;
+        });
       }
 
       async function loadAndApply3dModel(carId) {
@@ -1787,6 +1786,7 @@
         const entry = indexMap.get(carId);
         if (!entry || !entry.model) return;
         const token = ++modelLoadToken;
+        modelLoadingCarId = carId;
         elPreview3dLoading.style.display = "";
         try {
           const viewer = await ensureViewer();
@@ -1794,7 +1794,7 @@
           const b64 = await loadModelScript(carId, entry.model);
           releaseRawModelPayload(carId);
           if (activeCarId !== carId || requestedCarId !== carId || modelLoadToken !== token) return;
-          const decoded = await window.TeslaLivery3D.decodeModel(b64ToU8(b64), inflateZlibForModel);
+          const decoded = await window.TeslaLivery3D.decodeModel(b64ToU8(b64), pngLib.inflateZlib);
           if (activeCarId !== carId || requestedCarId !== carId || modelLoadToken !== token) return;
           elPreview3dLoading.style.display = "none";
           viewer.setModel(decoded);
@@ -1811,6 +1811,8 @@
               disable3dPreview("preview.fallbackLoadFailed", { msg: () => errText(err) });
             }
           }
+        } finally {
+          if (modelLoadToken === token) modelLoadingCarId = null;
         }
       }
 
@@ -1820,7 +1822,7 @@
         applyPreviewModeDisplay(mode);
         if (mode === "3d" && activeCarId && !preview3dDisabledReason) {
           if (viewerModelCarId !== activeCarId) {
-            loadAndApply3dModel(activeCarId);
+            if (modelLoadingCarId !== activeCarId) loadAndApply3dModel(activeCarId);
           } else {
             apply3dFinish();
             apply3dParts();
@@ -2038,6 +2040,10 @@
       }
 
       async function loadViewFile(idx, key, file) {
+        if (!isReady || !activeCarId || activeCarId !== requestedCarId) {
+          setStatus(elBakeStatus, "status.dropWhileLoading", undefined, "err");
+          return false;
+        }
         const expectedCar = activeCarId;
         const seq = ++viewSeq[idx];
         decodingCount++;
@@ -2211,18 +2217,21 @@
         const matched = [];
         const unmatched = [];
         const tasks = [];
+        const taken = new Set();
         for (const f of list) {
-          const buf = new Uint8Array(await f.arrayBuffer());
-          if (isZipMagic(buf)) {
-            await loadExistingZip(buf, f.name);
+          if (isZipMagic(new Uint8Array(await f.slice(0, 4).arrayBuffer()))) {
+            // its error shows on the zip status line; the other dropped files still go to their slots
+            try {
+              await loadExistingZip(new Uint8Array(await f.arrayBuffer()), f.name);
+            } catch {}
             continue;
           }
           const key = viewOfFile(f.name);
-          if (key) {
-            const idx = VIEW_KEYS.indexOf(key);
-            const wrappedFile = { name: f.name, async arrayBuffer() { return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength); } };
+          // a second picture for the same view would silently replace the first: list it as unplaced instead
+          if (key && !taken.has(key)) {
+            taken.add(key);
             tasks.push(
-              loadViewFile(idx, key, wrappedFile).then((ok) => {
+              loadViewFile(VIEW_KEYS.indexOf(key), key, f).then((ok) => {
                 if (ok) matched.push({ key, name: f.name });
               })
             );
@@ -2298,12 +2307,13 @@
           throw new Error("Templates are not available for the active car");
         }
         const meta = pack.meta;
-        const folder = `${meta.car}_templates`;
+        const car = /^[A-Za-z0-9_]+$/.test(meta.car) ? meta.car : "car"; // an external pack's meta.car names zip entries
+        const folder = `${car}_templates`;
         const entries = [];
         for (const vk of VIEW_KEYS) {
           if (!pack.templatesB64[vk]) continue;
           entries.push({
-            path: `${folder}/${meta.car}_template_${vk}.png`,
+            path: `${folder}/${car}_template_${vk}.png`,
             data: b64ToU8(pack.templatesB64[vk]),
           });
         }
@@ -2661,10 +2671,17 @@
         }
       }
 
-      function renderDownloadDone(zipName, modId, vehicleIds, keptNotes) {
+      function renderDownloadDone(zipName, modId, vehicleIds, keptNotes, draftNotInList) {
         elDoneBox.style.display = "";
         setText(elDoneTitle, "done.title", { file: zipName, count: vehicleIds.length });
         setText(elDoneInstall, "done.install", { modId });
+        if (draftNotInList) {
+          setText(elDoneDraftNote, "done.draftNotInList", { btn: () => t("btn.addToPack") });
+          elDoneDraftNote.style.display = "";
+        } else {
+          elDoneDraftNote.style.display = "none";
+          setRaw(elDoneDraftNote, "");
+        }
         elDoneIdList.innerHTML = "";
         for (const vid of vehicleIds) {
           const row = document.createElement("div");
@@ -2738,7 +2755,7 @@
         try {
           if (decodingCount > 0) throw new Error("Wait for image decoding to finish");
           if (!isReady || !activeCarId || !packs.has(activeCarId)) throw new Error("Load a car pack first");
-          const modId = packGenLib.validateModId(elModId.value);
+          const modId = existingPack ? existingPack.modId : packGenLib.validateModId(elModId.value);
           const { validated, meta } = buildDraftEntry(modId);
 
           packEntries.push({
@@ -2772,7 +2789,7 @@
         try {
           if (decodingCount > 0) throw new Error("Wait for image decoding to finish");
           if (!isReady || !activeCarId || !packs.has(activeCarId)) throw new Error("Load a car pack first");
-          const modId = packGenLib.validateModId(elModId.value);
+          const modId = existingPack ? existingPack.modId : packGenLib.validateModId(elModId.value);
           const includeDraft =
             packEntries.length === 0 ||
             elSuffix.value.trim() !== "" ||
@@ -2812,7 +2829,7 @@
           const zipFile = `${built.modId}.zip`;
           triggerDownload(zipBytes, zipFile, "application/zip");
           saveModFields(modId, elModName.value.trim());
-          renderDownloadDone(zipFile, built.modId, built.vehicleIds, merged.keptNotes);
+          renderDownloadDone(zipFile, built.modId, built.vehicleIds, merged.keptNotes, includeDraft);
           setStatus(
             elPackStatus,
             "status.downloaded",
@@ -2888,8 +2905,10 @@
 
       elBtnPickFiles.addEventListener("click", () => elMultiInput.click());
       elMultiInput.addEventListener("change", async () => {
-        if (elMultiInput.files && elMultiInput.files.length > 0) {
-          await loadDroppedFiles(elMultiInput.files);
+        try {
+          if (elMultiInput.files && elMultiInput.files.length > 0) await loadDroppedFiles(elMultiInput.files);
+        } catch {
+        } finally {
           elMultiInput.value = "";
         }
       });
