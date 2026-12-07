@@ -214,6 +214,16 @@ const GUIDE_URL = "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/mai
 const TUTORIALS = [
   { lang: "en", md: "TUTORIAL.md", page: "tutorial.html" },
   { lang: "zh-Hant", md: "TUTORIAL_ZH.md", page: "tutorial-zh.html" },
+  { lang: "zh-Hans", md: "TUTORIAL_ZH_HANS.md", page: "tutorial-zh-hans.html" },
+  { lang: "ja", md: "TUTORIAL_JA.md", page: "tutorial-ja.html" },
+  { lang: "ko", md: "TUTORIAL_KO.md", page: "tutorial-ko.html" },
+  { lang: "ru", md: "TUTORIAL_RU.md", page: "tutorial-ru.html" },
+  { lang: "es", md: "TUTORIAL_ES.md", page: "tutorial-es.html" },
+  { lang: "pt", md: "TUTORIAL_PT.md", page: "tutorial-pt.html" },
+  { lang: "tr", md: "TUTORIAL_TR.md", page: "tutorial-tr.html" },
+  { lang: "fr", md: "TUTORIAL_FR.md", page: "tutorial-fr.html" },
+  { lang: "pl", md: "TUTORIAL_PL.md", page: "tutorial-pl.html" },
+  { lang: "de", md: "TUTORIAL_DE.md", page: "tutorial-de.html" },
 ];
 
 // The tutorial pages: docs/livery/TUTORIAL*.md rendered into tutorial.html with the tool's stylesheet and interface strings.
@@ -225,7 +235,7 @@ function writeTutorialPages(outSiteDir, toolHtml) {
   const langName = (code) => LANGS.find((l) => l[0] === code)[1];
   for (const tut of TUTORIALS) {
     // the page's language menu replaces the guide's link to the other language
-    const md = fs.readFileSync(path.join(docsDir, tut.md), "utf8").replace(/^\[[^\]]+\]\(TUTORIAL(_ZH)?\.md\)\s*$/m, "");
+    const md = fs.readFileSync(path.join(docsDir, tut.md), "utf8").replace(/^\[[^\]]+\]\(TUTORIAL[A-Za-z0-9_]*\.md\)\s*$/m, "");
     const body = Bun.markdown
       .html(md, { autolinks: true })
       .replace(/href="(README(?:_ZH)?\.md[^"]*)"/g, (_, p) => `href="${GUIDE_URL}${p}"`);

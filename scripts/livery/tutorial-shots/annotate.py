@@ -50,7 +50,20 @@ def crop(im, rc, pad):
 
 
 rects = json.load(open(os.path.join(SHOTS, "rects.json"), encoding="utf8"))
-for lang, dst in (("en", "en"), ("zh-Hant", "zh")):
+for lang, dst in (
+    ("en", "en"),
+    ("zh-Hant", "zh"),
+    ("zh-Hans", "zh-hans"),
+    ("ja", "ja"),
+    ("ko", "ko"),
+    ("ru", "ru"),
+    ("es", "es"),
+    ("pt", "pt"),
+    ("tr", "tr"),
+    ("fr", "fr"),
+    ("pl", "pl"),
+    ("de", "de"),
+):
     R = rects[lang]
     os.makedirs(os.path.join(OUT, dst), exist_ok=True)
 

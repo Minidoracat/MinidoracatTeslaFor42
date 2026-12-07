@@ -7,7 +7,7 @@ const SHOTS = ROOT + "/temp/livery-tutorial-shots/shots";
 const SAMPLE = ROOT + "/docs/livery/tutorial/sample/";
 await Bun.$`mkdir -p ${SHOTS}`;
 const out = {};
-for (const lang of ["en", "zh-Hant"]) {
+for (const lang of ["en", "zh-Hant", "zh-Hans", "ja", "ko", "ru", "es", "pt", "tr", "fr", "pl", "de"]) {
   const tab = await browser.open({ name: "tut", url: `file:///${ROOT}/temp/livery-tool/site/index.html?lang=${lang}` });
   out[lang] = await tab.run(async ({ page }, SHOTS, SAMPLE, lang) => {
     await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
