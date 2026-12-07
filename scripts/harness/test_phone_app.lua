@@ -694,13 +694,25 @@ do
         F.fire("OnSpawnVehicleEnd", c)
     end
     local dc = tesla(6007)
+    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = {}
     model(dc, "MinidoracatTesla_ModelY")
     model(dc, "MinidoracatTesla_ModelY")
     local alone = dups["6007"]
-    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = {}
+    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = nil
     model(dc, "MinidoracatTesla_Model3")
-    check(alone == nil and dups["6006"] == nil and dups["6007"] == true and ids["6007"] == "MinidoracatTesla_ModelY",
-        "the same car again, or a livery whose script is gone: one car; a second model with the first still a script: marked two cars'")
+    local gone = dups["6007"]
+    H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = {}
+    ids["6007"] = "MinidoracatTesla_ModelY"
+    model(dc, "MinidoracatTesla_Model3")
+    local d7 = dups["6007"] or {}
+    check(alone == nil and gone == nil and dups["6006"] == nil and d7["Base.MinidoracatTesla_ModelY"] and d7["Base.MinidoracatTesla_Model3"]
+        and ids["6007"] == "MinidoracatTesla_ModelY",
+        "the same car again, or the first model's script gone: one car; a second model with the first still a script: both scripts marked")
+    -- that keyId's last car was a livery whose pack is gone, a vanilla car now: the other Tesla's alerts stay
+    was("6007", GONE)
+    check(now("6007", "Base.StepVan") == 1 and ids["6007"] == nil and db.md.seen["6007"] == nil and livs["6007"] == nil
+        and T.Store.get("alerts")["6007"] ~= nil,
+        "a shared keyId whose livery is gone: registry and record dropped (the other Tesla's load brings them back), its alerts kept")
     H.vehicleScripts["Base.MinidoracatTesla_ModelY"] = nil
     F.vehicles[dc:getId()] = nil
     for _, k in ipairs({ "6003", "6004", "6006", "6007" }) do ids[k], db.md.seen[k], T.Store.get("alerts")[k], livs[k], dups[k] = nil, nil, nil, nil, nil end
@@ -809,6 +821,36 @@ check(d.why == nil and not v:areAllDoorsLocked(), "unclaimed car (VM UNCLAIMED):
 F.runTicks(50, 450)
 d = act(stranger, "unlock")
 check(d.why == "NO_PHONE_KEY", "unclaimed car: no phone key still refused (VM UNCLAIMED is not enough)")
+do
+    -- canUse is the loaded car's: the record and the alerts are the keyId's, so the keyId's records of this model have
+    -- to allow it too (a second car of the model with the same keyId cannot be told apart)
+    local track, twinOk = {}, true
+    MinidoracatVehicleManagerAPI.canTrackKeyId = function(p, keyId, script)
+        track[#track + 1] = { keyId = keyId, script = script }
+        return twinOk, twinOk and "OWNER" or "NOT_AUTHORIZED"
+    end
+    F.sent = {}
+    cmds.appStatus(owner, { key = 9001 })
+    local mine = last("appState")
+    twinOk = false
+    F.sent = {}
+    cmds.appStatus(owner, { key = 9001 })
+    cmds.appAlerts(owner, { key = 9001 })
+    st = last("appState")
+    check(mine.deny == nil and mine.x ~= nil and track[1].keyId == 9001 and track[1].script == v:getScriptName()
+        and st.deny == "NOT_OWNER" and st.x == nil and last("appAlerts").deny == "NOT_OWNER" and last("appAlerts").list == nil,
+        "loaded car, canUse passes: asked by keyId and its model too; another record of them refuses -> no position, no alerts")
+    -- a keyId two models share ("dups"): canUse on the loaded car, then both models' records
+    T.Store.get("dups")["9001"] = { ["Base.A"] = true, ["Base.B"] = true }
+    twinOk, track, asked = true, {}, {}
+    F.sent = {}
+    cmds.appStatus(owner, { key = 9001 })
+    local seen = {}
+    for _, t in ipairs(track) do seen[t.script] = true end
+    check(last("appState").deny == nil and asked[1].code == "TRACK" and #track == 2 and seen["Base.A"] and seen["Base.B"],
+        "loaded car whose keyId two models share: canUse, then each model's records")
+    T.Store.get("dups")["9001"] = nil
+end
 MinidoracatVehicleManagerAPI = nil
 
 -- ------------------------------------------------------------------ record while charging: the HUD's projection

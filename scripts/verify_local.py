@@ -27,8 +27,9 @@ skin, skin_out = run("scripts/skin_check.py")
 tall, tall_out = run("scripts/tall_hats.py")
 upg, upg_out = run("scripts/upgrades_check.py")
 liv, liv_out = run("scripts/livery_check.py")
-# verify_mod.py 只把「  PASS|FAIL|SKIP  」開頭的行算進總結：塗裝檢查自己一行，它的 SKIP 才不會算成 PASS
-print(("  FAIL  " if seat or skin or tall or upg else "  PASS  ")
-      + ("坐姿片段與節點是最新：" if seat == 0 else "坐姿片段或節點跟生成器不符：") + seat_out + "；" + skin_out + "；" + tall_out + "；" + upg_out)
+# verify_mod.py 只把「  PASS|FAIL|SKIP  」開頭的行算進總結：子檢查輸出裡有 SKIP 就整行標 SKIP，才不會算成 PASS
+first = seat_out + "；" + skin_out + "；" + tall_out + "；" + upg_out
+print(("  FAIL  " if seat or skin or tall or upg else "  SKIP  " if "SKIP" in first else "  PASS  ")
+      + ("坐姿片段與節點是最新：" if seat == 0 else "坐姿片段或節點跟生成器不符：") + first)
 print(("  FAIL  " if liv else "  SKIP  " if "SKIP" in liv_out else "  PASS  ") + liv_out)
 sys.exit(seat or skin or tall or upg or liv)

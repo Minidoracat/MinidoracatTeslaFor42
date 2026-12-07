@@ -128,14 +128,31 @@ function loadExistingModDir(modDir) {
     entry.pngBytes = new Uint8Array(fs.readFileSync(texPath));
   }
   // mod.info and README.txt are written again on every build: one the author changed is kept as it is
-  const asWritten = packgen.buildPackFiles({
-    modId: parsed.modId, modName: parsed.modName, description: parsed.description, entries: parsed.entries,
-  });
-  parsed.keep = ["42/mod.info", "README.txt"].filter((rel) => {
+  const built = (name) => packgen.buildPackFiles({
+    modId: parsed.modId, modName: name, description: parsed.description, entries: parsed.entries,
+  }).files;
+  const textOf = (files, rel) => Buffer.from(files.find((f) => f.path === rel).data).toString("utf8");
+  const onDisk = (rel) => {
     const p = path.join(modDir, rel);
-    const want = Buffer.from(asWritten.files.find((f) => f.path === rel).data).toString("utf8");
-    return fs.existsSync(p) && fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want;
-  });
+    return fs.existsSync(p) ? fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") : null;
+  };
+  const now = built(parsed.modName);
+  parsed.keep = [];
+  const info = onDisk("42/mod.info");
+  if (info !== null && info !== textOf(now, "42/mod.info")) parsed.keep.push("42/mod.info");
+  const readme = onDisk("README.txt");
+  if (readme !== null && readme !== textOf(now, "README.txt")) {
+    // the README carries the name it was written with: a name changed in mod.info alone leaves the tool's own README
+    const title = readme.split("\n", 1)[0];
+    const tail = ` (${parsed.modId})`;
+    let own = false;
+    if (title.endsWith(tail)) {
+      try {
+        own = readme === textOf(built(title.slice(0, -tail.length)), "README.txt");
+      } catch {}
+    }
+    if (!own) parsed.keep.push("README.txt");
+  }
   return parsed;
 }
 
@@ -295,7 +312,11 @@ async function main() {
 
     for (const f of builtPack.files) {
       if (existingMod && existingMod.keep.includes(f.path)) {
-        console.error(`Kept ${f.path} as it is (edited by hand): add the new livery to it yourself.`);
+        // what the tool would have written and the kept file lacks: the new livery's line, a new car's credit lines
+        const have = new Set(fs.readFileSync(path.join(modDir, f.path), "utf8").split(/\r?\n/));
+        const missing = Buffer.from(f.data).toString("utf8").split("\n").filter((l) => l.trim() && !have.has(l));
+        console.error(`Kept ${f.path} as it is (edited by hand). Lines this build would have written that it lacks:`);
+        for (const l of missing) console.error(`  ${l}`);
         continue;
       }
       const dest = path.join(modDir, f.path);

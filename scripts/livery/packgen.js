@@ -564,6 +564,10 @@
       throw new Error("Invalid livery entry object");
     }
     const info = resolveCarInfo(entry.car, entry.meta);
+    // a pack names the body template of its car: only the cars this version knows (the game refuses the rest)
+    if (CAR_INFO[info.car] !== info) {
+      throw new Error(`Cannot build a livery pack for "${info.car}": not a Tesla Collection car this tool knows`);
+    }
     const suffix = validateSuffix(entry.suffix);
     const name = validateSingleLine(entry.name, "Livery display name");
     const uv = Number(entry.uv);
@@ -573,11 +577,11 @@
     const hsv = entry.hsv;
     if (
       !hsv ||
-      !Number.isFinite(hsv.h) || hsv.h < 0 || hsv.h >= 1 ||
+      !Number.isFinite(hsv.h) || hsv.h < 0 || hsv.h > 0.999 ||
       !Number.isFinite(hsv.s) || hsv.s < 0 || hsv.s > 1 ||
       !Number.isFinite(hsv.v) || hsv.v < 0 || hsv.v > 1
     ) {
-      throw new Error(`Invalid damage HSV for "${suffix}": expected 0 <= h < 1 and 0 <= s, v <= 1`);
+      throw new Error(`Invalid damage HSV for "${suffix}": expected 0 <= h <= 0.999 and 0 <= s, v <= 1`);
     }
     const pngBytes = entry.pngBytes;
     if (!(pngBytes instanceof Uint8Array) || pngBytes.length < 8) {

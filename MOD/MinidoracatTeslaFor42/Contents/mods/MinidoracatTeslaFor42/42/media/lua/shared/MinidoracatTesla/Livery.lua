@@ -11,7 +11,8 @@
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
 --   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.
 --   A livery of the trailer (base MinidoracatTesla_SemiTrailer) needs no colors; its id must contain "Trailer", no
---   other id may; none may contain "Burnt" or "Smashed" (the engine reads all three out of the script name).
+--   other id may; none may contain "burnt" or "smashed" in any letter case (the engine reads all three out of the
+--   script name).
 --   The id is the pack's own vehicle script, with carModelName = its base.
 -- A pack queues instead of calling the API: its Lua may run before ours (a server's Mods= order without require;
 -- LuaManager.java:1152-1196 loads mod by mod). The queue is read when this file loads and again on OnGameBoot, which
@@ -81,8 +82,8 @@ function L.add(def)
             if not goodColor(c) then return refuse(def, "BAD_COLOR", "colors[" .. i .. "]") end
             total = total + (c.weight or 1)
         end
-        -- ZombRand cuts its bound to an int and answers 0 for anything past it (LuaManager.java:7004,
-        -- RandAbstract.java:15-30): T.pickColor would only ever draw the first colour
+        -- ZombRand casts its bound to an int (LuaManager.java:7004, RandAbstract.java:15-30): past 2147483647 it wraps,
+        -- and a bound of 0 or less answers 0, so T.pickColor would draw the wrong colours or only the first
         if total > 2147483647 then return refuse(def, "BAD_COLOR", "the weights add up to more than 2147483647") end
     end
     local key = "Base." .. def.id

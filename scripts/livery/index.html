@@ -831,12 +831,13 @@
         try {
           const decoded = await promise;
           loadingPromises.delete(carId);
-          if (requestedCarId === carId) {
-            if (!externalPacks.has(carId)) packs.set(carId, decoded);
+          // a folder pack of this car loaded meanwhile stays the one in use: its controls are not reset
+          if (requestedCarId === carId && !externalPacks.has(carId)) {
+            packs.set(carId, decoded);
             evictOtherPacks(carId);
             refreshCarControls(carId);
           }
-          return decoded;
+          return externalPacks.has(carId) ? packs.get(carId) : decoded;
         } catch (err) {
           loadingPromises.delete(carId);
           setStatus(elPackInfo, `Failed to load ${carId}: ${err.message}`, "err");

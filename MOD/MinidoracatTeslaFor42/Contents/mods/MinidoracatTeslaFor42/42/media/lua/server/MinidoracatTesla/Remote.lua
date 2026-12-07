@@ -141,7 +141,10 @@ function R.onLoad(v)
         local livs = store("livs")
         local was = livs[key]
         if was and getScriptManager():getVehicle(was) == nil then
-            store("keyIds")[key], store("seen")[key], store("alerts")[key], loaded[key], livs[key] = nil, nil, nil, nil, nil
+            store("keyIds")[key], store("seen")[key], loaded[key], livs[key] = nil, nil, nil, nil
+            -- a Tesla of another model has this keyId too (K.register "dups"): the alerts are its own as well; its
+            -- next load brings the registry and the record back
+            if not store("dups")[key] then store("alerts")[key] = nil end
             T.log("key=" .. key .. " was " .. was .. ", now " .. v:getScriptName() .. " (its mod was removed): forgotten")
         end
         return
@@ -189,27 +192,40 @@ function R.vmAllows(player, v, codes)
     end
     return false, VM_REASONS[why] and why or "NOT_OWNER"
 end
--- where the car is and its alerts: with VehicleManager the TRACK right. A loaded car is asked through canUse; an unloaded
--- one through VehicleManager's keyId check on its own records (canTrackKeyId: same rules, no ADMIN_BYPASS line, fine for
--- the 2 s poll; denials still go into its per-minute DENY summary), so a revoked share stays revoked while the car is
--- away. The record's script narrows it to this model: an Autotsar trailer that once carried the car keeps its keyId.
--- An older VehicleManager without it: nothing is shown rather than the record (UNVERIFIED, fail closed). The client's
--- VehicleManager list never counts here.
+-- where the car is and its alerts: with VehicleManager the TRACK right. A loaded car is asked through canUse; then, and
+-- for an unloaded one, VehicleManager's keyId check on its own records (canTrackKeyId: same rules, no ADMIN_BYPASS
+-- line, fine for the 2 s poll; denials still go into its per-minute DENY summary), so a revoked share stays revoked
+-- while the car is away. The record and the alerts are the keyId's, and keyIds are random: every record of that keyId
+-- and model has to allow it, not only the car loaded now (two cars of one model can share a keyId, nothing tells them
+-- apart). The script narrows it to the model: an Autotsar trailer that once carried the car keeps its keyId.
+-- An older VehicleManager without it: a loaded car goes by canUse alone, an unloaded one shows nothing rather than the
+-- record (UNVERIFIED, fail closed). The client's VehicleManager list never counts here.
 function R.mayTrack(player, v, key)
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return true end
-    -- a keyId two Teslas share (K.register "dups"): the record and the alerts are both cars', so every
-    -- VehicleManager record with that keyId has to allow it (no script)
-    local dup = store("dups")[tostring(key)]
-    if v and not dup then return R.vmAllows(player, v, TRACK) end
+    local id = tostring(key)
+    -- a keyId Teslas of different models share (K.register "dups", the scripts seen): each model's records
+    local dup = store("dups")[id]
+    if v then
+        local ok, why = R.vmAllows(player, v, TRACK)
+        if not ok or type(api.canTrackKeyId) ~= "function" then return ok, why end
+    end
     if type(api.canTrackKeyId) ~= "function" then return false, "UNVERIFIED" end
-    local r = R.record(key)
-    -- no r.script (records from before it, or no record yet: alerts need none): a livery's own script ("livs", so the
-    -- factory car's records never answer for it), else the model name from the record or the Tesla keyId registry
-    -- (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
-    local car = (r and r.car ~= "" and r.car) or store("keyIds")[tostring(key)]
-    local script = not dup and (r and r.script or store("livs")[tostring(key)] or (car and T.Specs["Base." .. car] and "Base." .. car)) or nil
-    local ok, why = api.canTrackKeyId(player, key, script)
+    local ok, why = true, nil
+    if dup then
+        for script in pairs(dup) do
+            if ok then ok, why = api.canTrackKeyId(player, key, script) end
+        end
+    else
+        local r = R.record(key)
+        -- no r.script (records from before it, or no record yet: alerts need none): a livery's own script ("livs", so
+        -- the factory car's records never answer for it), else the model name from the record or the Tesla keyId
+        -- registry (KeyActions K.register, same format), as a script only when it is one (PhoneApp.lua App.paint)
+        local car = (r and r.car ~= "" and r.car) or store("keyIds")[id]
+        local script = v and v:getScriptName() or (r and r.script) or store("livs")[id]
+            or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
+        ok, why = api.canTrackKeyId(player, key, script)
+    end
     if ok then return true end
     return false, VM_REASONS[why] and why or "NOT_OWNER"
 end

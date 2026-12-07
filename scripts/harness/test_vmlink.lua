@@ -109,9 +109,19 @@ R.state(holder, KEY)
 local fromRecord = asked[#asked].script
 check(noLivery == "Base.MinidoracatTesla_Cybertruck" and withLivery == LKEY and fromRecord == "Base.Other",
     "registry says Cybertruck: its records only; the keyId was a livery: that livery's; a record: its own script")
-T.Store.get("dups")[tostring(KEY)] = true -- two Teslas drew this keyId (K.register): the record is the last one's only
-R.state(holder, KEY)
-check(asked[#asked].script == nil, "a keyId two Teslas share: every VehicleManager record of it is asked (no script)")
+-- two Tesla models drew this keyId (K.register "dups"): the record is the last one's only, both models' records count
+T.Store.get("dups")[tostring(KEY)] = { ["Base.MinidoracatTesla_Cybertruck"] = true, [LKEY] = true }
+answer.ok, answer.why = true, "OWNER"
+local n0 = #asked
+local both = R.state(holder, KEY)
+local scripts = {}
+for i = n0 + 1, #asked do scripts[asked[i].script] = true end
+local refuse = MinidoracatVehicleManagerAPI.canTrackKeyId
+MinidoracatVehicleManagerAPI.canTrackKeyId = function(p, keyId, script) return script ~= LKEY, "NOT_AUTHORIZED" end
+local oneRefuses = R.state(holder, KEY)
+MinidoracatVehicleManagerAPI.canTrackKeyId = refuse
+check(both.deny == nil and #asked - n0 == 2 and scripts["Base.MinidoracatTesla_Cybertruck"] and scripts[LKEY] and oneRefuses.deny == "NOT_OWNER",
+    "a keyId two Tesla models share: each model's records are asked, one refusal is enough")
 reg[tostring(KEY)], T.Store.get("livs")[tostring(KEY)], T.Store.get("dups")[tostring(KEY)] = nil, nil, nil
 T.Store.get("seen")[tostring(KEY)] = rec
 rec.car, rec.script = "MinidoracatTesla_ModelY", "Base.MinidoracatTesla_ModelY"

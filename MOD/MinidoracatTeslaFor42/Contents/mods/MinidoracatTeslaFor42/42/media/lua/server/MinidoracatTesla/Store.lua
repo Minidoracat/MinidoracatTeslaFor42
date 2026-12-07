@@ -6,6 +6,7 @@
 --   phones: tostring(phone key item id) -> keyIds in pairing order, every phone key paired since app v2 (Keys.pairedWith)
 --   ids: account name -> { sid, src, at }: the SteamID a name is bound to on a Steam server (St.verify, Core T.account)
 --   livs: tostring(keyId) -> full script name, only for a livery pack's car (KeyActions K.register; Remote.lua)
+--   dups: tostring(keyId) -> { [full script name] = true }: a keyId Teslas of different models share (K.register)
 if isClient() then return end
 require "MinidoracatTesla/Core"
 
