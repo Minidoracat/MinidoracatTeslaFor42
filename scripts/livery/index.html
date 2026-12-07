@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tesla Collection - Livery Texture Baker</title>
+  <title>Tesla Collection - Livery Pack Builder</title>
   <style>
     :root {
       --bg: #0f1318;
@@ -16,6 +16,7 @@
       --accent-hover: #2563eb;
       --ok: #22c55e;
       --warn: #f59e0b;
+      --err: #f87171;
     }
     * { box-sizing: border-box; }
     body {
@@ -46,7 +47,7 @@
       color: var(--muted);
     }
     main {
-      max-width: 1400px;
+      max-width: 1440px;
       margin: 0 auto;
       padding: 20px 24px;
       display: grid;
@@ -88,6 +89,10 @@
       padding: 8px 10px;
       font-size: 13px;
     }
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
     .field { margin-bottom: 12px; }
     .row { display: flex; gap: 10px; align-items: center; }
     .row > * { flex: 1; }
@@ -114,6 +119,11 @@
       color: #fff;
     }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-danger {
+      color: #fca5a5;
+      border-color: #5b2b2b;
+    }
+    .btn-danger:hover:not(:disabled) { background: #3f1d1d; border-color: #7f1d1d; }
     .drop-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -159,13 +169,14 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 520px;
+      min-height: 440px;
       overflow: hidden;
       padding: 12px;
+      margin-bottom: 14px;
     }
     #preview-canvas {
       max-width: 100%;
-      max-height: 680px;
+      max-height: 540px;
       image-rendering: auto;
       border-radius: 4px;
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -190,7 +201,8 @@
       min-height: 18px;
     }
     .status.ok { color: var(--ok); }
-    .status.err { color: #f87171; }
+    .status.warn { color: var(--warn); }
+    .status.err { color: var(--err); }
     .tpl-links {
       display: flex;
       flex-wrap: wrap;
@@ -198,13 +210,84 @@
       margin-top: 8px;
     }
     .tpl-links .btn { padding: 5px 10px; font-size: 12px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      margin: 6px 0 8px;
+      cursor: pointer;
+    }
+    .check-row input { width: auto; margin: 0; }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .hint.warn { color: var(--warn); }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .pack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    .pack-empty {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pack-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pack-item-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pack-item-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: #1d3a5f;
+      color: #93c5fd;
+      vertical-align: middle;
+    }
+    .notice-box {
+      background: #1c1912;
+      border: 1px solid #594417;
+      color: #fcd34d;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>Tesla Collection - Livery Texture Baker</h1>
-      <div class="sub">Offline 2D Orthographic Views to 2048x2048 PZ Vehicle Skin Converter (No Server Required)</div>
+      <h1>Tesla Collection - Livery Pack Builder</h1>
+      <div class="sub">Offline 2D Orthographic Views to Ready-to-Play Project Zomboid B42 Livery Mod Pack (.zip)</div>
     </div>
     <div class="row" style="flex: 0 0 auto;">
       <button class="btn" id="btn-load-pack" type="button">Load External Pack Folder...</button>
@@ -252,10 +335,14 @@
     <section>
       <div class="card">
         <div class="row" style="margin-bottom: 10px;">
-          <h2 style="margin:0;">3. Output Preview &amp; Export</h2>
+          <h2 style="margin:0;">3. Output Preview &amp; Add to Pack</h2>
           <div style="flex: 0 0 auto; display: flex; gap: 8px;">
-            <button class="btn btn-primary" id="btn-download" type="button" disabled>Download Skin PNG</button>
+            <button class="btn" id="btn-download" type="button" disabled>Download Skin PNG</button>
           </div>
+        </div>
+
+        <div class="preview-wrap">
+          <canvas id="preview-canvas" width="512" height="512"></canvas>
         </div>
 
         <div class="field">
@@ -266,9 +353,60 @@
           </div>
         </div>
 
-        <div class="preview-wrap">
-          <canvas id="preview-canvas" width="512" height="512"></canvas>
+        <div class="row">
+          <div class="field">
+            <label for="input-livery-suffix">Livery ID Suffix (ASCII letters, digits, _)</label>
+            <input type="text" id="input-livery-suffix" placeholder="e.g. Camo" />
+          </div>
+          <div class="field">
+            <label for="input-livery-name">In-Game Display Name</label>
+            <input type="text" id="input-livery-name" placeholder="e.g. Urban Camo" />
+          </div>
         </div>
+
+        <label class="check-row" for="checkbox-lightbar">
+          <input type="checkbox" id="checkbox-lightbar" />
+          <span>Include Police Lightbar (uses main MOD lightbar part template)</span>
+        </label>
+        <div class="hint" id="lightbar-hint"></div>
+        <div class="hint mono" id="preview-vehicle-id" style="margin-top:6px;">Vehicle ID: -</div>
+
+        <div class="row" style="margin-top: 12px;">
+          <button class="btn btn-primary" id="btn-add-to-pack" type="button" disabled>Add to Mod Pack</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4. Mod Pack Builder (.zip)</h2>
+        <div class="row">
+          <div class="field">
+            <label for="input-mod-id">Mod ID (ASCII letters, digits, _)</label>
+            <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" />
+          </div>
+          <div class="field">
+            <label for="input-mod-name">Mod Name</label>
+            <input type="text" id="input-mod-name" placeholder="e.g. My Tesla Liveries" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="input-mod-desc">Mod Description (optional, single line)</label>
+          <input type="text" id="input-mod-desc" placeholder="Custom Tesla liveries for MinidoracatTeslaFor42." />
+        </div>
+
+        <div class="notice-box" id="pack-notice">
+          Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to random vanilla cars).
+          <span id="pack-ccnc-note" style="display:none;"><strong> CC BY-NC 4.0:</strong> Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span>
+        </div>
+
+        <div class="pack-list" id="pack-list">
+          <div class="pack-empty">No liveries added yet. Generate a skin above and click "Add to Mod Pack".</div>
+        </div>
+
+        <div class="row">
+          <button class="btn btn-primary" id="btn-download-zip" type="button" disabled>Download Mod Pack (.zip)</button>
+          <button class="btn" id="btn-clear-pack" type="button" disabled>Clear Pack</button>
+        </div>
+        <div id="pack-status" class="status"></div>
       </div>
     </section>
   </main>
@@ -276,10 +414,12 @@
   <!-- BUNDLE_SCRIPTS_START -->
   <script src="png.js"></script>
   <script src="core.js"></script>
+  <script src="zip.js"></script>
+  <script src="packgen.js"></script>
   <!-- BUNDLE_SCRIPTS_END -->
 
   <!-- BUNDLE_PACKS_START -->
-  <script>window.TESLA_LIVERY_EMBEDDED_PACKS = window.TESLA_LIVERY_EMBEDDED_PACKS || {};</script>
+  <script>window.TESLA_LIVERY_PACK_INDEX = window.TESLA_LIVERY_PACK_INDEX || [];</script>
   <!-- BUNDLE_PACKS_END -->
 
   <script>
@@ -288,13 +428,21 @@
 
       const pngLib = window.TeslaLiveryPng;
       const coreLib = window.TeslaLiveryCore;
+      const zipLib = window.TeslaLiveryZip;
+      const packGenLib = window.TeslaLiveryPackGen;
 
       const VIEW_KEYS = ["left", "right", "top", "front", "rear"];
       const packs = new Map();
+      const indexMap = new Map();
+      const loadingPromises = new Map();
+
       let activeCarId = null;
+      let requestedCarId = null;
       let viewImages = [null, null, null, null, null];
       let lastPngBytes = null;
       let lastResult = null;
+      let lastZipBytes = null;
+      let packEntries = [];
       let isReady = false;
 
       const elCar = document.getElementById("select-car");
@@ -314,6 +462,22 @@
       const elCanvas = document.getElementById("preview-canvas");
       const ctx = elCanvas.getContext("2d");
 
+      const elSuffix = document.getElementById("input-livery-suffix");
+      const elLiveryName = document.getElementById("input-livery-name");
+      const elLightbar = document.getElementById("checkbox-lightbar");
+      const elLightbarHint = document.getElementById("lightbar-hint");
+      const elPreviewVehId = document.getElementById("preview-vehicle-id");
+      const elBtnAddToPack = document.getElementById("btn-add-to-pack");
+
+      const elModId = document.getElementById("input-mod-id");
+      const elModName = document.getElementById("input-mod-name");
+      const elModDesc = document.getElementById("input-mod-desc");
+      const elPackList = document.getElementById("pack-list");
+      const elPackCcNc = document.getElementById("pack-ccnc-note");
+      const elBtnDownloadZip = document.getElementById("btn-download-zip");
+      const elBtnClearPack = document.getElementById("btn-clear-pack");
+      const elPackStatus = document.getElementById("pack-status");
+
       function b64ToU8(b64) {
         const bin = atob(b64);
         const out = new Uint8Array(bin.length);
@@ -326,6 +490,17 @@
         const out = new Uint8Array(n);
         for (let i = 0; i < n; i++) out[i] = decoded.data[i * 4];
         return out;
+      }
+
+      async function decodePackPayload(rawPack) {
+        return decodePackBuffers(
+          rawPack.meta,
+          b64ToU8(rawPack.basePngB64),
+          b64ToU8(rawPack.maskPngB64),
+          b64ToU8(rawPack.shadePngB64),
+          b64ToU8(rawPack.lutB64),
+          rawPack.templatesB64 || null
+        );
       }
 
       async function decodePackBuffers(meta, baseBuf, maskBuf, shadeBuf, lutBuf, templatesB64) {
@@ -457,11 +632,54 @@
         document.getElementById(`file-${key}`).value = "";
       }
 
+      function updateVehicleIdPreview() {
+        const modIdRaw = elModId.value.trim() || "<ModId>";
+        const suffixRaw = elSuffix.value.trim() || "<Suffix>";
+        if (!activeCarId) {
+          elPreviewVehId.textContent = "Vehicle ID: -";
+          return;
+        }
+        const pack = packs.get(activeCarId);
+        let pascal = activeCarId;
+        try {
+          pascal = packGenLib.resolveCarInfo(activeCarId, pack ? pack.meta : null).pascal;
+        } catch {}
+        elPreviewVehId.textContent = `Vehicle ID: ${modIdRaw}_${pascal}_${suffixRaw}`;
+      }
+
+      function updateLightbarHint() {
+        if (!activeCarId) {
+          elLightbarHint.textContent = "";
+          elLightbarHint.className = "hint";
+          return;
+        }
+        const supported = packGenLib.hasLightbarTemplate(activeCarId);
+        if (supported) {
+          elLightbarHint.textContent = `Lightbar template available for ${activeCarId}.`;
+          elLightbarHint.className = "hint";
+        } else {
+          elLightbarHint.textContent =
+            `Lightbar is not available for ${activeCarId} yet (only Cybertruck has a lightbar template in the main MOD).`;
+          elLightbarHint.className = "hint warn";
+        }
+      }
+
       function refreshCarControls(carId) {
         activeCarId = carId;
         const pack = packs.get(carId);
         if (!pack) return;
         const meta = pack.meta;
+
+        // Clear baked result when switching cars so the user does not accidentally add a previous car's skin
+        if (lastResult && lastResult.carId !== carId) {
+          lastResult = null;
+          lastPngBytes = null;
+          elHsvOut.textContent = "h = -, s = -, v = -";
+          elBtnDownload.disabled = true;
+          elBtnCopyHsv.disabled = true;
+          elBtnAddToPack.disabled = true;
+          ctx.clearRect(0, 0, elCanvas.width, elCanvas.height);
+        }
 
         elBase.innerHTML = "";
         (meta.baseColors || []).forEach((c) => {
@@ -500,12 +718,14 @@
             b.textContent = `Template: ${vk}`;
             b.addEventListener("click", () => {
               const u8 = b64ToU8(pack.templatesB64[vk]);
-              triggerDownload(u8, `${meta.car}_template_${vk}.png`);
+              triggerDownload(u8, `${meta.car}_template_${vk}.png`, "image/png");
             });
             elTplLinks.appendChild(b);
           });
         }
 
+        updateLightbarHint();
+        updateVehicleIdPreview();
         setStatus(
           elPackInfo,
           `Pack ready: ${meta.displayName} (uv=${meta.uv}, ${meta.paintPixelCount.toLocaleString()} paint px)`,
@@ -515,13 +735,93 @@
         isReady = true;
       }
 
+      const pendingScriptResolvers = new Map();
+      window.__teslaLiveryOnPackLoaded = function (carId, payload) {
+        const res = pendingScriptResolvers.get(carId);
+        if (res) {
+          pendingScriptResolvers.delete(carId);
+          res(payload);
+        }
+      };
+
+      function loadPackScript(entry) {
+        return new Promise((resolve, reject) => {
+          if (window.TESLA_LIVERY_PACKS && window.TESLA_LIVERY_PACKS[entry.car]) {
+            resolve(window.TESLA_LIVERY_PACKS[entry.car]);
+            return;
+          }
+          pendingScriptResolvers.set(entry.car, resolve);
+          const s = document.createElement("script");
+          s.src = entry.file;
+          s.async = true;
+          s.onload = () => {
+            if (window.TESLA_LIVERY_PACKS && window.TESLA_LIVERY_PACKS[entry.car]) {
+              const r = pendingScriptResolvers.get(entry.car);
+              if (r) {
+                pendingScriptResolvers.delete(entry.car);
+                r(window.TESLA_LIVERY_PACKS[entry.car]);
+              }
+            } else if (pendingScriptResolvers.has(entry.car)) {
+              pendingScriptResolvers.delete(entry.car);
+              reject(new Error(`Pack script "${entry.file}" loaded without registering "${entry.car}"`));
+            }
+          };
+          s.onerror = () => {
+            pendingScriptResolvers.delete(entry.car);
+            reject(new Error(`Failed to load pack script "${entry.file}"`));
+          };
+          document.head.appendChild(s);
+        });
+      }
+
+      async function loadCarPack(carId) {
+        requestedCarId = carId;
+        if (packs.has(carId)) {
+          refreshCarControls(carId);
+          return packs.get(carId);
+        }
+
+        const entry = indexMap.get(carId);
+        if (!entry) {
+          setStatus(elPackInfo, `Unknown car pack "${carId}"`, "err");
+          return null;
+        }
+
+        elBtnGen.disabled = true;
+        isReady = false;
+        setStatus(elPackInfo, `Loading ${entry.displayName || carId} pack...`, "");
+
+        let promise = loadingPromises.get(carId);
+        if (!promise) {
+          promise = (async () => {
+            const raw = await loadPackScript(entry);
+            const decoded = await decodePackPayload(raw);
+            packs.set(carId, decoded);
+            return decoded;
+          })();
+          loadingPromises.set(carId, promise);
+        }
+
+        try {
+          const decoded = await promise;
+          if (requestedCarId === carId) {
+            refreshCarControls(carId);
+          }
+          return decoded;
+        } catch (err) {
+          loadingPromises.delete(carId);
+          setStatus(elPackInfo, `Failed to load ${carId}: ${err.message}`, "err");
+          throw err;
+        }
+      }
+
       function hexToRgb(hex) {
         const h = hex.replace("#", "");
         return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
       }
 
-      function triggerDownload(u8, filename) {
-        const blob = new Blob([u8], { type: "image/png" });
+      function triggerDownload(u8, filename, mime) {
+        const blob = new Blob([u8], { type: mime || "application/octet-stream" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -572,15 +872,19 @@
             finishId: elFinish.value,
             blendMode: "smooth",
           });
-          const pngBytes = await pngLib.encodePng(res.width, res.height, res.rgba);
+          const pngBytes = packGenLib.encodeDeterministicPng(res.width, res.height, res.rgba);
           const ms = Math.round(performance.now() - t0);
 
+          res.carId = activeCarId;
+          res.uv = pack.meta.uv;
+          res.meta = pack.meta;
           lastResult = res;
           lastPngBytes = pngBytes;
           drawPreview(res.width, res.height, res.rgba);
           elHsvOut.textContent = `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`;
           elBtnDownload.disabled = false;
           elBtnCopyHsv.disabled = false;
+          elBtnAddToPack.disabled = false;
           setStatus(
             elBakeStatus,
             `Done in ${ms} ms (${(pngBytes.length / 1024).toFixed(1)} KB PNG, alpha=${res.finishAlpha})`,
@@ -593,17 +897,156 @@
         }
       }
 
+      function renderPackList() {
+        elPackList.innerHTML = "";
+        let hasNc = false;
+        const modIdPreview = elModId.value.trim() || "<ModId>";
+
+        if (packEntries.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "pack-empty";
+          empty.textContent = 'No liveries added yet. Generate a skin above and click "Add to Mod Pack".';
+          elPackList.appendChild(empty);
+        } else {
+          packEntries.forEach((entry, idx) => {
+            const info = packGenLib.resolveCarInfo(entry.car, entry.meta);
+            if (info.nonCommercial) hasNc = true;
+
+            const item = document.createElement("div");
+            item.className = "pack-item";
+
+            const left = document.createElement("div");
+            const title = document.createElement("div");
+            title.className = "pack-item-title";
+            title.innerHTML = `<span class="mono">${modIdPreview}_${info.pascal}_${entry.suffix}</span>`;
+            if (entry.lightbar) {
+              const badge = document.createElement("span");
+              badge.className = "badge";
+              badge.textContent = "LIGHTBAR";
+              title.appendChild(badge);
+            }
+
+            const meta = document.createElement("div");
+            meta.className = "pack-item-meta";
+            meta.textContent =
+              `${entry.name} · ${info.displayName} · uv=${entry.uv} · HSV(${entry.hsv.h}, ${entry.hsv.s}, ${entry.hsv.v}) · ${(entry.pngBytes.length / 1024).toFixed(1)} KB`;
+
+            left.appendChild(title);
+            left.appendChild(meta);
+
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "btn btn-danger";
+            rm.style.padding = "5px 10px";
+            rm.style.fontSize = "12px";
+            rm.textContent = "Remove";
+            rm.addEventListener("click", () => {
+              packEntries.splice(idx, 1);
+              renderPackList();
+              setStatus(elPackStatus, "Removed livery from mod pack.", "");
+            });
+
+            item.appendChild(left);
+            item.appendChild(rm);
+            elPackList.appendChild(item);
+          });
+        }
+
+        elPackCcNc.style.display = hasNc ? "inline" : "none";
+        elBtnDownloadZip.disabled = packEntries.length === 0;
+        elBtnClearPack.disabled = packEntries.length === 0;
+      }
+
+      function addCurrentToPack() {
+        try {
+          if (!lastPngBytes || !lastResult || lastResult.carId !== activeCarId) {
+            throw new Error("Generate a skin for the active car first");
+          }
+          const modId = packGenLib.validateModId(elModId.value);
+          const candidate = {
+            car: activeCarId,
+            suffix: elSuffix.value,
+            name: elLiveryName.value,
+            uv: lastResult.uv,
+            hsv: lastResult.hsv,
+            pngBytes: lastPngBytes,
+            lightbar: elLightbar.checked,
+            meta: lastResult.meta,
+          };
+          const validated = packGenLib.validateEntry(modId, candidate);
+
+          for (const existing of packEntries) {
+            const existingVid = packGenLib.makeVehicleId(modId, existing.car, existing.suffix, existing.meta);
+            if (existingVid.toLowerCase() === validated.vehicleId.toLowerCase()) {
+              throw new Error(`Duplicate vehicle ID: "${validated.vehicleId}"`);
+            }
+          }
+
+          packEntries.push({
+            car: validated.info.car,
+            suffix: validated.suffix,
+            name: validated.name,
+            uv: validated.uv,
+            hsv: validated.hsv,
+            pngBytes: validated.pngBytes,
+            lightbar: validated.lightbar,
+            meta: candidate.meta,
+          });
+          renderPackList();
+          setStatus(elPackStatus, `Added Base.${validated.vehicleId} (${packEntries.length} total)`, "ok");
+          return validated.vehicleId;
+        } catch (err) {
+          setStatus(elPackStatus, err.message, "err");
+          throw err;
+        }
+      }
+
+      function downloadPackZip() {
+        try {
+          const modId = packGenLib.validateModId(elModId.value);
+          const built = packGenLib.buildPackFiles({
+            modId,
+            modName: elModName.value.trim() || modId,
+            description: elModDesc.value,
+            entries: packEntries,
+          });
+          const zipEntries = built.files.map((f) => ({
+            path: `${built.modId}/${f.path}`,
+            data: f.data,
+          }));
+          const zipBytes = zipLib.buildZip(zipEntries);
+          lastZipBytes = zipBytes;
+          triggerDownload(zipBytes, `${built.modId}.zip`, "application/zip");
+          setStatus(
+            elPackStatus,
+            `Downloaded ${built.modId}.zip (${(zipBytes.length / 1024).toFixed(1)} KB, ${built.vehicleIds.length} vehicle(s))`,
+            "ok"
+          );
+          return zipBytes;
+        } catch (err) {
+          setStatus(elPackStatus, err.message, "err");
+          throw err;
+        }
+      }
+
       elBase.addEventListener("change", () => {
         elCustomWrap.style.display = elBase.value === "__custom__" ? "block" : "none";
       });
-      elCar.addEventListener("change", () => refreshCarControls(elCar.value));
+      elCar.addEventListener("change", () => {
+        loadCarPack(elCar.value).catch(() => {});
+      });
+      elModId.addEventListener("input", () => {
+        updateVehicleIdPreview();
+        renderPackList();
+      });
+      elSuffix.addEventListener("input", updateVehicleIdPreview);
       elBtnGen.addEventListener("click", generateSkin);
       elBtnClearAll.addEventListener("click", () => {
         VIEW_KEYS.forEach((k, i) => clearView(i, k));
       });
       elBtnDownload.addEventListener("click", () => {
         if (!lastPngBytes || !activeCarId) return;
-        triggerDownload(lastPngBytes, `${activeCarId}_livery_2048.png`);
+        triggerDownload(lastPngBytes, `${activeCarId}_livery_2048.png`, "image/png");
       });
       elBtnCopyHsv.addEventListener("click", async () => {
         if (!lastResult) return;
@@ -614,6 +1057,19 @@
         } catch {
           setStatus(elBakeStatus, txt, "ok");
         }
+      });
+
+      elBtnAddToPack.addEventListener("click", () => {
+        try { addCurrentToPack(); } catch {}
+      });
+      elBtnDownloadZip.addEventListener("click", () => {
+        try { downloadPackZip(); } catch {}
+      });
+      elBtnClearPack.addEventListener("click", () => {
+        packEntries = [];
+        lastZipBytes = null;
+        renderPackList();
+        setStatus(elPackStatus, "Cleared mod pack entries.", "");
       });
 
       const elPackDirInput = document.getElementById("input-pack-dir");
@@ -635,7 +1091,29 @@
             byName.get(meta.files.shade).arrayBuffer().then((b) => new Uint8Array(b)),
             byName.get(meta.files.lut).arrayBuffer().then((b) => new Uint8Array(b)),
           ]);
-          const pack = await decodePackBuffers(meta, baseBuf, maskBuf, shadeBuf, lutBuf, null);
+          const templatesB64 = {};
+          if (meta.files.templates) {
+            for (const [vk, fn] of Object.entries(meta.files.templates)) {
+              const tf = byName.get(fn);
+              if (tf) {
+                const u8 = new Uint8Array(await tf.arrayBuffer());
+                let bin = "";
+                const chunk = 0x8000;
+                for (let i = 0; i < u8.length; i += chunk) {
+                  bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+                }
+                templatesB64[vk] = btoa(bin);
+              }
+            }
+          }
+          const pack = await decodePackBuffers(
+            meta,
+            baseBuf,
+            maskBuf,
+            shadeBuf,
+            lutBuf,
+            Object.keys(templatesB64).length > 0 ? templatesB64 : null
+          );
           packs.set(meta.car, pack);
           if (!Array.from(elCar.options).some((o) => o.value === meta.car)) {
             const opt = document.createElement("option");
@@ -644,48 +1122,70 @@
             elCar.appendChild(opt);
           }
           elCar.value = meta.car;
+          requestedCarId = meta.car;
           refreshCarControls(meta.car);
         } catch (err) {
           setStatus(elPackInfo, `Failed to load pack: ${err.message}`, "err");
         }
       });
 
-      async function initEmbeddedPacks() {
+      async function initPacks() {
         buildViewSlots();
+        renderPackList();
+
+        const indexList = Array.isArray(window.TESLA_LIVERY_PACK_INDEX)
+          ? window.TESLA_LIVERY_PACK_INDEX
+          : [];
+
+        if (indexList.length > 0) {
+          for (const entry of indexList) {
+            indexMap.set(entry.car, entry);
+            const opt = document.createElement("option");
+            opt.value = entry.car;
+            opt.textContent = entry.displayName || entry.car;
+            elCar.appendChild(opt);
+          }
+          elCar.value = indexList[0].car;
+          await loadCarPack(indexList[0].car);
+          return;
+        }
+
+        // Fallback for legacy single-file TESLA_LIVERY_EMBEDDED_PACKS if present
         const embedded = window.TESLA_LIVERY_EMBEDDED_PACKS || {};
         const keys = Object.keys(embedded);
         if (keys.length === 0) {
-          setStatus(elPackInfo, "No embedded pack. Click 'Load External Pack Folder...' to select a pack.", "");
+          setStatus(elPackInfo, "No car pack loaded. Click 'Load External Pack Folder...' to select a pack.", "");
           return;
         }
         for (const carId of keys) {
-          const ep = embedded[carId];
-          const pack = await decodePackBuffers(
-            ep.meta,
-            b64ToU8(ep.basePngB64),
-            b64ToU8(ep.maskPngB64),
-            b64ToU8(ep.shadePngB64),
-            b64ToU8(ep.lutB64),
-            ep.templatesB64 || null
-          );
+          const pack = await decodePackPayload(embedded[carId]);
           packs.set(carId, pack);
           const opt = document.createElement("option");
           opt.value = carId;
-          opt.textContent = ep.meta.displayName || carId;
+          opt.textContent = pack.meta.displayName || carId;
           elCar.appendChild(opt);
         }
         elCar.value = keys[0];
+        requestedCarId = keys[0];
         refreshCarControls(keys[0]);
       }
 
       window.__teslaLivery = {
         isReady: () => isReady,
+        getActiveCar: () => activeCarId,
+        loadCarPack,
         getLastPngBytes: () => lastPngBytes,
         getLastResult: () => lastResult,
+        getLastZipBytes: () => lastZipBytes,
+        getPackEntries: () => packEntries.slice(),
         generateSkin,
+        addCurrentToPack,
+        downloadPackZip,
       };
 
-      initEmbeddedPacks();
+      initPacks().catch((err) => {
+        setStatus(elPackInfo, `Initialization error: ${err.message}`, "err");
+      });
     })();
   </script>
 </body>

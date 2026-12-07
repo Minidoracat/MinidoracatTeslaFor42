@@ -1,0 +1,101 @@
+[
+  {
+    "car": "cybercab",
+    "vehicle": "MinidoracatTesla_Cybercab",
+    "uv": 1,
+    "uvhash": "ae0e172024824886",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab.fbx": "3bdab3b99a627c6e7e38373d4b1dd1a94df1b726c5be327955fef4f7bb8e4a54"
+    }
+  },
+  {
+    "car": "cybertruck",
+    "vehicle": "MinidoracatTesla_Cybertruck",
+    "uv": 1,
+    "uvhash": "77ef396f2397948f",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybertruck.fbx": "c651fe69648d0d274dfab81177fc35dfb42a24623cdcd01f9153b55c6a91c2bc"
+    }
+  },
+  {
+    "car": "model_3",
+    "vehicle": "MinidoracatTesla_Model3",
+    "uv": 1,
+    "uvhash": "7ed32bedcea34183",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3.fbx": "cbabd884a34b43ab5f6edd11b05bfbe684bb10655c97af86e955d5ffd729d005"
+    }
+  },
+  {
+    "car": "model_s",
+    "vehicle": "MinidoracatTesla_ModelS",
+    "uv": 1,
+    "uvhash": "8883e8aa9f3d782a",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelS.fbx": "29233f7ce11c3dd01642eac65bfeb5d2b79be32baa13911bd35337222cfff836"
+    }
+  },
+  {
+    "car": "model_x",
+    "vehicle": "MinidoracatTesla_ModelX",
+    "uv": 1,
+    "uvhash": "6997c86865f6760a",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelX.fbx": "c0698c6ae50b697a063a8f31ae8004786a964f53af18cd11e2498a2ecbaf484b"
+    }
+  },
+  {
+    "car": "model_y",
+    "vehicle": "MinidoracatTesla_ModelY",
+    "uv": 1,
+    "uvhash": "378e3d3158ba3691",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelY.fbx": "71a87726d4083f7a4c3c3f2b518e3f92639a30cdaf4ac1c5b89ea34b0986d8f1"
+    }
+  },
+  {
+    "car": "model_yl",
+    "vehicle": "MinidoracatTesla_ModelYL",
+    "uv": 1,
+    "uvhash": "d0a2d5af6aeec7ba",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelYL.fbx": "4454e8364ce9dacfc5da61fd4f8cd51a846ecbd7a647cabfebca88ddb6978be5"
+    }
+  },
+  {
+    "car": "roadster",
+    "vehicle": "MinidoracatTesla_Roadster",
+    "uv": 1,
+    "uvhash": "f258ef0d7cfa1e52",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster.fbx": "8758e430ef8301752273d3ebe5fd7ebff8646b10dcefe3a4e976047e88b34277"
+    }
+  },
+  {
+    "car": "roadster2",
+    "vehicle": "MinidoracatTesla_Roadster2",
+    "uv": 1,
+    "uvhash": "0e1a23d77c8cf005",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster2.fbx": "4cc6ed8c4520dacbad84de9ee676e8bedc2f87a3ec8f4d13385d1153cbebc60b"
+    }
+  },
+  {
+    "car": "semi",
+    "vehicle": "MinidoracatTesla_Semi",
+    "uv": 1,
+    "uvhash": "7593588b15776f35",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Semi.fbx": "eea5ddc25f54d62bd71584110d6fdc13b9605690bfd4d4fe320db77c16fbca19"
+    }
+  },
+  {
+    "car": "semi_trailer",
+    "vehicle": "MinidoracatTesla_SemiTrailer",
+    "uv": 1,
+    "uvhash": "12aa62e90780ed0c",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "0eaae274c89901eda85251a879a7e6d3d5c093e91a0319dc9269718aa1b17a30"
+    }
+  }
+]

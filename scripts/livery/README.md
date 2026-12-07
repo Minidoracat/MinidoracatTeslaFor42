@@ -1,23 +1,32 @@
 # Tesla Collection Livery Baker (`scripts/livery`)
 
-Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin converter for Project Zomboid B42 `MinidoracatTeslaFor42`.
+Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin and B42 livery mod pack generator for `MinidoracatTeslaFor42`.
 
 ## Files
 
 - `export_pack.py`: Blender Python script that exports a vehicle's non-mesh livery pack (`meta.json`, `base.png`, `paint_mask.png`, `shade.png`, `lut.bin`, and 5 orthographic line-art `template_*.png` files) without modifying `MOD/` or `convert.py`.
-- `png.js`: Zero-dependency lossless PNG/zlib codec shared by Bun CLI and Browser (bypasses HTML5 Canvas premultiplied alpha).
+- `png.js`: Zero-dependency lossless PNG/zlib decoder/encoder shared by Bun CLI and Browser (bypasses HTML5 Canvas premultiplied alpha).
 - `core.js`: Zero-dependency projection core (`parseLut`, `sampleBilinear`, `bakeLivery`, `rgbToDamageHsv`).
-- `bake.js`: Bun CLI entrypoint.
-- `index.html`: Standalone single-page English UI (`file://` compatible).
-- `bundle_html.js`: Bundles `index.html` + `png.js` + `core.js` + embedded vehicle pack(s) into a single self-contained HTML file.
+- `zip.js`: Zero-dependency deterministic STORE ZIP builder (`crc32`, `buildZip`).
+- `packgen.js`: Shared B42 livery mod pack template generator, validation rules, and deterministic pure-JS PNG encoder (ensuring CLI and Browser produce byte-identical mod files).
+- `bake.js`: Bun CLI entrypoint (single PNG output and/or B42 mod pack folder output with multi-livery accumulation).
+- `index.html`: Standalone English UI (`file://` and `https://` compatible) with lazy per-car pack loading, multi-livery pack builder, and `.zip` download.
+- `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js`) for dynamic per-car loading.
 
-## Export a Pack
+## Export a Vehicle Pack
+
+Supported `--car` names: `model_y`, `model_yl`, `model_3`, `model_s`, `model_x`, `cybertruck`, `roadster`, `roadster2`, `cybercab`, `semi`, `semi_trailer`.
 
 ```powershell
-& "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_pack.py -- --car cybertruck --out temp/livery-t0/pack/cybertruck
+& "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_pack.py -- --car cybertruck --out temp/livery-packs/cybertruck
 ```
 
+- Exporting updates `scripts/livery/packs.json` (`car`, `vehicle`, `uv`, `uvhash`, `sources` sha256). If `uvhash` changed without bumping `uv` (`--uv <n+1>`), the exporter aborts.
+- `semi_trailer` shares one `SIDE_UV` across both side walls in `MinidoracatTesla_SemiTrailer.fbx`; paint the `left` view (the right side mirrors it).
+
 ## CLI Usage
+
+### 1. Single 2048x2048 Skin PNG
 
 ```bash
 bun scripts/livery/bake.js --car cybertruck \
@@ -25,14 +34,50 @@ bun scripts/livery/bake.js --car cybertruck \
   --finish matte --out skin.png
 ```
 
+### 2. B42 Livery Mod Pack (`--mod`)
+
+Creates a ready-to-play B42 mod folder under `<outDir>`. Running again against the same `--mod <outDir>` appends additional liveries (or overwrites an existing entry with the same vehicle ID unless `--no-overwrite` is passed):
+
+```bash
+# First livery
+bun scripts/livery/bake.js --car cybertruck \
+  --left L.png --right R.png --top T.png --front F.png --rear B.png \
+  --base stainless --finish matte \
+  --mod temp/livery-tool/MyTeslaPack --mod-id MyTeslaPack --mod-name "My Tesla Pack" \
+  --id Camo --name "Urban Camo"
+
+# Second livery appended to the same mod folder (with police lightbar)
+bun scripts/livery/bake.js --car cybertruck \
+  --base black --finish gloss \
+  --mod temp/livery-tool/MyTeslaPack \
+  --id Patrol --name "Cyber Patrol" --lightbar
+```
+
 Options:
-- `--base <id|#RRGGBB|R,G,B>`: Base paint under transparent pixels (`stainless`, `white`, `grey`, `black`, `red`, `blue`, `olive`, or custom color).
+- `--base <id|#RRGGBB|R,G,B>`: Base paint under transparent pixels (defaults to the car's first base color).
 - `--finish <id>`: Shader alpha finish flag (`gloss`=254, `stainless`=253, `matte`=252, `soft`=251).
 - `--blend <smooth|hard>`: Normal-based dual-view blending (`smooth`, default) or single-view hard cut (`hard`).
 - `--pack <dir>`: Explicit pack directory.
+- `--mod <dir>`: Output B42 mod pack folder (creates or updates existing `42/mod.info`, scripts, Lua, textures, and `README.txt`).
+- `--mod-id <ModId>`: Mod ID (ASCII letters, digits, underscores `[A-Za-z0-9_]+`). Required when creating a new `--mod` folder.
+- `--mod-name <Name>`: Single-line mod display name for `mod.info` (defaults to `--mod-id`).
+- `--mod-desc <Desc>`: Single-line mod description for `mod.info`.
+- `--id <Suffix>`: Livery ID suffix (`[A-Za-z0-9_]+`). Resulting vehicle ID is `<ModId>_<Car>_<Suffix>`.
+- `--name <DisplayName>`: Single-line in-game livery display name.
+- `--lightbar`: Attach the main MOD's `MinidoracatTesla_Lightbar_<Car>/part/lightbar` template and vanilla `lightbar` block. Currently supported cars are configured in `LIGHTBAR_CARS` inside `scripts/livery/packgen.js` (presently `["cybertruck"]`).
+- `--no-overwrite`: Fail if `<ModId>_<Car>_<Suffix>` already exists in `--mod` instead of overwriting it.
 
-## Build Standalone HTML
+## Build Multi-Car Web Tool (`temp/livery-tool/site/`)
+
+`bundle_html.js` builds a static folder where each vehicle pack is emitted as `packs/<car>.js` and loaded on demand via `<script>` tags (so `file://` works without CORS/fetch restrictions):
 
 ```bash
-bun scripts/livery/bundle_html.js --car cybertruck --pack temp/livery-t0/pack/cybertruck --out temp/livery-t0/tesla-livery-tool.html
+bun scripts/livery/bundle_html.js --packs temp/livery-t0/pack --out temp/livery-tool/site
 ```
+
+To add more vehicles later, place their exported pack folders under the `--packs` root and re-run `bundle_html.js` (it scans subdirectories containing `meta.json` and regenerates `packs/index.js`).
+
+## Important Notes for Generated Packs
+
+- **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into random vanilla cars, losing frunk contents permanently). Never rename or delete published vehicle IDs.
+- **CC BY-NC 4.0**: The Model Y and Model Y L body models in `MinidoracatTeslaFor42` are derived from CC BY-NC 4.0 models by BloxBloger. Packs containing Model Y / Model Y L liveries must be non-commercial and include attribution (automatically written to `README.txt`).

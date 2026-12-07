@@ -5,15 +5,23 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function parseArgs(argv) {
-  const args = {};
+  const args = { packs: [], pack: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (!a.startsWith("--")) continue;
+    if (!a.startsWith("--")) {
+      throw new Error(`Unexpected positional argument: ${a}`);
+    }
     const key = a.slice(2);
-    if (key === "no-templates") {
-      args.noTemplates = true;
-    } else if (i + 1 < argv.length) {
+    if (key === "no-templates" || key === "help") {
+      args[key === "no-templates" ? "noTemplates" : "help"] = true;
+    } else if (key === "packs" || key === "pack") {
+      if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
+      args[key].push(argv[++i]);
+    } else if (key === "out" || key === "car") {
+      if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
       args[key] = argv[++i];
+    } else {
+      throw new Error(`Unknown option: --${key}`);
     }
   }
   return args;
@@ -23,45 +31,178 @@ function toB64(filePath) {
   return fs.readFileSync(filePath).toString("base64");
 }
 
-function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const car = args.car || "cybertruck";
-  const packDir = path.resolve(args.pack || path.join(__dirname, "..", "..", "temp", "livery-t0", "pack", car));
-  const outHtml = path.resolve(args.out || path.join(__dirname, "..", "..", "temp", "livery-t0", "tesla-livery-tool.html"));
+function collectPackDirs(args) {
+  const dirs = [];
+  const seen = new Set();
 
+  function addDir(d) {
+    const abs = path.resolve(d);
+    if (!fs.existsSync(path.join(abs, "meta.json"))) {
+      throw new Error(`Pack directory missing meta.json: ${abs}`);
+    }
+    const key = abs.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      dirs.push(abs);
+    }
+  }
+
+  function scanRoot(rootDir) {
+    const abs = path.resolve(rootDir);
+    if (!fs.existsSync(abs)) {
+      throw new Error(`Packs directory does not exist: ${abs}`);
+    }
+    if (fs.existsSync(path.join(abs, "meta.json"))) {
+      addDir(abs);
+      return;
+    }
+    const entries = fs.readdirSync(abs, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      const sub = path.join(abs, ent.name);
+      if (fs.existsSync(path.join(sub, "meta.json"))) {
+        addDir(sub);
+      }
+    }
+  }
+
+  for (const p of args.pack) addDir(p);
+  for (const ps of args.packs) scanRoot(ps);
+
+  if (dirs.length === 0) {
+    const root = path.resolve(__dirname, "..", "..");
+    if (args.car) {
+      const candidates = [
+        path.join(root, "temp", "livery-tool", "packs", args.car),
+        path.join(root, "scripts", "livery", "packs", args.car),
+        path.join(root, "temp", "livery-t0", "pack", args.car),
+      ];
+      const found = candidates.find((d) => fs.existsSync(path.join(d, "meta.json")));
+      if (!found) {
+        throw new Error(`Pack not found for --car ${args.car}`);
+      }
+      addDir(found);
+    } else {
+      const defaultCandidates = [
+        path.join(root, "temp", "livery-tool", "packs"),
+        path.join(root, "scripts", "livery", "packs"),
+        path.join(root, "temp", "livery-t0", "pack"),
+      ];
+      for (const cand of defaultCandidates) {
+        if (fs.existsSync(cand)) {
+          scanRoot(cand);
+          if (dirs.length > 0) break;
+        }
+      }
+    }
+  }
+
+  if (dirs.length === 0) {
+    throw new Error("No vehicle packs found. Pass --packs <dir> or --pack <dir>.");
+  }
+  return dirs;
+}
+
+function buildPackPayload(packDir, noTemplates) {
   const meta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
   const templatesB64 = {};
-  if (!args.noTemplates && meta.files.templates) {
+  if (!noTemplates && meta.files.templates) {
     for (const [vk, fn] of Object.entries(meta.files.templates)) {
       const fp = path.join(packDir, fn);
       if (fs.existsSync(fp)) templatesB64[vk] = toB64(fp);
     }
   }
-
-  const embeddedObj = {
-    [meta.car]: {
-      meta,
-      basePngB64: toB64(path.join(packDir, meta.files.base)),
-      maskPngB64: toB64(path.join(packDir, meta.files.paintMask)),
-      shadePngB64: toB64(path.join(packDir, meta.files.shade)),
-      lutB64: toB64(path.join(packDir, meta.files.lut)),
-      templatesB64,
-    },
+  return {
+    meta,
+    basePngB64: toB64(path.join(packDir, meta.files.base)),
+    maskPngB64: toB64(path.join(packDir, meta.files.paintMask)),
+    shadePngB64: toB64(path.join(packDir, meta.files.shade)),
+    lutB64: toB64(path.join(packDir, meta.files.lut)),
+    templatesB64,
   };
+}
+
+function printUsage() {
+  console.log(
+    "Usage: bun scripts/livery/bundle_html.js [--packs <dir>] [--pack <dir> ...] " +
+      "[--out <siteDir>] [--no-templates]\n" +
+      "Default output directory: temp/livery-tool/site"
+  );
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    printUsage();
+    process.exit(0);
+  }
+
+  const packDirs = collectPackDirs(args);
+  const outArg = args.out || path.join(__dirname, "..", "..", "temp", "livery-tool", "site");
+  const outSiteDir = path.resolve(outArg.endsWith(".html") ? path.dirname(outArg) : outArg);
+  const outPacksDir = path.join(outSiteDir, "packs");
+  fs.mkdirSync(outPacksDir, { recursive: true });
+
+  const indexEntries = [];
+  const seenCars = new Set();
+
+  for (const packDir of packDirs) {
+    const payload = buildPackPayload(packDir, Boolean(args.noTemplates));
+    const carId = String(payload.meta.car || path.basename(packDir));
+    if (!/^[A-Za-z0-9_]+$/.test(carId)) {
+      throw new Error(`Invalid car id "${carId}" in ${packDir}/meta.json`);
+    }
+    if (seenCars.has(carId)) {
+      throw new Error(`Duplicate car pack "${carId}"`);
+    }
+    seenCars.add(carId);
+
+    const packJsName = `${carId}.js`;
+    const packJsPath = path.join(outPacksDir, packJsName);
+    const packJsContent =
+      `(function () {\n` +
+      `  var p = ${JSON.stringify(payload)};\n` +
+      `  window.TESLA_LIVERY_PACKS = window.TESLA_LIVERY_PACKS || {};\n` +
+      `  window.TESLA_LIVERY_PACKS[${JSON.stringify(carId)}] = p;\n` +
+      `  if (typeof window.__teslaLiveryOnPackLoaded === "function") {\n` +
+      `    window.__teslaLiveryOnPackLoaded(${JSON.stringify(carId)}, p);\n` +
+      `  }\n` +
+      `})();\n`;
+    fs.writeFileSync(packJsPath, packJsContent, "utf8");
+
+    const sizeMb = (Buffer.byteLength(packJsContent, "utf8") / 1024 / 1024).toFixed(2);
+    console.log(`  pack ${carId} -> packs/${packJsName} (${sizeMb} MB)`);
+
+    indexEntries.push({
+      car: carId,
+      displayName: payload.meta.displayName || carId,
+      scriptName: payload.meta.scriptName || null,
+      uv: payload.meta.uv,
+      paintPixelCount: payload.meta.paintPixelCount || 0,
+      file: `packs/${packJsName}`,
+    });
+  }
+
+  const indexJsContent = `window.TESLA_LIVERY_PACK_INDEX = ${JSON.stringify(indexEntries, null, 2)};\n`;
+  fs.writeFileSync(path.join(outPacksDir, "index.js"), indexJsContent, "utf8");
 
   let html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const pngJs = fs.readFileSync(path.join(__dirname, "png.js"), "utf8");
-  const coreJs = fs.readFileSync(path.join(__dirname, "core.js"), "utf8");
+  const scriptNames = ["png.js", "core.js", "zip.js", "packgen.js"];
+  const scriptsBlock = scriptNames
+    .map((fn) => `<script>\n${fs.readFileSync(path.join(__dirname, fn), "utf8")}\n</script>`)
+    .join("\n  ");
 
-  const scriptsBlock = `<script>\n${pngJs}\n</script>\n  <script>\n${coreJs}\n</script>`;
   html = html.replace(/<!-- BUNDLE_SCRIPTS_START -->[\s\S]*?<!-- BUNDLE_SCRIPTS_END -->/, () => scriptsBlock);
 
-  const packsBlock = `<script>\nwindow.TESLA_LIVERY_EMBEDDED_PACKS = ${JSON.stringify(embeddedObj)};\n</script>`;
+  const packsBlock = `<script src="packs/index.js"></script>`;
   html = html.replace(/<!-- BUNDLE_PACKS_START -->[\s\S]*?<!-- BUNDLE_PACKS_END -->/, () => packsBlock);
 
-  fs.mkdirSync(path.dirname(outHtml), { recursive: true });
+  const outHtml = path.join(outSiteDir, "index.html");
   fs.writeFileSync(outHtml, html, "utf8");
-  console.log(`Bundled standalone HTML -> ${outHtml} (${(Buffer.byteLength(html, "utf8") / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(
+    `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s))`
+  );
 }
 
 main();

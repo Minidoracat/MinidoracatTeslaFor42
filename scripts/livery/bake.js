@@ -5,19 +5,33 @@ const fs = require("node:fs");
 const path = require("node:path");
 const png = require("./png.js");
 const core = require("./core.js");
+const packgen = require("./packgen.js");
 
 const VIEW_NAMES = ["left", "right", "top", "front", "rear"];
+const BOOL_FLAGS = new Set(["json", "help", "lightbar", "no-overwrite"]);
+const VALUE_FLAGS = new Set([
+  "car", "pack", "left", "right", "top", "front", "rear",
+  "base", "finish", "blend", "out",
+  "mod", "mod-id", "mod-name", "mod-desc", "id", "name",
+]);
 
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (!a.startsWith("--")) continue;
+    if (!a.startsWith("--")) {
+      throw new Error(`Unexpected positional argument: ${a}`);
+    }
     const key = a.slice(2);
-    if (key === "json" || key === "help") {
+    if (BOOL_FLAGS.has(key)) {
       args[key] = true;
-    } else if (i + 1 < argv.length) {
+    } else if (VALUE_FLAGS.has(key)) {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) {
+        throw new Error(`Missing value for --${key}`);
+      }
       args[key] = argv[++i];
+    } else {
+      throw new Error(`Unknown option: --${key}`);
     }
   }
   return args;
@@ -27,6 +41,7 @@ function findPackDir(car, explicitPack) {
   if (explicitPack) return path.resolve(explicitPack);
   const root = path.resolve(__dirname, "..", "..");
   const candidates = [
+    path.join(root, "temp", "livery-tool", "packs", car),
     path.join(root, "scripts", "livery", "packs", car),
     path.join(root, "temp", "livery-t0", "pack", car),
   ];
@@ -81,22 +96,122 @@ async function loadPack(packDir) {
   };
 }
 
+function loadExistingModDir(modDir) {
+  const modInfoPath = path.join(modDir, "42", "mod.info");
+  if (!fs.existsSync(modInfoPath)) {
+    return null;
+  }
+  const modInfoText = fs.readFileSync(modInfoPath, "utf8");
+  const prelim = packgen.parseExistingPackTexts(modInfoText, "", "");
+  if (!prelim.modId) {
+    throw new Error(`Existing mod.info at ${modInfoPath} is missing id=`);
+  }
+  const luaPath = path.join(modDir, "42", "media", "lua", "shared", prelim.modId, "Liveries.lua");
+  const scriptPath = path.join(modDir, "42", "media", "scripts", "vehicles", `${prelim.modId}.txt`);
+  const luaText = fs.existsSync(luaPath) ? fs.readFileSync(luaPath, "utf8") : "";
+  const scriptText = fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, "utf8") : "";
+  const parsed = packgen.parseExistingPackTexts(modInfoText, luaText, scriptText);
+
+  for (const entry of parsed.entries) {
+    const texPath = path.join(modDir, "42", "media", "textures", "Vehicles", `${entry.vehicleId}.png`);
+    if (!fs.existsSync(texPath)) {
+      throw new Error(`Existing texture missing for ${entry.vehicleId}: ${texPath}`);
+    }
+    entry.pngBytes = new Uint8Array(fs.readFileSync(texPath));
+  }
+  return parsed;
+}
+
+function printUsage() {
+  console.log(
+    "Usage:\n" +
+      "  Single skin PNG:\n" +
+      "    bun scripts/livery/bake.js --car cybertruck [--pack dir] [--left L.png] [--right R.png] " +
+      "[--top T.png] [--front F.png] [--rear B.png] [--base id|#RRGGBB|R,G,B] " +
+      "[--finish gloss|stainless|matte|soft] [--blend smooth|hard] --out skin.png\n\n" +
+      "  Livery mod pack (creates or appends to a B42 mod folder):\n" +
+      "    bun scripts/livery/bake.js --car cybertruck [--left ...] [--base ...] [--finish ...] " +
+      "--mod <outDir> --mod-id <ModId> [--mod-name <Name>] [--mod-desc <Desc>] " +
+      "--id <Suffix> --name <LiveryName> [--lightbar] [--no-overwrite]"
+  );
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (args.help || (!args.out && !args.car)) {
-    console.log(
-      "Usage: bun scripts/livery/bake.js --car cybertruck [--pack dir] [--left L.png] [--right R.png] " +
-        "[--top T.png] [--front F.png] [--rear B.png] [--base stainless|white|grey|black|red|blue|olive|#RRGGBB] " +
-        "[--finish gloss|stainless|matte|soft] [--blend smooth|hard] --out skin.png"
-    );
+  if (args.help || (!args.out && !args.mod && !args.car)) {
+    printUsage();
     process.exit(args.help ? 0 : 1);
   }
-  if (!args.out) {
-    throw new Error("Missing required --out <output.png>");
+  if (!args.out && !args.mod) {
+    throw new Error("Missing output target: specify --out <skin.png> and/or --mod <modDir>");
   }
 
   const car = args.car || "cybertruck";
   const packDir = findPackDir(car, args.pack);
+
+  // Validate mod-pack inputs up front before decoding/baking large images.
+  let modDir = null;
+  let existingMod = null;
+  let modId = null;
+  let modName = null;
+  let modDesc = null;
+  let newEntryMeta = null;
+
+  if (args.mod) {
+    modDir = path.resolve(args.mod);
+    existingMod = loadExistingModDir(modDir);
+
+    if (args["mod-id"]) {
+      modId = packgen.validateModId(args["mod-id"]);
+      if (existingMod && existingMod.modId !== modId) {
+        throw new Error(
+          `Existing mod folder has id="${existingMod.modId}", which differs from --mod-id "${modId}"`
+        );
+      }
+    } else if (existingMod) {
+      modId = existingMod.modId;
+    } else {
+      throw new Error("Missing required --mod-id <ModId> when creating a new mod pack folder");
+    }
+
+    modName = args["mod-name"]
+      ? packgen.validateSingleLine(args["mod-name"], "Mod name")
+      : (existingMod ? existingMod.modName : modId);
+
+    modDesc = args["mod-desc"]
+      ? packgen.validateSingleLine(args["mod-desc"], "Mod description")
+      : (existingMod ? existingMod.description : undefined);
+
+    const suffix = packgen.validateSuffix(args.id);
+    const displayName = packgen.validateSingleLine(args.name, "Livery display name (--name)");
+    const rawMeta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
+    const carInfo = packgen.resolveCarInfo(car, rawMeta);
+
+    if (args.lightbar && !packgen.hasLightbarTemplate(carInfo.car)) {
+      const supported = packgen.LIGHTBAR_CARS.map((c) => (packgen.CAR_INFO[c] ? packgen.CAR_INFO[c].pascal : c)).join(", ");
+      throw new Error(
+        `--lightbar is not supported for ${carInfo.displayName} yet (no MinidoracatTesla_Lightbar_${carInfo.pascal} template in main MOD; supported: ${supported})`
+      );
+    }
+
+    const vehicleId = packgen.makeVehicleId(modId, carInfo.car, suffix, rawMeta);
+    if (args["no-overwrite"] && existingMod) {
+      const dup = existingMod.entries.find((e) => e.vehicleId.toLowerCase() === vehicleId.toLowerCase());
+      if (dup) {
+        throw new Error(`Duplicate vehicle ID "${vehicleId}" in existing mod pack`);
+      }
+    }
+
+    newEntryMeta = {
+      car: carInfo.car,
+      suffix,
+      vehicleId,
+      name: displayName,
+      lightbar: Boolean(args.lightbar),
+      meta: rawMeta,
+    };
+  }
+
   const pack = await loadPack(packDir);
 
   const views = new Array(5).fill(null);
@@ -109,16 +224,57 @@ async function main() {
 
   const customRgb = parseCustomRgb(args.base);
   const result = core.bakeLivery(pack, views, {
-    baseColorId: customRgb ? null : (args.base || "stainless"),
+    baseColorId: customRgb ? null : (args.base || null),
     customRgb,
     finishId: args.finish || pack.meta.defaultFinish || "matte",
     blendMode: args.blend || "smooth",
   });
 
-  const outBytes = await png.encodePng(result.width, result.height, result.rgba);
-  const outPath = path.resolve(args.out);
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, outBytes);
+  const outBytes = packgen.encodeDeterministicPng(result.width, result.height, result.rgba);
+
+  let outPath = null;
+  if (args.out) {
+    outPath = path.resolve(args.out);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, outBytes);
+  }
+
+  let builtPack = null;
+  if (modDir) {
+    const entries = existingMod ? existingMod.entries.slice() : [];
+    const newEntry = {
+      car: newEntryMeta.car,
+      suffix: newEntryMeta.suffix,
+      name: newEntryMeta.name,
+      uv: pack.meta.uv,
+      hsv: result.hsv,
+      pngBytes: outBytes,
+      lightbar: newEntryMeta.lightbar,
+      meta: pack.meta,
+    };
+
+    const existIdx = entries.findIndex(
+      (e) => e.vehicleId && e.vehicleId.toLowerCase() === newEntryMeta.vehicleId.toLowerCase()
+    );
+    if (existIdx >= 0) {
+      entries[existIdx] = newEntry;
+    } else {
+      entries.push(newEntry);
+    }
+
+    builtPack = packgen.buildPackFiles({
+      modId,
+      modName,
+      description: modDesc,
+      entries,
+    });
+
+    for (const f of builtPack.files) {
+      const dest = path.join(modDir, f.path);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, f.data);
+    }
+  }
 
   if (args.json) {
     console.log(
@@ -131,12 +287,29 @@ async function main() {
         paintPixels: result.paintPixels,
         keepPixels: result.keepPixels,
         hsv: result.hsv,
+        mod: builtPack
+          ? {
+              dir: modDir,
+              modId: builtPack.modId,
+              modName: builtPack.modName,
+              vehicleId: newEntryMeta.vehicleId,
+              vehicleIds: builtPack.vehicleIds,
+              fileCount: builtPack.files.length,
+            }
+          : null,
       })
     );
   } else {
-    console.log(
-      `Baked ${car} (uv=${pack.meta.uv}) -> ${outPath} (${outBytes.length} bytes, alpha=${result.finishAlpha})`
-    );
+    if (outPath) {
+      console.log(
+        `Baked ${car} (uv=${pack.meta.uv}) -> ${outPath} (${outBytes.length} bytes, alpha=${result.finishAlpha})`
+      );
+    }
+    if (builtPack) {
+      console.log(
+        `Mod pack ${builtPack.modId} (${builtPack.vehicleIds.length} vehicle(s): ${builtPack.vehicleIds.join(", ")}) -> ${modDir}`
+      );
+    }
     console.log(`Damage HSV: h = ${result.hsv.h}, s = ${result.hsv.s}, v = ${result.hsv.v}`);
   }
 }

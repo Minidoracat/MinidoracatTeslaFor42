@@ -86,6 +86,8 @@
                          （LuaManager.java:3075-3084）：shared 的程式在客戶端與單人上對誰都是 true；伺服器上玩家斷線時
                          連線比角色先拿掉，這段空窗內一般玩家被當成有權限（AnyCar 翻正 2026-11-30 審查）。
                          改看 player:getRole():hasCapability(...)；只在收到玩家指令當下呼叫的寫進 verify_ignore.txt
+ 18d. 塗裝資料包來源與 UV 版次 — packs.json 的 sources sha256 與 MOD/ 現有 FBX 一致（不同則提示重跑 export_pack.py），
+                          且 shared/MinidoracatTesla/Livery.lua 定義 L.UV 時每台車版次一致（未定義則 SKIP）
  19. repo 專屬檢查        — scripts/verify_local.py（選用）：只有單一 MOD 用得到的靜態檢查放那裡，不改本檔
                           （本檔是家族模板的副本，照模板更新時整份覆寫）。它照本檔格式印 PASS／FAIL／SKIP／WARN 行
                           （兩個空白、狀態、兩個空白、標籤），本檔逐行轉印並算進總結；結束碼非零卻沒印 FAIL 行也算 FAIL。
@@ -97,6 +99,7 @@ pz-mod-template（見 AGENTS.md）。
 """
 from collections import Counter
 from datetime import date
+import hashlib
 import json
 import os
 import re
@@ -1794,6 +1797,55 @@ for f in LUA_FILES:
         if _CHECK_PERM.search(line.split("--", 1)[0]):
             perm_calls.append(f"checkPermissions in {lua_rel}:{lineno}")
 warn("server／shared 不用 checkPermissions（找不到連線時回 true）", perm_calls)
+
+# ---- 18d. 塗裝資料包來源雜湊與 Livery.lua L.UV 版次 ----
+_packs_json = os.path.join(REPO, "scripts", "livery", "packs.json")
+if os.path.isfile(_packs_json):
+    with open(_packs_json, encoding="utf-8") as _fh:
+        _pack_entries = json.load(_fh)
+    _src_bad = []
+    for _ent in _pack_entries:
+        _car = _ent["car"]
+        for _rel, _want_sha in _ent.get("sources", {}).items():
+            _fpath = os.path.join(REPO, *_rel.split("/"))
+            if not os.path.isfile(_fpath):
+                _src_bad.append(f"{_car}：找不到 {_rel}（車身改了，重跑 export_pack.py --car {_car}）")
+                continue
+            _h = hashlib.sha256()
+            with open(_fpath, "rb") as _bf:
+                for _blk in iter(lambda: _bf.read(65536), b""):
+                    _h.update(_blk)
+            if _h.hexdigest() != _want_sha:
+                _src_bad.append(f"{_car}：{_rel} 雜湊不符（車身改了，重跑 export_pack.py --car {_car}）")
+    _t = f"塗裝資料包來源車身與 MOD/ 一致（{len(_pack_entries)} 車）"
+    fail(_t, _src_bad) if _src_bad else ok(_t)
+
+    _livery_lua = next((os.path.join(m, "lua", "shared", "MinidoracatTesla", "Livery.lua")
+                        for m in MEDIA_DIRS
+                        if os.path.isfile(os.path.join(m, "lua", "shared", "MinidoracatTesla", "Livery.lua"))), None)
+    _uv_label = "塗裝 UV 版次（Livery.lua L.UV 與 packs.json 一致）"
+    if not _livery_lua:
+        skip(_uv_label, "找不到 shared/MinidoracatTesla/Livery.lua")
+    else:
+        with open(_livery_lua, encoding="utf-8", errors="replace") as _fh:
+            _lsrc = _LONG_COMMENT.sub(" ", _fh.read())
+        _lsrc = "\n".join(ln.split("--", 1)[0] for ln in _lsrc.split("\n"))
+        _m_uv = re.search(r"\bL\.UV\s*=\s*\{([^}]*)\}", _lsrc, re.S)
+        if not _m_uv:
+            skip(_uv_label, "Livery.lua 尚未定義 L.UV 表")
+        else:
+            _lua_uv = {k: int(v) for k, v in re.findall(r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*(\d+)', _m_uv.group(1))}
+            _uv_bad = []
+            for _ent in _pack_entries:
+                _key = f"Base.{_ent['vehicle']}"
+                _want_uv = int(_ent["uv"])
+                if _key not in _lua_uv:
+                    _uv_bad.append(f"{_ent['car']}：L.UV 缺少 {_key}（packs.json uv={_want_uv}）")
+                elif _lua_uv[_key] != _want_uv:
+                    _uv_bad.append(f"{_ent['car']}：L.UV[{_key}]={_lua_uv[_key]}，packs.json uv={_want_uv}")
+            fail(_uv_label, _uv_bad) if _uv_bad else ok(_uv_label)
+else:
+    skip("塗裝資料包來源與 UV 版次", "找不到 scripts/livery/packs.json")
 
 # ---- 19. repo 專屬檢查（scripts/verify_local.py，選用）----
 # 只有單一 MOD 用得到的檢查放那個檔，本檔照模板整份更新時才不會蓋掉它（Builder 2026-11-01：管理面板規則頁的標籤寬）。
