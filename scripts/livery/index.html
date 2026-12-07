@@ -493,7 +493,7 @@
         <h2 data-i18n="sec.views">2. Orthographic Views (PNG RGBA, Transparent = Base Paint)</h2>
         <div class="drop-grid" id="view-slots"></div>
         <div class="row" style="margin-top: 14px;">
-          <button class="btn btn-primary" id="btn-generate" type="button" disabled data-i18n="btn.generate">Generate 2048x2048 Skin</button>
+          <button class="btn btn-primary" id="btn-generate" type="button" disabled data-i18n="btn.generate">Generate {size}x{size} Skin</button>
           <button class="btn" id="btn-clear-all" type="button" data-i18n="btn.clearAll">Clear All Views</button>
         </div>
         <div id="bake-status" class="status"></div>
@@ -550,6 +550,7 @@
         <div class="row" style="margin-top: 12px;">
           <button class="btn btn-primary" id="btn-add-to-pack" type="button" disabled data-i18n="btn.addToPack">Add to Mod Pack</button>
         </div>
+        <div id="add-status" class="status"></div>
       </div>
 
       <div class="card">
@@ -669,6 +670,7 @@
       const elBtnDownloadZip = document.getElementById("btn-download-zip");
       const elBtnClearPack = document.getElementById("btn-clear-pack");
       const elPackStatus = document.getElementById("pack-status");
+      const elAddStatus = document.getElementById("add-status");
 
       function b64ToU8(b64) {
         const bin = atob(b64);
@@ -715,6 +717,27 @@
       function setStatus(el, key, vars, cls) {
         setText(el, key, vars);
         el.className = "status" + (cls ? " " + cls : "");
+      }
+
+      function clearStatus(el) {
+        setRaw(el, "");
+        el.className = "status";
+      }
+
+      // a baked skin stands only for the car, views and paint it was baked with: any change drops it, so a stale skin
+      // never reaches the pack. stale: the status says to bake again; otherwise the old "done" line is cleared
+      function invalidateSkin(stale) {
+        clearStatus(elAddStatus); // the last Add result spoke of the skin this change leaves behind
+        if (!lastResult) return;
+        lastResult = null;
+        lastPngBytes = null;
+        elHsvOut.textContent = "h = -, s = -, v = -";
+        elBtnDownload.disabled = true;
+        elBtnCopyHsv.disabled = true;
+        elBtnAddToPack.disabled = true;
+        ctx.clearRect(0, 0, elCanvas.width, elCanvas.height);
+        if (stale) setStatus(elBakeStatus, "status.stale", null, "warn");
+        else clearStatus(elBakeStatus);
       }
 
       function buildViewSlots() {
@@ -801,7 +824,17 @@
         try {
           const buf = new Uint8Array(await file.arrayBuffer());
           const decoded = await pngLib.decodePng(buf);
+          // the bake reads a view by its share of the width and height: a cropped or resized image lands off its place
+          const pack = packs.get(activeCarId);
+          const want = pack && (pack.meta.views || []).find((v) => v.name === key);
+          if (want && (decoded.width !== want.width || decoded.height !== want.height)) {
+            throw Object.assign(
+              new Error(`the image must be ${want.width}x${want.height} like the template, this one is ${decoded.width}x${decoded.height}`),
+              { code: "viewSize", params: { w: String(want.width), h: String(want.height), gotW: String(decoded.width), gotH: String(decoded.height) } }
+            );
+          }
           viewImages[idx] = decoded;
+          invalidateSkin(true);
           const slot = document.getElementById(`slot-${key}`);
           slot.classList.add("loaded");
           setRaw(document.getElementById(`meta-${key}`), `${file.name} (${decoded.width}x${decoded.height})`);
@@ -817,6 +850,7 @@
       }
 
       function clearView(idx, key) {
+        if (viewImages[idx]) invalidateSkin(true);
         viewImages[idx] = null;
         const slot = document.getElementById(`slot-${key}`);
         slot.classList.remove("loaded");
@@ -859,6 +893,9 @@
           return;
         }
         const supported = packGenLib.hasLightbarTemplate(activeCarId);
+        // no mount on this car: the box cannot stay ticked (adding the livery would refuse it)
+        elLightbar.disabled = !supported;
+        if (!supported) elLightbar.checked = false;
         const pack = packs.get(activeCarId);
         let car = activeCarId;
         try {
@@ -877,20 +914,19 @@
       elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; });
 
       function refreshCarControls(carId) {
+        const switched = carId !== activeCarId;
         activeCarId = carId;
         const pack = packs.get(carId);
         if (!pack) return;
         const meta = pack.meta;
 
-        // Clear baked result when switching cars so the user does not accidentally add a previous car's skin
-        if (lastResult && lastResult.carId !== carId) {
-          lastResult = null;
-          lastPngBytes = null;
-          elHsvOut.textContent = "h = -, s = -, v = -";
-          elBtnDownload.disabled = true;
-          elBtnCopyHsv.disabled = true;
-          elBtnAddToPack.disabled = true;
-          ctx.clearRect(0, 0, elCanvas.width, elCanvas.height);
+        // each car has its own templates: the views and the skin made for another car never carry over
+        if (switched) {
+          const hadViews = viewImages.some(Boolean);
+          viewImages.forEach((img, i) => { if (img) clearView(i, VIEW_KEYS[i]); });
+          invalidateSkin();
+          if (hadViews) setStatus(elBakeStatus, "status.viewsCleared", null, "warn");
+          else clearStatus(elBakeStatus);
         }
 
         elBase.innerHTML = "";
@@ -943,6 +979,7 @@
         updateLightbarHint();
         updateVehicleIdPreview();
         setStatus(elPackInfo, "status.packReady", { name: meta.displayName, uv: String(meta.uv), px: meta.paintPixelCount }, "ok");
+        setText(elBtnGen, "btn.generate", { size: String(meta.skinSize || 2048) });
         elBtnGen.disabled = false;
         isReady = true;
       }
@@ -1102,7 +1139,7 @@
         const carId = activeCarId;
         const pack = packs.get(carId);
         if (!pack) return;
-        setStatus(elBakeStatus, "status.baking", null, "");
+        setStatus(elBakeStatus, "status.baking", { size: String(pack.meta.skinSize || 2048) }, "");
         elBtnGen.disabled = true;
         await new Promise((r) => setTimeout(r, 10));
         if (activeCarId !== carId || requestedCarId !== carId) {
@@ -1269,10 +1306,11 @@
             meta: candidate.meta,
           });
           renderPackList();
-          setStatus(elPackStatus, "status.added", { id: validated.vehicleId, count: packEntries.length }, "ok");
+          setStatus(elAddStatus, "status.added", { id: validated.vehicleId, count: packEntries.length }, "ok");
           return validated.vehicleId;
         } catch (err) {
-          setStatus(elPackStatus, "status.error", { msg: () => errText(err) }, "err");
+          // next to the Add button: the pack card's status line is often below the screen
+          setStatus(elAddStatus, "status.error", { msg: () => errText(err) }, "err");
           throw err;
         }
       }
@@ -1308,7 +1346,10 @@
 
       elBase.addEventListener("change", () => {
         elCustomWrap.style.display = elBase.value === "__custom__" ? "block" : "none";
+        invalidateSkin(true);
       });
+      elFinish.addEventListener("change", () => invalidateSkin(true));
+      elCustomColor.addEventListener("input", () => invalidateSkin(true));
       elCar.addEventListener("change", () => {
         loadCarPack(elCar.value).catch(() => {});
       });
@@ -1323,7 +1364,7 @@
       });
       elBtnDownload.addEventListener("click", () => {
         if (!lastPngBytes || !activeCarId) return;
-        triggerDownload(lastPngBytes, `${activeCarId}_livery_2048.png`, "image/png");
+        triggerDownload(lastPngBytes, `${activeCarId}_livery_${lastResult.width}.png`, "image/png");
       });
       elBtnCopyHsv.addEventListener("click", async () => {
         if (!lastResult) return;
@@ -1410,6 +1451,7 @@
       });
 
       async function initPacks() {
+        setText(elBtnGen, "btn.generate", { size: "2048" }); // until a car loads (its pack says its size)
         buildViewSlots();
         renderPackList();
         updateVehicleIdPreview();
@@ -1451,6 +1493,7 @@
       window.__teslaLivery = {
         isReady: () => isReady,
         getActiveCar: () => activeCarId,
+        getLoadedViews: () => viewImages.map(Boolean),
         loadCarPack,
         getLastPngBytes: () => lastPngBytes,
         getLastResult: () => lastResult,
