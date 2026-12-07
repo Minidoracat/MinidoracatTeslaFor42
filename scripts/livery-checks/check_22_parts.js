@@ -93,3 +93,76 @@ assert(cliScript.includes("template = MinidoracatTesla_PushBar_Cybertruck/part/T
 r = bake(["--car", "model_s", "--pack", packOf("model_s"), "--mod", modDir, "--id", "S", "--name", "S", "--pushbar"]);
 assert(r.status !== 0 && /--pushbar is not supported/.test(r.stderr + r.stdout), "push bar on a Model S refused");
 console.log("(d) PASS: CLI flags written, appended without loss, unsupported refused");
+
+// (e) the lens colours (LIGHTBAR_COLORS) and the pack's own parts (--part, architecture.md 13)
+assert.equal(code(() => packgen.validateEntry("P", entry({ car: "model_3", lightbar: "purple" }))), "lightbarColor");
+assert.equal(packgen.validateEntry("P", entry({ car: "model_3", lightbar: true })).lightbar, "redblue", "true is red / blue");
+for (const bad of [["P_A/part/Engine"], ["Other_A/part/TeslaLiveryA"], ["P_A/part/TeslaLiveryA", "P_B/part/TeslaLiveryA"],
+  ["P_A/part/TeslaLivery"], ["P_A/TeslaLiveryA"]]) {
+  assert.equal(code(() => packgen.validateEntry("P", entry({ car: "model_3", parts: bad }))), "partBad", bad.join(" "));
+}
+const spec2 = {
+  modId: "P22", modName: "P22", entries: [
+    entry({ car: "model_3", suffix: "Fire", lightbar: "red", pushbar: true,
+      parts: ["P22_Aero_Model3/part/TeslaLiveryAero", "P22_Dummy_Model3/part/TeslaLiveryDummy"] }),
+    entry({ car: "model_x", suffix: "Ems", lightbar: "blue" }),
+    entry({ car: "cybertruck", suffix: "Cop", lightbar: true }),
+  ],
+};
+const files2 = packgen.buildPackFiles(spec2).files;
+const text2 = (rel) => Buffer.from(files2.find((f) => f.path === rel).data).toString("utf8");
+const script2 = text2("42/media/scripts/vehicles/P22.txt");
+const lua2 = text2("42/media/lua/shared/P22/Liveries.lua");
+const block2 = (vid) => script2.slice(script2.indexOf(`vehicle ${vid}\n`), script2.indexOf("\n    }\n", script2.indexOf(`vehicle ${vid}\n`)));
+const fire = order(block2("P22_Model3_Fire"), ["template = MinidoracatTesla_LightbarRed_Model3/part/lightbar,",
+  "leftCol = 1;0;0,", "rightCol = 1;0;0,", "template = MinidoracatTesla_PushBar_Model3/part/TeslaPushBar,",
+  "template = P22_Aero_Model3/part/TeslaLiveryAero,", "template = P22_Dummy_Model3/part/TeslaLiveryDummy,", "skin"]);
+assert(fire.every((v, i) => v >= 0 && (i === 0 || v > fire[i - 1])), `Model 3 Fire order ${fire}`);
+assert(block2("P22_ModelX_Ems").includes("template = MinidoracatTesla_LightbarBlue_ModelX/part/lightbar,")
+  && block2("P22_ModelX_Ems").includes("leftCol = 0;0;1,\n            rightCol = 0;0;1,"), block2("P22_ModelX_Ems"));
+assert(block2("P22_Cybertruck_Cop").includes("template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,")
+  && block2("P22_Cybertruck_Cop").includes("leftCol = 1;0;0,\n            rightCol = 0;0;1,"), "true: the red / blue bar as before");
+assert(/P22_Model3_Fire .*, lightbar \(red\), push bar\)/.test(text2("README.txt"))
+  && /P22_Cybertruck_Cop .*, lightbar\)/.test(text2("README.txt")), "README names the colour");
+const parsed2 = packgen.parseExistingPackTexts(text2("42/mod.info"), lua2, script2);
+assert.deepEqual(parsed2.entries.map((e) => [e.lightbar, e.parts]), [["red", ["P22_Aero_Model3/part/TeslaLiveryAero",
+  "P22_Dummy_Model3/part/TeslaLiveryDummy"]], ["blue", []], ["redblue", []]]);
+packgen.verifyLosslessExistingPack(parsed2, lua2, script2);
+// a colour template swapped by hand (the lights left red / red) or a part line dropped from the rebuild is refused
+const swapped = script2.replace("MinidoracatTesla_LightbarRed_Model3", "MinidoracatTesla_Lightbar_Model3");
+assert.throws(() => packgen.verifyLosslessExistingPack(packgen.parseExistingPackTexts(text2("42/mod.info"), lua2, swapped),
+  lua2, swapped), /edited by hand/);
+// the main MOD never names a part TeslaLivery*: those ids are the packs' (vehicle_parts.py --extra lets them through)
+const VEH = path.join(root, "MOD", "MinidoracatTeslaFor42", "Contents", "mods", "MinidoracatTeslaFor42", "42", "media", "scripts", "vehicles");
+assert.deepEqual(fs.readdirSync(VEH).filter((f) => fs.readFileSync(path.join(VEH, f), "utf8").includes("TeslaLivery")), []);
+console.log("(e) PASS: lens colours and own parts written, read back losslessly, bad ones refused; no TeslaLivery id in the MOD");
+
+// (f) the CLI: --lightbar red and two --part in order; a bad colour or part stops before anything is written; the
+// pack's own part templates resolved by vehicle_parts.py --extra, a part that replaces one of the car's refused
+const modDir2 = path.join(work, "mod2");
+const base3 = ["--car", "model_3", "--pack", packOf("model_3"), "--mod", modDir2, "--mod-id", "P23"];
+r = bake([...base3, "--id", "Fire", "--name", "Fire", "--lightbar", "purple"]);
+assert(r.status !== 0 && /Unknown lightbar colour/.test(r.stderr + r.stdout) && !fs.existsSync(modDir2), "bad colour refused");
+r = bake([...base3, "--id", "Fire", "--name", "Fire", "--part", "P23_A_Model3/part/Engine"]);
+assert(r.status !== 0 && /Own part/.test(r.stderr + r.stdout) && !fs.existsSync(modDir2), "bad part refused");
+r = bake([...base3, "--id", "Fire", "--name", "Fire", "--lightbar", "red", "--part", "P23_Aero_Model3/part/TeslaLiveryAero",
+  "--part", "P23_Dummy_Model3/part/TeslaLiveryDummy"]);
+assert.equal(r.status, 0, r.stderr || r.stdout);
+const scripts3 = path.join(modDir2, "42", "media", "scripts");
+const cli3 = fs.readFileSync(path.join(scripts3, "vehicles", "P23.txt"), "utf8");
+assert(order(cli3, ["MinidoracatTesla_LightbarRed_Model3/part/lightbar,", "rightCol = 1;0;0,", "P23_Aero_Model3/part/TeslaLiveryAero,",
+  "P23_Dummy_Model3/part/TeslaLiveryDummy,", "skin"]).every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1])), cli3);
+const own = (id) => `    template vehicle P23_${id}_Model3\n    {\n        part TeslaLivery${id}\n        {\n`
+  + `            category = nodisplay,\n            setAllModelsVisible = false,\n        }\n    }\n`;
+fs.writeFileSync(path.join(scripts3, "vehicles", "P23_parts.txt"), `module Base\n{\n${own("Aero")}${own("Dummy")}}\n`);
+const parts = (args) => spawnSync("python", [path.join(root, "scripts", "vehicle_parts.py"), "--extra", scripts3, ...args],
+  { cwd: root, encoding: "utf8" }).stdout;
+let out = parts([]);
+assert(/extra P23_Model3_Fire: .*part order base \+ lightbar \+ TeslaLiveryAero \+ TeslaLiveryDummy\r?$/m.test(out), out);
+// planted: the pack's template replaces the car's Engine part in place (same ids and order; only the content differs)
+fs.writeFileSync(path.join(scripts3, "vehicles", "P23_parts.txt"), `module Base\n{\n${own("Aero")}${own("Dummy")}`
+  + `    template vehicle P23_Bad_Model3\n    {\n        part Engine\n        {\n            category = nodisplay,\n        }\n    }\n}\n`);
+fs.writeFileSync(path.join(scripts3, "vehicles", "P23.txt"), cli3.replace("        skin\n", "        template = P23_Bad_Model3/part/Engine,\n        skin\n"));
+out = parts([]);
+assert(/extra P23_Model3_Fire: .*part order DIFFERENT/.test(out), out);
+console.log("(f) PASS: CLI colour and parts in order, bad ones stop early, vehicle_parts.py --extra passes own parts and refuses a replaced part");

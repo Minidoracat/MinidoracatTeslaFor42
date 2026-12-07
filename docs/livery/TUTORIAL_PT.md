@@ -55,7 +55,7 @@ Faça o mesmo para as cinco vistas. Fique atento:
 
 1. Arraste os cinco PNGs de uma vez para **Solte até 5 PNGs aqui juntos** (ou clique em **Escolher arquivos** e selecione-os).
 2. Cada imagem entra no seu espaço pelo nome do arquivo. Um espaço também aceita uma imagem individual: arraste-a até lá ou clique em **Procurar**.
-3. Marque **Incluir giroflex** para colocar a barra de luzes vermelha e azul com sirene no teto. A linha logo abaixo, **Incluir para-choque de empurrar policial**, adiciona o para-choque dianteiro (Cybertruck, Model 3, Model Y, Model X); neste exemplo deixamos desmarcado. O Model 3 também tem **Incluir luminoso de táxi no teto**.
+3. Marque **Incluir giroflex** para colocar a barra de luzes com sirene no teto; o menu **Cor das lentes** logo abaixo mantém **Vermelho / azul (polícia)** ou troca para **Vermelho / vermelho (bombeiros)** ou **Azul / azul (ambulância)**. A linha seguinte, **Incluir para-choque de empurrar policial**, adiciona o para-choque dianteiro (Cybertruck, Model 3, Model Y, Model X); neste exemplo deixamos desmarcado. O Model 3 também tem **Incluir luminoso de táxi no teto**.
 4. A prévia à direita atualiza sozinha. **Prévia 3D** mostra o carro: arraste para girar, use o scroll para dar zoom. Os efeitos brilhante e fosco apenas se aproximam do visual do jogo.
 5. **Textura plana** mostra a textura inteira aberta, como o jogo a utiliza. Se algo ficou fora do lugar, corrija no editor e solte a imagem de novo.
 

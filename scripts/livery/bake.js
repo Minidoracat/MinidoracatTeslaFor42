@@ -8,7 +8,7 @@ const core = require("./core.js");
 const packgen = require("./packgen.js");
 
 const VIEW_NAMES = ["left", "right", "top", "front", "rear"];
-const BOOL_FLAGS = new Set(["json", "help", "lightbar", "pushbar", "taxi-sign", "no-overwrite"]);
+const BOOL_FLAGS = new Set(["json", "help", "pushbar", "taxi-sign", "no-overwrite"]);
 const VALUE_FLAGS = new Set([
   "car", "pack", "left", "right", "top", "front", "rear",
   "base", "finish", "blend", "out",
@@ -23,7 +23,16 @@ function parseArgs(argv) {
       throw new Error(`Unexpected positional argument: ${a}`);
     }
     const key = a.slice(2);
-    if (BOOL_FLAGS.has(key)) {
+    if (key === "lightbar") {
+      // --lightbar [red|blue]: bare is the red / blue bar
+      args.lightbar = i + 1 < argv.length && !argv[i + 1].startsWith("--") ? argv[++i] : true;
+    } else if (key === "part") {
+      // --part <Template>/part/<PartId>, repeatable: the pack's own parts, in this order
+      if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) {
+        throw new Error(`Missing value for --${key}`);
+      }
+      (args.part = args.part || []).push(argv[++i]);
+    } else if (BOOL_FLAGS.has(key)) {
       args[key] = true;
     } else if (VALUE_FLAGS.has(key)) {
       if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) {
@@ -118,7 +127,8 @@ function printUsage() {
       "  Livery mod pack (creates or appends to a B42 mod folder):\n" +
       "    bun scripts/livery/bake.js --car cybertruck [--left ...] [--base ...] [--finish ...] " +
       "--mod <outDir> --mod-id <ModId> [--mod-name <Name>] [--mod-desc <Desc>] " +
-      "--id <Suffix> --name <LiveryName> [--lightbar] [--pushbar] [--taxi-sign] [--no-overwrite]"
+      "--id <Suffix> --name <LiveryName> [--lightbar [red|blue]] [--pushbar] [--taxi-sign] " +
+      "[--part <ModId>_<Name>/part/TeslaLivery<Name> ...] [--no-overwrite]"
   );
 }
 
@@ -173,7 +183,9 @@ async function main() {
     const suffix = packgen.validateSuffix(args.id);
     const displayName = packgen.validateSingleLine(args.name, "Livery display name (--name)");
 
-    if (args.lightbar && !packgen.hasLightbarTemplate(carInfo.car)) {
+    const lightbar = packgen.normalizeLightbar(args.lightbar);
+    const parts = packgen.validateParts(modId, args.part);
+    if (lightbar && !packgen.hasLightbarTemplate(carInfo.car)) {
       const supported = packgen.LIGHTBAR_CARS.map((c) => (packgen.CAR_INFO[c] ? packgen.CAR_INFO[c].pascal : c)).join(", ");
       throw new Error(
         `--lightbar is not supported for ${carInfo.displayName} yet (no MinidoracatTesla_Lightbar_${carInfo.pascal} template in main MOD; supported: ${supported})`
@@ -191,7 +203,7 @@ async function main() {
         `--taxi-sign is not supported for ${carInfo.displayName} (no MinidoracatTesla_TaxiSign_${carInfo.pascal} template in main MOD; supported: ${supported})`
       );
     }
-    if (args["taxi-sign"] && args.lightbar) {
+    if (args["taxi-sign"] && lightbar) {
       throw new Error("--taxi-sign and --lightbar sit on the same roof mount: choose one");
     }
 
@@ -215,9 +227,10 @@ async function main() {
       suffix,
       vehicleId,
       name: displayName,
-      lightbar: Boolean(args.lightbar),
+      lightbar,
       pushbar: Boolean(args.pushbar),
       taxiSign: Boolean(args["taxi-sign"]),
+      parts,
       meta: rawMeta,
     };
   }
@@ -262,6 +275,7 @@ async function main() {
       lightbar: newEntryMeta.lightbar,
       pushbar: newEntryMeta.pushbar,
       taxiSign: newEntryMeta.taxiSign,
+      parts: newEntryMeta.parts,
       meta: pack.meta,
     };
 

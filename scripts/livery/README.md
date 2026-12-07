@@ -85,9 +85,10 @@ Options:
 - `--mod-desc <Desc>`: Single-line mod description for `mod.info`.
 - `--id <Suffix>`: Livery ID suffix (`[A-Za-z0-9_]+`). Resulting vehicle ID is `<ModId>_<Car>_<Suffix>`.
 - `--name <DisplayName>`: Single-line in-game livery display name.
-- `--lightbar`: Attach the main MOD's `MinidoracatTesla_Lightbar_<Car>/part/lightbar` template and vanilla `lightbar` block. The cars with a mount are `LIGHTBAR_CARS` in `scripts/livery/packgen.js` (every car but the two Roadsters and the trailer; `smoke_harness` checks the list against the main MOD's templates).
+- `--lightbar [red|blue]`: Attach the main MOD's light bar template and vanilla `lightbar` block. Bare `--lightbar` is the red / blue bar (`MinidoracatTesla_Lightbar_<Car>/part/lightbar`, `leftCol = 1;0;0`, `rightCol = 0;0;1`); `red` and `blue` use `MinidoracatTesla_LightbarRed_<Car>` / `MinidoracatTesla_LightbarBlue_<Car>` with both lights that colour (`LIGHTBAR_COLORS` in `packgen.js`; another word is refused before anything is baked). The cars with a mount are `LIGHTBAR_CARS` in `scripts/livery/packgen.js` (every car but the two Roadsters and the trailer; `smoke_harness` checks the list against the main MOD's templates).
 - `--pushbar`: Attach the main MOD's `MinidoracatTesla_PushBar_<Car>/part/TeslaPushBar` template (a police push bar for looks, hidden while the Bull Bar Kit is fitted). Cars: `PUSHBAR_CARS` in `packgen.js`.
 - `--taxi-sign`: Attach the main MOD's `MinidoracatTesla_TaxiSign_<Car>/part/TeslaTaxiSign` template (a roof `TAXI` sign lit with the headlights). Cars: `TAXISIGN_CARS` in `packgen.js`. Refused together with `--lightbar` (same roof mount).
+- `--part <Template>/part/<PartId>`: Attach a part of the pack's own (repeatable, written in the order given, after the main MOD's parts and before the skins). The template must start with `<ModId>_` and the part id with `TeslaLivery` (once per vehicle); the pack writes the template itself (`docs/livery/README.md` section 3). Check the pack with `python scripts/vehicle_parts.py --extra <mod>/42/media/scripts`.
 - `--no-overwrite`: Fail if `<ModId>_<Car>_<Suffix>` already exists in `--mod` instead of overwriting it.
 
 ## Build Multi-Car Web Tool (`temp/livery-tool/site/`)

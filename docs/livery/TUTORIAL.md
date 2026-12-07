@@ -63,7 +63,8 @@ Do the same for all five views. Keep in mind:
 1. Drag all five PNGs at once onto **Drop up to 5 PNGs here together** (or click **Choose Files** and pick them).
 2. Each image lands in its slot by its file name. A slot also takes a single image: drag it there or click its
    **Browse**.
-3. Tick **Include Police Lightbar** to get the red-and-blue light bar and siren on the roof. The row below it,
+3. Tick **Include Police Lightbar** to get the light bar and siren on the roof; the **Lens colours** menu under it
+   keeps **Red / blue (police)** or switches to **Red / red (fire)** or **Blue / blue (ambulance)**. The next row,
    **Include Police Push Bar**, adds a push bar on the front bumper (Cybertruck, Model 3, Model Y, Model X); this
    example leaves it unticked. A Model 3 also has **Include Taxi Roof Sign**.
 4. The preview on the right updates by itself. **3D Car Preview** shows the car: drag to turn it, scroll to zoom.

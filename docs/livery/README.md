@@ -26,9 +26,9 @@ follow your system by default; switch them in the top-right corner.
    Press **Download 5 Wireframe Templates (.zip)** for the car's five line-art templates (left, right, top, front,
    rear) and draw on them. Keep each picture at its template's size and leave the areas you do not paint transparent.
 2. **Views & Accessories**: drop your five PNGs in together; each goes to its slot by the view name in its file name.
-   A view you leave empty stays base paint. Tick the light bar, push bar or taxi sign if you want them (section 3; the
-   last two show only for the cars that have them). The preview on the right updates by itself: **3D Car Preview**
-   (drag to turn) or **Flat Texture**.
+   A view you leave empty stays base paint. Tick the light bar (and pick its lenses: red and blue, red only or blue
+   only), push bar or taxi sign if you want them (section 3; the last two show only for the cars that have them). The
+   preview on the right updates by itself: **3D Car Preview** (drag to turn) or **Flat Texture**.
 3. **Name & Download**: give the livery the name players see in the phone app and an ID suffix (`A-Z a-z 0-9 _`),
    fill in the Mod ID (every vehicle id starts with it) and the pack's name, and press **Download Mod Pack (.zip)**.
    For more liveries in the same pack, on the same car or others, press **+ Add Another Livery to Pack** and repeat
@@ -129,15 +129,16 @@ If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] live
 that id, or its `carModelName` is not the `base`). A refused livery's car is still in the game but it is not a Tesla
 any more (no gauge, no charging, no app): fix every refusal before you publish.
 
-## 3. Light bar, push bar and taxi sign
+## 3. Light bar, push bar, taxi sign and your own parts
 
-Each is a part the main MOD draws: tick it in the tool, or pass `--lightbar`, `--pushbar` or `--taxi-sign` to
-`bake.js`. The table in section 2 lists the cars that have each one. The tool writes the lines after `carModelName`
-in this order: light bar, push bar, taxi sign, then the skins. Write each `/part/<id>` exactly: a whole-vehicle
-`template =` would replace the car's collision shapes.
+The first three are parts the main MOD draws: tick them in the tool, or pass `--lightbar [red|blue]`, `--pushbar` or
+`--taxi-sign` to `bake.js`. The table in section 2 lists the cars that have each one. The tool writes the lines after
+`carModelName` in this order: light bar, push bar, taxi sign, your own parts, then the skins. Write each `/part/<id>`
+exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 
-The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later. On an older one the car still loads,
-without the part, and `console.txt` has a line `template "..." not found`.
+The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars
+and `MinidoracatTeslaAPI.glassLast` need `42.22.2-0.18.0` or later. On an older one the car still loads, without the
+part, and `console.txt` has a line `template "..." not found`.
 
 ### Light bar
 
@@ -155,8 +156,19 @@ are the game's own police car's:
 ```
 
 The lenses on the model are red (left) and blue (right); `leftCol` and `rightCol` are the light they throw on the
-ground, keep them the same. On the Model 3, Model Y, Model Y L and Model S the Bull Bar Kit (an upgrade of the main
-MOD) has a roof basket where the bar stands: while the kit is fitted, the bar sits up on the basket.
+ground, keep them the same. For a bar with two red or two blue lenses, use the template and the colours below (the
+tool writes them when you pick the colour):
+
+| Lenses | Template | `leftCol` | `rightCol` |
+|---|---|---|---|
+| red and blue | `MinidoracatTesla_Lightbar_<Car>` | `1;0;0` | `0;0;1` |
+| red only | `MinidoracatTesla_LightbarRed_<Car>` | `1;0;0` | `1;0;0` |
+| blue only | `MinidoracatTesla_LightbarBlue_<Car>` | `0;0;1` | `0;0;1` |
+
+`<Car>` is the light bar cars' names in section 2 (`Cybertruck`, `Model3`, `ModelY`, `ModelYL`, `ModelS`, `ModelX`,
+`Cybercab`, `Semi`); the part is `lightbar` in all three, one per car. On the Model 3, Model Y, Model Y L and Model S
+the Bull Bar Kit (an upgrade of the main MOD) has a roof basket where the bar stands: while the kit is fitted, the bar
+sits up on the basket.
 
 ### Push bar
 
@@ -177,6 +189,68 @@ and the bull bar shows; take the kit off and the push bar comes back.
 A yellow `TAXI` sign on the roof. It lights up while the headlights are on, so it needs the car's 12 V battery and at
 least one working headlight. It sits where the light bar goes: a car has one or the other, and the tool refuses both.
 While the car has the Bull Bar Kit fitted, the sign sits up on the kit's roof basket, like the light bar.
+
+### Your own parts
+
+A pack can add parts of its own (a spoiler, a LED bar, a figure in the seat): write the part in a template of your
+pack and add it to the vehicle with one line, after the main MOD's parts and before the skins:
+
+```
+        template = MyPack_Aero_ModelS/part/TeslaLiveryAero,
+```
+
+With the command line tool, pass `--part MyPack_Aero_ModelS/part/TeslaLiveryAero` (once per part, in the order you
+want); the web tool keeps these lines when you drop the pack's zip back in. The rules, which the tools check:
+
+- The template's name starts with your Mod ID and `_`: template names are shared by every mod, and two with the same
+  name are merged into one.
+- The part's id starts with `TeslaLivery`, once per vehicle. Tesla Collection never uses that prefix, so your part
+  never replaces one of the car's. A part with the id of one of the car's parts would replace it in every save.
+- Only add parts at the end, like skins: a published vehicle keeps the parts it has, in the same order.
+
+Write the template like the main MOD's push bar: no item, so the part has no condition, is not in the mechanics
+window and cannot be taken off; the model shows from the part's `init`, which the game runs on the server and every
+player each time the car loads:
+
+```
+module Base
+{
+    template vehicle MyPack_Aero_ModelS
+    {
+        part TeslaLiveryAero
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model Aero
+            {
+                file = MyPack_Aero_ModelS,
+            }
+            lua
+            {
+                init = MyPack.InitAero,
+            }
+        }
+    }
+}
+```
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitAero(vehicle, part)
+    part:setModelVisible("Aero", true)
+    if MinidoracatTeslaAPI and MinidoracatTeslaAPI.glassLast then MinidoracatTeslaAPI.glassLast(vehicle) end
+end
+```
+
+The game draws a car's models in the order they were shown, and the car's windows are see-through: a model shown
+after them is hidden behind the glass from some angles. `MinidoracatTeslaAPI.glassLast(vehicle)` moves the glass back
+to the end. Call it each time you show a model of your part; it only changes the machine that calls it, so call it
+where you show the model (the `init` runs on every machine). Test that it exists: older Tesla Collection versions do
+not have it.
+
+To check a pack's vehicle scripts, run `python scripts/vehicle_parts.py --extra <your pack>/42/media/scripts` in
+Tesla Collection's repository (edit `PZ` at the top of the script to your game's `media/scripts` folder): every
+vehicle must keep the car's parts as they are, then the main MOD's parts, then only `TeslaLivery` parts.
 
 ## 4. Putting the cars in the world
 

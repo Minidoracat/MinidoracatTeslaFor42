@@ -695,6 +695,11 @@ gl = H.sent[n + 1]
 check(table.concat(v.glass, ",") == "Glass-,Glass+" and gl and gl.command == "glassLast" and keys(gl.args.parts) == 1
     and gl.args.parts.TeslaArmor == -1,
     "glassAfter for a kit taken off (no item, Upgrades.lua): glass to the end, glassLast { the part: -1 }")
+-- the public call a livery pack's own part makes after showing its model (API.lua): this machine only
+v.glass, n = {}, #H.sent
+MinidoracatTeslaAPI.glassLast(v)
+check(table.concat(v.glass, ",") == "Glass-,Glass+" and #H.sent == n,
+    "API.glassLast (a pack's own part, architecture.md 13): glass to the end on this machine, nothing sent")
 
 H.section("liftgate: client")
 H.side(true, false)

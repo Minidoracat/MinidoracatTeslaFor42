@@ -55,7 +55,7 @@ Beş görünümün tamamı için aynı işlemi yapın. Unutmayın:
 
 1. Beş PNG'yi birden **5 PNG dosyasını buraya birlikte bırakın** alanına sürükleyin (veya **Dosyaları Seç** düğmesine basıp seçin).
 2. Her görsel dosya adına göre kendi yuvasına yerleşir. Bir yuva tek görsel de kabul eder: oraya sürükleyin veya o yuvanın **Göz At** düğmesine tıklayın.
-3. Tavanda kırmızı-mavi tepe lâmbası ve siren için **Tepe lâmbası ekle** kutusunu işaretleyin. Altındaki **Polis itme tamponu ekle** satırı ön tampona bir itme tamponu ekler (Cybertruck, Model 3, Model Y, Model X); bu örnekte işaretsiz bırakıyoruz. Model 3'te ayrıca **Taksi tepe tabelası ekle** de vardır.
+3. Tavanda tepe lâmbası ve siren için **Tepe lâmbası ekle** kutusunu işaretleyin; altındaki **Lens renkleri** menüsünde **Kırmızı / mavi (polis)** kalabilir ya da **Kırmızı / kırmızı (itfaiye)** veya **Mavi / mavi (ambulans)** seçilebilir. Sonraki **Polis itme tamponu ekle** satırı ön tampona bir itme tamponu ekler (Cybertruck, Model 3, Model Y, Model X); bu örnekte işaretsiz bırakıyoruz. Model 3'te ayrıca **Taksi tepe tabelası ekle** de vardır.
 4. Sağdaki önizleme kendiliğinden güncellenir. **3B Araç Önizleme** aracı gösterir: döndürmek için sürükleyin, yakınlaştırmak için fare tekerleğini kullanın. Parlak ve mat yüzeyler oyun içi görünüme yalnızca yaklaşık olarak benzer.
 5. **Düz Doku**, oyunun kullandığı tüm kaplamayı düz açılmış hâlde gösterir. Bir parça yanlış yere oturmuşsa düzenleyicinizde düzeltip görseli yeniden bırakın.
 

@@ -55,7 +55,7 @@ Wiederhole das für alle fünf Ansichten. Beachte dabei:
 
 1. Ziehe alle fünf PNGs zusammen auf **Bis zu 5 PNGs zusammen hier ablegen** (oder klicke auf **Dateien wählen** und markiere sie).
 2. Jedes Bild landet anhand seines Dateinamens im richtigen Feld. Ein einzelnes Feld nimmt ebenfalls ein Bild auf: dorthin ziehen oder auf **Durchsuchen** klicken.
-3. Setze den Haken bei **Polizei-Lichtleiste einbauen**, um den rot-blauen Lichtbalken samt Sirene auf das Dach zu setzen. Die Zeile darunter, **Polizei-Rammbügel einbauen**, ergänzt einen Rammbügel an der vorderen Stoßstange (Cybertruck, Model 3, Model Y, Model X); in diesem Beispiel bleibt sie deaktiviert. Beim Model 3 gibt es zusätzlich **Taxi-Dachschild einbauen**.
+3. Setze den Haken bei **Polizei-Lichtleiste einbauen**, um den Lichtbalken samt Sirene auf das Dach zu setzen; im Menü **Lichtfarben** darunter bleibt es bei **Rot / Blau (Polizei)** oder du wählst **Rot / Rot (Feuerwehr)** bzw. **Blau / Blau (Rettungsdienst)**. Die Zeile danach, **Polizei-Rammbügel einbauen**, ergänzt einen Rammbügel an der vorderen Stoßstange (Cybertruck, Model 3, Model Y, Model X); in diesem Beispiel bleibt sie deaktiviert. Beim Model 3 gibt es zusätzlich **Taxi-Dachschild einbauen**.
 4. Die Vorschau rechts aktualisiert sich von selbst. **3D-Fahrzeugvorschau** zeigt das Auto: ziehen zum Drehen, Mausrad zum Zoomen. Glanz und Matt sind nur Annäherungen an die Spielgrafik.
 5. **Flache Textur** zeigt die gesamte Textur flach ausgebreitet, genau wie das Spiel sie verwendet. Sitzt etwas falsch, korrigiere es in deinem Programm und ziehe das Bild erneut hinein.
 

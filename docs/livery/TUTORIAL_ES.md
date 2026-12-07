@@ -55,7 +55,7 @@ Haz lo mismo con las cinco vistas. Ten en cuenta:
 
 1. Arrastra los cinco PNG a la vez sobre **Suelta aquí hasta 5 PNG juntos** (o haz clic en **Elegir archivos** y selecciónalos).
 2. Cada imagen cae en su casilla según su nombre. Una casilla también acepta una imagen suelta: arrástrala ahí o pulsa su botón **Examinar**.
-3. Marca **Incluir luces de emergencia** para añadir la barra de luces roja y azul con sirena en el techo. La fila de abajo, **Incluir parachoques de empuje policial**, añade un parachoques delantero (Cybertruck, Model 3, Model Y, Model X); en este ejemplo la dejamos sin marcar. El Model 3 también tiene **Incluir letrero de taxi en el techo**.
+3. Marca **Incluir luces de emergencia** para añadir la barra de luces con sirena en el techo; el menú **Color de las lentes** de debajo deja **Rojo / azul (policía)** o cambia a **Rojo / rojo (bomberos)** o **Azul / azul (ambulancia)**. La fila siguiente, **Incluir parachoques de empuje policial**, añade un parachoques delantero (Cybertruck, Model 3, Model Y, Model X); en este ejemplo la dejamos sin marcar. El Model 3 también tiene **Incluir letrero de taxi en el techo**.
 4. La vista previa de la derecha se actualiza sola. **Vista 3D** muestra el coche: arrastra para girar, rueda del ratón para acercar. El acabado brillante y mate solo aproximan el aspecto del juego.
 5. **Textura plana** muestra toda la textura extendida tal como la usa el juego. Si algo quedó mal colocado, corrígelo en tu editor y vuelve a soltar la imagen.
 

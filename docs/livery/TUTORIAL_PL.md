@@ -55,7 +55,7 @@ Zrób to samo dla wszystkich pięciu rzutów. Pamiętaj:
 
 1. Przeciągnij wszystkie pięć plików PNG naraz na pole **Upuść tutaj do 5 plików PNG naraz** (lub kliknij **Wybierz pliki** i je wskaż).
 2. Każdy obraz trafi na swoje miejsce po nazwie pliku. Pojedyncze pole przyjmuje też jeden plik: przeciągnij go tam lub kliknij **Przeglądaj**.
-3. Zaznacz **Dodaj belkę sygnalizacyjną**, aby dodać czerwono-niebieską belkę z syreną na dach. Wiersz niżej, **Dodaj policyjny zderzak taranowy**, dodaje zderzak z przodu (Cybertruck, Model 3, Model Y, Model X); w tym przykładzie zostawiamy go odznaczonego. Model 3 ma dodatkowo opcję **Dodaj koguta taxi na dach**.
+3. Zaznacz **Dodaj belkę sygnalizacyjną**, aby dodać belkę z syreną na dach; menu **Kolor kloszy** pod spodem zostawia **Czerwony / niebieski (policja)** albo zmienia na **Czerwony / czerwony (straż pożarna)** lub **Niebieski / niebieski (karetka)**. Kolejny wiersz, **Dodaj policyjny zderzak taranowy**, dodaje zderzak z przodu (Cybertruck, Model 3, Model Y, Model X); w tym przykładzie zostawiamy go odznaczonego. Model 3 ma dodatkowo opcję **Dodaj koguta taxi na dach**.
 4. Podgląd po prawej odświeża się automatycznie. **Podgląd 3D** pokazuje auto: przeciągnij, aby obrócić, użyj kółka myszy do przybliżenia. Połysk i mat są jedynie przybliżeniem wyglądu w grze.
 5. **Płaska tekstura** pokazuje całą skórkę rozłożoną na płasko, tak jak używa jej gra. Jeśli coś siedzi w złym miejscu, popraw to w edytorze i upuść plik ponownie.
 

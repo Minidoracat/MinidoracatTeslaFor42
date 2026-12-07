@@ -18,7 +18,7 @@
 
 1. **選車與外觀**：選車、底色（沒畫的地方顯示的車漆）、漆面（亮面、不鏽鋼、消光／緞面、柔光、特柔光；半拖車只有拖車烤漆）。
    按 **下載五張線稿模板（.zip）** 拿那台車的五張線稿模板（左、右、頂、前、後），在上面畫。每張圖保持模板的尺寸，不上色的地方留透明。
-2. **放上圖與配件**：五張 PNG 一起拖進去，工具照檔名裡的視圖名稱放到對應的位置。沒放圖的視圖就是底色。要警示燈、推桿或計程車頂燈就勾起來（第 3 節；後兩項只在有這個配件的車上出現）。右邊的預覽會自己更新：**車身預覽**（拖曳可以轉）或 **攤平貼圖**。
+2. **放上圖與配件**：五張 PNG 一起拖進去，工具照檔名裡的視圖名稱放到對應的位置。沒放圖的視圖就是底色。要警示燈（並選燈罩：紅藍、全紅或全藍）、推桿或計程車頂燈就勾起來（第 3 節；後兩項只在有這個配件的車上出現）。右邊的預覽會自己更新：**車身預覽**（拖曳可以轉）或 **攤平貼圖**。
 3. **命名與下載**：填玩家在手機 App 看到的名稱、這款外觀的 ID 後綴（英數字與底線）、Mod ID（每個車輛 ID 都用它開頭）和外觀包的名稱，按 **下載外觀包（.zip）**。
    同一個外觀包還要做別款（同一台車或別台），下載前按 **＋再做一款，加進同一個外觀包**，再重複步驟 1–3。要在之前做的外觀包加車，先把它的 zip 拖到 **已經有外觀包？**：Mod ID 會鎖成它的，舊款都會保留。
 
@@ -103,14 +103,14 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 （玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`（也包括 `colors` 筆數和 skin 數不同）、`DUPLICATE_ID`、`NO_SCRIPT`
 （沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。被拒絕的外觀，車還在遊戲裡，但已經不是特斯拉（沒有儀表、不能充電、App 看不到）：發布前把每一條拒絕都修好。
 
-## 3. 警示燈、推桿、計程車頂燈
+## 3. 警示燈、推桿、計程車頂燈與自己的零件
 
-這三樣都是主 MOD 畫的零件：在工具裡勾選，或在 `bake.js` 加 `--lightbar`、`--pushbar`、`--taxi-sign`。哪幾台車有哪一樣，看第 2 節的表。
-工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
+前三樣是主 MOD 畫的零件：在工具裡勾選，或在 `bake.js` 加 `--lightbar [red|blue]`、`--pushbar`、`--taxi-sign`。哪幾台車有哪一樣，看第 2 節的表。
+工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈、你自己的零件，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
 會換掉車子的碰撞形狀。
 
-推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上。在更舊的版本，車照樣載入、只是沒有這個零件，`console.txt`
-會有一行 `template "..." not found`。
+推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈和 `MinidoracatTeslaAPI.glassLast` 要 `42.22.2-0.18.0` 以上。
+在更舊的版本，車照樣載入、只是沒有這個零件，`console.txt` 會有一行 `template "..." not found`。
 
 ### 警示燈
 
@@ -126,8 +126,16 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
         }
 ```
 
-模型上的燈罩是左紅右藍；`leftCol`、`rightCol` 是照在地上的光，保持一樣。Model 3、Model Y、Model Y L、Model S 的防撞桿套件（主 MOD
-的升級件）在警示燈的位置有車頂籃：裝著套件時，警示燈會架到車頂籃上面。
+模型上的燈罩是左紅右藍；`leftCol`、`rightCol` 是照在地上的光，保持一樣。要兩邊都紅或都藍，用下表的範本與顏色（在工具選燈罩顏色就會這樣寫）：
+
+| 燈罩 | 範本 | `leftCol` | `rightCol` |
+|---|---|---|---|
+| 左紅右藍 | `MinidoracatTesla_Lightbar_<Car>` | `1;0;0` | `0;0;1` |
+| 全紅 | `MinidoracatTesla_LightbarRed_<Car>` | `1;0;0` | `1;0;0` |
+| 全藍 | `MinidoracatTesla_LightbarBlue_<Car>` | `0;0;1` | `0;0;1` |
+
+`<Car>` 是第 2 節有警示燈的車（`Cybertruck`、`Model3`、`ModelY`、`ModelYL`、`ModelS`、`ModelX`、`Cybercab`、`Semi`）；三種的零件都叫 `lightbar`，一台車只能接一個。
+Model 3、Model Y、Model Y L、Model S 的防撞桿套件（主 MOD 的升級件）在警示燈的位置有車頂籃：裝著套件時，警示燈會架到車頂籃上面。
 
 ### 推桿
 
@@ -146,6 +154,58 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 
 車頂黃底的 `TAXI` 燈箱，開大燈時亮，所以要有 12V 電瓶的電、至少一顆大燈是好的。它裝在警示燈的位置：一台車只能有其中一樣，工具會擋兩個都勾。
 車子裝上防撞桿套件時，燈箱和警示燈一樣架到套件的車頂籃上面。
+
+### 自己的零件
+
+外觀包可以加自己的零件（尾翼、LED 燈條、座位上的公仔）：把零件寫在外觀包自己的範本裡，在車輛腳本用一行接上，放在主 MOD 的零件之後、skin 之前：
+
+```
+        template = MyPack_Aero_ModelS/part/TeslaLiveryAero,
+```
+
+命令列工具用 `--part MyPack_Aero_ModelS/part/TeslaLiveryAero`（一個零件給一次，照你要的順序）；網頁工具在你拖回外觀包 zip 時會保留這些行。工具會檢查這幾條規則：
+
+- 範本名以你的 Mod ID 加 `_` 開頭：範本名是所有 MOD 共用的，同名的兩個會被合成一個。
+- 零件 id 以 `TeslaLivery` 開頭，同一台車不重複。Tesla Collection 永遠不用這個開頭，你的零件就不會取代車子原本的零件；零件 id 和車子原本的某個零件相同，會在所有存檔裡取代它。
+- 零件和 skin 一樣只能加在最後：已發布的車要保留它原有的零件與順序。
+
+範本照主 MOD 推桿的寫法：沒有物品，所以零件沒有車況、機械介面看不到、拆不下來；模型由零件的 `init` 顯示，遊戲在伺服器與每位玩家那邊、每次車子載入時都會跑它：
+
+```
+module Base
+{
+    template vehicle MyPack_Aero_ModelS
+    {
+        part TeslaLiveryAero
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model Aero
+            {
+                file = MyPack_Aero_ModelS,
+            }
+            lua
+            {
+                init = MyPack.InitAero,
+            }
+        }
+    }
+}
+```
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitAero(vehicle, part)
+    part:setModelVisible("Aero", true)
+    if MinidoracatTeslaAPI and MinidoracatTeslaAPI.glassLast then MinidoracatTeslaAPI.glassLast(vehicle) end
+end
+```
+
+遊戲照模型顯示的先後畫一台車，而車窗是半透明的：在車窗之後才顯示的模型，從某些角度會被玻璃蓋住。`MinidoracatTeslaAPI.glassLast(vehicle)` 把玻璃移回最後。
+每次顯示你零件的模型之後都呼叫它；它只改呼叫的那台機器，所以在顯示模型的地方呼叫（`init` 在每台機器都會跑）。呼叫前先確認它存在：舊版 Tesla Collection 沒有它。
+
+檢查外觀包的車輛腳本：在 Tesla Collection 的 repo 跑 `python scripts/vehicle_parts.py --extra <你的外觀包>/42/media/scripts`（先把腳本開頭的 `PZ` 改成你遊戲的 `media/scripts` 資料夾）：
+每台車要原樣保留車子的零件，接著是主 MOD 的零件，最後只能是 `TeslaLivery` 開頭的零件。
 
 ## 4. 把車放進世界
 

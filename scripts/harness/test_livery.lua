@@ -292,6 +292,35 @@ table.sort(toolCars)
 check(#lbCars == 8 and #lbBad == 0, "eight cars take the bar, each template the same one part on a Tesla's body, a "
     .. "model Raised on Model 3 / Y / YL / S (" .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
 check(table.concat(toolCars, ",") == table.concat(lbCars, ","), "the pack tool offers the bar for the same cars (" .. table.concat(toolCars, ",") .. ")")
+-- the same bar with both lenses red / blue (MinidoracatTesla_LightbarColors.txt; packgen.js LIGHTBAR_COLORS): for each
+-- car above, a template taking that car's red / blue part (its mounts, init) and swapping only the model file; Raised
+-- exactly where the car has one
+local lbCarSet = {}
+for _, c in ipairs(lbCars) do lbCarSet[c] = true end
+local colTxt = (readAll(MEDIA .. "scripts/vehicles/MinidoracatTesla_LightbarColors.txt") or ""):gsub("/%*.-%*/", "")
+local colBad, colN = {}, 0
+for _, col in ipairs({ "Red", "Blue" }) do
+    local file = "MinidoracatTesla_Lightbar" .. col
+    local ms = models:match("\n    model " .. file .. "%s*(%b{})") or ""
+    if not (ms:find("mesh = vehicles/" .. file .. ",", 1, true) and ms:find("shader = MinidoracatTesla_vehicle,", 1, true)
+        and ms:find("static = true,", 1, true) and not ms:find("texture", 1, true)
+        and readAll(MEDIA .. "models_X/vehicles/" .. file .. ".fbx") ~= nil) then colBad[#colBad + 1] = file end
+    for car, tpl in colTxt:gmatch("\n    template vehicle MinidoracatTesla_Lightbar" .. col .. "_([%w]+)%s*(%b{})") do
+        colN = colN + 1
+        local d = tpl:match("model Default%s*{%s*file = ([%w_]+),%s*}")
+        local r = tpl:match("model Raised%s*{%s*file = ([%w_]+),%s*}")
+        if not (lbCarSet[(car:lower():gsub("^model", "model_"))]
+            and tpl:find("\n        template = MinidoracatTesla_Lightbar_" .. car .. "/part/lightbar,", 1, true)
+            and select(2, tpl:gsub("\n        part ", "")) == 1 and tpl:find("\n        part lightbar%s")
+            and d == file and (BASKET[car] and r == file or not BASKET[car] and r == nil)
+            and not tpl:find("offset", 1, true) and not tpl:find("lua", 1, true)) then
+            colBad[#colBad + 1] = col .. "_" .. car
+        end
+    end
+end
+check(colN == 2 * #lbCars and #colBad == 0, "red / red and blue / blue: a template per bar car (" .. colN .. ") on its "
+    .. "red / blue part, only the model file swapped, Raised where the car has one; their model scripts and FBX (bad: "
+    .. table.concat(colBad, ",") .. ")")
 
 H.section("livery: the push bar (TeslaPushBar) and taxi sign (TeslaTaxiSign) parts a pack takes with template = .../part/<id>")
 -- the pack tool's car list for a part (packgen.js const <name> = [...]), sorted

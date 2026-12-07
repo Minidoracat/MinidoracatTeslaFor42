@@ -1,4 +1,4 @@
--- Public, versioned API for other mods. Read-only; works on server and client.
+-- Public, versioned API for other mods. Works on server and client; only glassLast changes anything (locally).
 -- hudRect(playerNum) is added by client/MinidoracatTesla/HUD.lua (TeslaDashboard).
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Livery"
@@ -35,5 +35,11 @@ function API.addLivery(def) return T.Livery.add(def) end
 function API.liveryOf(vehicle) return T.Livery.of(vehicle) end
 -- "Base.MinidoracatTesla_<Car>" for a Tesla or one of its liveries (vehicle or script name); nil otherwise
 function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
+-- A livery pack's own part (architecture.md 13): after its init or later code shows a part model on this machine, put
+-- the car's window glass back last so it is drawn after that model (Liftgate.lua L.glassLast has why). Only this
+-- machine: a server call reaches no client. No-op on a car without glass. Present since the pack's own parts were
+-- allowed: test `if MinidoracatTeslaAPI.glassLast then`.
+-- (T.Liftgate looked up at the call: every shared file has loaded by then; Upgrades.lua requires it)
+function API.glassLast(vehicle) T.Liftgate.glassLast(vehicle) end
 
 return API

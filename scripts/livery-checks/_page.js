@@ -10,12 +10,14 @@ const html = fs.readFileSync(path.join(liveryDir, "index.html"), "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const inlineScript = scripts[scripts.length - 1];
 
-// Parse static element IDs and initial disabled flags from index.html so missing/renamed IDs fail loudly.
+// Parse static element IDs and initial disabled flags from index.html so missing/renamed IDs fail loudly; a <select>
+// with static options starts on its first one, as in a browser.
 const inHtml = new Map(
-  [...html.matchAll(/<(\w+)\b([^>]*?)\bid="([^"]+)"([^>]*)>/g)].map((m) => [
-    m[3],
-    { tag: m[1], disabled: /\sdisabled\b/.test(m[2] + m[4]) },
-  ])
+  [...html.matchAll(/<(\w+)\b([^>]*?)\bid="([^"]+)"([^>]*)>/g)].map((m) => {
+    const opts = m[1] === "select" ? html.slice(m.index, html.indexOf("</select>", m.index)) : "";
+    const first = opts.match(/<option\b[^>]*\bvalue="([^"]*)"/);
+    return [m[3], { tag: m[1], disabled: /\sdisabled\b/.test(m[2] + m[4]), value: first ? first[1] : "" }];
+  })
 );
 
 const pngLib = require(path.join(liveryDir, "png.js"));
@@ -264,7 +266,7 @@ async function bootPage(opts = {}) {
     const h = inHtml.get(id);
     if (!h) return made.find((e) => e.id === id) || null;
     if (!byId.has(id)) {
-      byId.set(id, Object.assign(makeElement(h.tag), { id, disabled: h.disabled }));
+      byId.set(id, Object.assign(makeElement(h.tag), { id, disabled: h.disabled, value: h.value }));
     }
     return byId.get(id);
   };

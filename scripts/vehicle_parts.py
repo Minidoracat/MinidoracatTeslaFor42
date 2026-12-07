@@ -12,10 +12,12 @@ templates come from the game's media/scripts. Prints, per car, whether the resol
 field), passengers, areas, scalars and sound are the same in the worktree and in REV (default main).
 --json DIR also writes each car's resolved script (worktree side) for reading. --extra DIR also resolves the vehicle
 scripts under DIR (another mod on our templates: a livery pack, the E2E fixture) and checks each against its
-carModelName's car: the same parts in order plus, at the end, the livery parts `lightbar`, `TeslaPushBar`,
-`TeslaTaxiSign`, each at most once and in that order, never both `lightbar` and `TeslaTaxiSign` (one roof mount; a
-`lightbar` block adds the light bar when there is none, :350-388), the same passengers, areas, wheels, physics and
-attachments.
+carModelName's car: the same parts (ids, order and every field: a `template = X/part/Y` of a part the car has replaces
+it in place) plus, at the end, the livery parts `lightbar`, `TeslaPushBar`, `TeslaTaxiSign`, each at most once and in
+that order, never both `lightbar` and `TeslaTaxiSign` (one roof mount; a `lightbar` block adds the light bar when there
+is none, :350-388), then the pack's own parts, ids starting with `TeslaLivery` (never a main MOD part id), each once;
+the same passengers, areas, wheels, physics and attachments. A pack that adds its own parts in a second same-name
+`vehicle` block (merged by the engine, ScriptBucket.java:102-108) is not modelled: write them with bake.js --part.
 """
 import copy
 import glob
@@ -294,11 +296,16 @@ def main(argv):
                 lb = ids.index("lightbar") if "lightbar" in ids else None
                 tail = ids[len(bids):] if bids is not None else None
                 # the livery parts, each at most once and in this order (packgen.js buildVehicleScriptText); the light
-                # bar and the taxi sign share the roof mount: one or the other
+                # bar and the taxi sign share the roof mount: one or the other; then the pack's own TeslaLivery* parts
                 order = ["lightbar", "TeslaPushBar", "TeslaTaxiSign"]
-                same = (bids is not None and ids[:len(bids)] == bids and all(p in order for p in tail)
-                        and [order.index(p) for p in tail] == sorted(set(order.index(p) for p in tail))
-                        and not {"lightbar", "TeslaTaxiSign"} <= set(tail))
+                shared = [p for p in tail if p in order] if tail is not None else None
+                own = tail[len(shared):] if tail is not None else None
+                same = (bids is not None
+                        and json.dumps(r["parts"][:len(bids)], sort_keys=True) == json.dumps(b[base]["parts"], sort_keys=True)
+                        and tail[:len(shared)] == shared
+                        and [order.index(p) for p in shared] == sorted(set(order.index(p) for p in shared))
+                        and not {"lightbar", "TeslaTaxiSign"} <= set(shared)
+                        and all(p.startswith("TeslaLivery") for p in own) and len(set(own)) == len(own))
                 rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
                         if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
                 print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "

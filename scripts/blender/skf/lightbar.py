@@ -15,10 +15,14 @@ one point (the frag never reads it there). Car's left = mesh -X (pzveh.py axes) 
     "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py
     SHAPE=taxi "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py      # the taxi sign
     SHAPE=taxi TAXI_FACE=bar "$B" ...    # the sign lit as a light bar instead (cells 12 / 13; temp/taxisign only)
+    LENS=red "$B" ...    # both lenses red (MinidoracatTesla_LightbarRed.fbx); LENS=blue: both blue (...Blue.fbx)
 
 Writes models_X/vehicles/MinidoracatTesla_Lightbar.fbx, checks each MOUNTS car against its shipped body, doors and
 roof racks (no vertex inside the body, clearances; stops on a failure), prints the part model offset for
-scripts/vehicles/MinidoracatTesla_Lightbar.txt and writes temp/lightbar/check.json.
+scripts/vehicles/MinidoracatTesla_Lightbar.txt and writes temp/lightbar/check.json. LENS=red / blue: the same bar and
+mounts with both lenses that colour (cells 8 / 9, 10 / 11) for the templates MinidoracatTesla_LightbarRed_<Car> /
+LightbarBlue_<Car> (scripts/vehicles/MinidoracatTesla_LightbarColors.txt, which take the mounts from the red / blue
+templates), its report in temp/lightbar/<red|blue>/.
 
 Raised (model Raised, the same file, shown while the car wears TeslaArmor): for a MOUNTS car whose "armor" has a roof
 basket under the model, the same x and y lifted until the model's lowest point is RAISE_GAP over the basket's highest
@@ -49,7 +53,10 @@ LB_U = 64.0           # MinidoracatTesla_vehicle.frag LB_U: UV1 u = -LB_U - 0.5 
 # palette cells (the frag's LB_* cells): lens cell = LENS0 + 2 * colour + side (side 0 = L, 1 = R)
 HOUSING, FOOT, CENTRE, LENS0 = 0, 1, 2, 8
 COLOUR = {"red": 0, "blue": 1, "amber": 2, "white": 3}
-LENS = {"L": "red", "R": "blue"}      # this model's lenses (another pair: another model file, same code)
+LENS_PAIR = os.environ.get("LENS", "redblue")
+LENS = {"redblue": {"L": "red", "R": "blue"}, "red": {"L": "red", "R": "red"}, "blue": {"L": "blue", "R": "blue"}}[LENS_PAIR]
+if LENS_PAIR != "redblue":       # another pair: another model file, same code
+    NAME += LENS_PAIR.capitalize()
 
 # ---- the bar (grid; 0.826 grid / m): about 1.11 m x 24 cm, 11.6 cm over its feet' underside
 HALF = 0.46           # half length (x)
@@ -347,10 +354,10 @@ def _unique_edges(tris, max_edges=18000):
 
 
 def _draw_lightbar(buf, P, tris, cells, map_fn):
-    """Draw lightbar faces/edges in black housing + red(L) / blue(R) / dark centre."""
+    """Draw lightbar faces/edges in black housing + the lenses' colours + dark centre."""
     palette = {HOUSING: (35, 38, 42), FOOT: (20, 20, 24), CENTRE: (85, 90, 98),
-               LENS0 + 2 * COLOUR["red"] + 0: (225, 45, 45),
-               LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235),
+               LENS0 + 2 * COLOUR["red"]: (225, 45, 45), LENS0 + 2 * COLOUR["red"] + 1: (225, 45, 45),
+               LENS0 + 2 * COLOUR["blue"]: (45, 110, 235), LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235),
                LENS0 + 2 * COLOUR["amber"]: (240, 150, 30), LENS0 + 2 * COLOUR["amber"] + 1: (240, 150, 30),
                SIGN: (250, 200, 30)}
     for t, c in zip(tris, cells):
@@ -626,6 +633,8 @@ def main():
     ob = make_object(V, F, C)
     taxi = os.path.join(pv.REPO, "temp", "taxisign")
     tmp = os.path.join(pv.REPO, "temp", "lightbar") if SHAPE != "taxi" else os.path.join(taxi, "bar") if BAR_FACE else taxi
+    if SHAPE != "taxi" and LENS_PAIR != "redblue":
+        tmp = os.path.join(tmp, LENS_PAIR)
     os.makedirs(tmp, exist_ok=True)
     out = os.path.join(taxi if BAR_FACE else pv.VEH_DIR, NAME + ".fbx")
     tmp_out = os.path.join(tmp, NAME + ".tmp.fbx")

@@ -80,6 +80,7 @@ function makeFakeModelB64(car) {
   p1.fire("input-livery-suffix", "input", "UnitA");
   p1.fire("input-livery-name", "input", "Unit Alpha");
   p1.tick("checkbox-lightbar", true);
+  p1.fire("select-lightbar-color", "change", "red");
   p1.api.addCurrentToPack();
 
   await p1.api.loadCarPack("model_3");
@@ -148,6 +149,15 @@ function makeFakeModelB64(car) {
   assert(mergedPngC, "3rd livery PNG exists in merged zip");
   assert(oldPngA.equals(mergedPngA), "Existing Cybertruck PNG bytes preserved identically");
   assert(oldPngB.equals(mergedPngB), "Existing Model 3 PNG bytes preserved identically");
+  // the lens colour choice: written as the red template with red / red lights, read back and written again unchanged
+  const scriptText = (items, mod) =>
+    new TextDecoder().decode(items.find((x) => x.name === `${mod}/42/media/scripts/vehicles/${mod}.txt`).bytes);
+  const blockOf = (s, vid) => s.slice(s.indexOf(`    vehicle ${vid}\n`), s.indexOf("\n    }\n", s.indexOf(`    vehicle ${vid}\n`)));
+  const unitA = blockOf(scriptText(initialZipItems, "ReloadMod28"), "ReloadMod28_Cybertruck_UnitA");
+  assert(unitA.includes("template = MinidoracatTesla_LightbarRed_Cybertruck/part/lightbar,\n        lightbar\n        {\n"
+    + "            soundSiren = VehicleSiren,\n            leftCol = 1;0;0,\n            rightCol = 1;0;0,\n"), unitA);
+  assert.equal(blockOf(scriptText(mergedItems, "ReloadMod28"), "ReloadMod28_Cybertruck_UnitA"), unitA,
+    "a red / red livery read back by the page and written again unchanged");
 
   // Clear Pack unlocks Mod ID, and Step 2 multi-drop also routes PK\x03\x04 .zip files
   p2.get("btn-clear-pack").listeners.click();
@@ -166,6 +176,23 @@ function makeFakeModelB64(car) {
   const tamperItems = await zipLib.readZip(p2.api.downloadPackZip());
   assert(tamperItems.every((x) => x.name.startsWith("ReloadMod28/")), "A changed Mod ID field must not rename a read-back pack");
   p2.get("input-mod-id").value = "ReloadMod28";
+  // a pack's own parts (bake.js --part; the page has no control for them) survive the page unchanged
+  const ownBuilt = packgen.buildPackFiles({ modId: "OwnParts28", modName: "Own Parts 28", entries: [{
+    car: "cybertruck", suffix: "Aero", name: "Aero", uv: 1, hsv: { h: 0.1, s: 0.2, v: 0.3 }, pngBytes: new Uint8Array(oldPngA),
+    lightbar: "blue", parts: ["OwnParts28_Aero_Cybertruck/part/TeslaLiveryAero", "OwnParts28_Led_Cybertruck/part/TeslaLiveryLedBar"],
+  }] });
+  const ownZip = zipLib.buildZip(ownBuilt.files.map((f) => ({ path: `OwnParts28/${f.path}`, data: f.data })));
+  const ownAero = blockOf(scriptText(await zipLib.readZip(ownZip), "OwnParts28"), "OwnParts28_Cybertruck_Aero");
+  assert(ownAero.includes("        template = OwnParts28_Aero_Cybertruck/part/TeslaLiveryAero,\n"
+    + "        template = OwnParts28_Led_Cybertruck/part/TeslaLiveryLedBar,\n        skin\n"), ownAero);
+  const p4 = await bootPage({ embedded: ["cybertruck"] });
+  await p4.api.loadExistingZip(ownZip, "OwnParts28.zip");
+  await p4.api.loadCarPack("cybertruck");
+  p4.fire("input-livery-suffix", "input", "Next");
+  p4.fire("input-livery-name", "input", "Next");
+  const ownOut = await zipLib.readZip(p4.api.downloadPackZip());
+  assert.equal(blockOf(scriptText(ownOut, "OwnParts28"), "OwnParts28_Cybertruck_Aero"), ownAero,
+    "own parts and a blue / blue bar read back and written again unchanged");
   console.log("PASS (A): 2-car -> reload -> 3-car merge, byte preservation, Mod ID lock/unlock, packNotEmpty, and Step 2 zip routing");
 
   // =========================================================================
@@ -288,7 +315,9 @@ function makeFakeModelB64(car) {
   p3d.fire("select-finish", "change", "gloss");
   assert(rt.calls.some((c) => c[0] === "setFinish" && c[1] === 254), "Finish menu calls setFinish");
   p3d.tick("checkbox-lightbar", true);
-  assert(rt.calls.some((c) => c[0] === "setParts" && c[1].lightbar === true), "Accessory checkbox calls setParts");
+  assert(rt.calls.some((c) => c[0] === "setParts" && c[1].lightbar === "redblue"), "Accessory checkbox calls setParts");
+  p3d.fire("select-lightbar-color", "change", "blue");
+  assert(rt.calls.some((c) => c[0] === "setParts" && c[1].lightbar === "blue"), "The lens colour menu calls setParts with it");
 
   // Invisible 3D tab skips setSkin on bake, then flushes on tab switch back
   rt.calls.length = 0;

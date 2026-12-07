@@ -55,7 +55,7 @@ Faites de même pour les cinq vues. Gardez à l'esprit :
 
 1. Glissez les cinq PNG en une fois sur **Déposez jusqu'à 5 PNG ici ensemble** (ou cliquez sur **Choisir des fichiers** pour les sélectionner).
 2. Chaque image se place dans son emplacement selon son nom. Un emplacement accepte aussi une image seule : glissez-la dessus ou cliquez sur son bouton **Parcourir**.
-3. Cochez **Ajouter des gyrophares** pour obtenir la rampe rouge et bleue avec sirène sur le toit. La ligne juste dessous, **Ajouter une barre de poussée de police**, ajoute une barre sur le pare-chocs avant (Cybertruck, Model 3, Model Y, Model X) ; cet exemple la laisse décochée. La Model 3 propose aussi **Ajouter un lumineux de taxi sur le toit**.
+3. Cochez **Ajouter des gyrophares** pour obtenir la rampe avec sirène sur le toit ; le menu **Couleur des optiques** juste dessous garde **Rouge / bleu (police)** ou passe à **Rouge / rouge (pompiers)** ou **Bleu / bleu (ambulance)**. La ligne suivante, **Ajouter une barre de poussée de police**, ajoute une barre sur le pare-chocs avant (Cybertruck, Model 3, Model Y, Model X) ; cet exemple la laisse décochée. La Model 3 propose aussi **Ajouter un lumineux de taxi sur le toit**.
 4. L'aperçu à droite se met à jour tout seul. **Aperçu 3D** montre la voiture : glissez pour tourner, molette pour zoomer. Les rendus brillant et mat restent des approximations du jeu.
 5. **Texture à plat** affiche toute la texture dépliée telle que le jeu l'utilise. Si un élément est mal placé, corrigez-le dans votre éditeur et déposez de nouveau l'image.
 

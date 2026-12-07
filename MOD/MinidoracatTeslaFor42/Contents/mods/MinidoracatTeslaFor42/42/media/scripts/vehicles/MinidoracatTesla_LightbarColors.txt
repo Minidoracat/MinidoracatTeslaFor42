@@ -1,0 +1,238 @@
+module Base
+{
+    /* The light bar with both lenses one colour (references/livery.md "警示燈"): MinidoracatTesla_LightbarRed_<Car>
+       (red / red, vanilla's fire trucks) and MinidoracatTesla_LightbarBlue_<Car> (blue / blue, vanilla's ambulance)
+       for the same eight cars as MinidoracatTesla_Lightbar_<Car> (red L / blue R). A pack takes one of the three:
+           template = MinidoracatTesla_LightbarRed_<Car>/part/lightbar,
+           lightbar ( soundSiren = VehicleSiren, leftCol = 1;0;0, rightCol = 1;0;0, )   -- in braces; blue: 0;0;1 both
+       Each is the red / blue template's part (its mounts, init, everything) with only the model file swapped
+       (VehicleScript.java:909-915 and :693-705 merge a part and a model by id; a template's own template = line is
+       read in order, :1227-1249), so a mount is written once. The lens colour is in the model (UV1 cells 8 / 9 red,
+       10 / 11 blue; skf/lightbar.py LENS=red / blue); the flashing world lights follow leftCol / rightCol. Its own
+       file: MinidoracatTesla_Lightbar.txt's hash is in every car's model.bin (scripts/livery/export_model.py).
+       Template names are published ids. */
+
+    template vehicle MinidoracatTesla_LightbarRed_Cybertruck
+    {
+        template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_Model3
+    {
+        template = MinidoracatTesla_Lightbar_Model3/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_ModelY
+    {
+        template = MinidoracatTesla_Lightbar_ModelY/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_ModelYL
+    {
+        template = MinidoracatTesla_Lightbar_ModelYL/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_ModelS
+    {
+        template = MinidoracatTesla_Lightbar_ModelS/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_ModelX
+    {
+        template = MinidoracatTesla_Lightbar_ModelX/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_Cybercab
+    {
+        template = MinidoracatTesla_Lightbar_Cybercab/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarRed_Semi
+    {
+        template = MinidoracatTesla_Lightbar_Semi/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_Cybertruck
+    {
+        template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_Model3
+    {
+        template = MinidoracatTesla_Lightbar_Model3/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_ModelY
+    {
+        template = MinidoracatTesla_Lightbar_ModelY/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_ModelYL
+    {
+        template = MinidoracatTesla_Lightbar_ModelYL/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_ModelS
+    {
+        template = MinidoracatTesla_Lightbar_ModelS/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_ModelX
+    {
+        template = MinidoracatTesla_Lightbar_ModelX/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_Cybercab
+    {
+        template = MinidoracatTesla_Lightbar_Cybercab/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_LightbarBlue_Semi
+    {
+        template = MinidoracatTesla_Lightbar_Semi/part/lightbar,
+        part lightbar
+        {
+            model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+        }
+    }
+}

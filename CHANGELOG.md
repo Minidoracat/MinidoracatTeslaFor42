@@ -12,6 +12,16 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 新增
+
+- **外觀包的警示燈可以選全紅或全藍**：除了原本的左紅右藍，消防、救護這類外觀可以用兩邊都紅或都藍的燈罩，閃燈照到地上的光也是同一色。八台有警示燈的車都能用。
+- **外觀包網頁工具加燈罩顏色選單**：勾了警示燈之後可以選紅藍、全紅或全藍，3D 預覽跟著換色。
+- **外觀包可以在車上加自己的零件**：例如尾翼、燈條，由外觀包自己做模型；車窗玻璃不會擋住它們。
+
+> 技術要點：全紅、全藍的範本是 `MinidoracatTesla_LightbarRed_<車>`、`MinidoracatTesla_LightbarBlue_<車>`（零件 id 仍是 `lightbar`），`leftCol`／`rightCol` 寫 `1;0;0` 或 `0;0;1`。外觀包自帶零件寫成 `template = <ModId>_<名稱>/part/TeslaLivery<名稱>,`，接在主 MOD 的配件之後；新增 `MinidoracatTeslaAPI.glassLast(vehicle)`（只影響呼叫的那台機器）。`api` 維持 1；更舊的 Tesla Collection 找不到範本時，車照樣載入、只是沒有那個零件。作者說明在 GitHub 的 `docs/livery/` 第 3 節。
+
 ## [42.22.2-0.17.0] - 2026-12-07
 
 ### 新增

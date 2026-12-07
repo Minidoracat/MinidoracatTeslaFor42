@@ -330,6 +330,18 @@ async function main() {
         assert(fs.existsSync(fp), `real:${rm.car} missing source ${rel}`);
         assert.equal(sha256(fp), expected, `real:${rm.car} source hash mismatch for ${rel}`);
       }
+      // the viewer's lens recolour (red / blue bars) finds the light bar's lens colours in the real model
+      const bar = dec.meshes.find((m) => m.kind === "lightbar");
+      if (bar) {
+        const rgb = new Set();
+        for (let i = 0; i < bar.col.length; i += 3) rgb.add(`${bar.col[i]},${bar.col[i + 1]},${bar.col[i + 2]}`);
+        assert(rgb.has(viewer3d.LENS_RGB.red.join(",")) && rgb.has(viewer3d.LENS_RGB.blue.join(",")),
+          `real:${rm.car} light bar lens colours ${[...rgb]} vs viewer3d LENS_RGB`);
+        const red = viewer3d.lightbarColors(bar.col, "red");
+        let blueLeft = 0;
+        for (let i = 0; i < red.length; i += 3) blueLeft += red[i] === 31 && red[i + 1] === 82 && red[i + 2] === 255;
+        assert(blueLeft === 0 && red.length === bar.col.length, `real:${rm.car} red / red recolour leaves no blue`);
+      }
     }
     console.log(`(2) PASS: verified ${realModelFiles.length} real model.bin file(s)`);
   }

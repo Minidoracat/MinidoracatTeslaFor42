@@ -32,6 +32,23 @@
     pushbar: { roughness: 0.50, metalness: 0.40 },
     taxiSign: { roughness: 0.30, metalness: 0.10 },
   };
+  // the lens colours of model.bin's light bar (scripts/livery/export_model.py LB_PALETTE cells 8-11): the file is the
+  // red L / blue R bar; "red" / "blue" (packgen.js LIGHTBAR_COLORS) paint both lenses that colour
+  const LENS_RGB = { red: [255, 26, 15], blue: [31, 82, 255] };
+  function lightbarColors(col, colour) {
+    const want = LENS_RGB[colour];
+    if (!want) return col;
+    const out = new Uint8Array(col);
+    for (let i = 0; i + 2 < out.length; i += 3) {
+      for (const rgb of Object.values(LENS_RGB)) {
+        if (out[i] === rgb[0] && out[i + 1] === rgb[1] && out[i + 2] === rgb[2]) {
+          out.set(want, i);
+          break;
+        }
+      }
+    }
+    return out;
+  }
   const SRGB_TO_LINEAR = (() => {
     const lut = new Float32Array(256);
     for (let i = 0; i < 256; i++) {
@@ -453,6 +470,17 @@
     let modelGeometries = [];
     const partMeshes = new Map();
     const partVisibility = { lightbar: false, taxiSign: false, pushbar: false };
+    let lightbarColour = "redblue";
+    let lightbarSrc = null; // the lightbar mesh's sRGB vertex colours as decoded
+
+    function applyLightbarColour() {
+      const mesh = partMeshes.get("lightbar");
+      if (!mesh || !lightbarSrc) return;
+      const col = lightbarColors(lightbarSrc, lightbarColour);
+      const attr = mesh.geometry.getAttribute("color");
+      for (let i = 0; i < col.length; i++) attr.array[i] = SRGB_TO_LINEAR[col[i]];
+      attr.needsUpdate = true;
+    }
 
     function render() {
       if (disposed) return;
@@ -621,6 +649,10 @@
           mesh.visible = Boolean(partVisibility[m.kind]);
           partMeshes.set(m.kind, mesh);
         }
+        if (m.kind === "lightbar") {
+          lightbarSrc = m.col || null;
+          applyLightbarColour();
+        }
         modelGroup.add(mesh);
       }
 
@@ -709,6 +741,10 @@
         for (const kind of ACCESSORY_KINDS) {
           if (Object.prototype.hasOwnProperty.call(parts, kind)) {
             partVisibility[kind] = Boolean(parts[kind]);
+            if (kind === "lightbar" && parts.lightbar) {
+              lightbarColour = typeof parts.lightbar === "string" ? parts.lightbar : "redblue";
+              applyLightbarColour();
+            }
           }
         }
       }
@@ -759,5 +795,7 @@
     decodeModel,
     decodeModelSync,
     create,
+    lightbarColors,
+    LENS_RGB,
   };
 });

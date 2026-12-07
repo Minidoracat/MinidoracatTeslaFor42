@@ -16,6 +16,18 @@
   // (MinidoracatTesla_TaxiSign.txt), the same harness check. The taxi sign sits on the light bar's mount: one or the other.
   const PUSHBAR_CARS = ["cybertruck", "model_3", "model_y", "model_x"];
   const TAXISIGN_CARS = ["model_3"];
+  // The light bar's lens colours: each a template per LIGHTBAR_CARS car (MinidoracatTesla_Lightbar.txt and
+  // MinidoracatTesla_LightbarColors.txt) and vanilla's lightbar block colours for the flashing world lights.
+  // An entry's lightbar is false or one of these keys (true reads as "redblue").
+  const LIGHTBAR_COLORS = {
+    redblue: { template: "MinidoracatTesla_Lightbar", leftCol: "1;0;0", rightCol: "0;0;1" },
+    red: { template: "MinidoracatTesla_LightbarRed", leftCol: "1;0;0", rightCol: "1;0;0" },
+    blue: { template: "MinidoracatTesla_LightbarBlue", leftCol: "0;0;1", rightCol: "0;0;1" },
+  };
+  // The main MOD's parts a pack may add (the lines above); any other `template = <T>/part/<P>,` is the pack's own part
+  // (architecture.md 13): P starts with TeslaLivery (never a main MOD part id), T with the pack's mod id and _.
+  const SHARED_PART_IDS = ["lightbar", "TeslaPushBar", "TeslaTaxiSign"];
+  const OWN_PART_RE = /^([A-Za-z0-9_]+)\/part\/(TeslaLivery[A-Za-z0-9_]+)$/;
 
   const CAR_INFO = {
     model_y: {
@@ -195,6 +207,33 @@
   const hasLightbarTemplate = (car) => carIn(LIGHTBAR_CARS, car);
   const hasPushBarTemplate = (car) => carIn(PUSHBAR_CARS, car);
   const hasTaxiSignTemplate = (car) => carIn(TAXISIGN_CARS, car);
+
+  function normalizeLightbar(v) {
+    if (v === undefined || v === null || v === false || v === "") return false;
+    if (v === true) return "redblue";
+    if (typeof v === "string" && Object.prototype.hasOwnProperty.call(LIGHTBAR_COLORS, v)) return v;
+    const colors = Object.keys(LIGHTBAR_COLORS).join(", ");
+    throw Object.assign(new Error(`Unknown lightbar colour "${v}" (one of: ${colors})`),
+      { code: "lightbarColor", params: { value: String(v), colors } });
+  }
+
+  // a pack's own parts: ["<ModId>_<Name>/part/TeslaLivery<Name>", ...], in the order they go on the car
+  function validateParts(modId, parts) {
+    if (parts === undefined || parts === null) return [];
+    if (!Array.isArray(parts)) throw new Error("parts must be a list of <Template>/part/<PartId>");
+    const seen = new Set();
+    return parts.map((raw) => {
+      const part = String(raw).trim();
+      const m = part.match(OWN_PART_RE);
+      if (!m || !m[1].startsWith(`${modId}_`) || seen.has(m[2])) {
+        throw Object.assign(new Error(
+          `Own part "${part}": write ${modId}_<Name>/part/TeslaLivery<Name> (the template starts with the mod id, the part id with TeslaLivery), each part id once`
+        ), { code: "partBad", params: { part, modId } });
+      }
+      seen.add(m[2]);
+      return part;
+    });
+  }
   const supportedCars = (list) => list.map((c) => (CAR_INFO[c] ? CAR_INFO[c].pascal : c)).join(", ");
 
   // --- Deterministic pure-JS PNG encoder (Sub filter + fixed-Huffman LZ77 deflate + Adler-32 + CRC32) ---
@@ -595,7 +634,7 @@
     if (!(pngBytes instanceof Uint8Array) || pngBytes.length < 8) {
       throw new Error(`Missing baked PNG bytes for "${suffix}"`);
     }
-    const lightbar = Boolean(entry.lightbar);
+    const lightbar = normalizeLightbar(entry.lightbar);
     if (lightbar && !hasLightbarTemplate(info.car)) {
       const supported = supportedCars(LIGHTBAR_CARS);
       throw Object.assign(new Error(
@@ -621,6 +660,7 @@
         "The taxi sign and the police lightbar sit on the same roof mount: choose one"
       ), { code: "taxiSignWithLightbar" });
     }
+    const parts = validateParts(validateModId(modId), entry.parts);
     const vehicleId = `${validateModId(modId)}_${info.pascal}_${suffix}`;
     return {
       info,
@@ -633,6 +673,7 @@
       lightbar,
       pushbar,
       taxiSign,
+      parts,
     };
   }
 
@@ -719,18 +760,20 @@
         `        carModelName = ${e.info.base},`,
       ];
       if (e.lightbar) {
+        const lb = LIGHTBAR_COLORS[e.lightbar === true ? "redblue" : e.lightbar];
         lines.push(
-          `        template = MinidoracatTesla_Lightbar_${e.info.pascal}/part/lightbar,`,
+          `        template = ${lb.template}_${e.info.pascal}/part/lightbar,`,
           `        lightbar`,
           `        {`,
           `            soundSiren = VehicleSiren,`,
-          `            leftCol = 1;0;0,`,
-          `            rightCol = 0;0;1,`,
+          `            leftCol = ${lb.leftCol},`,
+          `            rightCol = ${lb.rightCol},`,
           `        }`
         );
       }
       if (e.pushbar) lines.push(`        template = MinidoracatTesla_PushBar_${e.info.pascal}/part/TeslaPushBar,`);
       if (e.taxiSign) lines.push(`        template = MinidoracatTesla_TaxiSign_${e.info.pascal}/part/TeslaTaxiSign,`);
+      for (const p of e.parts || []) lines.push(`        template = ${p},`);
       lines.push(
         `        skin`,
         `        {`,
@@ -783,7 +826,7 @@
       "",
       "Included Liveries:",
       ...validatedEntries.map(
-        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? ", lightbar" : ""}${e.pushbar ? ", push bar" : ""}${e.taxiSign ? ", taxi sign" : ""})`
+        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? (e.lightbar === "red" || e.lightbar === "blue" ? `, lightbar (${e.lightbar})` : ", lightbar") : ""}${e.pushbar ? ", push bar" : ""}${e.taxiSign ? ", taxi sign" : ""})`
       ),
       "",
       "Installation",
@@ -908,6 +951,7 @@
     const lightbarMap = {};
     const pushbarMap = {};
     const taxiSignMap = {};
+    const partsMap = {};
     const scriptVehicleIds = [];
     const scriptBlocks = {};
     if (scriptText) {
@@ -926,9 +970,14 @@
         const block = normScript.slice(m.index + m[0].length, idx - 1);
         scriptVehicleIds.push(vid);
         scriptBlocks[vid] = normScript.slice(m.index, idx);
-        lightbarMap[vid] = /\/part\/lightbar\b/.test(block) || /\blightbar\s*\{/.test(block);
+        // the colour by the template's name; a hand-edited block reads as red / blue and fails the lossless rebuild
+        const lbM = block.match(/\bMinidoracatTesla_Lightbar(Red|Blue)?_[A-Za-z0-9]+\/part\/lightbar\b/);
+        lightbarMap[vid] = lbM ? (lbM[1] ? lbM[1].toLowerCase() : "redblue")
+          : /\/part\/lightbar\b/.test(block) || /\blightbar\s*\{/.test(block) ? "redblue" : false;
         pushbarMap[vid] = /\/part\/TeslaPushBar\b/.test(block);
         taxiSignMap[vid] = /\/part\/TeslaTaxiSign\b/.test(block);
+        partsMap[vid] = [...block.matchAll(/^\s*template\s*=\s*([A-Za-z0-9_]+\/part\/([A-Za-z0-9_]+))\s*,/gm)]
+          .filter((p) => !SHARED_PART_IDS.includes(p[2])).map((p) => p[1]);
       }
     }
 
@@ -972,9 +1021,10 @@
             s: parseFloat(hsvM[2]),
             v: parseFloat(hsvM[3]),
           },
-          lightbar: Boolean(lightbarMap[vehicleId]),
+          lightbar: lightbarMap[vehicleId] || false,
           pushbar: Boolean(pushbarMap[vehicleId]),
           taxiSign: Boolean(taxiSignMap[vehicleId]),
+          parts: partsMap[vehicleId] || [],
         });
       }
     }
@@ -1025,9 +1075,10 @@
         name,
         uv: e.uv,
         hsv: e.hsv,
-        lightbar: Boolean(e.lightbar),
+        lightbar: e.lightbar === true ? "redblue" : e.lightbar || false,
         pushbar: Boolean(e.pushbar),
         taxiSign: Boolean(e.taxiSign),
+        parts: e.parts || [],
       });
     }
 
@@ -1241,6 +1292,7 @@
 
   return {
     LIGHTBAR_CARS,
+    LIGHTBAR_COLORS,
     PUSHBAR_CARS,
     TAXISIGN_CARS,
     CAR_INFO,
@@ -1256,6 +1308,8 @@
     unescapeLuaString,
     makeVehicleId,
     validateEntry,
+    normalizeLightbar,
+    validateParts,
     buildPackFiles,
     parseExistingPackTexts,
     verifyLosslessExistingPack,

@@ -733,6 +733,8 @@
       cursor: pointer;
     }
     .check-row input { width: auto; margin: 0; flex: none; }
+    .check-row select { width: auto; flex: none; }
+    .check-row.sub { margin-left: 24px; }
     .hint {
       font-size: 11px;
       color: var(--muted);
@@ -1006,6 +1008,14 @@
               <input type="checkbox" id="checkbox-lightbar" />
               <span data-i18n="lightbar.include">Include Police Lightbar (uses main MOD lightbar part template)</span>
             </label>
+            <label class="check-row sub" for="select-lightbar-color">
+              <span data-i18n="lightbar.color">Lens colours</span>
+              <select id="select-lightbar-color" disabled>
+                <option value="redblue" data-i18n="lightbar.colorRedBlue">Red / blue (police)</option>
+                <option value="red" data-i18n="lightbar.colorRed">Red / red (fire)</option>
+                <option value="blue" data-i18n="lightbar.colorBlue">Blue / blue (ambulance)</option>
+              </select>
+            </label>
             <div class="hint" id="lightbar-hint"></div>
             <label class="check-row" for="checkbox-pushbar" id="row-pushbar" style="display:none;">
               <input type="checkbox" id="checkbox-pushbar" />
@@ -1262,6 +1272,7 @@
       const elValName = document.getElementById("val-livery-name");
       const elValModId = document.getElementById("val-mod-id");
       const elLightbar = document.getElementById("checkbox-lightbar");
+      const elLightbarColor = document.getElementById("select-lightbar-color");
       const elLightbarHint = document.getElementById("lightbar-hint");
       const elPushbar = document.getElementById("checkbox-pushbar");
       const elTaxiSign = document.getElementById("checkbox-taxi-sign");
@@ -1760,7 +1771,7 @@
         if (!viewer3dInstance || !viewerModelCarId || viewerModelCarId !== activeCarId) return;
         run3d(() =>
           viewer3dInstance.setParts({
-            lightbar: elLightbar.checked,
+            lightbar: elLightbar.checked && elLightbarColor.value,
             pushbar: elPushbar.checked,
             taxiSign: elTaxiSign.checked,
           })
@@ -2180,9 +2191,10 @@
             uv: e.uv,
             hsv: e.hsv,
             pngBytes: e.pngBytes,
-            lightbar: Boolean(e.lightbar),
+            lightbar: e.lightbar || false,
             pushbar: Boolean(e.pushbar),
             taxiSign: Boolean(e.taxiSign),
+            parts: e.parts || [],
             meta: null,
             fromExisting: true,
             sourceFile: displayZip,
@@ -2285,6 +2297,7 @@
         const supported = packGenLib.hasLightbarTemplate(activeCarId);
         elLightbar.disabled = !supported;
         if (!supported) elLightbar.checked = false;
+        elLightbarColor.disabled = !elLightbar.checked;
         const pack = packs.get(activeCarId);
         let car = activeCarId;
         try {
@@ -2298,9 +2311,18 @@
           elLightbarHint.className = "hint warn";
         }
       }
-      elLightbar.addEventListener("change", () => { if (elLightbar.checked) elTaxiSign.checked = false; apply3dParts(); });
+      elLightbar.addEventListener("change", () => {
+        if (elLightbar.checked) elTaxiSign.checked = false;
+        elLightbarColor.disabled = !elLightbar.checked;
+        apply3dParts();
+      });
+      elLightbarColor.addEventListener("change", () => { apply3dParts(); });
       elPushbar.addEventListener("change", () => { apply3dParts(); });
-      elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; apply3dParts(); });
+      elTaxiSign.addEventListener("change", () => {
+        if (elTaxiSign.checked) elLightbar.checked = false;
+        elLightbarColor.disabled = !elLightbar.checked;
+        apply3dParts();
+      });
 
       function downloadTemplateZip() {
         const pack = activeCarId ? packs.get(activeCarId) : null;
@@ -2582,7 +2604,9 @@
               title.appendChild(el);
               return el;
             };
-            if (entry.lightbar) setText(badge(), "pack.badge");
+            if (entry.lightbar === "red") setText(badge(), "pack.badgeRed");
+            else if (entry.lightbar === "blue") setText(badge(), "pack.badgeBlue");
+            else if (entry.lightbar) setText(badge(), "pack.badge");
             if (entry.pushbar) setText(badge(), "pack.badgePushbar");
             if (entry.taxiSign) setText(badge(), "pack.badgeTaxiSign");
 
@@ -2742,7 +2766,7 @@
           uv: res.uv,
           hsv: res.hsv,
           pngBytes: ensurePngBytes(),
-          lightbar: elLightbar.checked,
+          lightbar: elLightbar.checked && elLightbarColor.value,
           pushbar: elPushbar.checked,
           taxiSign: elTaxiSign.checked,
           meta: res.meta,
@@ -2769,6 +2793,7 @@
             lightbar: validated.lightbar,
             pushbar: validated.pushbar,
             taxiSign: validated.taxiSign,
+            parts: validated.parts,
             meta,
           });
           elSuffix.value = "";
@@ -2809,6 +2834,7 @@
               lightbar: validated.lightbar,
               pushbar: validated.pushbar,
               taxiSign: validated.taxiSign,
+              parts: validated.parts,
               meta,
             });
           }

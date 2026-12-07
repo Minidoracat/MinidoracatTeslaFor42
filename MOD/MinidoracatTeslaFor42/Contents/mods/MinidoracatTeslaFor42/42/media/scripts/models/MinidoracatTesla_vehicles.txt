@@ -710,6 +710,26 @@ module Base
         scale = 0.5495,
     }
 
+    /* the same bar with both lenses red / both blue (scripts/vehicles/MinidoracatTesla_LightbarColors.txt, */
+    /* skf/lightbar.py LENS=red / blue) */
+    model MinidoracatTesla_LightbarRed
+    {
+        mesh = vehicles/MinidoracatTesla_LightbarRed,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_LightbarBlue
+    {
+        mesh = vehicles/MinidoracatTesla_LightbarBlue,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
     /* part TeslaTaxiSign (scripts/vehicles/MinidoracatTesla_TaxiSign.txt, skf/lightbar.py SHAPE=taxi): the light */
     /* bar's palette; its face (cell 16) lights with either headlight (the frag's "taxi sign"). */
     model MinidoracatTesla_TaxiSign
