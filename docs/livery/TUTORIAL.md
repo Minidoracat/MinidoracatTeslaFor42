@@ -28,7 +28,8 @@ It runs in your browser and uploads nothing. Language and light / dark theme are
 2. **Base Paint (Unpainted Areas)**: choose `Stealth Black`. Everything you do not paint gets this colour, so a
    black-and-white police car only needs its white parts painted.
 3. **Paint Finish**: choose `Gloss` (a Cybertruck starts on `Stainless`).
-4. Click the five **Template** buttons to download the left, right, top, front and rear templates.
+4. Click **Download 5 Wireframe Templates (.zip)** and unzip it. You get `cybertruck_template_left.png` and the right,
+   top, front and rear templates.
 
 ## Step 2: paint on the templates
 
@@ -52,32 +53,39 @@ Do the same for all five views. Keep in mind:
 - The right view is the car seen from its right side: write text the normal way round, not mirrored.
 - You may leave a view out; that side stays the base paint.
 - Keep text large: at least 64 px tall on the template, or it blurs in game.
+- Keep `left`, `right`, `top`, `front` or `rear` in each file name: the tool uses it to put the image in its place.
 - More in the author guide, "[Drawing tips](README.md#drawing-tips)".
 
-## Step 3: drop the images in and generate the skin
+## Step 3: drop the images in and check the preview
 
 ![Step 3 on screen](tutorial/en/step3.png)
 
-1. Drag each PNG onto its slot (or click **Browse**).
-2. Click **Generate 2048x2048 Skin**.
-3. The preview on the right is the whole car's skin laid flat. If something sits in the wrong place, fix it in your
-   editor, drop the image again and generate again.
+1. Drag all five PNGs at once onto **Drop up to 5 PNGs here together** (or click **Choose Files** and pick them).
+2. Each image lands in its slot by its file name. A slot also takes a single image: drag it there or click its
+   **Browse**.
+3. Tick **Include Police Lightbar** to get the red-and-blue light bar and siren on the roof. The row below it,
+   **Include Police Push Bar**, adds a push bar on the front bumper (Cybertruck, Model 3, Model Y, Model X); this
+   example leaves it unticked. A Model 3 also has **Include Taxi Roof Sign**.
+4. The preview on the right updates by itself. **3D Car Preview** shows the car: drag to turn it, scroll to zoom.
+   Gloss and matte only come close to the game's look.
+5. **Flat Texture** shows the whole skin laid flat, as the game uses it. If something sits in the wrong place, fix it
+   in your editor and drop the image again.
 
-## Step 4: name it, add it to the pack, download
+## Step 4: name it and download
 
 ![Step 4 on screen](tutorial/en/step4.png)
 
-1. Under **Mod Pack Builder (.zip)**, fill in **Mod ID**, for example `MyPoliceTesla`. Letters, digits and
-   underscores only.
-2. Fill in **Mod Name**, for example `My Police Tesla`. Players see it in the game's mod list.
-3. Back above, fill in **Livery ID Suffix**, for example `Patrol`, and **In-Game Display Name**, for example
-   `Louisville Police` (shown in the phone app and on the gauge).
-4. Tick **Include Police Lightbar** to get the red-and-blue light bar and siren on the roof. The row below it,
-   **Include Police Push Bar**, adds a push bar on the front bumper (Cybertruck, Model 3, Model Y, Model X); this
-   example leaves it unticked. A Model 3 also has **Include Taxi Roof Sign**.
-5. Click **Add to Mod Pack**. The list now shows `MyPoliceTesla_Cybertruck_Patrol`: that is this car's id in game.
-6. For more liveries (same car or another one), go back to step 1; click **Add to Mod Pack** once for each.
-7. Click **Download Mod Pack (.zip)**.
+1. **In-Game Display Name**: for example `Louisville Police` (shown in the phone app and on the gauge).
+2. **Livery ID Suffix**: for example `Patrol`.
+3. **Mod ID**: for example `MyPoliceTesla`. Letters, digits and underscores only.
+4. **Mod Name (optional)**: for example `My Police Tesla`. Players see it in the game's mod list; left blank, it is
+   the Mod ID.
+5. The box below shows this car's id in game: `Base.MyPoliceTesla_Cybertruck_Patrol`.
+6. Click **Download Mod Pack (.zip)**.
+7. A green box tells you where to unzip it and repeats the vehicle id for spawning.
+8. For more liveries in the same pack (same car or another one), click **+ Add Another Livery to Pack** before you
+   download: this livery goes to the list, the two names clear, and you make the next one from step 1.
+   **Download Mod Pack (.zip)** then puts the list and the livery on screen in one zip.
 
 The Mod ID and the vehicle ids cannot change after you publish: changing them turns the cars in players' saves into
 other cars. Choose them before you fill them in.
@@ -106,6 +114,22 @@ the vehicle id is `Base.MyPoliceTesla_Cybertruck_Patrol`.
 
 It is a Cybertruck in every way: battery, charging, gauge, phone app and upgrades work as on the factory car, and only
 the look differs. Press V for the radial menu to switch the light bar and the siren.
+
+## Later: add liveries to the same pack
+
+Keep the zip. To add more cars to it another day:
+
+![Adding to a pack you made before](tutorial/en/step7.png)
+
+1. Open the tool and, before you add anything, drop the old zip on **Already have a livery pack? Drop its .zip here
+   to add more** (or click **Choose .zip**).
+2. The Mod ID is locked to the pack's, so the cars already in players' saves keep their ids. **Clear Pack** unlocks
+   it.
+3. The old liveries come first in the list, marked "Loaded from" and the zip's name. They cannot be removed one by
+   one: their cars in saves would turn into other cars.
+4. Make the new livery (steps 1 to 4) and click **Download Mod Pack (.zip)**. Unzip it over the old folder in
+   `Zomboid\mods\`. If you edited `mod.info` or `README.txt` by hand, the tool keeps your version and lists the lines
+   it would have added; other files you put in the pack come back unchanged.
 
 ## Next
 

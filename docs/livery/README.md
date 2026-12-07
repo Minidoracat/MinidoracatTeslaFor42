@@ -23,18 +23,21 @@ follow your system by default; switch them in the top-right corner.
 
 1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (Gloss,
    Stainless, Matte / Satin, Soft Gloss or Extra Soft; the semi trailer has Trailer Paint only).
-2. **Orthographic Views**: download the car's five line-art templates (left, right, top, front, rear) and draw on
-   them. Keep each picture at its template's size and leave the areas you do not paint transparent. Drop your five PNGs
-   back in and press **Generate 2048x2048 Skin**. A view you leave empty stays base paint.
-3. **Output Preview & Add to Pack**: check the result, fill in the Mod ID under **Mod Pack Builder** (every vehicle id
-   starts with it), give the livery an ID suffix (`A-Z a-z 0-9 _`) and the name players see in the phone app, tick
-   the light bar, push bar or taxi sign if you want them (section 3; the last two show only for the cars that have
-   them), and press **Add to Mod Pack**. Repeat steps 1-3 for more liveries, on the same car or others.
-4. **Mod Pack Builder**: fill in the pack's name and press **Download Mod Pack (.zip)**.
+   Press **Download 5 Wireframe Templates (.zip)** for the car's five line-art templates (left, right, top, front,
+   rear) and draw on them. Keep each picture at its template's size and leave the areas you do not paint transparent.
+2. **Views & Accessories**: drop your five PNGs in together; each goes to its slot by the view name in its file name.
+   A view you leave empty stays base paint. Tick the light bar, push bar or taxi sign if you want them (section 3; the
+   last two show only for the cars that have them). The preview on the right updates by itself: **3D Car Preview**
+   (drag to turn) or **Flat Texture**.
+3. **Name & Download**: give the livery the name players see in the phone app and an ID suffix (`A-Z a-z 0-9 _`),
+   fill in the Mod ID (every vehicle id starts with it) and the pack's name, and press **Download Mod Pack (.zip)**.
+   For more liveries in the same pack, on the same car or others, press **+ Add Another Livery to Pack** and repeat
+   steps 1-3 before you download. To add to a pack you made before, drop its zip on **Already have a livery pack?**
+   first: the Mod ID stays locked to it and its liveries are kept.
 
-Unzip into `%USERPROFILE%\Zomboid\mods\`, enable both mods and start a game. The pack does not put its cars in the
-world by itself: spawn one from the debug or admin vehicle spawner (`Base.<ModId>_<Car>_<Suffix>`), or add it to the
-spawn tables (section 4).
+Unzip into `%USERPROFILE%\Zomboid\mods\` (over the old folder when you added to a pack), enable both mods and start a
+game. The pack does not put its cars in the world by itself: spawn one from the debug or admin vehicle spawner
+(`Base.<ModId>_<Car>_<Suffix>`), or add it to the spawn tables (section 4).
 
 ### Drawing tips
 

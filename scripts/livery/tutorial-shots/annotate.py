@@ -1,8 +1,8 @@
-"""Tutorial screenshots, part 2: crop the full-page shots of capture.eval.js and draw the numbered markers.
+"""Tutorial screenshots, part 2: crop the page shots of capture.eval.js and draw the numbered markers.
 
     python scripts/livery/tutorial-shots/annotate.py [output dir]
 
-Reads temp/livery-tutorial-shots/shots/{<lang>-a|b|c.png, rects.json}; writes <output dir>/{en,zh}/step{1,3,4}.png
+Reads temp/livery-tutorial-shots/shots/{<lang>-a|b|c|d.png, rects.json}; writes <output dir>/{en,zh}/step{1,3,4,7}.png
 (default output dir: docs/livery/tutorial). The marker numbers are the list numbers of the tutorial's steps.
 """
 import json
@@ -30,11 +30,12 @@ def mark(d, n, x, y):
     d.text((x - d.textlength(t, font=FONT) / 2, y - 12), t, fill=(255, 255, 255), font=FONT)
 
 
-def boxed(d, rc, n=0):
-    """Red frame; n > 0 also puts its number on the frame's top-right corner."""
+def boxed(d, rc, n=0, mid=False):
+    """Red frame; n > 0 also puts its number on the frame's top-right corner (mid: on the right edge's middle, for
+    fields whose top-right corner sits under a "Looks good" hint)."""
     box(d, rc)
     if n:
-        mark(d, n, rc[0] + rc[2] - 2, rc[1] - 2)
+        mark(d, n, rc[0] + rc[2] - 2, rc[1] + rc[3] // 2 if mid else rc[1] - 2)
 
 
 def union(*rs):
@@ -60,37 +61,41 @@ for lang, dst in (("en", "en"), ("zh-Hant", "zh")):
     def save(im, step):
         im.save(os.path.join(OUT, dst, f"step{step}.png"), optimize=True)
 
-    # step 1: the header and card 1, full width; 1 car, 2 base paint, 3 finish, 4 template buttons
+    # step 1: the header and step 1, full width; 1 car, 2 base paint, 3 finish, 4 template zip
     im, d = load("a")
-    for n, k in enumerate(["#select-car", "#select-base", "#select-finish", "#template-downloads"], 1):
-        boxed(d, R["a"]["r"][k], n)
-    c0 = R["a"]["cards"][0]
-    save(im.crop((0, 0, im.width, c0[1] + c0[3])), 1)
+    r = R["a"]["r"]
+    for n, k in enumerate(["#select-car", "#select-base", "#select-finish", "#btn-download-tpl-zip"], 1):
+        boxed(d, r[k], n)
+    s1 = r["#step-1"]
+    save(im.crop((0, 0, im.width, s1[1] + s1[3] + 16)), 1)
 
-    # step 3: card 2 (the views) and the preview canvas; 1 the five slots, 2 generate, 3 the preview (dot inside it)
+    # step 3: step 2 and the preview; 1 the drop box, 2 the five slots, 3 light bar, 4 the 3D preview, 5 the flat tab
     im, d = load("b")
-    b = R["b"]
-    boxed(d, union(*b["slots"]), 1)
-    boxed(d, b["r"]["#btn-generate"], 2)
-    cv = b["r"]["#preview-canvas"]
-    mark(d, 3, cv[0] + 24, cv[1] + 24)
-    save(crop(im, union(b["cards"][1], cv), 16), 3)
+    b, r = R["b"], R["b"]["r"]
+    boxed(d, r["#multi-drop-zone"], 1)
+    boxed(d, union(*b["slots"]), 2)
+    cb, lt = r["#checkbox-lightbar"], r['[data-i18n="lightbar.include"]']
+    boxed(d, [cb[0] - 2, cb[1] - 4, lt[0] + lt[2] - cb[0] + 22, 22], 3)  # past the text: the marker (r 15) sits on the corner
+    pv = r["#preview-3d-wrap"]
+    mark(d, 4, pv[0] + 24, pv[1] + 24)
+    boxed(d, r["#tab-flat"], 5)
+    save(crop(im, union(r["#step-2"], r[".preview-card"]), 16), 3)
 
-    # step 4: from the suffix row to the end of card 4, the right column's width
-    # 1 Mod ID, 2 mod name, 3 suffix + display name, 4 light bar, 5 add (and the list), 7 download; 6 is "repeat", no marker
+    # step 4: step 3 after the download; 1 display name, 2 suffix, 3 Mod ID, 4 mod name, 5 vehicle ID, 6 download,
+    # 7 what to do next, 8 add another livery
     im, d = load("c")
     r = R["c"]["r"]
-    cb, lt = r["#checkbox-lightbar"], r['[data-i18n="lightbar.include"]']
-    boxed(d, r["#input-mod-id"], 1)
-    boxed(d, r["#input-mod-name"], 2)
-    boxed(d, r["#input-livery-suffix"], 3)
-    boxed(d, r["#input-livery-name"])
-    boxed(d, [cb[0] - 2, cb[1] - 4, lt[0] + lt[2] - cb[0] + 22, 22], 4)  # past the text: the marker (r 15) sits on the corner
-    boxed(d, r["#btn-add-to-pack"], 5)
-    boxed(d, r["#pack-list"])
-    boxed(d, r["#btn-download-zip"], 7)
-    cards = R["c"]["cards"]
-    top = r["#input-livery-suffix"][1] - 40
-    save(crop(im, [cards[2][0], top, cards[2][2], cards[3][1] + cards[3][3] - top], 16), 4)
+    keys = ["#input-livery-name", "#input-livery-suffix", "#input-mod-id", "#input-mod-name", ".id-box",
+            "#btn-download-zip", "#download-done", "#btn-add-to-pack"]
+    for n, k in enumerate(keys, 1):
+        boxed(d, r[k], n, mid=k.startswith("#input"))
+    save(crop(im, union(r["#step-3"]), 16), 4)
+
+    # step 7: a later visit with the zip dropped back in; 1 the zip box, 2 the locked Mod ID, 3 the list, 4 download
+    im, d = load("d")
+    r = R["d"]["r"]
+    for n, k in enumerate(["#zip-drop-zone", "#input-mod-id", "#pack-list", "#btn-download-zip"], 1):
+        boxed(d, r[k], n, mid=k.startswith("#input"))
+    save(crop(im, union(r["#step-3"]), 16), 7)
 
 print("tutorial pictures ->", OUT)
