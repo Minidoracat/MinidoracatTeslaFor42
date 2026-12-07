@@ -76,6 +76,14 @@ bun scripts/livery/bundle_html.js --packs temp/livery-packs --out temp/livery-to
 
 To add more vehicles later, place their exported pack folders under the `--packs` root and re-run `bundle_html.js` (it scans subdirectories containing `meta.json` and regenerates `packs/index.js`).
 
+### Publish to GitHub Pages
+
+```bash
+bash scripts/livery/deploy_pages.sh   # rebuilds the site and force-pushes it as the only commit of gh-pages
+```
+
+The guides link to `https://minidoracat.github.io/MinidoracatTeslaFor42/livery/`; run it after changing the tool or re-exporting a car pack.
+
 ## Important Notes for Generated Packs
 
 - **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into another random vehicle, losing frunk contents permanently). Never rename or delete published vehicle IDs.
