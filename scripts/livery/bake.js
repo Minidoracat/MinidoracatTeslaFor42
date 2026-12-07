@@ -101,59 +101,11 @@ function loadExistingModDir(modDir) {
   if (!fs.existsSync(modInfoPath)) {
     return null;
   }
-  const modInfoText = fs.readFileSync(modInfoPath, "utf8");
-  const prelim = packgen.parseExistingPackTexts(modInfoText, "", "");
-  if (!prelim.modId) {
-    throw new Error(`Existing mod.info at ${modInfoPath} is missing id=`);
-  }
-  const luaRel = `42/media/lua/shared/${prelim.modId}/Liveries.lua`;
-  const scriptRel = `42/media/scripts/vehicles/${prelim.modId}.txt`;
-  const luaPath = path.join(modDir, luaRel);
-  const scriptPath = path.join(modDir, scriptRel);
-  for (const [p, rel] of [[luaPath, luaRel], [scriptPath, scriptRel]]) {
-    if (!fs.existsSync(p)) {
-      throw new Error(`This livery pack was edited by hand (${rel} is missing): the tool cannot add to it. Add the new livery by hand.`);
-    }
-  }
-  const luaText = fs.readFileSync(luaPath, "utf8");
-  const scriptText = fs.readFileSync(scriptPath, "utf8");
-  const parsed = packgen.parseExistingPackTexts(modInfoText, luaText, scriptText);
-  packgen.verifyLosslessExistingPack(parsed, luaText, scriptText);
-
-  for (const entry of parsed.entries) {
-    const texPath = path.join(modDir, "42", "media", "textures", "Vehicles", `${entry.vehicleId}.png`);
-    if (!fs.existsSync(texPath)) {
-      throw new Error(`Existing texture missing for ${entry.vehicleId}: ${texPath}`);
-    }
-    entry.pngBytes = new Uint8Array(fs.readFileSync(texPath));
-  }
-  // mod.info and README.txt are written again on every build: one the author changed is kept as it is
-  const built = (name) => packgen.buildPackFiles({
-    modId: parsed.modId, modName: name, description: parsed.description, entries: parsed.entries,
-  }).files;
-  const textOf = (files, rel) => Buffer.from(files.find((f) => f.path === rel).data).toString("utf8");
-  const onDisk = (rel) => {
+  const read = (rel) => {
     const p = path.join(modDir, rel);
-    return fs.existsSync(p) ? fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") : null;
+    return fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null;
   };
-  const now = built(parsed.modName);
-  parsed.keep = [];
-  const info = onDisk("42/mod.info");
-  if (info !== null && info !== textOf(now, "42/mod.info")) parsed.keep.push("42/mod.info");
-  const readme = onDisk("README.txt");
-  if (readme !== null && readme !== textOf(now, "README.txt")) {
-    // the README carries the name it was written with: a name changed in mod.info alone leaves the tool's own README
-    const title = readme.split("\n", 1)[0];
-    const tail = ` (${parsed.modId})`;
-    let own = false;
-    if (title.endsWith(tail)) {
-      try {
-        own = readme === textOf(built(title.slice(0, -tail.length)), "README.txt");
-      } catch {}
-    }
-    if (!own) parsed.keep.push("README.txt");
-  }
-  return parsed;
+  return packgen.loadExistingPack(read);
 }
 
 function printUsage() {
@@ -329,13 +281,13 @@ async function main() {
       entries,
     });
 
+    const merged = packgen.mergeWithExisting(builtPack.files, existingMod);
+    const keptMap = new Map(merged.keptNotes.map((n) => [n.path, n.missingLines]));
     for (const f of builtPack.files) {
-      if (existingMod && existingMod.keep.includes(f.path)) {
+      if (keptMap.has(f.path)) {
         // what the tool would have written and the kept file lacks: the new livery's line, a new car's credit lines
-        const have = new Set(fs.readFileSync(path.join(modDir, f.path), "utf8").split(/\r?\n/));
-        const missing = Buffer.from(f.data).toString("utf8").split("\n").filter((l) => l.trim() && !have.has(l));
         console.error(`Kept ${f.path} as it is (edited by hand). Lines this build would have written that it lacks:`);
-        for (const l of missing) console.error(`  ${l}`);
+        for (const l of keptMap.get(f.path)) console.error(`  ${l}`);
         continue;
       }
       const dest = path.join(modDir, f.path);

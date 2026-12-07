@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 "use strict";
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const viewer3d = require("./viewer3d.js");
 
 function parseArgs(argv) {
   const args = { packs: [], pack: [] };
@@ -12,8 +14,10 @@ function parseArgs(argv) {
       throw new Error(`Unexpected positional argument: ${a}`);
     }
     const key = a.slice(2);
-    if (key === "no-templates" || key === "help") {
-      args[key === "no-templates" ? "noTemplates" : "help"] = true;
+    if (key === "no-templates" || key === "help" || key === "require-models") {
+      if (key === "no-templates") args.noTemplates = true;
+      else if (key === "require-models") args.requireModels = true;
+      else args.help = true;
     } else if (key === "packs" || key === "pack") {
       if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
       args[key].push(argv[++i]);
@@ -131,6 +135,48 @@ function resolveSafePackFile(packDirReal, rawName, label, required) {
   return realFile;
 }
 
+function sha256File(filePath) {
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
+function resolveRepoRelativeFile(repoRootReal, relPath) {
+  if (typeof relPath !== "string" || !relPath || path.isAbsolute(relPath) || relPath.includes("\\")) {
+    throw new Error(`Unsafe source path "${relPath}" in model.bin`);
+  }
+  const segs = relPath.split("/");
+  if (segs.some((s) => !s || s === "." || s === "..")) {
+    throw new Error(`Unsafe source path "${relPath}" in model.bin`);
+  }
+  const candidate = path.join(repoRootReal, ...segs);
+  if (!fs.existsSync(candidate)) {
+    throw new Error(`Missing source file "${relPath}" referenced by model.bin`);
+  }
+  const realFile = fs.realpathSync(candidate);
+  const rel = path.relative(repoRootReal, realFile);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`Path escape for model.bin source "${relPath}"`);
+  }
+  return realFile;
+}
+
+function verifyModelSources(repoRootReal, carId, sources) {
+  const entries = sources ? Object.entries(sources) : [];
+  if (entries.length === 0) {
+    throw new Error(`model.bin for "${carId}" has empty sources map`);
+  }
+  const exportCmd =
+    `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_model.py -- --car ${carId} --out temp/livery-packs --verify`;
+  for (const [relPath, expectedHash] of entries) {
+    const abs = resolveRepoRelativeFile(repoRootReal, relPath);
+    const actualHash = sha256File(abs);
+    if (String(expectedHash).toLowerCase() !== actualHash) {
+      throw new Error(
+        `Stale model.bin for "${carId}": source "${relPath}" sha256 mismatch (header=${expectedHash}, disk=${actualHash}). Re-export with:\n  ${exportCmd}`
+      );
+    }
+  }
+}
+
 function buildPackPayload(packDir, noTemplates) {
   const packDirReal = fs.realpathSync(packDir);
   const meta = JSON.parse(fs.readFileSync(resolveSafePackFile(packDirReal, "meta.json", "meta.json", true), "utf8"));
@@ -213,7 +259,7 @@ function writeTutorialPages(outSiteDir, toolHtml) {
 function printUsage() {
   console.log(
     "Usage: bun scripts/livery/bundle_html.js [--packs <dir>] [--pack <dir> ...] " +
-      "[--out <siteDir>] [--no-templates]\n" +
+      "[--out <siteDir>] [--no-templates] [--require-models]\n" +
       "Default output directory: temp/livery-tool/site"
   );
 }
@@ -225,6 +271,18 @@ function main() {
     process.exit(0);
   }
 
+  const repoRootReal = fs.realpathSync(path.resolve(__dirname, "..", ".."));
+  const runtimeAssets = [
+    { src: path.join(__dirname, "viewer3d.js"), rel: "viewer3d.js" },
+    { src: path.join(__dirname, "vendor", "three.min.js"), rel: path.join("vendor", "three.min.js") },
+    { src: path.join(__dirname, "vendor", "THREE_LICENSE.txt"), rel: path.join("vendor", "THREE_LICENSE.txt") },
+  ];
+  for (const asset of runtimeAssets) {
+    if (!fs.existsSync(asset.src)) {
+      throw new Error(`Missing 3D runtime asset: ${asset.src}`);
+    }
+  }
+
   const packDirs = collectPackDirs(args);
   const outArg = args.out || path.join(__dirname, "..", "..", "temp", "livery-tool", "site");
   const outSiteDir = path.resolve(outArg.endsWith(".html") ? path.dirname(outArg) : outArg);
@@ -233,8 +291,10 @@ function main() {
   const indexEntries = [];
   const seenCars = new Set();
   const stagedPackFiles = [];
+  const stagedModelFiles = [];
 
   for (const packDir of packDirs) {
+    const packDirReal = fs.realpathSync(packDir);
     const payload = buildPackPayload(packDir, Boolean(args.noTemplates));
     const carId = String(payload.meta.car || path.basename(packDir));
     if (!/^[A-Za-z0-9_]+$/.test(carId)) {
@@ -259,6 +319,32 @@ function main() {
     const sizeMb = (Buffer.byteLength(packJsContent, "utf8") / 1024 / 1024).toFixed(2);
     stagedPackFiles.push({ carId, packJsName, packJsPath, packJsContent, sizeMb });
 
+    let modelRel = null;
+    const modelPath = resolveSafePackFile(packDirReal, "model.bin", "model.bin", Boolean(args.requireModels));
+    if (modelPath) {
+      const modelBytes = fs.readFileSync(modelPath);
+      const decodedModel = viewer3d.decodeModelSync(modelBytes);
+      verifyModelSources(repoRootReal, carId, decodedModel.sources);
+
+      const modelJsName = `${carId}.model.js`;
+      const modelJsPath = path.join(outPacksDir, modelJsName);
+      const modelB64 = modelBytes.toString("base64");
+      const modelJsContent =
+        `(function () {\n` +
+        `  var m = ${JSON.stringify(modelB64)};\n` +
+        `  window.TESLA_LIVERY_MODELS = window.TESLA_LIVERY_MODELS || {};\n` +
+        `  window.TESLA_LIVERY_MODELS[${JSON.stringify(carId)}] = m;\n` +
+        `  if (typeof window.__teslaLiveryOnModelLoaded === "function") {\n` +
+        `    window.__teslaLiveryOnModelLoaded(${JSON.stringify(carId)}, m);\n` +
+        `  }\n` +
+        `})();\n`;
+      const modelSizeKb = (Buffer.byteLength(modelJsContent, "utf8") / 1024).toFixed(1);
+      stagedModelFiles.push({ carId, modelJsName, modelJsPath, modelJsContent, modelSizeKb });
+      modelRel = `packs/${modelJsName}`;
+    } else {
+      console.warn(`[warn] ${carId}: missing model.bin (3D preview disabled for this car)`);
+    }
+
     indexEntries.push({
       car: carId,
       displayName: payload.meta.displayName || carId,
@@ -266,6 +352,7 @@ function main() {
       uv: payload.meta.uv,
       paintPixelCount: payload.meta.paintPixelCount || 0,
       file: `packs/${packJsName}`,
+      model: modelRel,
     });
   }
 
@@ -285,15 +372,23 @@ function main() {
   const outHtml = path.join(outSiteDir, "index.html");
 
   fs.mkdirSync(outPacksDir, { recursive: true });
+  fs.mkdirSync(path.join(outSiteDir, "vendor"), { recursive: true });
+  for (const asset of runtimeAssets) {
+    fs.copyFileSync(asset.src, path.join(outSiteDir, asset.rel));
+  }
   for (const item of stagedPackFiles) {
     fs.writeFileSync(item.packJsPath, item.packJsContent, "utf8");
     console.log(`  pack ${item.carId} -> packs/${item.packJsName} (${item.sizeMb} MB)`);
+  }
+  for (const item of stagedModelFiles) {
+    fs.writeFileSync(item.modelJsPath, item.modelJsContent, "utf8");
+    console.log(`  model ${item.carId} -> packs/${item.modelJsName} (${item.modelSizeKb} KB)`);
   }
   fs.writeFileSync(path.join(outPacksDir, "index.js"), indexJsContent, "utf8");
   fs.writeFileSync(outHtml, html, "utf8");
   writeTutorialPages(outSiteDir, html);
   console.log(
-    `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s), ${TUTORIALS.length} tutorial page(s))`
+    `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s), ${stagedModelFiles.length} 3D model(s), ${TUTORIALS.length} tutorial page(s))`
   );
 }
 

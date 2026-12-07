@@ -638,6 +638,10 @@
 
   const _utf8Enc = new TextEncoder();
   const _utf8Dec = new TextDecoder("utf-8");
+  const _utf8DecKeepBom = new TextDecoder("utf-8", { ignoreBOM: true });
+  function decodeUtf8(bytes) {
+    return _utf8DecKeepBom.decode(bytes);
+  }
 
   function escapeLuaString(s) {
     const bytes = _utf8Enc.encode(String(s));
@@ -978,10 +982,17 @@
     return { modId, modName, description, entries, scriptVehicleIds, scriptBlocks, luaEntryIds, luaBlocks };
   }
 
-  function verifyLosslessExistingPack(parsed, luaText, scriptText) {
-    const manualMsg = (target) =>
-      `This livery pack was edited by hand (${target} is not what the tool writes): the tool cannot add to it without losing your edits. Add the new livery by hand.`;
+  function throwPackEdited(target, message) {
+    throw Object.assign(
+      new Error(
+        message ||
+          `This livery pack was edited by hand (${target} is not what the tool writes): the tool cannot add to it without losing your edits. Add the new livery by hand.`
+      ),
+      { code: "packEdited", params: { target } }
+    );
+  }
 
+  function verifyLosslessExistingPack(parsed, luaText, scriptText) {
     const modId = validateModId(parsed.modId);
     const luaFileName = `42/media/lua/shared/${modId}/Liveries.lua`;
     const scriptFileName = `42/media/scripts/vehicles/${modId}.txt`;
@@ -989,12 +1000,12 @@
     const entryIdSet = new Set(parsed.entries.map((e) => e.vehicleId));
     for (const vid of parsed.scriptVehicleIds || []) {
       if (!entryIdSet.has(vid)) {
-        throw new Error(manualMsg(`vehicle "${vid}" in ${scriptFileName}`));
+        throwPackEdited(`vehicle "${vid}" in ${scriptFileName}`);
       }
     }
     for (const lid of parsed.luaEntryIds || []) {
       if (!entryIdSet.has(lid)) {
-        throw new Error(manualMsg(`entry "${lid}" in ${luaFileName}`));
+        throwPackEdited(`entry "${lid}" in ${luaFileName}`);
       }
     }
 
@@ -1005,7 +1016,7 @@
       const name = validateSingleLine(e.name, "Livery display name");
       const vehicleId = `${modId}_${info.pascal}_${suffix}`;
       if (vehicleId !== e.vehicleId) {
-        throw new Error(manualMsg(`entry "${e.vehicleId}" in ${luaFileName}`));
+        throwPackEdited(`entry "${e.vehicleId}" in ${luaFileName}`);
       }
       validated.push({
         info,
@@ -1038,7 +1049,7 @@
           break;
         }
       }
-      throw new Error(manualMsg(`${firstMismatch} (${luaFileName})`));
+      throwPackEdited(`${firstMismatch} (${luaFileName})`);
     }
 
     const normScript = String(scriptText || "").replace(/\r\n/g, "\n");
@@ -1059,8 +1070,173 @@
           break;
         }
       }
-      throw new Error(manualMsg(`${firstMismatch} (${scriptFileName})`));
+      throwPackEdited(`${firstMismatch} (${scriptFileName})`);
     }
+  }
+
+  function normalizeRelPath(p) {
+    return String(p || "").replace(/\\/g, "/").replace(/^(?:\.\/|\/)+/, "");
+  }
+
+  function openPackFiles(files) {
+    const entries = [];
+    for (const f of files || []) {
+      if (!f || typeof f !== "object") continue;
+      const rawName = f.name !== undefined ? f.name : f.path;
+      const rawData = f.bytes !== undefined ? f.bytes : f.data;
+      const norm = normalizeRelPath(rawName);
+      if (!norm || norm.endsWith("/")) continue;
+      const u8 = rawData instanceof Uint8Array ? rawData : new Uint8Array(rawData);
+      entries.push({ path: norm, bytes: u8 });
+    }
+
+    const modInfoHits = entries.filter((e) => e.path === "42/mod.info" || e.path.endsWith("/42/mod.info"));
+    if (modInfoHits.length === 0) {
+      throw Object.assign(new Error("No 42/mod.info found in zip"), { code: "packNotFound" });
+    }
+    if (modInfoHits.length > 1) {
+      throw Object.assign(new Error("Multiple 42/mod.info files found in zip"), { code: "packAmbiguous" });
+    }
+
+    const hitPath = modInfoHits[0].path;
+    const prefix = hitPath.slice(0, hitPath.length - "42/mod.info".length);
+    const fileMap = new Map();
+    for (const e of entries) {
+      if (!e.path.startsWith(prefix)) continue;
+      const rel = e.path.slice(prefix.length);
+      if (rel) {
+        fileMap.set(rel, e.bytes);
+      }
+    }
+
+    return {
+      read(rel) {
+        const key = normalizeRelPath(rel);
+        return fileMap.get(key) || null;
+      },
+      list() {
+        return Array.from(fileMap.keys());
+      },
+    };
+  }
+
+  function loadExistingPack(read, list) {
+    const modInfoBytes = read("42/mod.info");
+    if (!modInfoBytes) {
+      throw Object.assign(new Error("No 42/mod.info found in pack"), { code: "packNotFound" });
+    }
+    const modInfoText = decodeUtf8(modInfoBytes);
+    const prelim = parseExistingPackTexts(modInfoText, "", "");
+    if (!prelim.modId) {
+      throwPackEdited("42/mod.info", "Existing mod.info at 42/mod.info is missing id=");
+    }
+    const luaRel = `42/media/lua/shared/${prelim.modId}/Liveries.lua`;
+    const scriptRel = `42/media/scripts/vehicles/${prelim.modId}.txt`;
+    const luaBytes = read(luaRel);
+    if (!luaBytes) {
+      throwPackEdited(luaRel, `This livery pack was edited by hand (${luaRel} is missing): the tool cannot add to it. Add the new livery by hand.`);
+    }
+    const scriptBytes = read(scriptRel);
+    if (!scriptBytes) {
+      throwPackEdited(scriptRel, `This livery pack was edited by hand (${scriptRel} is missing): the tool cannot add to it. Add the new livery by hand.`);
+    }
+    const luaText = decodeUtf8(luaBytes);
+    const scriptText = decodeUtf8(scriptBytes);
+    const parsed = parseExistingPackTexts(modInfoText, luaText, scriptText);
+    verifyLosslessExistingPack(parsed, luaText, scriptText);
+
+    for (const entry of parsed.entries) {
+      const texRel = `42/media/textures/Vehicles/${entry.vehicleId}.png`;
+      const texBytes = read(texRel);
+      if (!texBytes) {
+        throw Object.assign(new Error(`Existing texture missing for ${entry.vehicleId}: ${texRel}`), {
+          code: "packTextureMissing",
+          params: { file: texRel },
+        });
+      }
+      entry.pngBytes = texBytes instanceof Uint8Array ? texBytes : new Uint8Array(texBytes);
+    }
+
+    // mod.info and README.txt are written again on every build: one the author changed is kept as it is
+    const built = (name) => buildPackFiles({
+      modId: parsed.modId, modName: name, description: parsed.description, entries: parsed.entries,
+    }).files;
+    const textOf = (files, rel) => decodeUtf8(files.find((f) => f.path === rel).data);
+    const now = built(parsed.modName);
+
+    parsed.keep = [];
+    parsed.keepBytes = {};
+    const normInfo = modInfoText.replace(/\r\n/g, "\n");
+    if (normInfo !== textOf(now, "42/mod.info")) {
+      parsed.keep.push("42/mod.info");
+      parsed.keepBytes["42/mod.info"] = modInfoBytes instanceof Uint8Array ? modInfoBytes : new Uint8Array(modInfoBytes);
+    }
+    const readmeBytes = read("README.txt");
+    if (readmeBytes) {
+      const readme = decodeUtf8(readmeBytes).replace(/\r\n/g, "\n");
+      if (readme !== textOf(now, "README.txt")) {
+        // the README carries the name it was written with: a name changed in mod.info alone leaves the tool's own README
+        const title = readme.split("\n", 1)[0];
+        const tail = ` (${parsed.modId})`;
+        let own = false;
+        if (title.endsWith(tail)) {
+          try {
+            own = readme === textOf(built(title.slice(0, -tail.length)), "README.txt");
+          } catch {}
+        }
+        if (!own) {
+          parsed.keep.push("README.txt");
+          parsed.keepBytes["README.txt"] = readmeBytes instanceof Uint8Array ? readmeBytes : new Uint8Array(readmeBytes);
+        }
+      }
+    }
+
+    const extraFiles = [];
+    if (typeof list === "function") {
+      const knownPaths = new Set(now.map((f) => f.path));
+      const allPaths = list().slice().sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      for (const rel of allPaths) {
+        if (knownPaths.has(rel)) continue;
+        const raw = read(rel);
+        if (!raw) continue;
+        extraFiles.push({ path: rel, bytes: raw instanceof Uint8Array ? raw : new Uint8Array(raw) });
+      }
+    }
+    parsed.extraFiles = extraFiles;
+    return parsed;
+  }
+
+  function mergeWithExisting(builtFiles, existing) {
+    if (!existing) {
+      return { files: builtFiles.slice(), keptNotes: [] };
+    }
+    const keepSet = new Set(existing.keep || []);
+    const keepBytes = existing.keepBytes || {};
+    const outFiles = [];
+    const keptNotes = [];
+
+    for (const f of builtFiles) {
+      if (keepSet.has(f.path) && keepBytes[f.path]) {
+        const oldBytes = keepBytes[f.path] instanceof Uint8Array ? keepBytes[f.path] : new Uint8Array(keepBytes[f.path]);
+        const have = new Set(decodeUtf8(oldBytes).split(/\r?\n/));
+        const missingLines = decodeUtf8(f.data).split("\n").filter((l) => l.trim() && !have.has(l));
+        keptNotes.push({ path: f.path, missingLines });
+        outFiles.push({ path: f.path, data: oldBytes });
+      } else {
+        outFiles.push(f);
+      }
+    }
+
+    const seenPaths = new Set(outFiles.map((f) => f.path));
+    for (const ef of existing.extraFiles || []) {
+      if (!ef || !ef.path || seenPaths.has(ef.path)) continue;
+      const bytes = ef.bytes instanceof Uint8Array ? ef.bytes : new Uint8Array(ef.bytes);
+      outFiles.push({ path: ef.path, data: bytes });
+      seenPaths.add(ef.path);
+    }
+
+    outFiles.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    return { files: outFiles, keptNotes };
   }
 
   return {
@@ -1083,5 +1259,8 @@
     buildPackFiles,
     parseExistingPackTexts,
     verifyLosslessExistingPack,
+    openPackFiles,
+    loadExistingPack,
+    mergeWithExisting,
   };
 });

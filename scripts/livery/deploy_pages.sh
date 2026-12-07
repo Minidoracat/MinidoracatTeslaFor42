@@ -7,7 +7,7 @@ packs=${1:-temp/livery-packs}
 out=temp/livery-tool/pages
 rm -rf "$out"
 mkdir -p "$out"
-bun scripts/livery/bundle_html.js --packs "$packs" --out "$out/livery"
+bun scripts/livery/bundle_html.js --packs "$packs" --out "$out/livery" --require-models
 touch "$out/.nojekyll"
 printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=livery/"><a href="livery/">Tesla Collection livery tool</a>' > "$out/index.html"
 url=$(git remote get-url origin)
