@@ -1,6 +1,11 @@
 module Base
 {
-    vehicle MinidoracatTesla_Roadster2
+    /* The Roadster Rocket's body: everything but its paints. Livery packs (other mods) inherit it as a new vehicle id
+       (template! = MinidoracatTesla_Body_Roadster2, carModelName = MinidoracatTesla_Roadster2, their own skins),
+       like vanilla's profession vehicles; references/two-seat.md "範本". Templates are parsed with every script
+       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file
+       may sort before or after this one. Renaming it breaks every pack: it is a published id. */
+    template vehicle MinidoracatTesla_Body_Roadster2
     {
         template! = MinidoracatTeslaSoloNoFrunk,
         /* ---- numbers and parts (TeslaLogic) ---- */
@@ -128,10 +133,6 @@ module Base
             file = MinidoracatTesla_Roadster2,
             scale = 1.82,
             offset = 0.0000 0.1978 0.0000,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Roadster2_AnoWhite,
         }
         textureMask = Vehicles/MinidoracatTesla_Roadster2_mask,
         textureLights = Vehicles/MinidoracatTesla_Roadster2_lights,
@@ -380,6 +381,15 @@ module Base
             {
                 file = MinidoracatTesla_Roadster2_Armor,
             }
+        }
+    }
+    /* the factory paints: skin i = Core.lua colors[i + 1]; saved games keep the index, so only append */
+    vehicle MinidoracatTesla_Roadster2
+    {
+        template! = MinidoracatTesla_Body_Roadster2,
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Roadster2_AnoWhite,
         }
     }
 }

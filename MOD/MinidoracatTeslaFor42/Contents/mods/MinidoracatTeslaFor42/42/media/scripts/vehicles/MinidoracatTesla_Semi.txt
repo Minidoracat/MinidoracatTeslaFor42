@@ -1,6 +1,11 @@
 module Base
 {
-    vehicle MinidoracatTesla_Semi
+    /* The Semi's body: everything but its paints. Livery packs (other mods) inherit it as a new vehicle id
+       (template! = MinidoracatTesla_Body_Semi, carModelName = MinidoracatTesla_Semi, their own skins),
+       like vanilla's profession vehicles; references/two-seat.md "範本". Templates are parsed with every script
+       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file
+       may sort before or after this one. Renaming it breaks every pack: it is a published id. */
+    template vehicle MinidoracatTesla_Body_Semi
     {
         template! = MinidoracatTeslaCab,
         /* ---- numbers and parts (TeslaLogic) ---- */
@@ -126,10 +131,6 @@ module Base
             file = MinidoracatTesla_Semi,
             scale = 1.82,
             offset = 0.0000 0.7150 -0.3276,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_Semi_White,
         }
         textureMask = Vehicles/MinidoracatTesla_Semi_mask,
         textureLights = Vehicles/MinidoracatTesla_Semi_lights,
@@ -351,6 +352,15 @@ module Base
             {
                 file = MinidoracatTesla_Semi_Armor,
             }
+        }
+    }
+    /* the factory paints: skin i = Core.lua colors[i + 1]; saved games keep the index, so only append */
+    vehicle MinidoracatTesla_Semi
+    {
+        template! = MinidoracatTesla_Body_Semi,
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_Semi_White,
         }
     }
 }

@@ -2,16 +2,16 @@
 -- vanilla ClothingItems that leave the roof by more than 10 mm. HatHide.lua hides them there.
 -- The inputs it was measured on (scripts/tall_hats.py; verify_local fails when one changes):
 -- input tool bea3b0b475d80679
--- input ModelY 69cceba2a5386f7f
--- input Model3 765da0cc81037a41
--- input ModelS d198fb1b8c9361dc
--- input ModelX ee713a743cdf7333
--- input Cybertruck 0845e859940110c8
--- input ModelYL 80c896a8acfc0764
--- input Roadster 16494a55b4eed71a
--- input Cybercab 4885b4b5b6334547
--- input Semi ff557bb6611d74ff
--- input Roadster2 a8f18d03232e6541
+-- input ModelY dc0242b23599e049
+-- input Model3 09f08c6386259521
+-- input ModelS e104f80b90cde905
+-- input ModelX a892f48e2584721b
+-- input Cybertruck cee95f1c135add44
+-- input ModelYL dd447541a102ba28
+-- input Roadster 81a87e70cfeef1d8
+-- input Cybercab 8c8cd879b14fc5b1
+-- input Semi 49bbc00974241e47
+-- input Roadster2 f3d8e026a3c3c93a
 MinidoracatTesla = MinidoracatTesla or {}
 MinidoracatTesla.TallHats = {
     ["Cybercab/FrontLeft"] = { Hat_Antlers = true, Hat_BunnyEarsBlack = true, Hat_BunnyEarsWhite = true, Hat_CrashHelmetFULL_Black_Spiked = true, Hat_CrashHelmetFULL_Spiked = true, Hat_DeerHeadress = true, Hat_GoldStar = true, Hat_Spiffo = true, Hat_Stovepipe = true, Hat_Stovepipe_Black = true, Hat_Stovepipe_UncleSam = true, Hat_TinFoilHat = true, Hat_Witch = true, Hat_Wizard = true },

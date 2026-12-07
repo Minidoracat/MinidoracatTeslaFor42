@@ -1,6 +1,11 @@
 module Base
 {
-    vehicle MinidoracatTesla_ModelS
+    /* The Model S's body: everything but its paints. Livery packs (other mods) inherit it as a new vehicle id
+       (template! = MinidoracatTesla_Body_ModelS, carModelName = MinidoracatTesla_ModelS, their own skins),
+       like vanilla's profession vehicles; references/two-seat.md "範本". Templates are parsed with every script
+       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file
+       may sort before or after this one. Renaming it breaks every pack: it is a published id. */
+    template vehicle MinidoracatTesla_Body_ModelS
     {
         template! = MinidoracatTeslaBase,
         /* ---- numbers and parts (TeslaLogic) ---- */
@@ -54,38 +59,6 @@ module Base
             file = MinidoracatTesla_ModelS,
             scale = 1.82,
             offset = 0.0000 0.1978 0.0000,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_StealthGrey,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_LunarSilver,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_PearlWhite,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_UltraRed,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_DiamondBlack,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_FrostBlue,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_SolidBlack,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelS_DeepBlue,
         }
         textureMask = Vehicles/MinidoracatTesla_ModelS_mask,
         textureLights = Vehicles/MinidoracatTesla_ModelS_lights,
@@ -433,6 +406,43 @@ module Base
             {
                 file = MinidoracatTesla_ModelS_Armor,
             }
+        }
+    }
+    /* the factory paints: skin i = Core.lua colors[i + 1]; saved games keep the index, so only append */
+    vehicle MinidoracatTesla_ModelS
+    {
+        template! = MinidoracatTesla_Body_ModelS,
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_StealthGrey,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_LunarSilver,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_PearlWhite,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_UltraRed,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_DiamondBlack,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_FrostBlue,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_SolidBlack,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelS_DeepBlue,
         }
     }
 }

@@ -1,6 +1,11 @@
 module Base
 {
-    vehicle MinidoracatTesla_ModelYL
+    /* The Model Y L's body: everything but its paints. Livery packs (other mods) inherit it as a new vehicle id
+       (template! = MinidoracatTesla_Body_ModelYL, carModelName = MinidoracatTesla_ModelYL, their own skins),
+       like vanilla's profession vehicles; references/two-seat.md "範本". Templates are parsed with every script
+       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file
+       may sort before or after this one. Renaming it breaks every pack: it is a published id. */
+    template vehicle MinidoracatTesla_Body_ModelYL
     {
         template! = MinidoracatTeslaBase,
         /* ---- numbers and parts (TeslaLogic) ---- */
@@ -67,34 +72,6 @@ module Base
             file = MinidoracatTesla_ModelYL,
             scale = 1.82,
             offset = 0.0000 0.2878 0.0000,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_StealthGrey,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_PearlWhite,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_DiamondBlack,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_UltraRed,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_CosmicSilver,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_GlacierBlue,
-        }
-        skin
-        {
-            texture = Vehicles/MinidoracatTesla_ModelYL_MarineBlue,
         }
         textureMask = Vehicles/MinidoracatTesla_ModelYL_mask,
         textureLights = Vehicles/MinidoracatTesla_ModelYL_lights,
@@ -482,6 +459,39 @@ module Base
             {
                 file = MinidoracatTesla_ModelYL_Armor,
             }
+        }
+    }
+    /* the factory paints: skin i = Core.lua colors[i + 1]; saved games keep the index, so only append */
+    vehicle MinidoracatTesla_ModelYL
+    {
+        template! = MinidoracatTesla_Body_ModelYL,
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_StealthGrey,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_PearlWhite,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_DiamondBlack,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_UltraRed,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_CosmicSilver,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_GlacierBlue,
+        }
+        skin
+        {
+            texture = Vehicles/MinidoracatTesla_ModelYL_MarineBlue,
         }
     }
 }
