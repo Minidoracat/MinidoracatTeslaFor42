@@ -8,7 +8,7 @@ const core = require("./core.js");
 const packgen = require("./packgen.js");
 
 const VIEW_NAMES = ["left", "right", "top", "front", "rear"];
-const BOOL_FLAGS = new Set(["json", "help", "lightbar", "no-overwrite"]);
+const BOOL_FLAGS = new Set(["json", "help", "lightbar", "pushbar", "taxi-sign", "no-overwrite"]);
 const VALUE_FLAGS = new Set([
   "car", "pack", "left", "right", "top", "front", "rear",
   "base", "finish", "blend", "out",
@@ -166,7 +166,7 @@ function printUsage() {
       "  Livery mod pack (creates or appends to a B42 mod folder):\n" +
       "    bun scripts/livery/bake.js --car cybertruck [--left ...] [--base ...] [--finish ...] " +
       "--mod <outDir> --mod-id <ModId> [--mod-name <Name>] [--mod-desc <Desc>] " +
-      "--id <Suffix> --name <LiveryName> [--lightbar] [--no-overwrite]"
+      "--id <Suffix> --name <LiveryName> [--lightbar] [--pushbar] [--taxi-sign] [--no-overwrite]"
   );
 }
 
@@ -227,6 +227,21 @@ async function main() {
         `--lightbar is not supported for ${carInfo.displayName} yet (no MinidoracatTesla_Lightbar_${carInfo.pascal} template in main MOD; supported: ${supported})`
       );
     }
+    if (args.pushbar && !packgen.hasPushBarTemplate(carInfo.car)) {
+      const supported = packgen.PUSHBAR_CARS.map((c) => (packgen.CAR_INFO[c] ? packgen.CAR_INFO[c].pascal : c)).join(", ");
+      throw new Error(
+        `--pushbar is not supported for ${carInfo.displayName} (no MinidoracatTesla_PushBar_${carInfo.pascal} template in main MOD; supported: ${supported})`
+      );
+    }
+    if (args["taxi-sign"] && !packgen.hasTaxiSignTemplate(carInfo.car)) {
+      const supported = packgen.TAXISIGN_CARS.map((c) => (packgen.CAR_INFO[c] ? packgen.CAR_INFO[c].pascal : c)).join(", ");
+      throw new Error(
+        `--taxi-sign is not supported for ${carInfo.displayName} (no MinidoracatTesla_TaxiSign_${carInfo.pascal} template in main MOD; supported: ${supported})`
+      );
+    }
+    if (args["taxi-sign"] && args.lightbar) {
+      throw new Error("--taxi-sign and --lightbar sit on the same roof mount: choose one");
+    }
 
     const vehicleId = packgen.makeVehicleId(modId, carInfo.car, suffix, rawMeta);
     if (existingMod) {
@@ -249,6 +264,8 @@ async function main() {
       vehicleId,
       name: displayName,
       lightbar: Boolean(args.lightbar),
+      pushbar: Boolean(args.pushbar),
+      taxiSign: Boolean(args["taxi-sign"]),
       meta: rawMeta,
     };
   }
@@ -291,6 +308,8 @@ async function main() {
       hsv: result.hsv,
       pngBytes: outBytes,
       lightbar: newEntryMeta.lightbar,
+      pushbar: newEntryMeta.pushbar,
+      taxiSign: newEntryMeta.taxiSign,
       meta: pack.meta,
     };
 

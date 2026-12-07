@@ -347,6 +347,10 @@ CAR = dict(
         sill=dict(z=0.27, y=(-0.84, 1.04), r=0.025, sides=10, gap=0.012, bend=0.05, brackets=(-0.45, 0.10, 0.65)),
         roof=None,
     ),
+    # police push bar (pushbar.py, livery packs): posts outside the front plate (|x| 0.18 + their stand-off), the low
+    # bar under it (0.39), the high one over it; the brackets back under the wedge nose's sloping underside
+    PUSHBAR=dict(x=0.33, post=(0.055, 0.05), z=(0.275, 0.80), bars=(0.33, 0.66), bar=(0.035, 0.04), pad=(0.04, 0.012),
+                 gap=0.02, mount=(0.29, 0.10)),
     # TeslaRoofRack (roofrack.py, card #146): the roof behind the apex (y 0.40, the light bar ahead of it on the
     # windshield's top edge) slopes ~7 deg down to the sail over the bed's front wall (y -0.67); the feet on the
     # roof's edge (|x| 0.50, the glass roof inside). One model per item, keyed by model id (file <NAME>_<id>,

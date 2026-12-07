@@ -710,6 +710,58 @@ module Base
         scale = 0.5495,
     }
 
+    /* part TeslaTaxiSign (scripts/vehicles/MinidoracatTesla_TaxiSign.txt, skf/lightbar.py SHAPE=taxi): the light */
+    /* bar's palette; its face (cell 16) lights with either headlight (the frag's "taxi sign"). */
+    model MinidoracatTesla_TaxiSign
+    {
+        mesh = vehicles/MinidoracatTesla_TaxiSign,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    /* part TeslaPushBar (scripts/vehicles/MinidoracatTesla_PushBar.txt, skf/pushbar.py): the kits' palette, car frame */
+    model MinidoracatTesla_Cybertruck_PushBar
+    {
+        mesh = vehicles/MinidoracatTesla_Cybertruck_PushBar,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_Model3_PushBar
+    {
+        mesh = vehicles/MinidoracatTesla_Model3_PushBar,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_ModelY_PushBar
+    {
+        mesh = vehicles/MinidoracatTesla_ModelY_PushBar,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_ModelX_PushBar
+    {
+        mesh = vehicles/MinidoracatTesla_ModelX_PushBar,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
     model MinidoracatTesla_ModelYL_Detail
     {
         mesh = vehicles/MinidoracatTesla_ModelYL_Detail,

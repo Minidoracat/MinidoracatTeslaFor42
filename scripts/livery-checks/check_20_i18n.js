@@ -183,6 +183,12 @@ const triggered = [
   [caught(() => packgen.validateEntry("MyPack", entry({ name: "" }))), "nameRequired", "Livery display name is required"],
   [caught(() => packgen.validateEntry("MyPack", entry({ car: "roadster", lightbar: true }))), "lightbarUnsupported",
     /^Lightbar is not supported for .+ yet \(no MinidoracatTesla_Lightbar_Roadster template in the main MOD; currently supported: .+\)$/],
+  [caught(() => packgen.validateEntry("MyPack", entry({ car: "model_s", pushbar: true }))), "pushbarUnsupported",
+    /^Push bar is not supported for .+ \(no MinidoracatTesla_PushBar_ModelS template in the main MOD; supported: .+\)$/],
+  [caught(() => packgen.validateEntry("MyPack", entry({ taxiSign: true }))), "taxiSignUnsupported",
+    /^Taxi sign is not supported for .+ \(no MinidoracatTesla_TaxiSign_ModelY template in the main MOD; supported: .+\)$/],
+  [caught(() => packgen.validateEntry("MyPack", entry({ car: "model_3", taxiSign: true, lightbar: true }))), "taxiSignWithLightbar",
+    "The taxi sign and the police lightbar sit on the same roof mount: choose one"],
 ];
 // CLI-only messages stay codeless
 assert.equal(caught(() => packgen.validateSingleLine("", "Mod name")).code, undefined, "validateSingleLine without a code must stay codeless");

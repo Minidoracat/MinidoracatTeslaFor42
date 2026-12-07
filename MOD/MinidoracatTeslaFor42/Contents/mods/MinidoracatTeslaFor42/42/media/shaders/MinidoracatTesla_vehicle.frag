@@ -195,6 +195,13 @@ const vec3 LB_CELL[3] = vec3[3](
 const vec3 LB_LIT[4] = vec3[4](vec3(1.0, 0.10, 0.06), vec3(0.12, 0.32, 1.0), vec3(1.0, 0.55, 0.05), vec3(1.0, 1.0, 1.0));
 const float LB_CORE = 0.28;        // a lit lens's white core (calibration knob)
 const float LB_SMOKE = 0.16;       // an unlit lens: this much of its colour over the housing's (calibration knob)
+// taxi sign (part TeslaTaxiSign: model MinidoracatTesla_TaxiSign, lightbar.py SHAPE=taxi) on the same palette: its
+// face, cell LB_SIGN, lights with either headlight (slot 4 HeadlightRight = [0][1], 8 HeadlightLeft = [0][2]; the
+// engine sets them while the headlights are on with charge in the 12V battery, BaseVehicle.java:5892-5919); its letters
+// and feet are cell 1, its base cell 0. Cells 3-7 stay free.
+const int LB_SIGN = 16;
+const vec3 LB_SIGN_COL = vec3(1.0, 0.76, 0.08);   // taxi yellow
+const float LB_SIGN_CORE = 0.18;   // a lit face's white core (calibration knob)
 const float GLASS_DOOR_U = 16.0;   // pzveh.py
 const float GLASS_TINT_U = 128.0;  // pzveh.py: a car's glass tint level (GLASS_SHUT) rides UV1 u + this x the level
 
@@ -270,6 +277,12 @@ void main()
 	{
 		int cell = int(-texCoords1.x - LB_U);
 		vec3 lit = clamp(lighting, NIGHT_FLOOR, 1.0) * TintColourNew;
+		if (cell == LB_SIGN)
+		{
+			float headlit = max(TextureLightsEnables2[0][1], TextureLightsEnables2[0][2]);
+			gl_FragColor = vec4(mix(LB_SIGN_COL * lit, mix(LB_SIGN_COL, vec3(1.0), LB_SIGN_CORE), step(0.5, headlit)), TexturePainColor.a);
+			return;
+		}
 		if (cell < LB_LENS0)
 		{
 			gl_FragColor = vec4(LB_CELL[cell] / 255.0 * lit, TexturePainColor.a);

@@ -72,7 +72,9 @@ Do the same for all five views. Keep in mind:
 2. Fill in **Mod Name**, for example `My Police Tesla`. Players see it in the game's mod list.
 3. Back above, fill in **Livery ID Suffix**, for example `Patrol`, and **In-Game Display Name**, for example
    `Louisville Police` (shown in the phone app and on the gauge).
-4. Tick **Include Police Lightbar** to get the red-and-blue light bar and siren on the roof.
+4. Tick **Include Police Lightbar** to get the red-and-blue light bar and siren on the roof. The row below it,
+   **Include Police Push Bar**, adds a push bar on the front bumper (Cybertruck, Model 3, Model Y, Model X); this
+   example leaves it unticked. A Model 3 also has **Include Taxi Roof Sign**.
 5. Click **Add to Mod Pack**. The list now shows `MyPoliceTesla_Cybertruck_Patrol`: that is this car's id in game.
 6. For more liveries (same car or another one), go back to step 1; click **Add to Mod Pack** once for each.
 7. Click **Download Mod Pack (.zip)**.

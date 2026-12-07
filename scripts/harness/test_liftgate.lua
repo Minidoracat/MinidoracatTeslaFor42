@@ -689,6 +689,12 @@ LG.onVehicleCommand("vehicle", "remove", driver, { vehicle = v:getId() })
 repair(gas:getId())
 check(#v.glass == 0 and #H.sent == n, "another vehicle command, another make's repair: nothing")
 driver._admin = nil
+v.glass, n = {}, #H.sent
+LG.glassAfter(v, { { getId = function() return "TeslaArmor" end, getInventoryItem = function() return nil end } })
+gl = H.sent[n + 1]
+check(table.concat(v.glass, ",") == "Glass-,Glass+" and gl and gl.command == "glassLast" and keys(gl.args.parts) == 1
+    and gl.args.parts.TeslaArmor == -1,
+    "glassAfter for a kit taken off (no item, Upgrades.lua): glass to the end, glassLast { the part: -1 }")
 
 H.section("liftgate: client")
 H.side(true, false)
@@ -781,6 +787,16 @@ T.ClientCommands.glassLast({ vid = 424242, parts = { DoorRearLeft = 1 } })
 tick(1)
 T.ClientCommands.glassLast({ vid = cv:getId() })
 check(#cv.glass == 0 and H.count("OnTick") == ticks, "glassLast for a car not loaded, or without parts: nothing left")
+-- a kit taken off (Upgrades.lua T.UninstallComplete.Armor): -1 waits until the part has no item here either
+cv.glass, crl.item = {}, newItem()
+T.ClientCommands.glassLast({ vid = cv:getId(), parts = { DoorRearLeft = -1 } })
+tick(1)
+check(#cv.glass == 0 and H.count("OnTick") == ticks + 1, "client glassLast -1, the part's item still here: waits")
+crl.item = nil
+tick(1)
+check(table.concat(cv.glass, ",") == "Glass-,Glass+" and H.count("OnTick") == ticks,
+    "...its item gone here too: glass to the end, OnTick removed")
+cv.glass, crl.item = {}, old
 -- the driver clicking the car picture twice a second for a minute (the fake's four doors, round and round), each
 -- request through the server's dispatch (Commands.lua CommandRate): none dropped, the busiest 10 s keeps half its
 -- budget again to spare

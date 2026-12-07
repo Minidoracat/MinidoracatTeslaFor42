@@ -13,10 +13,24 @@ one point (the frag never reads it there). Car's left = mesh -X (pzveh.py axes) 
 
     B="C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
     "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py
+    SHAPE=taxi "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py      # the taxi sign
+    SHAPE=taxi TAXI_FACE=bar "$B" ...    # the sign lit as a light bar instead (cells 12 / 13; temp/taxisign only)
 
 Writes models_X/vehicles/MinidoracatTesla_Lightbar.fbx, checks each MOUNTS car against its shipped body, doors and
 roof racks (no vertex inside the body, clearances; stops on a failure), prints the part model offset for
 scripts/vehicles/MinidoracatTesla_Lightbar.txt and writes temp/lightbar/check.json.
+
+Raised (model Raised, the same file, shown while the car wears TeslaArmor): for a MOUNTS car whose "armor" has a roof
+basket under the model, the same x and y lifted until the model's lowest point is RAISE_GAP over the basket's highest
+point under its plan rectangle (rays every 0.004), proved to cross no triangle of the basket, the body or any door at
+any frame of its clip (stops on a failure); printed as "<LIGHTBAR|TAXISIGN> <car> raised offset = x y z" with its
+numbers, and kept under "raised" in check.json. A car without a basket gets no line.
+
+SHAPE=taxi: the Model 3 taxi roof sign (template MinidoracatTesla_TaxiSign_Model3, part TeslaTaxiSign) on the same
+palette and checks: a plate on four feet carrying a trapezoid sign with TAXI raised on its front and back faces; the
+face is cell LB_SIGN (16: lights with the headlights, the frag's "taxi sign"), the letters and feet cell 1, the plate
+cell 0. Writes models_X/vehicles/MinidoracatTesla_TaxiSign.fbx (TAXI_FACE=bar: the face as the amber L / R lenses,
+cells 12 / 13, to temp/taxisign/MinidoracatTesla_TaxiSignBar.fbx, a comparison only) and temp/taxisign/check.json.
 """
 import json, os, sys
 import bmesh
@@ -76,7 +90,24 @@ MOUNTS = {
     "semi":       dict(body="MinidoracatTesla_Semi", shell=("MinidoracatTesla_Semi_Glass",), y=0.85,
                        others=("MinidoracatTesla_Semi_Doors",)),
 }
+
+# ---- the taxi sign (SHAPE=taxi): about 60 x 23 cm on its plate, the sign 17.6 cm over the feet' underside; letters
+# 11.4 cm high on the sloped faces, raised 6 mm
+SHAPE = os.environ.get("SHAPE", "bar")
+BAR_FACE = os.environ.get("TAXI_FACE") == "bar"
+SIGN = 16             # the frag's LB_SIGN
+SIGN_X, SIGN_Z = 0.225, 0.115         # the sign's half length; its height over the plate
+SIGN_D = (0.17, 0.07)                 # its depth at the plate / at its top
+LETTER_H, LETTER_S, LETTER_T = 0.094, 0.019, 0.005   # letter height, stroke, how far they stand off the face
+if SHAPE == "taxi":
+    NAME = "MinidoracatTesla_TaxiSign" + ("Bar" if BAR_FACE else "")
+    HALF, DEPTH, CHAMFER = 0.248, 0.19, 0.015
+    FOOT_H, FOOT_WH, FOOT_IN = 0.012, (0.05, 0.05), (0.05, 0.035)
+    BASE = (FOOT_H, FOOT_H + 0.018)
+    # over the front seats, ahead of the roof's crest; the armor roof basket (y -0.80..0.16) is another livery's
+    MOUNTS = {"model_3": dict(MOUNTS["model_3"], y=-0.20)}
 GAP = 0.003           # the highest roof point under the feet to the feet's underside
+RAISE_GAP = 0.005     # raised: the armor roof basket's highest point under the model to the model's lowest point
 
 
 def box(x0, x1, y0, y1, z0, z1, top_in=0.0, bottom=False):
@@ -107,12 +138,62 @@ def pieces():
         for sy in (-1, 1):
             out.append((box(sx * fx - FOOT_WH[0] / 2, sx * fx + FOOT_WH[0] / 2, sy * fy - FOOT_WH[1] / 2, sy * fy + FOOT_WH[1] / 2,
                             0.0, FOOT_H, bottom=True), FOOT))
+    if SHAPE == "taxi":
+        return out + taxi_pieces()
     d = DEPTH / 2 - LENS_IN
     out.append((box(-CENTRE_X, CENTRE_X, -d, d, BASE[1], CENTRE_Z, top_in=LENS_TOP_IN - LENS_IN), CENTRE))
     for side, sx in (("L", -1), ("R", 1)):           # mesh -X = the car's left = the engine's L
         x0, x1 = sorted((sx * LENS_X[0], sx * LENS_X[1]))
         cell = LENS0 + 2 * COLOUR[LENS[side]] + (0 if side == "L" else 1)
         out.append((box(x0, x1, -d, d, BASE[1], LENS_Z, top_in=LENS_TOP_IN - LENS_IN), cell))
+    return out
+
+
+def letters():
+    """TAXI as convex strokes [(u, v) counter-clockwise], centred on (0, 0), u to the reader's right, v up."""
+    h, s, gap = LETTER_H / 2, LETTER_S, 0.02
+    wt, wa, wx = 0.07, 0.082, 0.072   # T, A, X widths (A wide enough for an open counter over its crossbar)
+    rect = lambda u0, u1, v0, v1: [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]  # noqa: E731
+    sw = s * 1.1                      # a slanted stroke's width across u
+    out, u = [], -(wt + wa + wx + s + 3 * gap) / 2
+    out += [rect(u, u + wt, h - s, h), rect(u + (wt - s) / 2, u + (wt + s) / 2, -h, h - s)]           # T
+    u += wt + gap
+    c = u + wa / 2
+    out += [[(u, -h), (u + sw, -h), (c + sw / 2, h), (c - sw / 2, h)],                              # A
+            [(u + wa - sw, -h), (u + wa, -h), (c + sw / 2, h), (c - sw / 2, h)],
+            rect(u + 0.016, u + wa - 0.016, -0.032, -0.016)]
+    u += wa + gap
+    out += [[(u, -h), (u + sw, -h), (u + wx, h), (u + wx - sw, h)],                                  # X
+            [(u + wx - sw, -h), (u + wx, -h), (u + sw, h), (u, h)]]
+    u += wx + gap
+    return out + [rect(u, u + s, -h, h)]                                                              # I
+
+
+def taxi_pieces():
+    """The sign (two halves, x < 0 and x > 0: TAXI_FACE=bar lights them as the L / R lenses) and its letters raised
+    on the sloped front and back faces, read from in front of each (front: u along -x; mesh +Y = the car's front)."""
+    (b, t), z0, z1 = (d / 2 for d in SIGN_D), BASE[1], BASE[1] + SIGN_Z
+    out = []
+    for sx in (-1, 1):
+        x0, x1 = sorted((0.0, sx * SIGN_X))
+        bot = [(x0, -b, z0), (x1, -b, z0), (x1, b, z0), (x0, b, z0)]
+        top = [(x0, -t, z1), (x1, -t, z1), (x1, t, z1), (x0, t, z1)]
+        q = [top, bot[::-1], [bot[0], bot[1], top[1], top[0]], [bot[2], bot[3], top[3], top[2]]]
+        e = 1 if sx > 0 else 3            # the outer end: corners 1, 2 (x1) or 3, 0 (x0)
+        q.append([bot[e], bot[(e + 1) % 4], top[(e + 1) % 4], top[e]])
+        out.append((q, (LENS0 + 2 * COLOUR["amber"] + (sx > 0)) if BAR_FACE else SIGN))
+    L = np.hypot(b - t, SIGN_Z)
+    for sy in (1, -1):                     # front, back
+        ex = np.array([-sy, 0.0, 0.0])
+        ev = np.array([0.0, -sy * (b - t), SIGN_Z]) / L
+        en = np.cross(ex, ev)
+        o = np.array([0.0, sy * (b + t) / 2, (z0 + z1) / 2])
+        for poly in letters():
+            base = [o + u * ex + v * ev for u, v in poly]
+            top = [p + LETTER_T * en for p in base]
+            n = len(poly)
+            out.append(([[tuple(p) for p in top]] + [[tuple(base[i]), tuple(base[(i + 1) % n]), tuple(top[(i + 1) % n]),
+                                                       tuple(top[i])] for i in range(n)], FOOT))
     return out
 
 
@@ -269,7 +350,9 @@ def _draw_lightbar(buf, P, tris, cells, map_fn):
     """Draw lightbar faces/edges in black housing + red(L) / blue(R) / dark centre."""
     palette = {HOUSING: (35, 38, 42), FOOT: (20, 20, 24), CENTRE: (85, 90, 98),
                LENS0 + 2 * COLOUR["red"] + 0: (225, 45, 45),
-               LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235)}
+               LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235),
+               LENS0 + 2 * COLOUR["amber"]: (240, 150, 30), LENS0 + 2 * COLOUR["amber"] + 1: (240, 150, 30),
+               SIGN: (250, 200, 30)}
     for t, c in zip(tris, cells):
         pts = P[t]
         px, py = map_fn(pts)
@@ -509,6 +592,25 @@ def check_mount(car, m, V, lb_tris, lb_cells, preview_dir):
         alo, ahi = av.min(0), av.max(0)
         res["armor_roof"] = dict(min_distance=round(min(ab.find_nearest(Vector(p))[3] for p in P), 4),
                                  bbox_overlap=bool(np.all(P.max(0) >= alo) and np.all(P.min(0) <= ahi)))
+        # raised (the Raised model, worn over the TeslaArmor roof basket): same x, y; lowest point RAISE_GAP over the
+        # basket's highest point under the model's plan rectangle
+        lo, hi = np.min(V, 0), np.max(V, 0)
+        tops = [h[0].z for x in np.arange(lo[0], hi[0] + 1e-9, 0.004) for y in np.arange(lo[1], hi[1] + 1e-9, 0.004)
+                for h in (ab.ray_cast(Vector((x, y0 + y, 5.0)), Vector((0, 0, -1))),) if h[0] is not None]
+        if tops:
+            zr = round(max(tops) + RAISE_GAP, 4)
+            Q = np.array(V) + [0.0, y0, zr]
+            qb = BVHTree.FromPolygons([Vector(p) for p in Q], lb_tris.tolist())
+            d_min, d_ov, _ = check_doors_sweep(doors_name, Q, lb_tris)
+            res["raised"] = dict(offset_mesh=[0.0, round(y0, 4), zr], offset_script=[0.0, round(zr / SCALE, 4),
+                                                                                         round(y0 / SCALE, 4)],
+                                 basket_top_under=round(max(tops), 4),
+                                 armor_min=round(min(min(ab.find_nearest(Vector(p))[3] for p in Q),
+                                                     min(qb.find_nearest(Vector(p))[3] for p in av)), 4),
+                                 armor_pairs=len(ab.overlap(qb)), body_pairs=len(bvh.overlap(qb)),
+                                 body_min=round(min(bvh.find_nearest(Vector(p))[3] for p in Q), 4),
+                                 over_roof_at_x0=round(zr - probe[0].z, 4) if probe[0] else None,
+                                 doors_min=d_min, doors_overlap=d_ov)
     rb = m.get("roofbar")
     if rb:
         res["roofbar"] = dict(y=rb["y"], z=rb["z"], half_x=rb["x"], y_gap=round(rb["y"][0] - float(P[:, 1].max()), 4))
@@ -522,26 +624,20 @@ def main():
         bpy.data.objects.remove(ob)
     V, F, C = build()
     ob = make_object(V, F, C)
-    tmp = os.path.join(pv.REPO, "temp", "lightbar")
+    taxi = os.path.join(pv.REPO, "temp", "taxisign")
+    tmp = os.path.join(pv.REPO, "temp", "lightbar") if SHAPE != "taxi" else os.path.join(taxi, "bar") if BAR_FACE else taxi
     os.makedirs(tmp, exist_ok=True)
-    out = os.path.join(pv.VEH_DIR, NAME + ".fbx")
+    out = os.path.join(taxi if BAR_FACE else pv.VEH_DIR, NAME + ".fbx")
     tmp_out = os.path.join(tmp, NAME + ".tmp.fbx")
     pv.export_fbx(ob, tmp_out)
     rv, rt, ru1 = pv.read_fbx(tmp_out)[0]
     lb_cells = [int(round(-u - LB_U - 0.5)) for u in ru1.reshape(-1, 3)[:, 0]]
-    if os.path.isfile(out):
-        ov, ot, ou1 = pv.read_fbx(out)[0]
-        if np.array_equal(rv, ov) and np.array_equal(rt, ot) and np.array_equal(ru1, ou1):
-            os.remove(tmp_out)
-        else:
-            os.replace(tmp_out, out)
-    else:
-        os.replace(tmp_out, out)
     cells = sorted({int(round(-u - LB_U - 0.5)) for u in ru1})
-    lens_x = {s: [round(x, 4) for x in sorted((sx * LENS_X[0], sx * LENS_X[1]))] for s, sx in (("L", -1), ("R", 1))}
     report = dict(file=os.path.relpath(out, pv.REPO).replace("\\", "/"), tris=int(len(rt)), verts=int(len(rv)),
-                  cells=cells, bbox=[rv.min(0).round(4).tolist(), rv.max(0).round(4).tolist()], lens_mesh_x=lens_x,
-                  mounts={})
+                  cells=cells, bbox=[rv.min(0).round(4).tolist(), rv.max(0).round(4).tolist()], mounts={})
+    if SHAPE != "taxi":
+        report["lens_mesh_x"] = {s: [round(x, 4) for x in sorted((sx * LENS_X[0], sx * LENS_X[1]))]
+                                 for s, sx in (("L", -1), ("R", 1))}
     if abs(float(rv.min(0)[2])) > 1e-5 or cells != sorted(set(C)):
         raise SystemExit(f"readback: origin z {rv.min(0)[2]}, cells {cells} (want {sorted(set(C))})")
     for car, m in MOUNTS.items():
@@ -553,16 +649,33 @@ def main():
             raise SystemExit(f"{car}: housing underside clearance <= 0 ({r['housing_underside_min_clearance']})")
         if r["door_open_sweep_overlap"] or r["door_opening_min_distance"] < 0.005:
             raise SystemExit(f"{car}: door sweep collision ({r['door_opening_min_distance']}, overlap={r['door_open_sweep_overlap']})")
+        q = r.get("raised")
+        if q and (q["armor_pairs"] or q["body_pairs"] or q["doors_overlap"] or q["doors_min"] < 0.005):
+            raise SystemExit(f"{car}: raised model crosses the basket, body or a door ({q})")
         for name, o in r["others"].items():
             if o["min_distance"] < 0.005:
                 raise SystemExit(f"{car}: touches {name} ({o['min_distance']})")
         if r.get("roofbar") and r["roofbar"]["y_gap"] <= 0:
             raise SystemExit(f"{car}: overlaps the RoofLight bar in y")
+    # into the MOD (or temp/taxisign) only once every mount passed: a failed check leaves the shipped file as it was
+    if os.path.isfile(out):
+        ov, ot, ou1 = pv.read_fbx(out)[0]
+        if np.array_equal(rv, ov) and np.array_equal(rt, ot) and np.array_equal(ru1, ou1):
+            os.remove(tmp_out)
+        else:
+            os.replace(tmp_out, out)
+    else:
+        os.replace(tmp_out, out)
     json.dump(report, open(os.path.join(tmp, "check.json"), "w"), indent=1)
-    print("LIGHTBAR", json.dumps(report))
+    tag = "TAXISIGN" if SHAPE == "taxi" else "LIGHTBAR"
+    print(tag, json.dumps(report))
     for car, r in report["mounts"].items():
         o = r["offset_script"]
-        print(f"LIGHTBAR {car} part model offset = {o[0]:.4f} {o[1]:.4f} {o[2]:.4f}")
+        print(f"{tag} {car} part model offset = {o[0]:.4f} {o[1]:.4f} {o[2]:.4f}")
+        q = r.get("raised")
+        if q:
+            o = q["offset_script"]
+            print(f"{tag} {car} raised offset = {o[0]:.4f} {o[1]:.4f} {o[2]:.4f}", json.dumps(q))
 
 
 main()

@@ -1,0 +1,83 @@
+module Base
+{
+    /* The police push bar for livery packs (references/livery.md "推桿"): a look only, no protection. A pack's vehicle,
+       after its template! line (and its light bar, if any), adds the part:
+           template = MinidoracatTesla_PushBar_<Car>/part/TeslaPushBar,
+       Only the part (VehicleScript.java:1190-1196): a whole template would copy its (empty) physics over the car's
+       (:1234-1241, :1298-1306). After template!, so every part of the car keeps its index (the network sends parts by
+       index, VehicleParts.java:195,399-408; a save finds them by id, :275-302).
+       No item, category nodisplay (like CabinGlass): not in the mechanics window nor in the car's condition
+       (ISVehicleMechanics.lua:55-72), nothing to fit, repair or salvage. The init shows model PushBar unless the
+       protection kit's bull bar (TeslaArmor with the Outer kit) is on; fitting or removing the kit hides or shows it
+       again (Upgrades.lua A.sync). The model is the car's frame (offset 0, like model Armor), coloured by the kits'
+       palette Vehicles/MinidoracatTesla_Armor (scripts/blender/skf/pushbar.py). Template names and the part id are
+       published ids. */
+    template vehicle MinidoracatTesla_PushBar_Cybertruck
+    {
+        part TeslaPushBar
+        {
+            category = nodisplay,
+            /* no item: the model shows from the init (setAllModelsVisible would hide it, VehiclePart.java:153-155) */
+            setAllModelsVisible = false,
+            model PushBar
+            {
+                file = MinidoracatTesla_Cybertruck_PushBar,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.PushBar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_PushBar_Model3
+    {
+        part TeslaPushBar
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model PushBar
+            {
+                file = MinidoracatTesla_Model3_PushBar,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.PushBar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_PushBar_ModelY
+    {
+        part TeslaPushBar
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model PushBar
+            {
+                file = MinidoracatTesla_ModelY_PushBar,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.PushBar,
+            }
+        }
+    }
+
+    template vehicle MinidoracatTesla_PushBar_ModelX
+    {
+        part TeslaPushBar
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model PushBar
+            {
+                file = MinidoracatTesla_ModelX_PushBar,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.PushBar,
+            }
+        }
+    }
+}

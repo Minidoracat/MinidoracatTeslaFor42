@@ -28,8 +28,8 @@ follow your system by default; switch them in the top-right corner.
    back in and press **Generate 2048x2048 Skin**. A view you leave empty stays base paint.
 3. **Output Preview & Add to Pack**: check the result, fill in the Mod ID under **Mod Pack Builder** (every vehicle id
    starts with it), give the livery an ID suffix (`A-Z a-z 0-9 _`) and the name players see in the phone app, tick
-   the light bar if you want one, and press **Add to Mod Pack**. Repeat steps 1-3 for more liveries, on the same car
-   or others.
+   the light bar, push bar or taxi sign if you want them (section 3; the last two show only for the cars that have
+   them), and press **Add to Mod Pack**. Repeat steps 1-3 for more liveries, on the same car or others.
 4. **Mod Pack Builder**: fill in the pack's name and press **Download Mod Pack (.zip)**.
 
 Unzip into `%USERPROFILE%\Zomboid\mods\`, enable both mods and start a game. The pack does not put its cars in the
@@ -95,19 +95,19 @@ number from 1, and the weights of one livery add up to 2147483647 at most. `name
 writes them as byte escapes (`"\233\131\189"`); if you write the file by hand, keep the name in ASCII or copy the
 tool's escaped form.
 
-| Body template | `base` | Light bar |
-|---|---|---|
-| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | yes |
-| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | yes |
-| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | yes |
-| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | yes |
-| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | yes |
-| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | yes |
-| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | yes |
-| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | yes |
-| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | no |
-| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no |
-| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no |
+| Body template | `base` | Light bar | Push bar | Taxi sign |
+|---|---|---|---|---|
+| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | yes | yes | no |
+| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | yes | no | no |
+| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | yes | yes | yes |
+| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | yes | no | no |
+| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | yes | yes | no |
+| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | yes | yes | no |
+| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | yes | no | no |
+| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | yes | no | no |
+| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | no | no | no |
+| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no | no | no |
+| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no | no | no |
 
 The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
 `colors`), no other id may, and no id may contain `burnt` or `smashed` in any mix of upper and lower case. Each `id`
@@ -126,7 +126,17 @@ If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] live
 that id, or its `carModelName` is not the `base`). A refused livery's car is still in the game but it is not a Tesla
 any more (no gauge, no charging, no app): fix every refusal before you publish.
 
-## 3. Light bar
+## 3. Light bar, push bar and taxi sign
+
+Each is a part the main MOD draws: tick it in the tool, or pass `--lightbar`, `--pushbar` or `--taxi-sign` to
+`bake.js`. The table in section 2 lists the cars that have each one. The tool writes the lines after `carModelName`
+in this order: light bar, push bar, taxi sign, then the skins. Write each `/part/<id>` exactly: a whole-vehicle
+`template =` would replace the car's collision shapes.
+
+The push bar and the taxi sign need a Tesla Collection version whose update notes list them. On an older one the car
+still loads, without the part, and `console.txt` has a line `template "..." not found`.
+
+### Light bar
 
 Ticking the light bar adds these lines to the vehicle; the lights, siren, radial menu entries and multiplayer sync
 are the game's own police car's:
@@ -141,9 +151,29 @@ are the game's own police car's:
         }
 ```
 
-Write `/part/lightbar` exactly: a whole-vehicle `template =` would replace the car's collision shapes. The lenses on
-the model are red (left) and blue (right); `leftCol` and `rightCol` are the light they throw on the ground, keep them
-the same.
+The lenses on the model are red (left) and blue (right); `leftCol` and `rightCol` are the light they throw on the
+ground, keep them the same. On the Model 3, Model Y, Model Y L and Model S the Bull Bar Kit (an upgrade of the main
+MOD) has a roof basket where the bar stands: while the kit is fitted, the bar sits up on the basket.
+
+### Push bar
+
+```
+        template = MinidoracatTesla_PushBar_Cybertruck/part/TeslaPushBar,
+```
+
+A police push bar on the front bumper. It is for looks only: it does not protect the car, has no condition and is not
+in the mechanics window. While the car has the Bull Bar Kit fitted (an upgrade of the main MOD), the push bar hides
+and the bull bar shows; take the kit off and the push bar comes back.
+
+### Taxi sign
+
+```
+        template = MinidoracatTesla_TaxiSign_Model3/part/TeslaTaxiSign,
+```
+
+A yellow `TAXI` sign on the roof. It lights up while the headlights are on, so it needs the car's 12 V battery and at
+least one working headlight. It sits where the light bar goes: a car has one or the other, and the tool refuses both.
+While the car has the Bull Bar Kit fitted, the sign sits up on the kit's roof basket, like the light bar.
 
 ## 4. Putting the cars in the world
 

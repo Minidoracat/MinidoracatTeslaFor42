@@ -4042,14 +4042,34 @@ def stage_view(out, heads, state, skin="UltraRed", app=False):
     for o in bpy.data.objects:
         o.hide_render = o.type == "MESH" and (not (o is body or o in doors) or o.name in hide)
     # ARMOR=1: the TeslaArmor kit (<NAME>_Armor.fbx, armor.py), RACK=1 or RACK=<model id> (ROOF_RACK's keys): the roof
-    # rack (<NAME>_RoofRack.fbx or <NAME>_<id>.fbx, roofrack.py), on their palette
-    kits = ["_Armor"] if os.environ.get("ARMOR") == "1" else []
+    # rack (<NAME>_RoofRack.fbx or <NAME>_<id>.fbx, roofrack.py; RACK=PushBar: pushbar.py's), on their palette.
+    # KIT=<fbx>[@x,y,z];..: more part models (temp builds) at that body-mesh offset; one on the light bar palette
+    # (lightbar.py: UV1 u < -64) in flat cell colours
+    kits = [os.path.join(pv.VEH_DIR, pv.NAME + "_Armor.fbx")] if os.environ.get("ARMOR") == "1" else []
     rack = os.environ.get("RACK", "")
     if rack:
-        kits.append("_RoofRack" if rack == "1" else "_" + rack)
-    for suffix in kits:
-        bpy.ops.import_scene.fbx(filepath=os.path.join(pv.VEH_DIR, pv.NAME + suffix + ".fbx"), axis_forward="-Z", axis_up="Y")
+        kits.append(os.path.join(pv.VEH_DIR, pv.NAME + ("_RoofRack" if rack == "1" else "_" + rack) + ".fbx"))
+    kits += filter(None, os.environ.get("KIT", "").split(";"))
+    LB_RGB = {0: (35, 38, 42), 1: (16, 16, 18), 2: (85, 90, 98), 8: (225, 45, 45), 11: (45, 110, 235),
+              12: (255, 150, 20), 13: (255, 150, 20), 16: (255, 205, 20)}
+    for spec in kits:
+        path, _, off = spec.partition("@")
+        bpy.ops.import_scene.fbx(filepath=path, axis_forward="-Z", axis_up="Y")
         kit = bpy.context.selected_objects[0]
+        if off:
+            kit.matrix_world = Matrix.Translation([float(v) for v in off.split(",")]) @ kit.matrix_world
+        kit.data.materials.clear()
+        u1 = np.empty(len(kit.data.loops) * 2)
+        kit.data.uv_layers[-1].data.foreach_get("uv", u1)
+        if u1[0::2].min() < -64:
+            ls = np.empty(len(kit.data.polygons), np.int64)
+            kit.data.polygons.foreach_get("loop_start", ls)
+            cells = np.rint(-u1[0::2][ls] - 64.5).astype(int)
+            order = sorted(set(cells.tolist()))
+            for c in order:
+                kit.data.materials.append(mat(f"lb{c}", LB_RGB.get(c, (200, 0, 200))))
+            kit.data.polygons.foreach_set("material_index", np.array([order.index(c) for c in cells]))
+            continue
         km = bpy.data.materials.new("armor")
         km.use_backface_culling = True
         km.use_nodes = True
@@ -4057,7 +4077,6 @@ def stage_view(out, heads, state, skin="UltraRed", app=False):
         tx.image = bpy.data.images.load(os.path.join(pv.TEX_DIR, "MinidoracatTesla_Armor.png"))
         tx.interpolation = "Closest"
         km.node_tree.links.new(tx.outputs[0], km.node_tree.nodes["Principled BSDF"].inputs[0])
-        kit.data.materials.clear()
         kit.data.materials.append(km)
         kit.data.uv_layers.active = kit.data.uv_layers[0]
     # EXTRA=<a.ply>,..: more meshes in this frame (+Y front, +Z up, grid units; e.g. passengers posed by seat_head.py's

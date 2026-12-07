@@ -12,8 +12,10 @@ templates come from the game's media/scripts. Prints, per car, whether the resol
 field), passengers, areas, scalars and sound are the same in the worktree and in REV (default main).
 --json DIR also writes each car's resolved script (worktree side) for reading. --extra DIR also resolves the vehicle
 scripts under DIR (another mod on our templates: a livery pack, the E2E fixture) and checks each against its
-carModelName's car: the same parts in order plus at most a trailing lightbar part (a `lightbar` block adds one when
-there is none, :350-388), the same passengers, areas, wheels, physics and attachments.
+carModelName's car: the same parts in order plus, at the end, the livery parts `lightbar`, `TeslaPushBar`,
+`TeslaTaxiSign`, each at most once and in that order, never both `lightbar` and `TeslaTaxiSign` (one roof mount; a
+`lightbar` block adds the light bar when there is none, :350-388), the same passengers, areas, wheels, physics and
+attachments.
 """
 import copy
 import glob
@@ -273,7 +275,7 @@ def main(argv):
                      "MinidoracatTeslaCoreNoFrunk", "MinidoracatTeslaCore", "MinidoracatTeslaBase"):
             print(f"  {name} parts:", ", ".join(Registry(vanilla + list(new.values())).script(name).parts))
     if "--extra" in argv:  # another mod's cars on our templates (a livery pack, the E2E fixture): each against its
-        # carModelName's car (worktree side): the same parts in order, plus at most a trailing light bar part
+        # carModelName's car (worktree side), as the docstring says
         d = argv[argv.index("--extra") + 1]
         if not os.path.isdir(d):
             print(f"  extra: directory not found ({d})")
@@ -290,11 +292,18 @@ def main(argv):
                 base = r["scalars"].get("carModelName", "").removeprefix("Base.")
                 bids = [p for p, _ in b[base]["parts"]] if base in b else None
                 lb = ids.index("lightbar") if "lightbar" in ids else None
-                same = bids is not None and ids[:len(bids)] == bids and ids[len(bids):] in ([], ["lightbar"])
+                tail = ids[len(bids):] if bids is not None else None
+                # the livery parts, each at most once and in this order (packgen.js buildVehicleScriptText); the light
+                # bar and the taxi sign share the roof mount: one or the other
+                order = ["lightbar", "TeslaPushBar", "TeslaTaxiSign"]
+                same = (bids is not None and ids[:len(bids)] == bids and all(p in order for p in tail)
+                        and [order.index(p) for p in tail] == sorted(set(order.index(p) for p in tail))
+                        and not {"lightbar", "TeslaTaxiSign"} <= set(tail))
                 rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
                         if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
                 print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "
-                      f"{lb}, lightbar {r['lightbar'] or '-'}, part order {'base + light bar' if same and lb is not None else 'same' if same else 'DIFFERENT'}"
+                      f"{lb}, lightbar {r['lightbar'] or '-'}, part order "
+                      f"{'base + ' + ' + '.join(tail) if same and tail else 'same' if same else 'DIFFERENT'}"
                       f"{', DIFF ' + ','.join(rest) if rest else ''}")
                 bad += (not same) or bool(rest)
     print("vehicle_parts:", "FAIL" if bad else "OK")

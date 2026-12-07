@@ -260,14 +260,17 @@ check(frag:find("const float LB_U = 64.0;", 1, true) and frag:find("if (texCoord
     and frag:find("noDamage = 1.0 - texen2[2][0]", 1, true),
     "the frag: the bar's lenses read slots 2 (L) / 13 (R); the body's lamps never take those slots (colZone25 is the "
     .. "roof glass); the roof glass branch untouched")
--- the init: the item-less part's model shown, the cabin glass drawn after it again
-local shown, glassed = {}, 0
-local fakePart = { setModelVisible = function(_, id, on) shown[#shown + 1] = id .. "=" .. tostring(on) end }
-local savedLift = T.Liftgate
-T.Liftgate = { glassLast = function(veh) glassed = glassed + (veh == "car" and 1 or 0) end }
-T.Init.Lightbar("car", fakePart)
-T.Liftgate = savedLift
-check(table.concat(shown, ",") == "Default=true" and glassed == 1, "Init.Lightbar: model Default shown, glassLast once")
+-- model Raised (the bar or sign lifted onto the Outer kit's roof basket, Upgrades.lua A.sync): on the cars whose kit
+-- has one where the part stands, the same file, x and z as Default, higher; none elsewhere
+local BASKET = { Model3 = true, ModelY = true, ModelYL = true, ModelS = true }
+local function raisedOk(bare, file, want)
+    local function mount(id)
+        return { bare:match("model " .. id .. "%s*{%s*file = " .. file .. ",%s*offset = ([%d%.%-]+) ([%d%.%-]+) ([%d%.%-]+),") }
+    end
+    local d, r = mount("Default"), mount("Raised")
+    if not want then return #d == 3 and not bare:find("model Raised", 1, true) end
+    return #d == 3 and #r == 3 and r[1] == d[1] and r[3] == d[3] and tonumber(r[2]) > tonumber(d[2])
+end
 -- one template per car that takes the bar, each the same part with its own mount; the pack tool offers the bar for
 -- exactly these (scripts/livery/packgen.js LIGHTBAR_CARS, keys = lower-case car names with _ after "model")
 local lbCars, lbBad = {}, {}
@@ -276,7 +279,7 @@ for car, tpl in lbTxt:gmatch("\n    template vehicle MinidoracatTesla_Lightbar_(
     lbCars[#lbCars + 1] = (car:lower():gsub("^model", "model_"))
     if not (L.UV["Base.MinidoracatTesla_" .. car] and T.Specs["Base.MinidoracatTesla_" .. car]
         and select(2, bare:gsub("\n        part ", "")) == 1 and bare:find("\n        part lightbar%s")
-        and bare:find("file = MinidoracatTesla_Lightbar,", 1, true) and bare:find("offset = [%d%.%-]+ [%d%.%-]+ [%d%.%-]+,")
+        and raisedOk(bare, "MinidoracatTesla_Lightbar", BASKET[car])
         and bare:find("setAllModelsVisible = false,", 1, true) and bare:find("init = MinidoracatTesla.Init.Lightbar,", 1, true)
         and not bare:find("itemType", 1, true)) then lbBad[#lbBad + 1] = car end
 end
@@ -286,11 +289,65 @@ for c in ((readAll("scripts/livery/packgen.js") or ""):match("const LIGHTBAR_CAR
     toolCars[#toolCars + 1] = c
 end
 table.sort(toolCars)
-check(#lbCars == 8 and #lbBad == 0, "eight cars take the bar, each template the same one part on a Tesla's body ("
-    .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
+check(#lbCars == 8 and #lbBad == 0, "eight cars take the bar, each template the same one part on a Tesla's body, a "
+    .. "model Raised on Model 3 / Y / YL / S (" .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
 check(table.concat(toolCars, ",") == table.concat(lbCars, ","), "the pack tool offers the bar for the same cars (" .. table.concat(toolCars, ",") .. ")")
 
-H.section("livery: the E2E fixture's Patrol (T2) registers, its script layout")
+H.section("livery: the push bar (TeslaPushBar) and taxi sign (TeslaTaxiSign) parts a pack takes with template = .../part/<id>")
+-- the pack tool's car list for a part (packgen.js const <name> = [...]), sorted
+local function toolList(name)
+    local out = {}
+    for c in ((readAll("scripts/livery/packgen.js") or ""):match("const " .. name .. " = %[(.-)%]") or ""):gmatch('"([%w_]+)"') do
+        out[#out + 1] = c
+    end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+-- every template in a file: one part `id`, nodisplay, no item (nothing to fit), its model shown by `init`; no physics
+-- and no lightbar block; its model script and FBX as `model` says -> sorted car keys, bad cars
+local function partTemplates(file, prefix, id, init, model)
+    local txt = readAll(MEDIA .. "scripts/vehicles/" .. file) or ""
+    local cars, bad = {}, {}
+    for car, tpl in txt:gmatch("\n    template vehicle " .. prefix .. "([%w]+)%s*(%b{})") do
+        local bare = tpl:gsub("/%*.-%*/", "")
+        cars[#cars + 1] = (car:lower():gsub("^model", "model_"))
+        local mid, mfile = bare:match("\n            model ([%w_]+)%s*{%s*file = ([%w_]+),")
+        local ms = mfile and models:match("\n    model " .. mfile .. "%s*(%b{})") or ""
+        if not (T.Specs["Base.MinidoracatTesla_" .. car] and select(2, bare:gsub("\n        part ", "")) == 1
+            and bare:find("\n        part " .. id .. "%s") and bare:find("category = nodisplay,", 1, true)
+            and bare:find("setAllModelsVisible = false,", 1, true) and bare:find("init = " .. init .. ",", 1, true)
+            and not bare:find("itemType", 1, true) and not bare:find("\n%s*physics") and not bare:find("\n%s*lightbar%s*\n")
+            and model(car, mid, mfile, bare, ms) and readAll(MEDIA .. "models_X/vehicles/" .. tostring(mfile) .. ".fbx") ~= nil) then
+            bad[#bad + 1] = car
+        end
+    end
+    table.sort(cars)
+    return table.concat(cars, ","), table.concat(bad, ",")
+end
+local pbCars, pbBad = partTemplates("MinidoracatTesla_PushBar.txt", "MinidoracatTesla_PushBar_", "TeslaPushBar",
+    "MinidoracatTesla.Init.PushBar", function(car, mid, mfile, bare, ms)
+        return mid == "PushBar" and mfile == "MinidoracatTesla_" .. car .. "_PushBar" and not bare:find("offset", 1, true)
+            and ms:find("mesh = vehicles/" .. mfile .. ",", 1, true) and ms:find("shader = vehiclewheel,", 1, true)
+            and ms:find("texture = Vehicles/MinidoracatTesla_Armor,", 1, true)
+    end)
+check(pbCars == "cybertruck,model_3,model_x,model_y" and pbBad == "", "push bar: Cybertruck, Model 3 / Y / X, each one "
+    .. "nodisplay part, model PushBar in the car's frame on the kits' palette (" .. pbCars .. "; bad: " .. pbBad .. ")")
+check(toolList("PUSHBAR_CARS") == pbCars, "the pack tool offers the push bar for the same cars (" .. toolList("PUSHBAR_CARS") .. ")")
+local txCars, txBad = partTemplates("MinidoracatTesla_TaxiSign.txt", "MinidoracatTesla_TaxiSign_", "TeslaTaxiSign",
+    "MinidoracatTesla.Init.TaxiSign", function(_, mid, mfile, bare, ms)
+        return mid == "Default" and mfile == "MinidoracatTesla_TaxiSign" and raisedOk(bare, mfile, true)
+            and ms:find("mesh = vehicles/MinidoracatTesla_TaxiSign,", 1, true)
+            and ms:find("shader = MinidoracatTesla_vehicle,", 1, true) and not ms:find("texture", 1, true)
+    end)
+check(txCars == "model_3" and txBad == "", "taxi sign: Model 3, one nodisplay part, model Default on the light bar's "
+    .. "palette (the vehicle shader), a roof mount (" .. txCars .. "; bad: " .. txBad .. ")")
+check(toolList("TAXISIGN_CARS") == txCars, "the pack tool offers the taxi sign for the same cars (" .. toolList("TAXISIGN_CARS") .. ")")
+local iSign, iLens = frag:find("if (cell == LB_SIGN)", 1, true), frag:find("if (cell < LB_LENS0)", 1, true)
+check(frag:find("const int LB_SIGN = 16;", 1, true) and iSign and iLens and iSign < iLens
+    and frag:find("max(TextureLightsEnables2[0][1], TextureLightsEnables2[0][2])", 1, true),
+    "the frag: the sign's face (cell 16) reads the headlight slots 4 / 8, ahead of the lens branch (LB_LIT has 4 colours)")
+
+H.section("livery: the E2E fixture's Patrol (T2), Unit (T3) and Cruiser (T4) register, their script layout")
 -- the family E2E fixture (testmods/TeslaLiveryT1) when the family repo sits beside this one; else the same defs here
 local FIX = "../pz-family-docs/e2e/MinidoracatTeslaFor42/testmods/TeslaLiveryT1/42/media/"
 local fixLua = readAll(FIX .. "lua/shared/TeslaLiveryT1.lua")
@@ -299,23 +356,33 @@ local savedQ = MinidoracatTeslaLiveries
 MinidoracatTeslaLiveries = nil
 script("TeslaLivT1_Cybertruck_Mark", "MinidoracatTesla_Cybertruck")
 script("TeslaLivT1_Cybertruck_Patrol", "MinidoracatTesla_Cybertruck")
+script("TeslaLivT1_Cybertruck_Unit", "MinidoracatTesla_Cybertruck")
+script("TeslaLivT1_Model3_Cruiser", "MinidoracatTesla_Model3")
 if fixLua then
     assert(load(fixLua, "TeslaLiveryT1.lua"))()
 else
     MinidoracatTeslaLiveries = { def("TeslaLivT1_Cybertruck_Mark", { name = "T1 Mark" }),
-        def("TeslaLivT1_Cybertruck_Patrol", { name = "T2 Patrol", colors = { { h = 0.667, s = 0.529, v = 0.183 } } }) }
+        def("TeslaLivT1_Cybertruck_Patrol", { name = "T2 Patrol", colors = { { h = 0.667, s = 0.529, v = 0.183 } } }),
+        def("TeslaLivT1_Cybertruck_Unit", { name = "T3 Unit", colors = { { h = 0.667, s = 0.529, v = 0.183 } } }),
+        def("TeslaLivT1_Model3_Cruiser", { name = "T4 Cruiser", base = "MinidoracatTesla_Model3" }) }
 end
-check(true, fixLua and "(the family fixture's own Lua and script read)" or "(no family fixture beside the repo: its two defs inline)")
+check(true, fixLua and "(the family fixture's own Lua and script read)" or "(no family fixture beside the repo: its four defs inline)")
 local q = MinidoracatTeslaLiveries
 local nF, cntF = #H.logLines, specCount()
 L.drain()
-local PATROL, MARK = "Base.TeslaLivT1_Cybertruck_Patrol", "Base.TeslaLivT1_Cybertruck_Mark"
+local PATROL, MARK, UNIT = "Base.TeslaLivT1_Cybertruck_Patrol", "Base.TeslaLivT1_Cybertruck_Mark", "Base.TeslaLivT1_Cybertruck_Unit"
+local CRUISER, M3 = "Base.TeslaLivT1_Model3_Cruiser", "Base.MinidoracatTesla_Model3"
 mine[#mine + 1] = PATROL
 mine[#mine + 1] = MARK
+mine[#mine + 1] = UNIT
+mine[#mine + 1] = CRUISER
 local sp = T.Specs[PATROL]
-check(type(q) == "table" and #q == 2 and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
-    and T.Specs[MARK] and specCount() == cntF + 2 and logs(nF, "livery " .. PATROL .. " on " .. CT) == 1,
-    "the fixture's queue: Mark and Patrol both registered as Cybertruck liveries, one line each")
+check(type(q) == "table" and #q == 4 and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
+    and T.Specs[MARK] and T.Specs[UNIT] and T.Specs[UNIT].livery == q[3] and specCount() == cntF + 4
+    and T.Specs[CRUISER] and T.Specs[CRUISER].livery == q[4] and T.Specs[CRUISER].base == M3
+    and logs(nF, "livery " .. PATROL .. " on " .. CT) == 1 and logs(nF, "livery " .. UNIT .. " on " .. CT) == 1
+    and logs(nF, "livery " .. CRUISER .. " on " .. M3) == 1,
+    "the fixture's queue: Mark, Patrol and Unit on the Cybertruck, Cruiser on the Model 3, one line each")
 check(sp and #sp.colors == 1 and sp.colors[1].name == "T2 Patrol" and sp.colors[1].h == 0.667 and sp.colors[1].v == 0.183,
     "Patrol: its paint (bake.js's damage tint) under its own name")
 local pv = H.vehicle({ script = PATROL, pack = "Base.MinidoracatTesla_CybertruckBattery", kwh = 61.5 })
@@ -331,7 +398,25 @@ if fixTxt then
         and bar:find("rightCol = 0;0;1,", 1, true) and blk:find("texture = Vehicles/TeslaLivT1_Cybertruck_Patrol,", 1, true),
         "the fixture script: template! first, then only the light bar part (it goes last), lightbar red / blue, its skin")
     local mk = fixTxt:gsub("/%*.-%*/", ""):match("\n%s*vehicle TeslaLivT1_Cybertruck_Mark%s*(%b{})") or ""
-    check(mk ~= "" and not mk:find("lightbar", 1, true), "the fixture's Mark stays without a light bar (the control)")
+    check(mk ~= "" and not mk:find("lightbar", 1, true) and not mk:find("PushBar", 1, true),
+        "the fixture's Mark stays without a light bar or push bar (the control)")
+    local un = fixTxt:gsub("/%*.-%*/", ""):match("\n%s*vehicle TeslaLivT1_Cybertruck_Unit%s*(%b{})") or ""
+    local uBody = un:find("template! = MinidoracatTesla_Body_Cybertruck,", 1, true)
+    local uBar = un:find("template = MinidoracatTesla_PushBar_Cybertruck/part/TeslaPushBar,", 1, true)
+    check(uBody and uBar and uBody < uBar and un:find("carModelName = MinidoracatTesla_Cybertruck,", 1, true)
+        and not un:find("lightbar", 1, true) and un:find("texture = Vehicles/TeslaLivT1_Cybertruck_Patrol,", 1, true),
+        "the fixture's Unit: template! first, then the push bar part (it goes last), the Patrol's skin")
+    -- the Cruiser as bake.js writes it: light bar template and block, then the push bar template, then the skin
+    local cr = fixTxt:gsub("/%*.-%*/", ""):match("\n%s*vehicle TeslaLivT1_Model3_Cruiser%s*(%b{})") or ""
+    local last, inOrder = 0, true
+    for _, s in ipairs({ "template! = MinidoracatTesla_Body_Model3,", "carModelName = MinidoracatTesla_Model3,",
+        "template = MinidoracatTesla_Lightbar_Model3/part/lightbar,", "rightCol = 0;0;1,",
+        "template = MinidoracatTesla_PushBar_Model3/part/TeslaPushBar,", "texture = Vehicles/MinidoracatTesla_Model3_StealthGrey," }) do
+        local k = inOrder and cr:find(s, last + 1, true) or nil
+        inOrder, last = k ~= nil, k or last
+    end
+    check(inOrder and not cr:find("TaxiSign", 1, true),
+        "the fixture's Cruiser: in bake.js order (body, light bar and its block, push bar, the factory skin), no taxi sign")
 end
 -- refused as before: a Patrol-style def missing a field
 local function refusedP(field, want)

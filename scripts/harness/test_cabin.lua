@@ -20,8 +20,8 @@ local tpl = read("scripts/vehicles/MinidoracatTesla_template.txt")
 local models = read("scripts/models/MinidoracatTesla_vehicles.txt")
 
 -- every Tesla model but the wheels (<car>_Wheel, and <car>_WheelRear for a car with its own rear tyres, TIRE_AXLES, or
--- <car>_WheelAxle for one whose rear tyres are whole axles, PHYS axle), the Viewpoint detail and the armour kit
--- (<car>_Armor, skf/armor.py: its own palette on vehiclewheel) on the merged shader;
+-- <car>_WheelAxle for one whose rear tyres are whole axles, PHYS axle), the Viewpoint detail and the armour kit and
+-- the livery push bar (<car>_Armor, skf/armor.py; <car>_PushBar, skf/pushbar.py: the kits' palette on vehiclewheel) on the merged shader;
 -- the cabin glass model, no cabin / window models. The frunk lid only on a car with a frunk (T.hasFrunk: the
 -- Cybercab's hood is no model), the rear lid only on one with a trunk (Specs trunk ~= false: the Semi has none)
 local semi = read("scripts/vehicles/MinidoracatTesla_Semi.txt")
@@ -35,7 +35,7 @@ for _, car in ipairs(cars) do
             names[#names + 1] = name
             if name == car .. "_Wheel" or name == car .. "_WheelRear" or name == car .. "_WheelAxle" then
                 wheels = wheels + 1
-            elseif name == car .. "_Armor" then
+            elseif name == car .. "_Armor" or name == car .. "_PushBar" then
                 armor = armor + 1
                 check(block:find("shader = vehiclewheel,", 1, true) ~= nil, name .. ": on vehiclewheel")
             elseif name ~= car .. "_Detail" then

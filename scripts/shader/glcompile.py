@@ -96,7 +96,8 @@ def program(name, gl21, vsuffix="_static"):
 def lightbar_pixels():
     """MinidoracatTesla_vehicle (static, GL 3.3) drawn over the window with every vertex on one UV1 code, read back:
     the light bar's L / R lens (UV1 u -LB_U - 0.5 - cell) lit only by its own TextureLightsEnables2 slot (2 = [2][0],
-    13 = [1][3]: uploaded transposed as the engine does, Shader.java:712-716), and a paint texel on mask colZone25
+    13 = [1][3]: uploaded transposed as the engine does, Shader.java:712-716), the taxi sign's face (cell 16) lit by
+    either headlight slot (4 = [0][1], 8 = [0][2]) and by no light bar slot, and a paint texel on mask colZone25
     (our roof glass zone) under a lit lights texel stays the skin with either slot on. -> failures."""
     import ctypes
     import numpy as np
@@ -127,7 +128,8 @@ def lightbar_pixels():
     GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vb)
     bad = []
 
-    def draw(u1, slots):
+    def draw(u1, slots, ambient=1.0):
+        GL.glUniform3f(u("AmbientColour"), ambient, ambient, ambient)
         # pos (x, y, 0, 1), normal (0, 0, 1, 0), uv (0.5, 0.5), uv2 (u1, 0.5): a triangle over the whole window
         v = np.array([[x, y, 0, 1, 0, 0, 1, 0, 0.5, 0.5, u1, 0.5] for x, y in ((-1, -1), (3, -1), (-1, 3))], np.float32)
         GL.glBufferData(GL.GL_ARRAY_BUFFER, v, GL.GL_STATIC_DRAW)
@@ -145,7 +147,8 @@ def lightbar_pixels():
         return tuple(px[:3]) if isinstance(px, bytes) else tuple(int(c) for c in np.array(px).ravel()[:3])
 
     LB_U = 64.0
-    cases = [  # (label, UV1 u, enables2 slots set, test on (r, g, b))
+    sign = -LB_U - 0.5 - 16
+    cases = [  # (label, UV1 u, enables2 slots set, test on (r, g, b)[, ambient])
         ("L lens (red) with slot 2", -LB_U - 0.5 - 8, (2,), lambda c: c[0] > 230 and c[2] < 120),
         ("L lens (red) with slot 13 only: off", -LB_U - 0.5 - 8, (13,), lambda c: c[0] < 90),
         ("L lens (red), none: off", -LB_U - 0.5 - 8, (), lambda c: c[0] < 90),
@@ -154,9 +157,16 @@ def lightbar_pixels():
         ("housing, both slots: unlit dark", -LB_U - 0.5 - 0, (2, 13), lambda c: max(c) < 40),
         ("paint on colZone25 + lit lights texel, slot 2: the skin", 0.5, (2,), lambda c: c[1] > 230 and c[0] < 20),
         ("paint on colZone25 + lit lights texel, slot 13: the skin", 0.5, (13,), lambda c: c[1] > 230 and c[0] < 20),
+        # dim light (0.3): an unlit face is the yellow under it, a lit one the bright yellow
+        ("taxi sign face with slot 4 (headlight R)", sign, (4,), lambda c: c[0] > 230 and c[1] > 180 and c[2] < 90, 0.3),
+        ("taxi sign face with slot 8 (headlight L)", sign, (8,), lambda c: c[0] > 230 and c[1] > 180 and c[2] < 90, 0.3),
+        ("taxi sign face with slots 2 and 13 only: off", sign, (2, 13), lambda c: c[0] < 100 and c[1] < 80, 0.3),
+        ("taxi sign face, none: off", sign, (), lambda c: c[0] < 100 and c[1] < 80, 0.3),
+        ("taxi sign face, none, daylight: yellow", sign, (), lambda c: c[0] > 230 and 150 < c[1] < 215 and c[2] < 40),
+        ("taxi sign letters (cell 1) with slot 4: dark", -LB_U - 0.5 - 1, (4, 8), lambda c: max(c) < 40, 0.3),
     ]
-    for label, u1, slots, ok in cases:
-        c = draw(u1, slots)
+    for label, u1, slots, ok, *amb in cases:
+        c = draw(u1, slots, *amb)
         good = ok(c)
         print("OK  " if good else "FAIL", "lightbar pixel:", label, c)
         if not good:

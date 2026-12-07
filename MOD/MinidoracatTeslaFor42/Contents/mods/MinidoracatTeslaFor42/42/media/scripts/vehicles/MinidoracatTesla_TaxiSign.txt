@@ -1,0 +1,42 @@
+module Base
+{
+    /* The taxi roof sign for livery packs (references/livery.md "計程車頂燈"): a look only. A pack's vehicle, after its
+       template! line (and its push bar, if any), adds the part:
+           template = MinidoracatTesla_TaxiSign_<Car>/part/TeslaTaxiSign,
+       Only the part (VehicleScript.java:1190-1196): a whole template would copy its (empty) physics over the car's
+       (:1234-1241, :1298-1306). After template!, so every part of the car keeps its index (the network sends parts by
+       index, VehicleParts.java:195,399-408; a save finds them by id, :275-302). It stands on the light bar's roof mount:
+       a pack gives a car one or the other (the pack tool refuses both).
+       No item, category nodisplay (like CabinGlass): not in the mechanics window nor in the car's condition
+       (ISVehicleMechanics.lua:55-72), nothing to fit, repair or salvage; zombies wear only a part named lightbar
+       (BaseVehicle.java:9897-9911). The init shows model Default; while the protection kit's bull bar is on, model
+       Raised instead: the same sign lifted onto the kit's roof basket, which stands where the sign does (Upgrades.lua
+       A.sync). The look is the model's own palette, no skin paints it: its face (cell 16, MinidoracatTesla_vehicle.frag
+       "light bar") lights while either headlight is on, so with the 12V and a working headlight; the letters are
+       cell 1. Template names and the part id are published ids. */
+    template vehicle MinidoracatTesla_TaxiSign_Model3
+    {
+        part TeslaTaxiSign
+        {
+            category = nodisplay,
+            /* no item: the model shows from the init (setAllModelsVisible would hide it, VehiclePart.java:153-155) */
+            setAllModelsVisible = false,
+            /* the light bar's mount on the roof glass's crown (MinidoracatTesla_Lightbar.txt), set for the sign's base */
+            /* (scripts/blender/skf/lightbar.py SHAPE taxi, its check: nothing inside the body) */
+            model Default
+            {
+                file = MinidoracatTesla_TaxiSign,
+                offset = 0.0000 0.2981 -0.1099,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_TaxiSign,
+                offset = 0.0000 0.3432 -0.1099,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.TaxiSign,
+            }
+        }
+    }
+}

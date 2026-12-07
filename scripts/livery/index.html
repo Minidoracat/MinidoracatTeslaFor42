@@ -537,6 +537,14 @@
           <span data-i18n="lightbar.include">Include Police Lightbar (uses main MOD lightbar part template)</span>
         </label>
         <div class="hint" id="lightbar-hint"></div>
+        <label class="check-row" for="checkbox-pushbar" id="row-pushbar" style="display:none;">
+          <input type="checkbox" id="checkbox-pushbar" />
+          <span data-i18n="pushbar.include">Include Police Push Bar (hidden while the car has the Bull Bar Kit fitted)</span>
+        </label>
+        <label class="check-row" for="checkbox-taxi-sign" id="row-taxi-sign" style="display:none;">
+          <input type="checkbox" id="checkbox-taxi-sign" />
+          <span data-i18n="taxiSign.include">Include Taxi Roof Sign (lights up with the headlights; takes the lightbar's place)</span>
+        </label>
         <div class="hint mono" id="preview-vehicle-id" style="margin-top:6px;">Vehicle ID: -</div>
 
         <div class="row" style="margin-top: 12px;">
@@ -646,6 +654,10 @@
       const elLiveryName = document.getElementById("input-livery-name");
       const elLightbar = document.getElementById("checkbox-lightbar");
       const elLightbarHint = document.getElementById("lightbar-hint");
+      const elPushbar = document.getElementById("checkbox-pushbar");
+      const elTaxiSign = document.getElementById("checkbox-taxi-sign");
+      const elRowPushbar = document.getElementById("row-pushbar");
+      const elRowTaxiSign = document.getElementById("row-taxi-sign");
       const elPreviewVehId = document.getElementById("preview-vehicle-id");
       const elBtnAddToPack = document.getElementById("btn-add-to-pack");
 
@@ -834,6 +846,13 @@
       }
 
       function updateLightbarHint() {
+        // the push bar and taxi sign rows only for the cars that have the part (unticked when hidden)
+        for (const [row, box, has] of [[elRowPushbar, elPushbar, packGenLib.hasPushBarTemplate],
+                                       [elRowTaxiSign, elTaxiSign, packGenLib.hasTaxiSignTemplate]]) {
+          const on = Boolean(activeCarId) && has(activeCarId);
+          row.style.display = on ? "" : "none";
+          if (!on) box.checked = false;
+        }
         if (!activeCarId) {
           setRaw(elLightbarHint, "");
           elLightbarHint.className = "hint";
@@ -853,6 +872,9 @@
           elLightbarHint.className = "hint warn";
         }
       }
+      // the taxi sign sits on the lightbar's roof mount: ticking one unticks the other
+      elLightbar.addEventListener("change", () => { if (elLightbar.checked) elTaxiSign.checked = false; });
+      elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; });
 
       function refreshCarControls(carId) {
         activeCarId = carId;
@@ -1160,12 +1182,15 @@
             idSpan.className = "mono";
             idSpan.textContent = `${modIdPreview}_${info.pascal}_${entry.suffix}`;
             title.appendChild(idSpan);
-            if (entry.lightbar) {
-              const badge = document.createElement("span");
-              badge.className = "badge";
-              setText(badge, "pack.badge");
-              title.appendChild(badge);
-            }
+            const badge = () => {
+              const el = document.createElement("span");
+              el.className = "badge";
+              title.appendChild(el);
+              return el;
+            };
+            if (entry.lightbar) setText(badge(), "pack.badge");
+            if (entry.pushbar) setText(badge(), "pack.badgePushbar");
+            if (entry.taxiSign) setText(badge(), "pack.badgeTaxiSign");
 
             const meta = document.createElement("div");
             meta.className = "pack-item-meta";
@@ -1212,6 +1237,8 @@
             hsv: lastResult.hsv,
             pngBytes: lastPngBytes,
             lightbar: elLightbar.checked,
+            pushbar: elPushbar.checked,
+            taxiSign: elTaxiSign.checked,
             meta: lastResult.meta,
           };
           const validated = packGenLib.validateEntry(modId, candidate);
@@ -1237,6 +1264,8 @@
             hsv: validated.hsv,
             pngBytes: validated.pngBytes,
             lightbar: validated.lightbar,
+            pushbar: validated.pushbar,
+            taxiSign: validated.taxiSign,
             meta: candidate.meta,
           });
           renderPackList();

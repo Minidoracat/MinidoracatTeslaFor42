@@ -20,7 +20,7 @@
 2. **平面視圖（PNG RGBA，透明處顯示底色）**：下載那台車的五張線稿模板（左、右、頂、前、後），在上面畫。每張圖保持模板的尺寸，不上色的地方留透明。
    把五張 PNG 拖回去，按 **產生 2048x2048 貼圖**。沒放圖的視圖就是底色。
 3. **預覽與加入外觀包**：看結果，先在 **打包外觀包（.zip）** 填 Mod ID（每個車輛 ID 都用它開頭），再填這款外觀的 ID
-   後綴（英數字與底線）和玩家在手機 App 看到的名稱，要警示燈就勾起來，按 **加入外觀包**。還要做別款（同一台車或別台）就重複步驟 1–3。
+   後綴（英數字與底線）和玩家在手機 App 看到的名稱，要警示燈、推桿或計程車頂燈就勾起來（第 3 節；後兩項只在有這個配件的車上出現），按 **加入外觀包**。還要做別款（同一台車或別台）就重複步驟 1–3。
 4. **打包外觀包（.zip）**：填外觀包的名稱，按 **下載外觀包（.zip）**。
 
 解壓縮到 `%USERPROFILE%\Zomboid\mods\`，兩個 MOD 都啟用後開始遊戲。外觀包不會自己把車放進世界：用除錯或管理員的載具生成器生一台
@@ -79,19 +79,19 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 `colors`：`h` 是 0 到 0.999，`s`、`v` 是 0 到 1；`weight`（遊戲選到那個 skin 的機率比重）是 1 以上的整數，同一款外觀的 `weight` 加起來最多 2147483647。`name`：遊戲的 Lua 讀取器會把
 直接寫在 `.lua` 檔裡的非 ASCII 字（中文、日文）讀壞。工具會寫成位元組跳脫（`"\233\131\189"`）；手寫檔案時名稱用英數字，或照抄工具寫出的跳脫形式。
 
-| 車身範本 | `base` | 警示燈 |
-|---|---|---|
-| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | 有 |
-| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | 有 |
-| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | 有 |
-| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | 有 |
-| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | 有 |
-| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | 有 |
-| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | 有 |
-| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | 有 |
-| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | 沒有 |
-| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 |
-| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 |
+| 車身範本 | `base` | 警示燈 | 推桿 | 計程車頂燈 |
+|---|---|---|---|---|
+| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | 有 | 有 | 沒有 |
+| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | 有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | 有 | 有 | 有 |
+| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | 有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | 有 | 有 | 沒有 |
+| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | 有 | 有 | 沒有 |
+| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | 有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | 有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | 沒有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 | 沒有 | 沒有 |
 
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
 `burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`；`colors` 的筆數要和那台車的 `skin` 數相同。
@@ -104,7 +104,16 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 （玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`（也包括 `colors` 筆數和 skin 數不同）、`DUPLICATE_ID`、`NO_SCRIPT`
 （沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。被拒絕的外觀，車還在遊戲裡，但已經不是特斯拉（沒有儀表、不能充電、App 看不到）：發布前把每一條拒絕都修好。
 
-## 3. 警示燈
+## 3. 警示燈、推桿、計程車頂燈
+
+這三樣都是主 MOD 畫的零件：在工具裡勾選，或在 `bake.js` 加 `--lightbar`、`--pushbar`、`--taxi-sign`。哪幾台車有哪一樣，看第 2 節的表。
+工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
+會換掉車子的碰撞形狀。
+
+推桿和計程車頂燈要玩家的 Tesla Collection 是更新說明裡有寫這兩樣的版本。在更舊的版本，車照樣載入、只是沒有這個零件，`console.txt`
+會有一行 `template "..." not found`。
+
+### 警示燈
 
 勾選警示燈會在車輛腳本加這幾行；燈、警笛、圓盤選單項目與多人同步都是遊戲原版警車的：
 
@@ -118,8 +127,26 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
         }
 ```
 
-`/part/lightbar` 要照寫：整台車的 `template =` 會換掉車子的碰撞形狀。模型上的燈罩是左紅右藍；`leftCol`、`rightCol` 是照在地上的
-光，保持一樣。
+模型上的燈罩是左紅右藍；`leftCol`、`rightCol` 是照在地上的光，保持一樣。Model 3、Model Y、Model Y L、Model S 的防撞桿套件（主 MOD
+的升級件）在警示燈的位置有車頂籃：裝著套件時，警示燈會架到車頂籃上面。
+
+### 推桿
+
+```
+        template = MinidoracatTesla_PushBar_Cybertruck/part/TeslaPushBar,
+```
+
+裝在前保桿的警車推桿，只是外觀：不加防護、沒有車況，機械介面也看不到。車子裝上防撞桿套件（主 MOD 的升級件）時推桿會藏起來、換成防撞桿；
+拆掉套件，推桿就回來。
+
+### 計程車頂燈
+
+```
+        template = MinidoracatTesla_TaxiSign_Model3/part/TeslaTaxiSign,
+```
+
+車頂黃底的 `TAXI` 燈箱，開大燈時亮，所以要有 12V 電瓶的電、至少一顆大燈是好的。它裝在警示燈的位置：一台車只能有其中一樣，工具會擋兩個都勾。
+車子裝上防撞桿套件時，燈箱和警示燈一樣架到套件的車頂籃上面。
 
 ## 4. 把車放進世界
 

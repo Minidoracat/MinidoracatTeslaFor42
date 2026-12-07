@@ -12,6 +12,20 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 新增
+
+- **外觀包可以加警車推桿**：Cybertruck、Model 3、Model Y、Model X 的前保桿可以加一支警車推桿，只是外觀、不加防護；裝上防撞桿套件時推桿會藏起來、換成防撞桿，拆掉套件推桿就回來。
+- **外觀包可以加計程車頂燈**：Model 3 車頂黃底的 `TAXI` 燈箱，開大燈時亮；和警示燈裝在同一個位置，一台車只能有其中一樣。裝上防撞桿套件時燈箱會架到套件的車頂籃上面。
+- **外觀包網頁工具加推桿與計程車頂燈的勾選**：只在有這個配件的車上出現。
+
+### 修正
+
+- **Model 3、Model Y、Model Y L、Model S 裝了防撞桿套件時，外觀包的警示燈和車頂籃互相穿過去**：現在裝著套件時，警示燈會架到車頂籃上面。0.16.0 起的外觀包警示燈都有這個問題，外觀包不必改。
+
+> 技術要點：外觀包在車輛腳本加 `template = MinidoracatTesla_PushBar_<車>/part/TeslaPushBar`、`template = MinidoracatTesla_TaxiSign_Model3/part/TeslaTaxiSign`，寫在警示燈那兩行之後、`skin` 之前；`api` 維持 1。更舊的 Tesla Collection 找不到這兩個範本時，車照樣載入、只是沒有那個零件，console 印一行 `template "…" not found`。
+
 ## [42.22.2-0.16.0] - 2026-12-07
 
 ### 新增

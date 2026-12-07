@@ -44,13 +44,40 @@ function A.pool(vehicle)
     return nil -- one value, not none: tostring(A.pool(v)) errors on none in Kahlua (BaseLib.tostring)
 end
 
--- the bull bar (model Armor, in each car's script) shows with the Outer kit only. The part is not
--- setAllModelsVisible, so the engine never toggles it (VehiclePart.java:148-162); a car without model Armor ignores
--- the call (:467-472). On the server it reaches every client (PartModels, VehiclePartModels.java:23-60).
+-- the bull bar (model Armor, in each car's script) shows with the Outer kit only, and moves a livery car's parts: the
+-- push bar gives way to it; a light bar or taxi sign whose template has a model Raised (the cars whose kit has a roof
+-- basket where it stands: MinidoracatTesla_Lightbar.txt, MinidoracatTesla_TaxiSign.txt) moves up onto the basket; a
+-- light bar without one stays. None of the parts is setAllModelsVisible, so the engine never toggles them
+-- (VehiclePart.java:148-162); a car without the model ignores the call (:467-472). On the server it reaches every
+-- client (PartModels, VehiclePartModels.java:23-60).
+local OUTER = "Base.MinidoracatTesla_ArmorOuter"
+local LIVERY_PARTS = { TeslaPushBar = "PushBar", lightbar = "Default", TeslaTaxiSign = "Default" } -- part id -> its model
+local function place(part, outer)
+    local raised = part:getScriptPart():getModelById("Raised") ~= nil
+    part:setModelVisible(LIVERY_PARTS[part:getId()] or "Default", not (outer and (raised or part:getId() == "TeslaPushBar")))
+    if raised then part:setModelVisible("Raised", outer) end
+end
+-- only the parts from this MOD's templates (their init is one of ours, below): a pack's own hand-written `lightbar`,
+-- shown by its item (setAllModelsVisible), stays the engine's to show and hide
+local OURS = { ["MinidoracatTesla.Init.PushBar"] = true, ["MinidoracatTesla.Init.TaxiSign"] = true,
+    ["MinidoracatTesla.Init.Lightbar"] = true }
+local function liveryPart(vehicle, id)
+    local p = vehicle:getPartById(id)
+    if p and OURS[p:getLuaFunction("init") or ""] then return p end
+    return nil
+end
+local function hasLiveryPart(vehicle)
+    for id in pairs(LIVERY_PARTS) do if liveryPart(vehicle, id) then return true end end
+    return false
+end
 function A.sync(vehicle, part)
     local it = part:getInventoryItem()
-    local show = it ~= nil and it:getFullType() == "Base.MinidoracatTesla_ArmorOuter"
+    local show = it ~= nil and it:getFullType() == OUTER
     part:setModelVisible("Armor", show)
+    for id in pairs(LIVERY_PARTS) do
+        local p = liveryPart(vehicle, id)
+        if p then place(p, show) end
+    end
     return show
 end
 
@@ -61,15 +88,31 @@ function T.Init.Armor(vehicle, part)
     if part:getInventoryItem() and A.track then A.track(vehicle) end
 end
 
+-- the livery parts' init (push bar, taxi sign, light bar: template vehicles MinidoracatTesla_<PushBar|TaxiSign|
+-- Lightbar>_<Car>), every load on each side: no item hides the model (setAllModelsVisible false,
+-- VehiclePart.java:153-155), so place it for the kit on now (either init order), then the cabin glass last again
+-- (Liftgate.lua glassLast: a translucent pane drawn before the part would hide it). The bar's lights, siren, sync and
+-- save are vanilla's (BaseVehicle.java:3503-3538, 5936-5958); its and the sign's glow are the shader's.
+local function initLivery(vehicle, part)
+    local armor = vehicle:getPartById("TeslaArmor")
+    local it = armor and armor:getInventoryItem()
+    place(part, it ~= nil and it:getFullType() == OUTER)
+    T.Liftgate.glassLast(vehicle)
+end
+T.Init.PushBar, T.Init.TaxiSign, T.Init.Lightbar = initLivery, initLivery, initLivery
+
 -- fitted: Liftgate.lua's install wrapper moves the glass behind the bar after this (glassAfter)
 function T.InstallComplete.Armor(vehicle, part)
     A.sync(vehicle, part)
     if A.track then A.track(vehicle) end
 end
 
--- removed: the part has no item any more (ISUninstallVehiclePart.complete takes it before calling this)
+-- removed: the part has no item any more (ISUninstallVehiclePart.complete takes it before calling this). A livery
+-- part shown again lands after the glass: the glass back to the end, on each client once the kit is gone there too.
+-- glassAfter is on the server side only (Liftgate.lua), where this runs.
 function T.UninstallComplete.Armor(vehicle, part)
     A.sync(vehicle, part)
+    if hasLiveryPart(vehicle) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
     if A.untrack then A.untrack(vehicle) end
 end
 

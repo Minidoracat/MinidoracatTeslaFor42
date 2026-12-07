@@ -150,14 +150,5 @@ function L.baseOf(v)
     return name and (T.Specs[name] or L.UV[name]) and name or nil
 end
 
--- Part lightbar's init (template vehicle MinidoracatTesla_Lightbar_<Car>, scripts/vehicles/MinidoracatTesla_Lightbar.txt),
--- every load on each side: no item shows its model (setAllModelsVisible false, VehiclePart.java:153-155), so show it;
--- then the cabin glass goes last again (Liftgate.lua glassLast: a translucent pane drawn before the bar would hide it,
--- as with the armour). The lights, siren, sync and save are vanilla's (BaseVehicle.java:3503-3538, 5936-5958).
-function T.Init.Lightbar(vehicle, part)
-    part:setModelVisible("Default", true)
-    if T.Liftgate then T.Liftgate.glassLast(vehicle) end
-end
-
 L.drain()
 Events.OnGameBoot.Add(L.drain)

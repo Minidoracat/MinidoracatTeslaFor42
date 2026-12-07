@@ -401,4 +401,8 @@ CAR = dict(
         sill=dict(z=0.16, y=(-0.72, 0.72), r=0.022, sides=10, gap=0.012, bend=0.05, brackets=(-0.45, 0.0, 0.45)),
         roof=None,
     ),
+    # police push bar (pushbar.py, livery packs): the posts' inner faces outside the front plate's 45 deg sight line
+    # (|x| 0.20, face y 2.036), the low bar under the plate (0.34), the high one over its 45 deg sight line (top 0.50)
+    PUSHBAR=dict(x=0.34, post=(0.04, 0.04), z=(0.10, 0.69), bars=(0.26, 0.63), bar=(0.03, 0.035), pad=(0.03, 0.008),
+                 gap=0.015, mount=(0.115, 0.12)),
 )

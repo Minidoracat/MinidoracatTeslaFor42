@@ -393,4 +393,9 @@ CAR = dict(
         roof=dict(x=0.40, y=(-0.86, 0.20), feet_x=0.46, bars=(-0.74, 0.12), bar=(0.03, 0.022), gap=0.03, r=0.013,
                   sides=8, rail=0.06, corner=0.06, slats=(-0.2, 0.0, 0.2), slat_r=0.009),
     ),
+    # police push bar (pushbar.py, livery packs): the posts between the 45 deg sight lines of the front plate (|x| 0.18,
+    # face y 1.938) and the headlamps (keep: |x| 0.50, face y 1.873), so they stand close (gap, thin pads); the low bar
+    # under the plate (0.33), the high one over it
+    PUSHBAR=dict(x=0.31, post=(0.04, 0.04), z=(0.12, 0.60), bars=(0.25, 0.53), bar=(0.03, 0.035), pad=(0.03, 0.008),
+                 gap=0.015, mount=(0.135, 0.10)),
 )

@@ -7,9 +7,16 @@ local T = MinidoracatTesla
 H.require("MinidoracatTesla/Upgrades")
 local A, F = T.Armor, T.Fridge
 
+-- o.init: the part's script init (getLuaFunction); the livery parts default to this MOD's, false for none
+local INIT = { TeslaPushBar = "MinidoracatTesla.Init.PushBar", TeslaTaxiSign = "MinidoracatTesla.Init.TaxiSign",
+    lightbar = "MinidoracatTesla.Init.Lightbar" }
 local function part(id, o)
     o = o or {}
     local p = { id = id, cat = o.cat, item = o.item, window = o.window, light = o.light, cond = 100, md = {}, shown = {}, log = {} }
+    local script = { getModelById = function(_, m) return m == "Raised" and o.raised and {} or nil end }
+    local init = o.init == nil and INIT[id] or o.init or nil
+    function p:getScriptPart() return script end
+    function p:getLuaFunction(name) return name == "init" and init or nil end
     function p:getId() return self.id end
     function p:getCategory() return self.cat end
     function p:getWindow() return self.window end
@@ -73,6 +80,90 @@ A.track, A.untrack = nil, nil
 armor.item = item("Base.MinidoracatTesla_ArmorOuter")
 T.Init.Armor(v, armor)
 check(armor.shown.Armor == true, "no server hooks (a client): init still syncs the bull bar")
+
+H.section("Upgrades: a livery car's push bar gives way to the bull bar")
+-- part TeslaPushBar (MinidoracatTesla_PushBar.txt): no item, model PushBar shown unless the Outer kit's bull bar is
+local glassP, armorP, bar = part("CabinGlass"), part("TeslaArmor"), part("TeslaPushBar")
+local pbv = car({ glassP, armorP, bar })
+T.Init.PushBar(pbv, bar)
+check(bar.shown.PushBar == true and armorP.shown.Armor == nil and table.concat(glassP.log, ",") == "Glass=false,Glass=true",
+    "Init.PushBar, no kit: push bar shown (the bull bar is the kit's own init), the glass drawn after it")
+armorP.item = item("Base.MinidoracatTesla_ArmorInner")
+T.Init.PushBar(pbv, bar)
+T.Init.Armor(pbv, armorP)
+check(bar.shown.PushBar == true and armorP.shown.Armor == false, "Inner kit (no look): the push bar stays")
+armorP.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.Init.PushBar(pbv, bar)
+check(bar.shown.PushBar == false, "Outer kit, the push bar's init: push bar hidden")
+bar.shown.PushBar = nil
+T.Init.Armor(pbv, armorP)
+check(bar.shown.PushBar == false, "Outer kit, the kit's init (either order on load): push bar hidden")
+local after = {}
+local savedAfter = T.Liftgate.glassAfter
+T.Liftgate.glassAfter = function(veh, parts) after[#after + 1] = { veh, parts } end
+armorP.item = nil
+T.UninstallComplete.Armor(pbv, armorP)
+check(bar.shown.PushBar == true and armorP.shown.Armor == false and #after == 1 and after[1][1] == pbv
+    and #after[1][2] == 1 and after[1][2][1] == armorP,
+    "Outer taken off: push bar shown again, glassAfter with the kit's part (the clients wait until its item is gone)")
+armorP.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.InstallComplete.Armor(pbv, armorP)
+check(bar.shown.PushBar == false and armorP.shown.Armor == true, "Outer fitted: push bar hidden, bull bar shown")
+armor.item = nil
+T.UninstallComplete.Armor(v, armor)
+check(#after == 1, "a car without a push bar: a kit taken off calls no glassAfter")
+T.Liftgate.glassAfter = savedAfter
+local lone = part("TeslaPushBar")
+T.Init.PushBar(car({ lone }), lone)
+check(lone.shown.PushBar == true, "no TeslaArmor part at all: push bar shown")
+
+H.section("Upgrades: a livery car's taxi sign and light bar move up onto the Outer kit's roof basket")
+-- part TeslaTaxiSign / lightbar with a model Raised (MinidoracatTesla_TaxiSign.txt; MinidoracatTesla_Lightbar.txt on
+-- Model 3 / Y / YL / S): Default without the Outer kit, Raised with it
+local glassT, armorT, sign = part("CabinGlass"), part("TeslaArmor"), part("TeslaTaxiSign", { raised = true })
+local tv = car({ glassT, armorT, sign })
+T.Init.TaxiSign(tv, sign)
+check(sign.shown.Default == true and sign.shown.Raised == false and table.concat(glassT.log, ",") == "Glass=false,Glass=true",
+    "Init.TaxiSign, no kit: Default shown, Raised hidden, the glass drawn after it")
+armorT.item = item("Base.MinidoracatTesla_ArmorInner")
+T.Init.Armor(tv, armorT)
+check(sign.shown.Default == true and sign.shown.Raised == false, "Inner kit (no basket): the sign stays down")
+armorT.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.InstallComplete.Armor(tv, armorT)
+check(sign.shown.Default == false and sign.shown.Raised == true and armorT.shown.Armor == true, "Outer fitted: the sign up on the basket")
+sign.shown = {}
+T.Init.TaxiSign(tv, sign)
+check(sign.shown.Default == false and sign.shown.Raised == true, "Outer kit, the sign's init on load: up")
+after = {}
+T.Liftgate.glassAfter = function(veh, parts) after[#after + 1] = { veh, parts } end
+armorT.item = nil
+T.UninstallComplete.Armor(tv, armorT)
+check(sign.shown.Default == true and sign.shown.Raised == false and #after == 1 and after[1][2][1] == armorT,
+    "Outer taken off: the sign back down, glassAfter with the kit's part")
+local up, flat, armorL = part("lightbar", { raised = true }), part("lightbar"), part("TeslaArmor")
+local upv, flatv = car({ part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") }), up }), car({ armorL, flat })
+T.Init.Lightbar(upv, up)
+check(up.shown.Default == false and up.shown.Raised == true, "light bar with a Raised mount, Outer kit on load: up on the basket")
+T.Init.Lightbar(flatv, flat)
+armorL.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.InstallComplete.Armor(flatv, armorL)
+check(flat.shown.Default == true and flat.shown.Raised == nil and #after == 1,
+    "light bar without one (no basket there): stays shown with the Outer kit, nothing else toggled")
+armorL.item = nil
+T.UninstallComplete.Armor(flatv, armorL)
+check(flat.shown.Default == true and #after == 2, "its kit taken off: still shown, the glass last again (glassAfter)")
+local own, armorO = part("lightbar", { init = false }), part("TeslaArmor")
+local ownv = car({ armorO, own })
+armorO.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.InstallComplete.Armor(ownv, armorO)
+armorO.item = nil
+T.UninstallComplete.Armor(ownv, armorO)
+check(next(own.shown) == nil and #after == 2,
+    "a pack's own light bar (no init of ours): never toggled by the kit, no glassAfter for it")
+T.Liftgate.glassAfter = savedAfter
+local loneS = part("TeslaTaxiSign", { raised = true })
+T.Init.TaxiSign(car({ loneS }), loneS)
+check(loneS.shown.Default == true and loneS.shown.Raised == false, "no TeslaArmor part at all: the sign down")
 
 H.section("Upgrades: fridge")
 local fr = part("TeslaFridge", { item = item("Base.MinidoracatTesla_Fridge") })

@@ -243,9 +243,10 @@ if not isServer() then
         for k in pairs(pending[args.vid] or {}) do setBit(v, k, true) end
     end
     -- L.glassAfter from the server: the glass back to the end once these parts' items are here (they come in a vehicle
-    -- update, often after this command). [vid] = { parts = { [part id] = item id }, till }: the item that was fitted, not
-    -- one still here from before (InventoryItem.java:1947 keeps the server's id); a later command for the same car adds
-    -- its parts (RELIABLE, unordered: PacketTypes.java:510). Given up after 10 s: the glass to the end anyway.
+    -- update, often after this command). [vid] = { parts = { [part id] = item id, or -1: until the part has none }, till }:
+    -- the item that was fitted, not one still here from before (InventoryItem.java:1947 keeps the server's id); a later
+    -- command for the same car adds its parts (RELIABLE, unordered: PacketTypes.java:510). Given up after 10 s: the glass
+    -- to the end anyway.
     local waiting, wticking = {}, false
     local function glassTick()
         local now = getTimestampMs()
@@ -254,7 +255,7 @@ if not isServer() then
             for id, item in pairs(w.parts) do
                 local p = v and v:getPartById(id)
                 local have = p and p:getInventoryItem()
-                if p and not (have and have:getID() == item) then ready = false end
+                if p and (have and have:getID() or -1) ~= item then ready = false end
             end
             if not v or ready or now > w.till then
                 if v and T.isTesla(v) then L.glassLast(v) end
@@ -492,12 +493,16 @@ if not isClient() then
     end
 
     -- a part model shown again (the CabinGlass note above): the glass back to the end here, and on the clients near once
-    -- those parts' items reach them (parts: VehiclePart list, each with its item)
+    -- those parts' items reach them (parts: VehiclePart list; a part without an item waits until the clients' has none
+    -- either: a kit taken off, Upgrades.lua T.UninstallComplete.Armor)
     function L.glassAfter(v, parts)
         L.glassLast(v)
         if not isServer() then return end
         local items = {}
-        for _, part in ipairs(parts) do items[part:getId()] = part:getInventoryItem():getID() end
+        for _, part in ipairs(parts) do
+            local it = part:getInventoryItem()
+            items[part:getId()] = it and it:getID() or -1
+        end
         sendNear(v, "glassLast", { vid = v:getId(), parts = items })
     end
     local function modelled(part)

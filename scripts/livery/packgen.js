@@ -12,6 +12,10 @@
   // Cars that have `template vehicle MinidoracatTesla_Lightbar_<Car>` in the main MOD
   // (MOD/.../media/scripts/vehicles/MinidoracatTesla_Lightbar.txt); scripts/harness/test_livery.lua keeps the two alike.
   const LIGHTBAR_CARS = ["cybertruck", "model_3", "model_y", "model_yl", "model_s", "model_x", "cybercab", "semi"];
+  // ... `MinidoracatTesla_PushBar_<Car>` (MinidoracatTesla_PushBar.txt) and `MinidoracatTesla_TaxiSign_<Car>`
+  // (MinidoracatTesla_TaxiSign.txt), the same harness check. The taxi sign sits on the light bar's mount: one or the other.
+  const PUSHBAR_CARS = ["cybertruck", "model_3", "model_y", "model_x"];
+  const TAXISIGN_CARS = ["model_3"];
 
   const CAR_INFO = {
     model_y: {
@@ -183,11 +187,15 @@
     throw new Error(`Unknown Tesla car model: "${car}"`);
   }
 
-  function hasLightbarTemplate(car) {
+  function carIn(list, car) {
     if (!car) return false;
     const norm = ALIAS_TO_CAR[String(car).trim().toLowerCase()] || String(car).trim().toLowerCase();
-    return LIGHTBAR_CARS.includes(norm);
+    return list.includes(norm);
   }
+  const hasLightbarTemplate = (car) => carIn(LIGHTBAR_CARS, car);
+  const hasPushBarTemplate = (car) => carIn(PUSHBAR_CARS, car);
+  const hasTaxiSignTemplate = (car) => carIn(TAXISIGN_CARS, car);
+  const supportedCars = (list) => list.map((c) => (CAR_INFO[c] ? CAR_INFO[c].pascal : c)).join(", ");
 
   // --- Deterministic pure-JS PNG encoder (Sub filter + fixed-Huffman LZ77 deflate + Adler-32 + CRC32) ---
   const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -589,10 +597,29 @@
     }
     const lightbar = Boolean(entry.lightbar);
     if (lightbar && !hasLightbarTemplate(info.car)) {
-      const supported = LIGHTBAR_CARS.map((c) => (CAR_INFO[c] ? CAR_INFO[c].pascal : c)).join(", ");
+      const supported = supportedCars(LIGHTBAR_CARS);
       throw Object.assign(new Error(
         `Lightbar is not supported for ${info.displayName} yet (no MinidoracatTesla_Lightbar_${info.pascal} template in the main MOD; currently supported: ${supported})`
       ), { code: "lightbarUnsupported", params: { car: info.displayName, supported } });
+    }
+    const pushbar = Boolean(entry.pushbar);
+    if (pushbar && !hasPushBarTemplate(info.car)) {
+      const supported = supportedCars(PUSHBAR_CARS);
+      throw Object.assign(new Error(
+        `Push bar is not supported for ${info.displayName} (no MinidoracatTesla_PushBar_${info.pascal} template in the main MOD; supported: ${supported})`
+      ), { code: "pushbarUnsupported", params: { car: info.displayName, supported } });
+    }
+    const taxiSign = Boolean(entry.taxiSign);
+    if (taxiSign && !hasTaxiSignTemplate(info.car)) {
+      const supported = supportedCars(TAXISIGN_CARS);
+      throw Object.assign(new Error(
+        `Taxi sign is not supported for ${info.displayName} (no MinidoracatTesla_TaxiSign_${info.pascal} template in the main MOD; supported: ${supported})`
+      ), { code: "taxiSignUnsupported", params: { car: info.displayName, supported } });
+    }
+    if (taxiSign && lightbar) {
+      throw Object.assign(new Error(
+        "The taxi sign and the police lightbar sit on the same roof mount: choose one"
+      ), { code: "taxiSignWithLightbar" });
     }
     const vehicleId = `${validateModId(modId)}_${info.pascal}_${suffix}`;
     return {
@@ -604,6 +631,8 @@
       hsv: { h: hsv.h, s: hsv.s, v: hsv.v },
       pngBytes,
       lightbar,
+      pushbar,
+      taxiSign,
     };
   }
 
@@ -696,6 +725,8 @@
           `        }`
         );
       }
+      if (e.pushbar) lines.push(`        template = MinidoracatTesla_PushBar_${e.info.pascal}/part/TeslaPushBar,`);
+      if (e.taxiSign) lines.push(`        template = MinidoracatTesla_TaxiSign_${e.info.pascal}/part/TeslaTaxiSign,`);
       lines.push(
         `        skin`,
         `        {`,
@@ -748,7 +779,7 @@
       "",
       "Included Liveries:",
       ...validatedEntries.map(
-        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? ", lightbar" : ""})`
+        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? ", lightbar" : ""}${e.pushbar ? ", push bar" : ""}${e.taxiSign ? ", taxi sign" : ""})`
       ),
       "",
       "Installation",
@@ -871,6 +902,8 @@
     const description = infoMap.description || "";
 
     const lightbarMap = {};
+    const pushbarMap = {};
+    const taxiSignMap = {};
     const scriptVehicleIds = [];
     const scriptBlocks = {};
     if (scriptText) {
@@ -890,6 +923,8 @@
         scriptVehicleIds.push(vid);
         scriptBlocks[vid] = normScript.slice(m.index, idx);
         lightbarMap[vid] = /\/part\/lightbar\b/.test(block) || /\blightbar\s*\{/.test(block);
+        pushbarMap[vid] = /\/part\/TeslaPushBar\b/.test(block);
+        taxiSignMap[vid] = /\/part\/TeslaTaxiSign\b/.test(block);
       }
     }
 
@@ -934,6 +969,8 @@
             v: parseFloat(hsvM[3]),
           },
           lightbar: Boolean(lightbarMap[vehicleId]),
+          pushbar: Boolean(pushbarMap[vehicleId]),
+          taxiSign: Boolean(taxiSignMap[vehicleId]),
         });
       }
     }
@@ -978,6 +1015,8 @@
         uv: e.uv,
         hsv: e.hsv,
         lightbar: Boolean(e.lightbar),
+        pushbar: Boolean(e.pushbar),
+        taxiSign: Boolean(e.taxiSign),
       });
     }
 
@@ -1026,9 +1065,13 @@
 
   return {
     LIGHTBAR_CARS,
+    PUSHBAR_CARS,
+    TAXISIGN_CARS,
     CAR_INFO,
     resolveCarInfo,
     hasLightbarTemplate,
+    hasPushBarTemplate,
+    hasTaxiSignTemplate,
     encodeDeterministicPng,
     validateModId,
     validateSuffix,
