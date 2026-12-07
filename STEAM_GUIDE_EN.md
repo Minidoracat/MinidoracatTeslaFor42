@@ -329,10 +329,10 @@ A move that can't be used is greyed out in the radial with the reason underneath
 [*] [b]Locking[/b]: locking the truck locks the tailgate and the tonneau too; a tonneau left open stays open when locked (like the real truck).
 [*] [b]Part names[/b]: the mechanics window uses the owner's manual names Tailgate, Cargo Bed and Tonneau Cover.
 [/list]
-[h3]Bed lights and roof light bar[/h3]
+[h3]Bed lights and roof lights[/h3]
 [list]
 [*] [b]Bed lights[/b]: on by themselves while the tailgate or the tonneau is open, off when both are shut.
-[*] [b]Roof light bar[/b]: every Cybertruck has one; the driver picks Turn on Light Bar in the V radial menu. It lights the ground ahead, farther than the headlights.
+[*] [b]Roof lights[/b]: every Cybertruck has them; the driver picks Turn on Roof Lights in the V radial menu. They light the ground ahead, farther than the headlights.
 [/list]
 [h3]Armor Glass and the stainless body[/h3]
 [list]
@@ -710,6 +710,13 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one in-game minute.
 [*] [b]No charge cable[/b]: Project Viewpoint's 3D view does not draw the charge cable; switch back to the vanilla view to see it.
 [/list]
+[h3]Livery packs[/h3]
+[list]
+[*] [b]What they are[/b]: separate mods that add special looks to these cars (police, taxi, camouflage, a company fleet). Each livery is its own car: it drives, charges, locks and shows in the Tesla app like the factory car, and the app shows the livery's name.
+[*] [b]Light bar[/b]: a livery can carry a red and blue light bar on the roof (every car but the two Roadsters); its lights and siren work from the V radial menu like a vanilla police car's.
+[*] [b]Do not remove a pack from a running save[/b]: the game turns that pack's cars into random vanilla cars and what was in the front trunk is lost; putting the pack back does not bring them back.
+[*] [b]Make your own[/b]: draw five flat pictures of the car and the web tool builds the mod. Guide: https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README.md
+[/list]
 === ⚙️ Sandbox options and defaults
 On the Tesla Collection page of the sandbox settings.
 [table]
@@ -741,7 +748,7 @@ Options elsewhere that also affect Teslas:
 [*] [b]No grid in player-built houses[/b]: they do not count as rooms, so a charger there needs a generator.
 [*] [b]Sentry only sees the vanilla tow hitch[/b]: other mods' ways of hauling a car off (lifting it onto a flatbed, for one) do not set it off.
 [*] [b]Broken windows take a moment[/b]: a window broken by zombies or a crash sounds within about a game minute, and the notice names nobody.
-[*] [b]The Cybertruck's roof light bar[/b]: the bar itself does not glow; what lights up is the ground ahead.
+[*] [b]The Cybertruck's roof lights[/b]: the strip itself does not glow; what lights up is the ground ahead.
 [*] [b]Powershare's reach[/b]: it follows the vanilla generator sandbox settings and cannot be set apart for the Cybertruck.
 [*] [b]Double notices[/b]: with Vehicle Manager, one event may bring both its parking guard notice and a Sentry notice.
 [*] [b]Summon[/b]:

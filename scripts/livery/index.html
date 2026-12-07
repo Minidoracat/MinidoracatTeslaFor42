@@ -658,8 +658,7 @@
           elLightbarHint.textContent = `Lightbar template available for ${activeCarId}.`;
           elLightbarHint.className = "hint";
         } else {
-          elLightbarHint.textContent =
-            `Lightbar is not available for ${activeCarId} yet (only Cybertruck has a lightbar template in the main MOD).`;
+          elLightbarHint.textContent = `${activeCarId} has no light bar mount (both Roadsters and the trailer have none).`;
           elLightbarHint.className = "hint warn";
         }
       }

@@ -63,7 +63,7 @@ Options:
 - `--mod-desc <Desc>`: Single-line mod description for `mod.info`.
 - `--id <Suffix>`: Livery ID suffix (`[A-Za-z0-9_]+`). Resulting vehicle ID is `<ModId>_<Car>_<Suffix>`.
 - `--name <DisplayName>`: Single-line in-game livery display name.
-- `--lightbar`: Attach the main MOD's `MinidoracatTesla_Lightbar_<Car>/part/lightbar` template and vanilla `lightbar` block. Currently supported cars are configured in `LIGHTBAR_CARS` inside `scripts/livery/packgen.js` (presently `["cybertruck"]`).
+- `--lightbar`: Attach the main MOD's `MinidoracatTesla_Lightbar_<Car>/part/lightbar` template and vanilla `lightbar` block. The cars with a mount are `LIGHTBAR_CARS` in `scripts/livery/packgen.js` (every car but the two Roadsters and the trailer; `smoke_harness` checks the list against the main MOD's templates).
 - `--no-overwrite`: Fail if `<ModId>_<Car>_<Suffix>` already exists in `--mod` instead of overwriting it.
 
 ## Build Multi-Car Web Tool (`temp/livery-tool/site/`)
@@ -71,7 +71,7 @@ Options:
 `bundle_html.js` builds a static folder where each vehicle pack is emitted as `packs/<car>.js` and loaded on demand via `<script>` tags (so `file://` works without CORS/fetch restrictions):
 
 ```bash
-bun scripts/livery/bundle_html.js --packs temp/livery-t0/pack --out temp/livery-tool/site
+bun scripts/livery/bundle_html.js --packs temp/livery-packs --out temp/livery-tool/site
 ```
 
 To add more vehicles later, place their exported pack folders under the `--packs` root and re-run `bundle_html.js` (it scans subdirectories containing `meta.json` and regenerates `packs/index.js`).

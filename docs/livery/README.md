@@ -1,0 +1,174 @@
+# Making a livery pack for Tesla Collection
+
+[繁體中文](README_ZH.md)
+
+A livery pack is a separate mod that adds special looks (police, taxi, camouflage, a company fleet...) to the cars of
+[Minidoracat Tesla Collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237). Each livery is a new
+vehicle that takes a Tesla's body, so it drives, charges, locks and shows up in the phone app like the factory car;
+only the paint is yours. You draw five flat pictures of the car; the tool turns them into the car's texture and writes
+the mod files.
+
+You need: a Tesla Collection version with livery support (its change notes say "livery packs"; `42.22.2-0.15.5` and
+older do not have it), and an image editor that saves PNG with transparency.
+
+## 1. Make a pack with the web tool
+
+Open the tool: https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
+
+It runs in your browser; your pictures are not uploaded anywhere.
+
+1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (gloss,
+   stainless, matte or soft).
+2. **Orthographic Views**: download the car's five line-art templates (left, right, top, front, rear) and draw on
+   them. Keep each picture at its template's size and leave the areas you do not paint transparent. Drop your five PNGs
+   back in and press **Generate 2048x2048 Skin**. A view you leave empty stays base paint.
+3. **Output Preview & Add to Pack**: check the result, give the livery an ID suffix (`A-Z a-z 0-9 _`) and the name
+   players see in the phone app, tick the light bar if you want one, and press **Add to Mod Pack**. Repeat steps 1-3
+   for more liveries, on the same car or others.
+4. **Mod Pack Builder**: fill in the Mod ID and name and press **Download Mod Pack (.zip)**.
+
+Unzip into `%USERPROFILE%\Zomboid\mods\`, enable both mods and start a game. The pack does not put its cars in the
+world by itself: spawn one from the debug or admin vehicle spawner (`Base.<ModId>_<Car>_<Suffix>`), or add it to the
+spawn tables (section 4).
+
+### Drawing tips
+
+- A side picture is the car seen from that side, so text on both sides reads normally. Do not mirror the right side.
+- What the top view cannot see (door sides) comes from the side views and the other way round; where two views meet
+  the tool blends them. Carry a stripe over the edge in both views.
+- Glass, lamps, wheels, the interior and unpainted trim keep the factory look whatever you draw over them.
+- Small text turns to mush: the whole car is one 2048 x 2048 texture and the game shows vehicle textures at 512 by
+  default. Make lettering at least 64 px high on the template (about 19 cm on the car).
+- The trailer's two side walls are separate, like a car's.
+
+## 2. What is in a pack
+
+```
+MyPack/42/mod.info                                  require=\MinidoracatTeslaFor42
+MyPack/42/media/scripts/vehicles/MyPack.txt         one vehicle per livery
+MyPack/42/media/lua/shared/MyPack/Liveries.lua      tells Tesla Collection about them
+MyPack/42/media/textures/Vehicles/<vehicle id>.png  the texture the tool baked
+MyPack/README.txt                                   install notes and the credits you must keep
+```
+
+The vehicle script, as vanilla writes its police and company cars:
+
+```
+module Base
+{
+    vehicle MyPack_Cybertruck_Camo
+    {
+        template! = MinidoracatTesla_Body_Cybertruck,
+        carModelName = MinidoracatTesla_Cybertruck,
+        skin
+        {
+            texture = Vehicles/MyPack_Cybertruck_Camo,
+        }
+    }
+}
+```
+
+The registration. Append to the queue; do not call the mod's functions directly, your file may load first:
+
+```lua
+MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
+MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
+    api = 1,
+    id = "MyPack_Cybertruck_Camo",          -- the vehicle id, without "Base."
+    base = "MinidoracatTesla_Cybertruck",   -- the factory car
+    uv = 1,                                 -- the texture layout the tool baked for
+    name = "Urban Camo",                    -- shown in the phone app
+    colors = { { h = 0.25, s = 0.5, v = 0.3 } },  -- one per skin, in order: the colour of scratches and worn paint
+    -- picture = "media/textures/MyPack/app_Cybertruck_Camo.png",  -- optional 480 x 240 car picture for the phone app
+}
+```
+
+| Body template | `base` | Light bar |
+|---|---|---|
+| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | yes |
+| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | yes |
+| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | yes |
+| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | yes |
+| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | yes |
+| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | yes |
+| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | yes |
+| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | yes |
+| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | no |
+| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no |
+| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no |
+
+A trailer livery's vehicle id must contain `Trailer` (the game tells trailers by name) and needs no `colors`.
+
+If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] livery <id> refused: <reason>`:
+`NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`, `UNKNOWN_BASE`,
+`NO_COLORS`, `BAD_COLOR`, `DUPLICATE_ID`.
+
+## 3. Light bar
+
+Ticking the light bar adds these lines to the vehicle; the lights, siren, radial menu entries and multiplayer sync
+are the game's own police car's:
+
+```
+        template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,
+        lightbar
+        {
+            soundSiren = VehicleSiren,
+            leftCol = 1;0;0,
+            rightCol = 0;0;1,
+        }
+```
+
+Write `/part/lightbar` exactly: a whole-vehicle `template =` would replace the car's collision shapes. The lenses on
+the model are red (left) and blue (right); `leftCol` and `rightCol` are the light they throw on the ground, keep them
+the same.
+
+## 4. Putting the cars in the world
+
+Add your vehicles to the game's spawn tables in a file under `media/lua/shared/`, at the top level of the file (not
+inside an event):
+
+```lua
+require "MinidoracatTesla/API"
+local Z = VehicleZoneDistribution
+if MinidoracatTeslaAPI and MinidoracatTeslaAPI.LIVERY_API and Z and Z.police and Z.police.vehicles then
+    Z.police.vehicles["Base.MyPack_Cybertruck_Patrol"] = { index = -1, spawnChance = 5 }
+end
+```
+
+The check keeps the car out of the world when the player's Tesla Collection is too old to have the body templates
+(the car would spawn as an empty shell). Zone names are in the game's `media/lua/shared/VehicleZoneDefinition.lua`
+(`parkingstall`, `good`, `police`, `fire`, `ambulance`, `spiffo`, `fossoil`...).
+
+## 5. Rules that keep saves safe
+
+- **Never rename or delete a vehicle id you have published.** Saves store cars by id.
+- **Tell players not to remove your pack from a running save.** The game turns each of its cars into a random
+  vanilla car and what was in the front trunk is lost; putting the pack back does not bring them back.
+- **Only add skins at the end.** A car remembers its skin by number; `colors` follows the same order.
+- **Start every id with your Mod ID.** Two packs with the same vehicle id break each other.
+- **`uv`**: when Tesla Collection changes a car's texture layout, the log says
+  `made for UV 1 of its car, now 2 (its texture needs baking again)`. Bake your five pictures again with the current
+  tool and publish an update; the ids stay the same.
+- Multiplayer: the server and every player need the same version of your pack.
+
+## 6. Licence
+
+You may publish the textures the tool makes for you inside a livery pack that requires Tesla Collection, free of
+charge. You may not ship Tesla Collection's models or its other textures in your pack.
+
+Your texture contains shading baked from the car body, and the bodies come from these works. Keep the credit lines
+the tool writes into `README.txt`, and put them on your Workshop page:
+
+| Car | Body based on | Licence | Your pack |
+|---|---|---|---|
+| Model Y | "2026 Tesla Model Y Performance" by BloxBloger | CC BY-NC 4.0 | non-commercial, credit required |
+| Model Y L | "2025 Tesla Model Y" by BloxBloger | CC BY-NC 4.0 | non-commercial, credit required |
+| Model 3 | "2024 Tesla Model 3" by RBLXSupercars (re-posted by brandonleong28) | CC BY 4.0 | credit required |
+| Model S | "Tesla Model S Plaid" by ValentunW (Lals) | CC BY 4.0 | credit required |
+| Model X | "Tesla Model X" by Abdul.Hannan | CC BY 4.0 | credit required |
+| Cybertruck | "Tesla CyberTruck" by adamsochi2010 (Mr3DDD) | CC BY 4.0 | credit required |
+| Roadster | "2008 Tesla Roadster" by the 86 guy | CC BY 4.0 | credit required |
+| Cybercab, Semi, trailer, Roadster Rocket | made for Tesla Collection | see `LICENSE-ASSETS.md` | no extra credit |
+
+Links to each work are in [`CREDITS.md`](../../CREDITS.md). Do not put real police, government or company logos on a
+livery unless you have the right to use them.

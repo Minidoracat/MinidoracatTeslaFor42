@@ -1,0 +1,155 @@
+# 替 Tesla Collection 做外觀包
+
+[English](README.md)
+
+外觀包是另一個 MOD，替 [Minidoracat Tesla Collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237)
+的車加上特殊外觀（警車、計程車、迷彩、公司車隊…）。每一款外觀是一台新的車，沿用特斯拉的車身，所以開車、充電、上鎖、
+手機 App 都和原廠車一樣，只有車漆是你的。你畫五張平面圖，工具把它們轉成車的貼圖，並寫好 MOD 的檔案。
+
+需要：有外觀包功能的 Tesla Collection（更新說明裡有「外觀包」；`42.22.2-0.15.5` 以前的版本沒有），以及能存透明 PNG 的繪圖軟體。
+
+## 1. 用網頁工具做一個外觀包
+
+打開工具：https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
+
+工具在你的瀏覽器裡執行，圖不會上傳到任何地方。介面是英文。
+
+1. **Vehicle & Finish**：選車、底色（沒畫的地方顯示的車漆）、漆面（gloss 亮面、stainless 不鏽鋼、matte 消光、soft 柔光）。
+2. **Orthographic Views**：下載那台車的五張線稿模板（左、右、頂、前、後），在上面畫。每張圖保持模板的尺寸，不上色的地方留透明。
+   把五張 PNG 拖回去，按 **Generate 2048x2048 Skin**。沒放圖的視圖就是底色。
+3. **Output Preview & Add to Pack**：看結果，填這款外觀的 ID 後綴（英數字與底線）和玩家在手機 App 看到的名稱，要警示燈就勾起來，
+   按 **Add to Mod Pack**。還要做別款（同一台車或別台）就重複步驟 1–3。
+4. **Mod Pack Builder**：填 Mod ID 與名稱，按 **Download Mod Pack (.zip)**。
+
+解壓縮到 `%USERPROFILE%\Zomboid\mods\`，兩個 MOD 都啟用後開始遊戲。外觀包不會自己把車放進世界：用除錯或管理員的載具生成器生一台
+（`Base.<ModId>_<車>_<後綴>`），或加進生成表（第 4 節）。
+
+### 畫圖要點
+
+- 側視圖是從那一側看過去的車，所以兩側的字都正著寫，右側不用鏡像。
+- 頂視圖看不到的地方（車門側面）取自側視圖，反過來也一樣；兩張視圖交界處工具會混合。跨過交界的線條兩張圖都要畫到。
+- 玻璃、車燈、輪子、車內與沒上漆的飾板不管你畫什麼，都保持原廠的樣子。
+- 小字會糊掉：整台車只有一張 2048 × 2048 的貼圖，遊戲預設用 512 顯示載具貼圖。字在模板上至少 64 px 高（車上約 19 公分）。
+- 拖車左右兩面側牆是分開的，和車一樣。
+
+## 2. 外觀包裡有什麼
+
+```
+MyPack/42/mod.info                                  require=\MinidoracatTeslaFor42
+MyPack/42/media/scripts/vehicles/MyPack.txt         每款外觀一台車
+MyPack/42/media/lua/shared/MyPack/Liveries.lua      向 Tesla Collection 登記
+MyPack/42/media/textures/Vehicles/<車輛 ID>.png     工具烘好的貼圖
+MyPack/README.txt                                   安裝說明與必須保留的署名
+```
+
+車輛腳本，寫法同原版的警車與公司車：
+
+```
+module Base
+{
+    vehicle MyPack_Cybertruck_Camo
+    {
+        template! = MinidoracatTesla_Body_Cybertruck,
+        carModelName = MinidoracatTesla_Cybertruck,
+        skin
+        {
+            texture = Vehicles/MyPack_Cybertruck_Camo,
+        }
+    }
+}
+```
+
+登記。把項目加進佇列，不要直接呼叫主 MOD 的函式：你的檔案可能比主 MOD 先載入。
+
+```lua
+MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
+MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
+    api = 1,
+    id = "MyPack_Cybertruck_Camo",          -- 車輛 ID，不含 "Base."
+    base = "MinidoracatTesla_Cybertruck",   -- 原廠車
+    uv = 1,                                 -- 工具烘貼圖時的貼圖版面版次
+    name = "Urban Camo",                    -- 手機 App 顯示的名稱
+    colors = { { h = 0.25, s = 0.5, v = 0.3 } },  -- 每個 skin 一筆、照順序：刮痕與掉漆的顏色
+    -- picture = "media/textures/MyPack/app_Cybertruck_Camo.png",  -- 選填：手機 App 的車圖，480 × 240
+}
+```
+
+| 車身範本 | `base` | 警示燈 |
+|---|---|---|
+| `MinidoracatTesla_Body_ModelY` | `MinidoracatTesla_ModelY` | 有 |
+| `MinidoracatTesla_Body_ModelYL` | `MinidoracatTesla_ModelYL` | 有 |
+| `MinidoracatTesla_Body_Model3` | `MinidoracatTesla_Model3` | 有 |
+| `MinidoracatTesla_Body_ModelS` | `MinidoracatTesla_ModelS` | 有 |
+| `MinidoracatTesla_Body_ModelX` | `MinidoracatTesla_ModelX` | 有 |
+| `MinidoracatTesla_Body_Cybertruck` | `MinidoracatTesla_Cybertruck` | 有 |
+| `MinidoracatTesla_Body_Cybercab` | `MinidoracatTesla_Cybercab` | 有 |
+| `MinidoracatTesla_Body_Semi` | `MinidoracatTesla_Semi` | 有 |
+| `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | 沒有 |
+| `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 |
+| `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 |
+
+拖車外觀的車輛 ID 一定要含 `Trailer`（遊戲用名稱認拖車），不用寫 `colors`。
+
+外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NO_API`、`API_TOO_NEW`（玩家的
+Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`、`DUPLICATE_ID`。
+
+## 3. 警示燈
+
+勾選警示燈會在車輛腳本加這幾行；燈、警笛、圓盤選單項目與多人同步都是遊戲原版警車的：
+
+```
+        template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,
+        lightbar
+        {
+            soundSiren = VehicleSiren,
+            leftCol = 1;0;0,
+            rightCol = 0;0;1,
+        }
+```
+
+`/part/lightbar` 要照寫：整台車的 `template =` 會換掉車子的碰撞形狀。模型上的燈罩是左紅右藍；`leftCol`、`rightCol` 是照在地上的
+光，保持一樣。
+
+## 4. 把車放進世界
+
+在 `media/lua/shared/` 底下的檔案、寫在檔案最外層（不要包在事件裡），把車加進遊戲的生成表：
+
+```lua
+require "MinidoracatTesla/API"
+local Z = VehicleZoneDistribution
+if MinidoracatTeslaAPI and MinidoracatTeslaAPI.LIVERY_API and Z and Z.police and Z.police.vehicles then
+    Z.police.vehicles["Base.MyPack_Cybertruck_Patrol"] = { index = -1, spawnChance = 5 }
+end
+```
+
+這個檢查是為了：玩家的 Tesla Collection 太舊、沒有車身範本時，車不會生成（否則會生出沒有零件的空殼）。區域名稱在遊戲的
+`media/lua/shared/VehicleZoneDefinition.lua`（`parkingstall`、`good`、`police`、`fire`、`ambulance`、`spiffo`、`fossoil`…）。
+
+## 5. 保護存檔的規則
+
+- **發布過的車輛 ID 不要改名、不要刪。** 存檔用 ID 記車。
+- **提醒玩家不要從進行中的存檔移除你的外觀包。** 遊戲會把那些車換成隨機的原版車，前車廂裡的東西會不見；之後裝回外觀包也變不回來。
+- **skin 只能加在最後。** 車用序號記自己的 skin；`colors` 照同樣的順序。
+- **每個 ID 都用你的 Mod ID 開頭。** 兩個外觀包用了同一個車輛 ID 會互相弄壞。
+- **`uv`**：Tesla Collection 改了某台車的貼圖版面時，log 會寫
+  `made for UV 1 of its car, now 2 (its texture needs baking again)`。用當時的工具把五張圖重烘一次、發布更新；ID 不變。
+- 多人：伺服器和每位玩家的外觀包版本要相同。
+
+## 6. 授權
+
+工具替你做出的貼圖，可以放在需要 Tesla Collection 的外觀包裡免費發布。Tesla Collection 的模型與其他貼圖不能放進你的外觀包。
+
+你的貼圖含有從車身烘出的明暗，而車身改作自下列作品。保留工具寫進 `README.txt` 的署名，並放到你的 Workshop 頁面：
+
+| 車 | 車身來源 | 授權 | 你的外觀包 |
+|---|---|---|---|
+| Model Y | BloxBloger「2026 Tesla Model Y Performance」 | CC BY-NC 4.0 | 不得營利、要署名 |
+| Model Y L | BloxBloger「2025 Tesla Model Y」 | CC BY-NC 4.0 | 不得營利、要署名 |
+| Model 3 | RBLXSupercars「2024 Tesla Model 3」（brandonleong28 轉載） | CC BY 4.0 | 要署名 |
+| Model S | ValentunW（Lals）「Tesla Model S Plaid」 | CC BY 4.0 | 要署名 |
+| Model X | Abdul.Hannan「Tesla Model X」 | CC BY 4.0 | 要署名 |
+| Cybertruck | adamsochi2010（Mr3DDD）「Tesla CyberTruck」 | CC BY 4.0 | 要署名 |
+| Roadster | the 86 guy「2008 Tesla Roadster」 | CC BY 4.0 | 要署名 |
+| Cybercab、Semi、拖車、Roadster Rocket | Tesla Collection 自製 | 見 `LICENSE-ASSETS.md` | 不用另外署名 |
+
+各作品的連結在 [`CREDITS.md`](../../CREDITS.md)。真實的警察、政府或企業標誌，沒有使用權就不要放在外觀上。
