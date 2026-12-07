@@ -317,6 +317,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+      align-items: end; /* a long label that wraps (de, es) must not push its input below its neighbour's */
     }
     .form-grid-2 .field { margin-bottom: 0; }
     .field-head {
@@ -1046,8 +1047,7 @@
                 <label for="input-mod-id" data-i18n="label.modId">Mod ID (ASCII letters, digits, _)</label>
                 <span class="field-val" id="val-mod-id"></span>
               </div>
-              <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" />
-              <div class="hint warn" id="mod-id-lock-hint" style="display:none;"></div>
+              <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" aria-describedby="mod-id-lock-hint" />
             </div>
             <div class="field">
               <div class="field-head">
@@ -1056,6 +1056,7 @@
               <input type="text" id="input-mod-name" placeholder="Defaults to Mod ID if left blank" data-i18n-placeholder="ph.modName" />
             </div>
           </div>
+          <div class="hint warn" id="mod-id-lock-hint" style="display:none;"></div>
 
           <div class="id-box">
             <span class="mono" id="preview-vehicle-id">Vehicle ID: -</span>
