@@ -13,12 +13,19 @@
   const ACCESSORY_KINDS = ["lightbar", "taxiSign", "pushbar"];
   const DEFAULT_VIEW_DIR = [1.1, 0.45, -1.2]; // proto.js "34f"
   const NEUTRAL_PAINT_COLOR = 0x888c92;
+  const FINISH_MATERIAL_IBL = {
+    254: { roughness: 0.14, metalness: 0.12, envMapIntensity: 1.15 }, // gloss
+    253: { roughness: 0.26, metalness: 0.78, envMapIntensity: 1.25 }, // stainless
+    252: { roughness: 0.88, metalness: 0.04, envMapIntensity: 0.45 }, // matte
+    251: { roughness: 0.42, metalness: 0.10, envMapIntensity: 0.85 }, // soft
+    250: { roughness: 0.65, metalness: 0.06, envMapIntensity: 0.60 }, // soft2
+  };
   const FINISH_MATERIAL = {
-    254: { roughness: 0.28, metalness: 0.18 }, // gloss
-    253: { roughness: 0.38, metalness: 0.35 }, // stainless
-    252: { roughness: 0.85, metalness: 0.12 }, // matte
-    251: { roughness: 0.55, metalness: 0.15 }, // soft
-    250: { roughness: 0.70, metalness: 0.12 }, // soft2
+    254: { roughness: 0.16, metalness: 0.12 }, // gloss
+    253: { roughness: 0.25, metalness: 0.10 }, // stainless (fallback without IBL)
+    252: { roughness: 0.88, metalness: 0.04 }, // matte
+    251: { roughness: 0.45, metalness: 0.08 }, // soft
+    250: { roughness: 0.68, metalness: 0.06 }, // soft2
   };
   const ACCESSORY_MATERIAL = {
     lightbar: { roughness: 0.20, metalness: 0.15 },
@@ -376,13 +383,31 @@
       : 1;
 
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x404850, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-    sun.position.set(3, 5, 4);
-    scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xdce6f2, 1.1);
-    fill.position.set(-2.5, 4, -4);
-    scene.add(fill);
+    const hasIBL = typeof THREE.PMREMGenerator === "function" && typeof THREE.RoomEnvironment === "function";
+    let envRT = null;
+    if (hasIBL) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new THREE.RoomEnvironment();
+      envRT = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envRT.texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x48505a, 0.95));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.25);
+      sun.position.set(3, 5, 4);
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xdce6f2, 0.75);
+      fill.position.set(-2.5, 4, -4);
+      scene.add(fill);
+    } else {
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x404850, 1.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+      sun.position.set(3, 5, 4);
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xdce6f2, 1.1);
+      fill.position.set(-2.5, 4, -4);
+      scene.add(fill);
+    }
 
     const w0 = Math.max(1, container.clientWidth || 640);
     const h0 = Math.max(1, container.clientHeight || 420);
@@ -396,12 +421,18 @@
     const modelGroup = new THREE.Group();
     scene.add(modelGroup);
 
-    const paintMaterial = new THREE.MeshStandardMaterial({
+    const finishTable = hasIBL ? FINISH_MATERIAL_IBL : FINISH_MATERIAL;
+    const initSpec = finishTable[252];
+    const paintMaterialOpts = {
       color: NEUTRAL_PAINT_COLOR,
-      roughness: FINISH_MATERIAL[252].roughness,
-      metalness: FINISH_MATERIAL[252].metalness,
+      roughness: initSpec.roughness,
+      metalness: initSpec.metalness,
       transparent: false,
-    });
+    };
+    if (initSpec.envMapIntensity !== undefined) {
+      paintMaterialOpts.envMapIntensity = initSpec.envMapIntensity;
+    }
+    const paintMaterial = new THREE.MeshStandardMaterial(paintMaterialOpts);
     const glassMaterial = new THREE.MeshStandardMaterial({
       color: 0x0b0f14,
       roughness: 0.05,
@@ -631,9 +662,12 @@
 
     function setFinish(alpha) {
       if (disposed) return;
-      const spec = FINISH_MATERIAL[alpha] || FINISH_MATERIAL[252];
+      const spec = finishTable[alpha] || finishTable[252];
       paintMaterial.roughness = spec.roughness;
       paintMaterial.metalness = spec.metalness;
+      if (spec.envMapIntensity !== undefined) {
+        paintMaterial.envMapIntensity = spec.envMapIntensity;
+      }
       render();
     }
 
@@ -665,6 +699,11 @@
       clearModel();
       paintMaterial.dispose();
       glassMaterial.dispose();
+      if (envRT) {
+        scene.environment = null;
+        envRT.dispose();
+        envRT = null;
+      }
       renderer.dispose();
       if (canvas.parentNode) {
         canvas.parentNode.removeChild(canvas);

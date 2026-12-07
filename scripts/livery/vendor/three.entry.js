@@ -22,8 +22,10 @@ import {
   Color,
   DoubleSide,
   FrontSide,
+  PMREMGenerator,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 globalThis.TeslaLiveryThree = {
   WebGLRenderer,
@@ -49,5 +51,7 @@ globalThis.TeslaLiveryThree = {
   Color,
   DoubleSide,
   FrontSide,
+  PMREMGenerator,
   OrbitControls,
+  RoomEnvironment,
 };

@@ -78,6 +78,19 @@ function pngFile(w, h, fill, name, delayMs) {
   };
 }
 
+function zipFile(bytes, name, delayMs) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return {
+    name: name || "pack.zip",
+    async arrayBuffer() {
+      if (delayMs > 0) {
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+      return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    },
+  };
+}
+
 function collectNodes(el, acc = []) {
   if (!el) return acc;
   acc.push(el);
@@ -127,6 +140,9 @@ async function bootPage(opts = {}) {
       value: "",
       checked: false,
       disabled: false,
+      readOnly: false,
+      files: [],
+      parentNode: null,
       textContent: "",
       src: "",
       href: "",
@@ -168,6 +184,7 @@ async function bootPage(opts = {}) {
       },
       appendChild(child) {
         el.children.push(child);
+        if (child && typeof child === "object") child.parentNode = el;
         if (el.tagName === "SELECT") el.options.push(child);
         if (el.tagName === "HEAD" && child.tagName === "SCRIPT" && typeof opts.onScriptAppended === "function") {
           opts.onScriptAppended(child, sandbox);
@@ -196,6 +213,11 @@ async function bootPage(opts = {}) {
       },
       remove() {
         el.removed = true;
+        if (el.parentNode && Array.isArray(el.parentNode.children)) {
+          const i = el.parentNode.children.indexOf(el);
+          if (i >= 0) el.parentNode.children.splice(i, 1);
+          el.parentNode = null;
+        }
       },
       contains(target) {
         if (target === el) return true;
@@ -310,12 +332,16 @@ async function bootPage(opts = {}) {
     performance: { now: () => 0 },
     setTimeout,
     clearTimeout,
+    DecompressionStream: opts.DecompressionStream !== undefined
+      ? opts.DecompressionStream
+      : (typeof DecompressionStream !== "undefined" ? DecompressionStream : undefined),
     TextEncoder,
     TextDecoder,
     RegExp,
     console,
     Uint8Array, Uint16Array, Uint32Array, Uint8ClampedArray, Float64Array,
     Map, Set, Array, Object, String, Number, Boolean, Error, Promise, Math, JSON,
+    ...(opts.sandboxExtras || {}),
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
@@ -346,6 +372,8 @@ async function bootPage(opts = {}) {
     get(`slot-${view}`).listeners.drop({ preventDefault() {}, dataTransfer: { files: [file] } });
   const dropMulti = (files) =>
     get("multi-drop-zone").listeners.drop({ preventDefault() {}, dataTransfer: { files } });
+  const dropZip = (file) =>
+    get("zip-drop-zone").listeners.drop({ preventDefault() {}, dataTransfer: { files: [file] } });
 
   return {
     api: sandbox.__teslaLivery,
@@ -361,6 +389,7 @@ async function bootPage(opts = {}) {
     tick,
     dropSlot,
     dropMulti,
+    dropZip,
   };
 }
 
@@ -378,6 +407,7 @@ module.exports = {
   metaOf,
   loadRawPack,
   pngFile,
+  zipFile,
   collectNodes,
   bootPage,
 };

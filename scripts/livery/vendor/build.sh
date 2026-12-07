@@ -21,7 +21,7 @@ cp "$DIR/three.entry.js" "$TMP/three.entry.js"
 bun build "$TMP/three.entry.js" --minify --format=iife --target=browser --outfile="$TMP/three.raw.js"
 
 {
-  printf '%s\n' '/* three.js 0.187.0 + OrbitControls | MIT License | Copyright (c) 2010-2026 three.js authors | See THREE_LICENSE.txt */'
+  printf '%s\n' '/* three.js 0.187.0 + OrbitControls + RoomEnvironment | MIT License | Copyright (c) 2010-2026 three.js authors | See THREE_LICENSE.txt */'
   cat "$TMP/three.raw.js"
 } > "$DIR/three.min.js"
 

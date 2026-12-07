@@ -67,15 +67,14 @@ for (const src of [html, i18nSrc.slice(i18nSrc.indexOf("const own ="))]) {
     /\bsetText\([^,]+,\s*"([^"]+)"/g,
     /\bsetStatus\(\s*[\w.]+,\s*"([^"]+)"/g,
     /\bsetPreviewBadge\([^,]+,\s*"([^"]+)"/g,
+    /\bdisable3dPreview\(\s*"([^"]+)"/g,
     /(?<!\w|searchParams\.)has\(\s*"([^"]+)"/g,
   ]) {
     for (const m of src.matchAll(re)) note(m[1]);
   }
 }
 for (const v of ["left", "right", "top", "front", "rear"]) literal.add("view." + v);
-// S3b throws packNotEmpty from index.html when dropping an existing zip onto a non-empty pack list.
-const S3B_PENDING_CODES = new Set(["packNotEmpty"]);
-for (const c of S3B_PENDING_CODES) literal.add("err." + c);
+// S3b now throws packNotEmpty from index.html directly.
 for (const k of literal) assert(enKeys.has(k), `index.html uses unknown key "${k}"`);
 for (const p of prefixes) assert([...enKeys].some((k) => k.startsWith(p)), `no key under prefix "${p}"`);
 for (const k of enKeys) {
@@ -120,7 +119,7 @@ for (const [name, src] of [["index.html", html], ["i18n.js", i18nSrc]]) {
 }
 
 // 8) error codes and err.* keys match one to one; codes keep the English message and read in every language
-const codes = new Set(S3B_PENDING_CODES);
+const codes = new Set();
 for (const f of ["packgen.js", "png.js", "zip.js", "index.html"]) {
   const src = read(f);
   for (const m of src.matchAll(/\bcode: "(\w+)"/g)) codes.add(m[1]);
@@ -132,7 +131,7 @@ assert(sameSet(codes, errKeys), `error codes ${[...codes].sort()} vs err.* keys 
 
 // 8b) each code's params are exactly the placeholders of its err.* text; a code thrown from a helper
 // that receives it as an argument stands for every code its callers pass
-const paramChecked = new Set(S3B_PENDING_CODES);
+const paramChecked = new Set();
 for (const f of ["packgen.js", "png.js", "zip.js", "index.html"]) {
   const src = read(f);
   for (const m of src.matchAll(/\{\s*code(?::\s*"(\w+)")?\s*(?:,\s*params:\s*\{([^{}]*)\})?,?\s*\}/g)) {

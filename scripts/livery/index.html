@@ -72,6 +72,9 @@
       --thumb-check-b: #1c232d;
       --preview-check-a: #1f2630;
       --preview-check-b: #161b23;
+      --preview-3d-a: #222a36;
+      --preview-3d-b: #12171f;
+      --locked-bg: #141922;
       --shadow: rgba(0, 0, 0, 0.45);
       --code-bg: #10151c;
       --code-text: #cbd5e1;
@@ -114,6 +117,9 @@
       --thumb-check-b: #eef2f6;
       --preview-check-a: #d3dae3;
       --preview-check-b: #edf1f5;
+      --preview-3d-a: #dde5ef;
+      --preview-3d-b: #c7d2e0;
+      --locked-bg: #e3e9f0;
       --shadow: rgba(30, 41, 59, 0.22);
       --code-bg: #eef2f7;
       --code-text: #243041;
@@ -300,6 +306,11 @@
     }
     input[type="text"].is-invalid {
       border-color: var(--warn);
+    }
+    input[type="text"][readonly], input[type="text"].is-locked {
+      background: var(--locked-bg);
+      color: var(--muted);
+      cursor: not-allowed;
     }
     .field { margin-bottom: 12px; min-width: 0; }
     .form-grid-2 {
@@ -540,6 +551,10 @@
       color: var(--text);
       font-weight: 600;
     }
+    .preview-tab:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .auto-badge {
       display: inline-flex;
       align-items: center;
@@ -573,6 +588,95 @@
       min-height: 360px;
       overflow: hidden;
       padding: 12px;
+    }
+    .preview-3d-wrap {
+      position: relative;
+      height: 420px;
+      min-height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, var(--preview-3d-a), var(--preview-3d-b));
+    }
+    #preview-3d-stage {
+      width: 100%;
+      height: 100%;
+    }
+    .preview-3d-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--panel-2);
+      opacity: 0.85;
+    }
+    .preview-fallback {
+      margin-top: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .preview-credit {
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
+    .zip-drop {
+      margin-top: 12px;
+      border: 1px dashed var(--slot-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .zip-drop.dragover {
+      border-color: var(--accent);
+      background: var(--drag-bg);
+    }
+    .zip-drop-text {
+      font-size: 12px;
+      color: var(--muted);
+      flex: 1 1 180px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .kept-notes {
+      margin-top: 10px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .kept-notes-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .kept-notes-file {
+      margin-top: 4px;
+      font-weight: 600;
+    }
+    .kept-notes-lines {
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: var(--code-text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     #preview-canvas {
       max-width: 100%;
@@ -881,7 +985,7 @@
           <div class="multi-drop" id="multi-drop-zone">
             <div class="multi-drop-title" data-i18n="drop.title">Drop up to 5 PNGs here together</div>
             <div class="hint" data-i18n="drop.hint">Filenames containing left, right, top, front, or rear are placed into matching slots automatically.</div>
-            <input type="file" id="input-multi-files" class="hidden-input" accept="image/png" multiple />
+            <input type="file" id="input-multi-files" class="hidden-input" accept="image/png,.zip,application/zip,application/x-zip-compressed" multiple />
             <button class="btn btn-sm" id="btn-pick-files" type="button" data-i18n="drop.pick">Choose Files</button>
           </div>
           <div id="unmatched-files" class="status warn"></div>
@@ -937,6 +1041,7 @@
                 <span class="field-val" id="val-mod-id"></span>
               </div>
               <input type="text" id="input-mod-id" placeholder="e.g. MyTeslaLiveries" data-i18n-placeholder="ph.modId" />
+              <div class="hint warn" id="mod-id-lock-hint" style="display:none;"></div>
             </div>
             <div class="field">
               <div class="field-head">
@@ -959,6 +1064,13 @@
           <div id="add-status" class="status"></div>
           <div id="pack-status" class="status"></div>
 
+          <div class="zip-drop" id="zip-drop-zone">
+            <span class="zip-drop-text" data-i18n="drop.existingZip">Already have a livery pack? Drop its .zip here to add more</span>
+            <input type="file" id="input-existing-zip" class="hidden-input" accept=".zip,application/zip,application/x-zip-compressed" />
+            <button class="btn btn-sm" id="btn-pick-zip" type="button" data-i18n="drop.pickZip">Choose .zip</button>
+          </div>
+          <div id="zip-drop-status" class="status"></div>
+
           <div class="pack-list-wrap" id="pack-list-wrap" style="display:none;">
             <div class="pack-list-head">
               <span id="pack-list-title"></span>
@@ -972,6 +1084,7 @@
             <div class="done-install" id="done-install"></div>
             <div class="hint" id="done-spawn-title" data-i18n="done.spawnTitle">Vehicle IDs (for admin spawn / server):</div>
             <div class="done-id-list" id="done-id-list"></div>
+            <div class="kept-notes" id="kept-notes" style="display:none;"></div>
           </div>
 
           <details class="adv-accordion" id="adv-section">
@@ -1005,17 +1118,26 @@
         <div class="card preview-card">
           <div class="preview-bar">
             <div class="preview-tabs" id="preview-tabs">
-              <button class="preview-tab active" id="tab-flat" type="button" data-i18n="preview.tabFlat">Flat Texture</button>
+              <button class="preview-tab active" id="tab-3d" type="button" data-i18n="preview.tab3d">3D Car Preview</button>
+              <button class="preview-tab" id="tab-flat" type="button" data-i18n="preview.tabFlat">Flat Texture</button>
             </div>
             <div class="auto-badge" id="preview-auto-status">
               <span class="auto-dot"></span>
               <span id="preview-auto-text" data-i18n="preview.statusLoading">Loading...</span>
             </div>
           </div>
-          <div class="preview-wrap" id="preview-flat-wrap">
+          <div class="preview-3d-wrap" id="preview-3d-wrap">
+            <div id="preview-3d-stage"></div>
+            <div class="preview-3d-overlay" id="preview-3d-loading" style="display:none;" data-i18n="preview.loading3d">Loading 3D model...</div>
+          </div>
+          <div class="preview-wrap" id="preview-flat-wrap" style="display:none;">
             <canvas id="preview-canvas" width="512" height="512"></canvas>
           </div>
+          <div class="preview-fallback" id="preview-3d-fallback" style="display:none;"></div>
           <div class="preview-meta hint" id="preview-meta"></div>
+          <div class="hint" id="preview-3d-hint" data-i18n="preview.hint3d">Drag to rotate · Scroll to zoom</div>
+          <div class="hint" id="preview-finish-approx" data-i18n="preview.finishApprox">Gloss and matte finishes are approximations; check in-game for the final look.</div>
+          <div class="hint preview-credit" id="preview-credit" style="display:none;"></div>
         </div>
       </aside>
     </div>
@@ -1074,8 +1196,22 @@
       let lastResult = null;
       let lastZipBytes = null;
       let packEntries = [];
+      let existingPack = null;
+      let existingZipName = null;
       let isReady = false;
       const fieldTouched = { modId: false, suffix: false, name: false };
+
+      let userPreferredPreview = "3d";
+      let previewMode = "3d";
+      let viewer3dInstance = null;
+      let viewerModelCarId = null;
+      let modelLoadToken = 0;
+      let skinDirtyFor3d = false;
+      let runtimeLoadPromise = null;
+      let runtimeLoadError = null;
+      let webgl2Unavailable = false;
+      let preview3dDisabledReason = null;
+      const pendingModelResolvers = new Map();
 
       const elCar = document.getElementById("select-car");
       const elBase = document.getElementById("select-base");
@@ -1095,6 +1231,15 @@
 
       const elCanvas = document.getElementById("preview-canvas");
       const ctx = elCanvas.getContext("2d");
+      const elTab3d = document.getElementById("tab-3d");
+      const elTabFlat = document.getElementById("tab-flat");
+      const elPreview3dWrap = document.getElementById("preview-3d-wrap");
+      const elPreview3dStage = document.getElementById("preview-3d-stage");
+      const elPreview3dLoading = document.getElementById("preview-3d-loading");
+      const elPreviewFlatWrap = document.getElementById("preview-flat-wrap");
+      const elPreview3dFallback = document.getElementById("preview-3d-fallback");
+      const elPreview3dHint = document.getElementById("preview-3d-hint");
+      const elPreviewCredit = document.getElementById("preview-credit");
       const elPreviewAuto = document.getElementById("preview-auto-status");
       const elPreviewAutoText = document.getElementById("preview-auto-text");
       const elPreviewMeta = document.getElementById("preview-meta");
@@ -1118,8 +1263,13 @@
       const elBtnAddToPack = document.getElementById("btn-add-to-pack");
 
       const elModId = document.getElementById("input-mod-id");
+      const elModIdLockHint = document.getElementById("mod-id-lock-hint");
       const elModName = document.getElementById("input-mod-name");
       const elModDesc = document.getElementById("input-mod-desc");
+      const elZipDropZone = document.getElementById("zip-drop-zone");
+      const elInputExistingZip = document.getElementById("input-existing-zip");
+      const elBtnPickZip = document.getElementById("btn-pick-zip");
+      const elZipDropStatus = document.getElementById("zip-drop-status");
       const elPackListWrap = document.getElementById("pack-list-wrap");
       const elPackListTitle = document.getElementById("pack-list-title");
       const elPackList = document.getElementById("pack-list");
@@ -1133,6 +1283,7 @@
       const elDoneTitle = document.getElementById("done-title");
       const elDoneInstall = document.getElementById("done-install");
       const elDoneIdList = document.getElementById("done-id-list");
+      const elKeptNotes = document.getElementById("kept-notes");
 
       const elStep1 = document.getElementById("step-1");
       const elStep2 = document.getElementById("step-2");
@@ -1407,6 +1558,301 @@
         updateActionButtons();
       }
 
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = () => {
+            s.remove();
+            resolve();
+          };
+          s.onerror = () => {
+            s.remove();
+            reject(Object.assign(new Error(`Failed to load pack script "${src}"`), { code: "packScriptFailed", params: { file: src } }));
+          };
+          document.head.appendChild(s);
+        });
+      }
+
+      async function ensure3dRuntime() {
+        if (window.TeslaLiveryThree && window.TeslaLivery3D) return;
+        if (runtimeLoadError) throw runtimeLoadError;
+        if (!runtimeLoadPromise) {
+          runtimeLoadPromise = (async () => {
+            try {
+              if (!window.TeslaLiveryThree) {
+                await loadScriptOnce("vendor/three.min.js");
+              }
+              if (!window.TeslaLiveryThree) {
+                throw new Error("Three.js runtime failed to initialize");
+              }
+              if (!window.TeslaLivery3D) {
+                await loadScriptOnce("viewer3d.js");
+              }
+              if (!window.TeslaLivery3D) {
+                throw new Error("3D viewer module failed to initialize");
+              }
+            } catch (err) {
+              runtimeLoadError = err;
+              runtimeLoadPromise = null;
+              throw err;
+            }
+          })();
+        }
+        return runtimeLoadPromise;
+      }
+
+      async function ensureViewer() {
+        await ensure3dRuntime();
+        if (!viewer3dInstance) {
+          try {
+            viewer3dInstance = window.TeslaLivery3D.create(elPreview3dStage, window.TeslaLiveryThree);
+          } catch (err) {
+            if (/webgl2/i.test(err && err.message ? err.message : "")) {
+              webgl2Unavailable = true;
+            }
+            throw err;
+          }
+        }
+        return viewer3dInstance;
+      }
+
+      function releaseRawModelPayload(carId) {
+        if (!window.TESLA_LIVERY_MODELS) return;
+        if (carId) {
+          if (Object.prototype.hasOwnProperty.call(window.TESLA_LIVERY_MODELS, carId)) {
+            delete window.TESLA_LIVERY_MODELS[carId];
+          }
+        } else {
+          for (const k of Object.keys(window.TESLA_LIVERY_MODELS)) {
+            delete window.TESLA_LIVERY_MODELS[k];
+          }
+        }
+      }
+
+      window.__teslaLiveryOnModelLoaded = function (carId, b64) {
+        releaseRawModelPayload(carId);
+        const res = pendingModelResolvers.get(carId);
+        if (res) {
+          pendingModelResolvers.delete(carId);
+          res(b64);
+        }
+      };
+
+      function loadModelScript(carId, modelSrc) {
+        return new Promise((resolve, reject) => {
+          if (window.TESLA_LIVERY_MODELS && window.TESLA_LIVERY_MODELS[carId]) {
+            const m = window.TESLA_LIVERY_MODELS[carId];
+            releaseRawModelPayload(carId);
+            resolve(m);
+            return;
+          }
+          pendingModelResolvers.set(carId, resolve);
+          const s = document.createElement("script");
+          s.src = modelSrc;
+          s.async = true;
+          s.onload = () => {
+            s.remove();
+            if (window.TESLA_LIVERY_MODELS && window.TESLA_LIVERY_MODELS[carId]) {
+              const m = window.TESLA_LIVERY_MODELS[carId];
+              releaseRawModelPayload(carId);
+              const r = pendingModelResolvers.get(carId);
+              if (r) {
+                pendingModelResolvers.delete(carId);
+                r(m);
+              }
+            } else if (pendingModelResolvers.has(carId)) {
+              pendingModelResolvers.delete(carId);
+              reject(new Error(`Model script "${modelSrc}" loaded without registering "${carId}"`));
+            }
+          };
+          s.onerror = () => {
+            s.remove();
+            pendingModelResolvers.delete(carId);
+            reject(Object.assign(new Error(`Failed to load pack script "${modelSrc}"`), { code: "packScriptFailed", params: { file: modelSrc } }));
+          };
+          document.head.appendChild(s);
+        });
+      }
+
+      async function inflateZlibForModel(compressed) {
+        if (typeof DecompressionStream !== "undefined") {
+          const stream = new DecompressionStream("deflate");
+          const writer = stream.writable.getWriter();
+          const writePromise = writer.write(compressed).then(() => writer.close());
+          const reader = stream.readable.getReader();
+          const chunks = [];
+          let total = 0;
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            total += value.byteLength;
+          }
+          await writePromise;
+          const out = new Uint8Array(total);
+          let off = 0;
+          for (let i = 0; i < chunks.length; i++) {
+            out.set(chunks[i], off);
+            off += chunks[i].byteLength;
+          }
+          return out;
+        }
+        return pngLib.inflateZlib(compressed);
+      }
+
+      function applyPreviewModeDisplay(mode) {
+        previewMode = mode;
+        const is3d = mode === "3d";
+        elTab3d.classList.toggle("active", is3d);
+        elTabFlat.classList.toggle("active", !is3d);
+        elPreview3dWrap.style.display = is3d ? "" : "none";
+        elPreviewFlatWrap.style.display = is3d ? "none" : "";
+        elPreview3dHint.style.display = is3d ? "" : "none";
+      }
+
+      function disable3dPreview(key, vars) {
+        preview3dDisabledReason = { key, vars };
+        elTab3d.disabled = true;
+        elPreview3dLoading.style.display = "none";
+        applyPreviewModeDisplay("flat");
+        setText(elPreview3dFallback, key, vars);
+        elPreview3dFallback.style.display = "";
+      }
+
+      function enable3dPreview() {
+        preview3dDisabledReason = null;
+        elTab3d.disabled = false;
+        elPreview3dFallback.style.display = "none";
+        setRaw(elPreview3dFallback, "");
+      }
+
+      function updatePreviewCredit(carId) {
+        const info = carId && packGenLib.CAR_INFO ? packGenLib.CAR_INFO[carId] : null;
+        if (info && info.credit) {
+          setText(elPreviewCredit, "preview.credit", { credit: info.credit });
+          elPreviewCredit.style.display = "";
+        } else {
+          elPreviewCredit.style.display = "none";
+          setRaw(elPreviewCredit, "");
+        }
+      }
+
+      function clear3dModelNow() {
+        modelLoadToken++;
+        viewerModelCarId = null;
+        skinDirtyFor3d = false;
+        elPreview3dLoading.style.display = "none";
+        if (viewer3dInstance) {
+          viewer3dInstance.setModel(null);
+        }
+      }
+
+      function getCurrentFinishAlpha() {
+        const pack = activeCarId ? packs.get(activeCarId) : null;
+        const f = pack && (pack.meta.finishes || []).find((x) => x.id === elFinish.value);
+        return f && typeof f.alpha === "number" ? f.alpha : 252;
+      }
+
+      function apply3dFinish() {
+        if (!viewer3dInstance || !viewerModelCarId || viewerModelCarId !== activeCarId) return;
+        viewer3dInstance.setFinish(getCurrentFinishAlpha());
+      }
+
+      function apply3dParts() {
+        if (!viewer3dInstance || !viewerModelCarId || viewerModelCarId !== activeCarId) return;
+        viewer3dInstance.setParts({
+          lightbar: elLightbar.checked,
+          pushbar: elPushbar.checked,
+          taxiSign: elTaxiSign.checked,
+        });
+      }
+
+      function apply3dSkinIfReady() {
+        if (previewMode !== "3d" || preview3dDisabledReason) {
+          skinDirtyFor3d = true;
+          return;
+        }
+        if (!viewer3dInstance || !viewerModelCarId || !lastResult || viewerModelCarId !== lastResult.carId) {
+          skinDirtyFor3d = true;
+          return;
+        }
+        viewer3dInstance.setSkin(lastResult.rgba, lastResult.width, lastResult.height);
+        skinDirtyFor3d = false;
+      }
+
+      async function loadAndApply3dModel(carId) {
+        if (!carId || externalPacks.has(carId)) return;
+        const entry = indexMap.get(carId);
+        if (!entry || !entry.model) return;
+        const token = ++modelLoadToken;
+        elPreview3dLoading.style.display = "";
+        try {
+          const viewer = await ensureViewer();
+          if (activeCarId !== carId || requestedCarId !== carId || modelLoadToken !== token) return;
+          const b64 = await loadModelScript(carId, entry.model);
+          releaseRawModelPayload(carId);
+          if (activeCarId !== carId || requestedCarId !== carId || modelLoadToken !== token) return;
+          const decoded = await window.TeslaLivery3D.decodeModel(b64ToU8(b64), inflateZlibForModel);
+          if (activeCarId !== carId || requestedCarId !== carId || modelLoadToken !== token) return;
+          elPreview3dLoading.style.display = "none";
+          viewer.setModel(decoded);
+          viewerModelCarId = carId;
+          apply3dFinish();
+          apply3dParts();
+          apply3dSkinIfReady();
+        } catch (err) {
+          elPreview3dLoading.style.display = "none";
+          if (activeCarId === carId && modelLoadToken === token) {
+            if (webgl2Unavailable) {
+              disable3dPreview("preview.fallbackWebGL2");
+            } else {
+              disable3dPreview("preview.fallbackLoadFailed", { msg: () => errText(err) });
+            }
+          }
+        }
+      }
+
+      function setPreviewTab(mode, byUser) {
+        if (mode === "3d" && elTab3d.disabled) return;
+        if (byUser) userPreferredPreview = mode;
+        applyPreviewModeDisplay(mode);
+        if (mode === "3d" && activeCarId && !preview3dDisabledReason) {
+          if (viewerModelCarId !== activeCarId) {
+            loadAndApply3dModel(activeCarId);
+          } else {
+            apply3dFinish();
+            apply3dParts();
+            if (skinDirtyFor3d || lastResult) apply3dSkinIfReady();
+          }
+        }
+      }
+
+      function sync3dForActiveCar(carId) {
+        updatePreviewCredit(carId);
+        if (!carId) return;
+        if (externalPacks.has(carId)) {
+          disable3dPreview("preview.fallbackExternal");
+          return;
+        }
+        const entry = indexMap.get(carId);
+        if (!entry || !entry.model) {
+          disable3dPreview("preview.fallbackNoModel");
+          return;
+        }
+        if (webgl2Unavailable) {
+          disable3dPreview("preview.fallbackWebGL2");
+          return;
+        }
+        if (runtimeLoadError) {
+          disable3dPreview("preview.fallbackLoadFailed", { msg: () => errText(runtimeLoadError) });
+          return;
+        }
+        enable3dPreview();
+        setPreviewTab(userPreferredPreview, false);
+      }
+
       function bakeNow() {
         cancelScheduledBake();
         if (!isReady || !activeCarId || activeCarId !== requestedCarId) {
@@ -1437,6 +1883,7 @@
           lastResult = res;
           lastPngBytes = null;
           drawPreview(res.width, res.height, res.rgba);
+          apply3dSkinIfReady();
           setRaw(elHsvOut, `{ h = ${res.hsv.h}, s = ${res.hsv.s}, v = ${res.hsv.v} }`);
           setPreviewBadge("ok", "preview.statusUpdated");
           setText(elPreviewMeta, "preview.meta", { size: String(res.width), ms: String(ms) });
@@ -1683,6 +2130,81 @@
         return hits.length === 1 ? hits[0] : null;
       }
 
+      function isZipMagic(u8) {
+        return u8 && u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04;
+      }
+
+      function setModIdLocked(locked, fileName) {
+        elModId.readOnly = Boolean(locked);
+        if (locked) {
+          elModId.setAttribute("readonly", "readonly");
+          elModId.classList.add("is-locked");
+          elModIdLockHint.style.display = "";
+          setText(elModIdLockHint, "field.modIdLocked", { file: fileName || "" });
+        } else {
+          elModId.removeAttribute("readonly");
+          elModId.classList.remove("is-locked");
+          elModIdLockHint.style.display = "none";
+          setRaw(elModIdLockHint, "");
+        }
+      }
+
+      async function loadExistingZip(bytes, fileName) {
+        clearStatus(elZipDropStatus);
+        try {
+          if (packEntries.length > 0) {
+            throw Object.assign(
+              new Error("Clear the current pack list before loading an existing .zip pack"),
+              { code: "packNotEmpty" }
+            );
+          }
+          const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+          const files = await zipLib.readZip(u8);
+          const opened = packGenLib.openPackFiles(files);
+          const loaded = packGenLib.loadExistingPack(opened.read, opened.list);
+          const displayZip = fileName || `${loaded.modId}.zip`;
+
+          existingPack = loaded;
+          existingZipName = displayZip;
+          packEntries = loaded.entries.map((e) => ({
+            car: e.car,
+            suffix: e.suffix,
+            name: e.name,
+            uv: e.uv,
+            hsv: e.hsv,
+            pngBytes: e.pngBytes,
+            lightbar: Boolean(e.lightbar),
+            pushbar: Boolean(e.pushbar),
+            taxiSign: Boolean(e.taxiSign),
+            meta: null,
+            fromExisting: true,
+            sourceFile: displayZip,
+          }));
+
+          elModId.value = loaded.modId;
+          elModName.value = loaded.modName || "";
+          elModDesc.value = loaded.description || "";
+          fieldTouched.modId = true;
+          setModIdLocked(true, displayZip);
+
+          elDoneBox.style.display = "none";
+          elKeptNotes.style.display = "none";
+          elKeptNotes.innerHTML = "";
+          renderPackList();
+          updateFieldValidation(false);
+          setStatus(
+            elZipDropStatus,
+            "status.existingLoaded",
+            { count: packEntries.length, file: displayZip, modId: loaded.modId },
+            "ok"
+          );
+          return loaded;
+        } catch (err) {
+          setStatus(elZipDropStatus, "status.error", { msg: () => errText(err) }, "err");
+          throw err;
+        }
+      }
+
       async function loadDroppedFiles(files) {
         const list = Array.from(files || []);
         unmatchedFiles = [];
@@ -1690,11 +2212,17 @@
         const unmatched = [];
         const tasks = [];
         for (const f of list) {
+          const buf = new Uint8Array(await f.arrayBuffer());
+          if (isZipMagic(buf)) {
+            await loadExistingZip(buf, f.name);
+            continue;
+          }
           const key = viewOfFile(f.name);
           if (key) {
             const idx = VIEW_KEYS.indexOf(key);
+            const wrappedFile = { name: f.name, async arrayBuffer() { return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength); } };
             tasks.push(
-              loadViewFile(idx, key, f).then((ok) => {
+              loadViewFile(idx, key, wrappedFile).then((ok) => {
                 if (ok) matched.push({ key, name: f.name });
               })
             );
@@ -1760,8 +2288,9 @@
           elLightbarHint.className = "hint warn";
         }
       }
-      elLightbar.addEventListener("change", () => { if (elLightbar.checked) elTaxiSign.checked = false; });
-      elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; });
+      elLightbar.addEventListener("change", () => { if (elLightbar.checked) elTaxiSign.checked = false; apply3dParts(); });
+      elPushbar.addEventListener("change", () => { apply3dParts(); });
+      elTaxiSign.addEventListener("change", () => { if (elTaxiSign.checked) elLightbar.checked = false; apply3dParts(); });
 
       function downloadTemplateZip() {
         const pack = activeCarId ? packs.get(activeCarId) : null;
@@ -1855,6 +2384,7 @@
         isReady = true;
         updateFieldValidation(false);
         bakeNow();
+        sync3dForActiveCar(carId);
       }
 
       const pendingScriptResolvers = new Map();
@@ -1922,6 +2452,7 @@
       async function loadCarPack(carId) {
         requestedCarId = carId;
         cancelScheduledBake();
+        clear3dModelNow();
         if (packs.has(carId)) {
           evictOtherPacks(carId);
           refreshCarControls(carId);
@@ -2046,25 +2577,35 @@
 
             const meta = document.createElement("div");
             meta.className = "pack-item-meta";
-            meta.textContent =
-              `${entry.name} · ${info.displayName} · uv=${entry.uv} · HSV(${entry.hsv.h}, ${entry.hsv.s}, ${entry.hsv.v}) · ${(entry.pngBytes.length / 1024).toFixed(1)} KB`;
+            const srcSpan = document.createElement("span");
+            if (entry.fromExisting) {
+              setText(srcSpan, "pack.fromExisting", { file: entry.sourceFile || "" });
+            } else {
+              setText(srcSpan, "pack.addedNew");
+            }
+            const detailSpan = document.createElement("span");
+            detailSpan.textContent =
+              ` · ${entry.name} · ${info.displayName} · uv=${entry.uv} · HSV(${entry.hsv.h}, ${entry.hsv.s}, ${entry.hsv.v}) · ${(entry.pngBytes.length / 1024).toFixed(1)} KB`;
+            meta.appendChild(srcSpan);
+            meta.appendChild(detailSpan);
 
             left.appendChild(title);
             left.appendChild(meta);
-
-            const rm = document.createElement("button");
-            rm.type = "button";
-            rm.className = "btn btn-sm btn-danger";
-            setText(rm, "btn.remove");
-            rm.addEventListener("click", () => {
-              packEntries.splice(idx, 1);
-              renderPackList();
-              updateFieldValidation(false);
-              setStatus(elPackStatus, "status.removed", null, "");
-            });
-
             item.appendChild(left);
-            item.appendChild(rm);
+
+            if (!entry.fromExisting) {
+              const rm = document.createElement("button");
+              rm.type = "button";
+              rm.className = "btn btn-sm btn-danger";
+              setText(rm, "btn.remove");
+              rm.addEventListener("click", () => {
+                packEntries.splice(idx, 1);
+                renderPackList();
+                updateFieldValidation(false);
+                setStatus(elPackStatus, "status.removed", null, "");
+              });
+              item.appendChild(rm);
+            }
             elPackList.appendChild(item);
           });
         }
@@ -2089,7 +2630,38 @@
         }
       }
 
-      function renderDownloadDone(zipName, modId, vehicleIds) {
+      function renderKeptNotes(keptNotes) {
+        elKeptNotes.innerHTML = "";
+        if (!keptNotes || keptNotes.length === 0) {
+          elKeptNotes.style.display = "none";
+          return;
+        }
+        elKeptNotes.style.display = "";
+        const heading = document.createElement("div");
+        heading.className = "kept-notes-title";
+        setText(heading, "done.keptHeading");
+        elKeptNotes.appendChild(heading);
+
+        for (const note of keptNotes) {
+          if (note.missingLines && note.missingLines.length > 0) {
+            const fileEl = document.createElement("div");
+            fileEl.className = "kept-notes-file";
+            fileEl.textContent = note.path;
+            const linesEl = document.createElement("div");
+            linesEl.className = "kept-notes-lines";
+            linesEl.textContent = note.missingLines.join("\n");
+            elKeptNotes.appendChild(fileEl);
+            elKeptNotes.appendChild(linesEl);
+          } else {
+            const fileEl = document.createElement("div");
+            fileEl.className = "kept-notes-file";
+            setText(fileEl, "done.keptFileNoMissing", { path: note.path });
+            elKeptNotes.appendChild(fileEl);
+          }
+        }
+      }
+
+      function renderDownloadDone(zipName, modId, vehicleIds, keptNotes) {
         elDoneBox.style.display = "";
         setText(elDoneTitle, "done.title", { file: zipName, count: vehicleIds.length });
         setText(elDoneInstall, "done.install", { modId });
@@ -2108,6 +2680,7 @@
           row.appendChild(btn);
           elDoneIdList.appendChild(row);
         }
+        renderKeptNotes(keptNotes);
       }
 
       function restoreModFields() {
@@ -2229,7 +2802,8 @@
             description: elModDesc.value,
             entries: entriesToBuild,
           });
-          const zipEntries = built.files.map((f) => ({
+          const merged = packGenLib.mergeWithExisting(built.files, existingPack);
+          const zipEntries = merged.files.map((f) => ({
             path: `${built.modId}/${f.path}`,
             data: f.data,
           }));
@@ -2238,7 +2812,7 @@
           const zipFile = `${built.modId}.zip`;
           triggerDownload(zipBytes, zipFile, "application/zip");
           saveModFields(modId, elModName.value.trim());
-          renderDownloadDone(zipFile, built.modId, built.vehicleIds);
+          renderDownloadDone(zipFile, built.modId, built.vehicleIds, merged.keptNotes);
           setStatus(
             elPackStatus,
             "status.downloaded",
@@ -2272,6 +2846,9 @@
         elBtnHeaderAdv.setAttribute("aria-expanded", open ? "true" : "false");
       });
 
+      elTab3d.addEventListener("click", () => setPreviewTab("3d", true));
+      elTabFlat.addEventListener("click", () => setPreviewTab("flat", true));
+
       elBase.addEventListener("change", () => {
         elCustomWrap.style.display = elBase.value === "__custom__" ? "block" : "none";
         scheduleBake();
@@ -2279,6 +2856,7 @@
       });
       elFinish.addEventListener("change", () => {
         scheduleBake();
+        apply3dFinish();
         updateStepStates();
       });
       elCustomColor.addEventListener("input", () => scheduleBake());
@@ -2287,6 +2865,10 @@
       });
 
       elModId.addEventListener("input", () => {
+        if (existingPack) {
+          elModId.value = existingPack.modId;
+          return;
+        }
         fieldTouched.modId = true;
         updateFieldValidation(false);
         renderPackList();
@@ -2320,7 +2902,37 @@
         e.preventDefault();
         elMultiDrop.classList.remove("dragover");
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-          return loadDroppedFiles(e.dataTransfer.files);
+          try {
+            return await loadDroppedFiles(e.dataTransfer.files);
+          } catch {}
+        }
+      });
+
+      elBtnPickZip.addEventListener("click", () => elInputExistingZip.click());
+      elInputExistingZip.addEventListener("change", async () => {
+        const f = elInputExistingZip.files && elInputExistingZip.files[0];
+        elInputExistingZip.value = "";
+        if (f) {
+          try {
+            const buf = new Uint8Array(await f.arrayBuffer());
+            await loadExistingZip(buf, f.name);
+          } catch {}
+        }
+      });
+      elZipDropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        elZipDropZone.classList.add("dragover");
+      });
+      elZipDropZone.addEventListener("dragleave", () => elZipDropZone.classList.remove("dragover"));
+      elZipDropZone.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        elZipDropZone.classList.remove("dragover");
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) {
+          try {
+            const buf = new Uint8Array(await f.arrayBuffer());
+            await loadExistingZip(buf, f.name);
+          } catch {}
         }
       });
 
@@ -2370,8 +2982,14 @@
       });
       elBtnClearPack.addEventListener("click", () => {
         packEntries = [];
+        existingPack = null;
+        existingZipName = null;
         lastZipBytes = null;
+        setModIdLocked(false);
+        clearStatus(elZipDropStatus);
         elDoneBox.style.display = "none";
+        elKeptNotes.style.display = "none";
+        elKeptNotes.innerHTML = "";
         renderPackList();
         updateFieldValidation(false);
         setStatus(elPackStatus, "status.cleared", null, "");
@@ -2434,6 +3052,7 @@
           }
           elCar.value = meta.car;
           requestedCarId = meta.car;
+          clear3dModelNow();
           refreshCarControls(meta.car);
         } catch (err) {
           setStatus(elPackInfo, "status.externalFailed", { msg: () => errText(err) }, "err");
@@ -2496,6 +3115,16 @@
         downloadTemplateZip,
         viewOfFile,
         loadDroppedFiles,
+        loadExistingZip,
+        setPreviewTab: (mode) => setPreviewTab(mode, true),
+        getPreviewState: () => ({
+          mode: previewMode,
+          preferred: userPreferredPreview,
+          disabled: elTab3d.disabled,
+          fallbackKey: preview3dDisabledReason ? preview3dDisabledReason.key : null,
+          viewerModelCarId,
+          hasExistingPack: Boolean(existingPack),
+        }),
         getDebugCacheState: () => ({
           cachedPacks: Array.from(packs.keys()),
           loadingPacks: Array.from(loadingPromises.keys()),

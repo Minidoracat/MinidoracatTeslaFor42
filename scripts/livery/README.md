@@ -5,14 +5,17 @@ Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin and B42 livery mod pa
 ## Files
 
 - `export_pack.py`: Blender Python script that exports a vehicle's non-mesh livery pack (`meta.json`, `base.png`, `paint_mask.png`, `shade.png`, `lut.bin`, and 5 orthographic line-art `template_*.png` files) without modifying `MOD/` or `convert.py`.
+- `export_model.py`: Blender Python script that exports the 3D preview model of each car (`model.bin` next to the pack's `meta.json`: body with the doors closed, glass, wheels placed from the vehicle script, and the light bar, taxi sign and push bar). The binary format is in the file's docstring. It reads only `MOD/` and does not touch `meta.json` or `packs.json`.
+- `viewer3d.js`: The web tool's 3D preview (`TeslaLivery3D`: decodes `model.bin`, puts the baked skin on the body, the finish and the accessories). Loaded by `index.html` only when the preview is opened.
+- `vendor/`: `three.min.js` (three.js 0.187.0 with `OrbitControls` and `RoomEnvironment`, one prebuilt IIFE that sets `globalThis.TeslaLiveryThree`), its `THREE_LICENSE.txt` (MIT), and `build.sh` / `three.entry.js` that rebuild it.
 - `i18n.js`: Interface strings for the web tool in 12 languages (`DICT`), language pick (`?lang=` > saved choice > browser languages > English) and `setText`/`apply` helpers. Never used by the CLI or the generated mod files.
 - `png.js`: Zero-dependency lossless PNG/zlib decoder/encoder shared by Bun CLI and Browser (bypasses HTML5 Canvas premultiplied alpha).
 - `core.js`: Zero-dependency projection core (`parseLut`, `sampleBilinear`, `bakeLivery`, `rgbToDamageHsv`).
-- `zip.js`: Zero-dependency deterministic STORE ZIP builder (`crc32`, `buildZip`).
+- `zip.js`: Zero-dependency deterministic STORE ZIP builder and reader (`crc32`, `buildZip`, `readZip`: STORE and DEFLATE, CRC, path and size limits; the browser inflates with `DecompressionStream`).
 - `packgen.js`: Shared B42 livery mod pack template generator, validation rules, and deterministic pure-JS PNG encoder (ensuring CLI and Browser produce byte-identical mod files).
 - `bake.js`: Bun CLI entrypoint (single PNG output and/or B42 mod pack folder output with multi-livery accumulation).
-- `index.html`: Standalone UI in 12 languages (`file://` and `https://` compatible) with lazy per-car pack loading, multi-livery pack builder, and `.zip` download.
-- `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js`) for dynamic per-car loading, plus the tutorial pages.
+- `index.html`: Standalone UI in 12 languages (`file://` and `https://` compatible): three steps on one page with the preview on the right, lazy per-car pack and 3D model loading, automatic baking, multi-livery pack builder, reading an existing pack `.zip` back to add liveries to it, and `.zip` download.
+- `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js` + `packs/<car>.model.js` + `viewer3d.js` + `vendor/`) for dynamic per-car loading, plus the tutorial pages. A `model.bin` whose `sources` hashes no longer match the files in `MOD/` stops the build (re-export it); `--require-models` also stops it when a car has no `model.bin`.
 - `tutorial.html`: Template of the tutorial pages. `bundle_html.js` renders `docs/livery/TUTORIAL.md` and `TUTORIAL_ZH.md` into `tutorial.html` and `tutorial-zh.html` with the stylesheet of `index.html`, and copies `docs/livery/tutorial/` (the pictures) next to them. Edit the Markdown, not the built pages.
 
 ## Export a Vehicle Pack
@@ -24,6 +27,23 @@ Supported `--car` names: `model_y`, `model_yl`, `model_3`, `model_s`, `model_x`,
 ```
 
 - Exporting updates `scripts/livery/packs.json` (`car`, `vehicle`, `uv`, `uvhash`, `sources` sha256). If `uvhash` changed without bumping `uv` (`--uv <n+1>`), the exporter aborts (use `--reset-uvhash` only for pre-release UV fixes).
+
+## Export the 3D Preview Models
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_model.py -- --car all --out temp/livery-packs --verify
+```
+
+- Writes `temp/livery-packs/<car>/model.bin` for every car (`--car <name>` for one). `--verify` decodes each file again and checks its bounds, indices and UV range; `--verify-only` checks without exporting; `--render <dir> --render-acc lightbar,pushbar` renders a picture of the decoded file.
+- Re-export after changing a car's FBX, door animation, wheel offsets or accessory templates: the site build refuses a `model.bin` whose sources changed.
+
+### Rebuild three.js
+
+```bash
+bash scripts/livery/vendor/build.sh   # needs the network once: installs three@0.187.0 in a temp folder and bundles it
+```
+
+To change the three.js version, edit the version in `build.sh` and the header line it writes, then run `check_25_model.js`.
 
 ## CLI Usage
 
@@ -78,12 +98,12 @@ Options:
 bun scripts/livery/bundle_html.js --packs temp/livery-packs --out temp/livery-tool/site
 ```
 
-To add more vehicles later, place their exported pack folders under the `--packs` root and re-run `bundle_html.js` (it scans subdirectories containing `meta.json` and regenerates `packs/index.js`).
+To add more vehicles later, place their exported pack folders under the `--packs` root and re-run `bundle_html.js` (it scans subdirectories containing `meta.json` and regenerates `packs/index.js`). Export the car's `model.bin` as well; without it the car has no 3D preview.
 
 ### Publish to GitHub Pages
 
 ```bash
-bash scripts/livery/deploy_pages.sh   # rebuilds the site and force-pushes it as the only commit of gh-pages
+bash scripts/livery/deploy_pages.sh   # rebuilds the site (every car needs a current model.bin) and force-pushes it as the only commit of gh-pages
 ```
 
 The guides link to `https://minidoracat.github.io/MinidoracatTeslaFor42/livery/`; run it after changing the tool or re-exporting a car pack.
@@ -95,7 +115,7 @@ The guides link to `https://minidoracat.github.io/MinidoracatTeslaFor42/livery/`
 
 ## Translations
 
-Every interface string lives in `DICT` in `i18n.js`; English (`en`) is the reference. To fix a translation, edit that language's entry; to add a string, add the key to every language with the same `{placeholders}` and mark the element with `data-i18n` (or call `setText`/`setStatus` in `index.html`). Values are inserted as plain text, never HTML. Error codes (`code` on errors thrown by `packgen.js`, `png.js` and `index.html`) map to `err.<code>` keys; the English `Error` messages and the CLI output stay as they are. `check_20_i18n.js` checks key sets, placeholders, references and codes.
+Every interface string lives in `DICT` in `i18n.js`; English (`en`) is the reference. To fix a translation, edit that language's entry; to add a string, add the key to every language with the same `{placeholders}` and mark the element with `data-i18n` (or call `setText`/`setStatus` in `index.html`). Values are inserted as plain text, never HTML. Error codes (`code` on errors thrown by `packgen.js`, `png.js`, `zip.js` and `index.html`) map to `err.<code>` keys; the English `Error` messages and the CLI output stay as they are. `check_20_i18n.js` checks key sets, placeholders, references, codes, and that no language copies the English text.
 
 ## Checks
 
