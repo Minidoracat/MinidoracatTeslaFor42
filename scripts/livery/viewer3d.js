@@ -624,23 +624,42 @@
         modelGroup.add(mesh);
       }
 
-      let ctr;
-      let size;
-      if (model.bbox && Array.isArray(model.bbox.min) && Array.isArray(model.bbox.max)) {
-        const minV = new THREE.Vector3(model.bbox.min[0], model.bbox.min[1], model.bbox.min[2]);
-        const maxV = new THREE.Vector3(model.bbox.max[0], model.bbox.max[1], model.bbox.max[2]);
-        ctr = minV.clone().add(maxV).multiplyScalar(0.5);
-        size = maxV.clone().sub(minV).length();
-      } else {
-        const box = new THREE.Box3().setFromObject(modelGroup);
-        ctr = box.getCenter(new THREE.Vector3());
-        size = box.getSize(new THREE.Vector3()).length();
-      }
-      if (!Number.isFinite(size) || size <= 0.01) size = 4;
-
+      const box =
+        model.bbox && Array.isArray(model.bbox.min) && Array.isArray(model.bbox.max)
+          ? new THREE.Box3(new THREE.Vector3(...model.bbox.min), new THREE.Vector3(...model.bbox.max))
+          : new THREE.Box3().setFromObject(modelGroup);
+      const ctr = box.getCenter(new THREE.Vector3());
+      let size = box.getSize(new THREE.Vector3()).length();
       const dir = new THREE.Vector3(DEFAULT_VIEW_DIR[0], DEFAULT_VIEW_DIR[1], DEFAULT_VIEW_DIR[2]).normalize();
+      let dist;
+      if (!Number.isFinite(size) || size <= 0.01) {
+        size = 4;
+        dist = size * 1.35;
+      } else {
+        // size * 1.35 frames most cars at 92-96 % of the frame width; long or low bodies (the 13 m trailer, Roadster Rocket)
+        // overflow it, so pull back until every body/glass/wheel vertex sits inside 97 % of the frame
+        const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+        const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+        const tanV = Math.tan((camera.fov * Math.PI) / 360) * 0.97;
+        const tanH = tanV * camera.aspect;
+        dist = size * 1.35;
+        for (const m of model.meshes || []) {
+          if (ACCESSORY_KINDS.includes(m.kind)) continue;
+          const pos = m.pos;
+          for (let i = 0; i < pos.length; i += 3) {
+            const x = pos[i] - ctr.x;
+            const y = pos[i + 1] - ctr.y;
+            const z = pos[i + 2] - ctr.z;
+            const toward = x * dir.x + y * dir.y + z * dir.z;
+            const across = Math.abs(x * right.x + y * right.y + z * right.z) / tanH;
+            const along = Math.abs(x * up.x + y * up.y + z * up.z) / tanV;
+            dist = Math.max(dist, toward + Math.max(across, along));
+          }
+        }
+      }
+
       controls.target.copy(ctr);
-      camera.position.copy(ctr).add(dir.multiplyScalar(size * 1.35));
+      camera.position.copy(ctr).add(dir.multiplyScalar(dist));
       camera.near = Math.max(0.05, size * 0.01);
       camera.far = Math.max(100, size * 20);
       camera.updateProjectionMatrix();

@@ -90,6 +90,12 @@ PACKS_JSON = os.path.join(REPO, "scripts", "livery", "packs.json")
 SCALE = 1.82
 WHEEL_LIFT = 0.11
 BODY_MAX_TRIS = 40000
+# Collapse decimation crumples Model X's hood and tail at any budget up to 80k (2026-12-08 renders), so it ships its full
+# 121k-triangle body (model.bin 1.75 MB instead of 0.66 MB; only fetched when Model X is picked)
+FULL_BODY_CARS = {"model_x"}
+# metres a decimated body corner may sit from the source surface before its triangle is dropped: normal collapse error on
+# these cars stays under 0.05 (Model 3 peaks at 0.03-0.05); decimating Model X threw 88 triangles 0.1-6 m off (2026-12-08)
+DECIMATE_MAX_DRIFT = 0.05
 KINDS_ORDER = ("body", "wheel", "wheelRear", "pushbar", "lightbar", "taxiSign", "glass")
 
 # Palette RGB (sRGB 0..255) aligned with MinidoracatTesla_vehicle.frag (lines 189-204).
@@ -301,6 +307,35 @@ def extract_mesh_arrays(objs, mode, clamp_uv=False):
     )
 
 
+def surface_bvh(objs):
+    """BVH of the meshes' undeformed world-space surface (built before the decimate modifier is added)."""
+    from mathutils.bvhtree import BVHTree
+
+    verts, polys = [], []
+    for o in objs:
+        base = len(verts)
+        verts.extend(o.matrix_world @ v.co for v in o.data.vertices)
+        polys.extend([base + i for i in p.vertices] for p in o.data.polygons)
+    return BVHTree.FromPolygons(verts, polys)
+
+
+def drop_far_triangles(arrays, bvh, tol):
+    """Drop the triangles with a corner farther than tol from the source surface.
+
+    Collapse decimation sometimes throws a vertex metres away (Model X: corners at x = 2.1 m and 6.2 m on a 1.9 m wide
+    car, a spike the game never draws because it uses the full mesh). extract_mesh_arrays gives one vertex per corner
+    and idx = arange, so triangles are consecutive triples.
+    """
+    from mathutils import Vector
+
+    pos, nrm, attr, _ = arrays
+    far = np.fromiter((bvh.find_nearest(Vector(p.tolist()))[3] > tol for p in pos), dtype=bool, count=len(pos))
+    keep_tri = ~far.reshape(-1, 3).any(axis=1)
+    keep = np.repeat(keep_tri, 3)
+    n = int(keep.sum())
+    return (pos[keep], nrm[keep], attr[keep], np.arange(n, dtype=np.uint32)), int((~keep_tri).sum())
+
+
 def deduplicate_quantized(qpos, qnrm, qattr):
     """Deduplicate vertices that share identical quantized (pos, nrm, uv/col)."""
     n = len(qpos)
@@ -373,7 +408,9 @@ def export_car(entry, out_root, acc_maps):
         me.materials.clear()
 
     raw_body_tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in body_objs)
-    if raw_body_tris > BODY_MAX_TRIS:
+    body_ref = None
+    if raw_body_tris > BODY_MAX_TRIS and car not in FULL_BODY_CARS:
+        body_ref = surface_bvh(body_objs)
         ratio = BODY_MAX_TRIS / float(raw_body_tris)
         for o in body_objs:
             m = o.modifiers.new("dec", "DECIMATE")
@@ -464,7 +501,11 @@ def export_car(entry, out_root, acc_maps):
 
     # 5. Extract all raw geometries in Blender Z-up world coords
     raw_meshes = {}
-    raw_meshes["body"] = ("uv", None, extract_mesh_arrays(body_objs, "uv", clamp_uv=False))
+    body_arrays = extract_mesh_arrays(body_objs, "uv", clamp_uv=False)
+    if body_ref is not None:
+        body_arrays, dropped = drop_far_triangles(body_arrays, body_ref, DECIMATE_MAX_DRIFT)
+        print(f"[{car}] decimated body: dropped {dropped} triangle(s) more than {DECIMATE_MAX_DRIFT} m off the source surface")
+    raw_meshes["body"] = ("uv", None, body_arrays)
     raw_meshes["wheel"] = ("uv", "wheel", extract_mesh_arrays(wheel_objs, "uv", clamp_uv=False))
     if wheel_rear_objs:
         raw_meshes["wheelRear"] = ("uv", wheel_rear_tex_key, extract_mesh_arrays(wheel_rear_objs, "uv", clamp_uv=False))
