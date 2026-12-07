@@ -536,7 +536,7 @@
           const thumb = document.createElement("img");
           thumb.className = "thumb";
           thumb.id = `thumb-${key}`;
-          thumb.alt = key;
+          thumb.alt = ""; // the slot's title names the view; an empty slot shows no broken-image text
 
           const info = document.createElement("div");
           info.className = "slot-info";

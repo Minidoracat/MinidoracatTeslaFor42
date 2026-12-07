@@ -36,18 +36,18 @@ end
 -- also leaves its script name ("livs"): the one proof of which car a keyId was once its pack is gone (Remote R.onLoad,
 -- R.mayTrack). A keyId that was a livery follows the car it is now (the engine may make it another Tesla, R.onLoad).
 -- keyIds are random (BaseVehicle.java:552): one that turns up on a second Tesla model while the first still exists
--- is two cars' ("dups": keyId -> the scripts seen, for good), and the last one loaded must not answer for both
--- (R.mayTrack).
+-- is two cars' ("dups": keyId -> the scripts seen, for good; once shared, every script it turns up on is added), and
+-- the last one loaded must not answer for both (R.mayTrack).
 function K.register(vehicle)
     if not T.isTesla(vehicle) then return end
     local reg, livs, id = registry(), T.Store.get("livs"), tostring(vehicle:getKeyId())
     local now = vehicle:getScriptName()
     local was = livs[id] or (reg[id] and "Base." .. reg[id])
-    if was and was ~= now and getScriptManager():getVehicle(was) then
-        local dups = T.Store.get("dups")
-        local d = dups[id] or {}
-        d[was], d[now] = true, true
-        dups[id] = d
+    local dups = T.Store.get("dups")
+    if dups[id] then
+        dups[id][now] = true
+    elseif was and was ~= now and getScriptManager():getVehicle(was) then
+        dups[id] = { [was] = true, [now] = true }
     end
     if not reg[id] or livs[id] then reg[id] = carName(vehicle) end
     livs[id] = T.Livery.of(vehicle) and now or nil

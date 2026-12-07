@@ -141,10 +141,8 @@ function R.onLoad(v)
         local livs = store("livs")
         local was = livs[key]
         if was and getScriptManager():getVehicle(was) == nil then
-            store("keyIds")[key], store("seen")[key], loaded[key], livs[key] = nil, nil, nil, nil
-            -- a Tesla of another model has this keyId too (K.register "dups"): the alerts are its own as well; its
-            -- next load brings the registry and the record back
-            if not store("dups")[key] then store("alerts")[key] = nil end
+            -- a shared keyId ("dups") too: the alerts may be the gone car's, and nothing in them says whose they are
+            store("keyIds")[key], store("seen")[key], store("alerts")[key], loaded[key], livs[key] = nil, nil, nil, nil, nil
             T.log("key=" .. key .. " was " .. was .. ", now " .. v:getScriptName() .. " (its mod was removed): forgotten")
         end
         return
@@ -198,8 +196,9 @@ end
 -- while the car is away. The record and the alerts are the keyId's, and keyIds are random: every record of that keyId
 -- and model has to allow it, not only the car loaded now (two cars of one model can share a keyId, nothing tells them
 -- apart). The script narrows it to the model: an Autotsar trailer that once carried the car keeps its keyId.
--- An older VehicleManager without it: a loaded car goes by canUse alone, an unloaded one shows nothing rather than the
--- record (UNVERIFIED, fail closed). The client's VehicleManager list never counts here.
+-- An older VehicleManager without it: a loaded car goes by canUse alone (unless its keyId is known to be shared), an
+-- unloaded one shows nothing rather than the record (UNVERIFIED, fail closed). The client's VehicleManager list never
+-- counts here.
 function R.mayTrack(player, v, key)
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return true end
@@ -208,7 +207,8 @@ function R.mayTrack(player, v, key)
     local dup = store("dups")[id]
     if v then
         local ok, why = R.vmAllows(player, v, TRACK)
-        if not ok or type(api.canTrackKeyId) ~= "function" then return ok, why end
+        if not ok then return ok, why end
+        if type(api.canTrackKeyId) ~= "function" and not dup then return true end
     end
     if type(api.canTrackKeyId) ~= "function" then return false, "UNVERIFIED" end
     local ok, why = true, nil
