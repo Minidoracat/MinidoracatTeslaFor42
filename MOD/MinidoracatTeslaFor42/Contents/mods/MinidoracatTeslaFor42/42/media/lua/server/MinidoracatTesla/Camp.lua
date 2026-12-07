@@ -177,7 +177,8 @@ function T.Update.Heater(vehicle, part, elapsedMinutes)
     -- Bioweapon Defense Mode (Specs hepa): the fan runs with the knob at 0 too, at the climate's draw (the manuals give
     -- no figure for it). HEPA filters whenever the climate runs or BDM is on (manuals: "whenever the climate control
     -- system is on"; BDM keeps the cabin at positive pressure).
-    local hepa = powered and bp ~= nil and T.spec(vehicle).hepa
+    local spec = T.spec(vehicle) -- nil: a livery whose def was refused (Livery.lua L.add)
+    local hepa = powered and bp ~= nil and spec ~= nil and spec.hepa
     local bdm = hepa and bp:getModData().bdm == true
     if bdm and not fan then T.Battery.draw(vehicle, bp, C.HEATER_KW * m / 60) end
     if hepa and (fan or bdm) then C.filterAir(vehicle, m) end
@@ -226,7 +227,8 @@ T.ServerCommands.bdm = function(player, args)
     local v = T.commandVehicle(player, args) -- Commands.lua
     if not v then return end
     if player:getVehicle() ~= v then return T.deny(player, "NOT_INSIDE", v:getId()) end
-    if not T.spec(v).hepa then return end
+    local spec = T.spec(v)
+    if not (spec and spec.hepa) then return end
     local ok, why = T.Remote.vmAllows(player, v, { "PASSENGER" }) -- Remote.lua
     if not ok then return T.deny(player, why, v:getId()) end
     local part = T.Battery.part(v)

@@ -69,7 +69,9 @@ module Base
 }
 ```
 
-The registration. Append to the queue; do not call the mod's functions directly, your file may load first:
+The registration. Append to the queue at the top level of a file (not inside an event: the queue is read once, when
+the game starts) and keep the `or {}` line, so you never replace what another pack queued. Do not call the mod's
+functions directly, your file may load first:
 
 ```lua
 MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
@@ -105,12 +107,14 @@ tool's escaped form.
 
 The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
 `colors`), no other id may, and no id may contain `burnt` or `smashed` in any mix of upper and lower case. Each `id`
-must be a vehicle of your pack whose `carModelName` is its `base`.
+must be a vehicle of your pack whose `carModelName` is its `base`, and `colors` has exactly one entry for each `skin`
+of that vehicle.
 
 If a livery is refused, `console.txt` has one line `[MinidoracatTeslaFor42] livery <id> refused: <reason>`:
 `NOT_A_TABLE`, `NO_API`, `API_TOO_NEW` (the player's Tesla Collection is older than your pack needs), `BAD_ID`,
-`UNKNOWN_BASE`, `NO_COLORS`, `BAD_COLOR`, `DUPLICATE_ID`, `NO_SCRIPT` (no vehicle of that id, or its `carModelName` is
-not the `base`).
+`UNKNOWN_BASE`, `NO_COLORS`, `BAD_COLOR` (also: not one colour per skin), `DUPLICATE_ID`, `NO_SCRIPT` (no vehicle of
+that id, or its `carModelName` is not the `base`). A refused livery's car is still in the game but it is not a Tesla
+any more (no gauge, no charging, no app): fix every refusal before you publish.
 
 ## 3. Light bar
 
@@ -139,14 +143,16 @@ inside an event):
 ```lua
 require "MinidoracatTesla/API"
 local Z = VehicleZoneDistribution
-if MinidoracatTeslaAPI and MinidoracatTeslaAPI.LIVERY_API and Z and Z.police and Z.police.vehicles then
+local API = MinidoracatTeslaAPI
+if API and (API.LIVERY_API or 0) >= 1 and API.baseOf("MinidoracatTesla_Cybertruck") and Z and Z.police and Z.police.vehicles then
     Z.police.vehicles["Base.MyPack_Cybertruck_Patrol"] = { index = -1, spawnChance = 5 }
 end
 ```
 
-The check keeps the car out of the world when the player's Tesla Collection is too old to have the body templates
-(the car would spawn as an empty shell). Zone names are in the game's `media/lua/shared/VehicleZoneDefinition.lua`
-(`parkingstall`, `good`, `police`, `fire`, `ambulance`, `spiffo`, `fossoil`...).
+The check keeps the car out of the world when the player's Tesla Collection is too old for your pack (`1` is your
+livery's `api`) or does not have that car: it would spawn as an empty shell, or as a car that is not a Tesla. Zone
+names are in the game's `media/lua/shared/VehicleZoneDefinition.lua` (`parkingstall`, `good`, `police`, `fire`,
+`ambulance`, `spiffo`, `fossoil`...).
 
 ## 5. Rules that keep saves safe
 

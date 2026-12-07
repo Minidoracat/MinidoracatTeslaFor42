@@ -93,6 +93,10 @@ function L.add(def)
     -- GameWindow.java:203/982, GameServer.java:1487/1509, IngameState.java:1047/1069)
     local vs = getScriptManager():getVehicle(key)
     if not vs or "Base." .. tostring(vs:getCarModelName()) ~= base then return refuse(def, "NO_SCRIPT") end
+    -- one colour for each skin of that script, in the skins' order (T.pickColor draws a skin by its colour's place)
+    if spec and vs:getSkinCount() ~= #def.colors then
+        return refuse(def, "BAD_COLOR", #def.colors .. " colors, " .. vs:getSkinCount() .. " skins in its script")
+    end
     L.byId[key] = def
     if not had and def.uv ~= L.UV[base] then
         T.log("livery " .. key .. ": made for UV " .. tostring(def.uv) .. " of its car, now " .. L.UV[base]

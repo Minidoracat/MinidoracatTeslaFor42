@@ -5,7 +5,9 @@
     "uv": 1,
     "uvhash": "ae0e172024824886",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab.fbx": "3bdab3b99a627c6e7e38373d4b1dd1a94df1b726c5be327955fef4f7bb8e4a54"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab.fbx": "3bdab3b99a627c6e7e38373d4b1dd1a94df1b726c5be327955fef4f7bb8e4a54",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab_Doors.fbx": "a0ae006478a63724b8600d08c9884a8bfcd2194fe5bc1c143f9094b82e17471e",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Cybercab_Gold.png": "0d5c1f7b01a9deeec7d5cd94a6a10080a2aeeb3e244c2a4a983b8a344c55a269"
     }
   },
   {
@@ -14,7 +16,9 @@
     "uv": 1,
     "uvhash": "77ef396f2397948f",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybertruck.fbx": "c651fe69648d0d274dfab81177fc35dfb42a24623cdcd01f9153b55c6a91c2bc"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybertruck.fbx": "c651fe69648d0d274dfab81177fc35dfb42a24623cdcd01f9153b55c6a91c2bc",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybertruck_Doors.fbx": "dd9df771cddcf7b2a48d5f3997bbe1986b24861c0acf406c3b56a9b6a898631b",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Cybertruck_Stainless.png": "7e782975ed0be0ae0a7f43fc2e793a8a78349cc87768672febd4b5399d6cd93f"
     }
   },
   {
@@ -23,7 +27,9 @@
     "uv": 1,
     "uvhash": "7ed32bedcea34183",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3.fbx": "cbabd884a34b43ab5f6edd11b05bfbe684bb10655c97af86e955d5ffd729d005"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3.fbx": "cbabd884a34b43ab5f6edd11b05bfbe684bb10655c97af86e955d5ffd729d005",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3_Doors.fbx": "c1755ff6511b5b726e8528411f6867d5f6dc86661d9c5bbc1c44ff92a092c932",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Model3_StealthGrey.png": "4344609e9252ae8185f74c6398efc911fe1af5c54d4987c7f4d0be02e1656d95"
     }
   },
   {
@@ -32,7 +38,9 @@
     "uv": 1,
     "uvhash": "8883e8aa9f3d782a",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelS.fbx": "29233f7ce11c3dd01642eac65bfeb5d2b79be32baa13911bd35337222cfff836"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelS.fbx": "29233f7ce11c3dd01642eac65bfeb5d2b79be32baa13911bd35337222cfff836",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelS_Doors.fbx": "c21845032bb2ae0c2c443e9ca13d7a54e22f6f74bd7367a862ef0243c06a0b49",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_ModelS_StealthGrey.png": "be910766723e6eaad9302e55151a3221c357e3c62ef4010afa51ade88bf3cc36"
     }
   },
   {
@@ -41,7 +49,9 @@
     "uv": 1,
     "uvhash": "6997c86865f6760a",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelX.fbx": "c0698c6ae50b697a063a8f31ae8004786a964f53af18cd11e2498a2ecbaf484b"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelX.fbx": "c0698c6ae50b697a063a8f31ae8004786a964f53af18cd11e2498a2ecbaf484b",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelX_Doors.fbx": "62338858ecda618fc8d4a294bfdf42f63357c173e83a8ad9fe96529fcd0c7829",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_ModelX_StealthGrey.png": "12fd4b2ecc37ea963c870bc41fe312d3c698a6f9d32b846c187faf39956b4ba2"
     }
   },
   {
@@ -50,7 +60,9 @@
     "uv": 1,
     "uvhash": "378e3d3158ba3691",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelY.fbx": "71a87726d4083f7a4c3c3f2b518e3f92639a30cdaf4ac1c5b89ea34b0986d8f1"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelY.fbx": "71a87726d4083f7a4c3c3f2b518e3f92639a30cdaf4ac1c5b89ea34b0986d8f1",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelY_Doors.fbx": "b4dee61b43741bb16b5cec85f323fb50c8e55e857758dc41c2866d48bec78f7d",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_ModelY_StealthGrey.png": "7417ad5f65d5c739f36609c73840b7b79feb67f55b52b5ea3cc03678a973d0eb"
     }
   },
   {
@@ -59,7 +71,9 @@
     "uv": 1,
     "uvhash": "d0a2d5af6aeec7ba",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelYL.fbx": "4454e8364ce9dacfc5da61fd4f8cd51a846ecbd7a647cabfebca88ddb6978be5"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelYL.fbx": "4454e8364ce9dacfc5da61fd4f8cd51a846ecbd7a647cabfebca88ddb6978be5",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_ModelYL_Doors.fbx": "6f9eaa6d639dbbe3dfeaf770d3fa28dfa7fa24819e80f1ae838f827d04e5c49d",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_ModelYL_StealthGrey.png": "0fecc9732369452ff03bf200d1d80234b860b92ae4988c5063474dd9580c8ad2"
     }
   },
   {
@@ -68,7 +82,9 @@
     "uv": 1,
     "uvhash": "f258ef0d7cfa1e52",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster.fbx": "8758e430ef8301752273d3ebe5fd7ebff8646b10dcefe3a4e976047e88b34277"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster.fbx": "8758e430ef8301752273d3ebe5fd7ebff8646b10dcefe3a4e976047e88b34277",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster_Doors.fbx": "8c9c1878035c61d9546629cca6aac554c78b672e7ca2673e81d69d7e96f9a450",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Roadster_VeryOrange.png": "ad90f8e73306628b6d5a070e1d4b62f7d3d919b913b014d05b9ff0fd446eae01"
     }
   },
   {
@@ -77,7 +93,9 @@
     "uv": 1,
     "uvhash": "0e1a23d77c8cf005",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster2.fbx": "4cc6ed8c4520dacbad84de9ee676e8bedc2f87a3ec8f4d13385d1153cbebc60b"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster2.fbx": "4cc6ed8c4520dacbad84de9ee676e8bedc2f87a3ec8f4d13385d1153cbebc60b",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster2_Doors.fbx": "15e5b982ac2326c1d900e66f7c5d7944ec054fb5e09a9b4de16deea124564618",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Roadster2_AnoWhite.png": "c6492052d952c0a1d0e5f90847fd6fa681ecb5a2f3c64dbc4894330e5441879f"
     }
   },
   {
@@ -86,7 +104,9 @@
     "uv": 1,
     "uvhash": "7593588b15776f35",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Semi.fbx": "eea5ddc25f54d62bd71584110d6fdc13b9605690bfd4d4fe320db77c16fbca19"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Semi.fbx": "eea5ddc25f54d62bd71584110d6fdc13b9605690bfd4d4fe320db77c16fbca19",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Semi_Doors.fbx": "d2e29a1144c5b6dfefbee86e38a48dfde661cb34b3e9c16375e1ba4bc0d54e38",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Semi_White.png": "c9f7e133f5d1d961cfe7e40277ae90d444e12f70ea0f53d6dd1e09ec7b2bc0f5"
     }
   },
   {
@@ -95,7 +115,8 @@
     "uv": 1,
     "uvhash": "a85253c98a2a5bfa",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "b4410338704c368be0aced6a91f81080f1eea99c255d3fb9809f17003fc0ab48"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "b4410338704c368be0aced6a91f81080f1eea99c255d3fb9809f17003fc0ab48",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailer.png": "d71209a7074e5ff823a2d28c27d69a69a1506783fe30db2a1b615db172ca4b62"
     }
   }
 ]

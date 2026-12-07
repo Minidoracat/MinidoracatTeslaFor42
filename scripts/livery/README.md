@@ -80,3 +80,11 @@ To add more vehicles later, place their exported pack folders under the `--packs
 
 - **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into another random vehicle, losing frunk contents permanently). Never rename or delete published vehicle IDs.
 - **CC BY-NC 4.0**: The Model Y and Model Y L body models in `MinidoracatTeslaFor42` are derived from CC BY-NC 4.0 models by BloxBloger. Packs containing Model Y / Model Y L liveries must be non-commercial and include attribution (automatically written to `README.txt`).
+
+## Checks
+
+After changing the tool, run its regression checks (they bake with the car packs under `temp/livery-packs`, and skip without them):
+
+```bash
+bun scripts/livery-checks/run.js
+```

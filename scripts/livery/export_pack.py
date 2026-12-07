@@ -832,6 +832,13 @@ def _load_packs_json():
         return json.load(f)
 
 
+def _sources(veh_dir, name, base_skin_path):
+    """What a pack is baked from: the body, its doors (the same texture) and the factory skin under the paint.
+    scripts/livery_check.py fails when one of them changes until the pack is exported again."""
+    paths = [os.path.join(veh_dir, f"{name}.fbx"), os.path.join(veh_dir, f"{name}_Doors.fbx"), base_skin_path]
+    return {os.path.relpath(p, REPO).replace(os.sep, "/"): _sha256_file(p) for p in paths if os.path.isfile(p)}
+
+
 def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources, reset_uvhash=False):
     entries = _load_packs_json()
     by_car = {e["car"]: e for e in entries}
@@ -914,9 +921,7 @@ def _export_skf_car(car_id, out_dir, args):
     lut_bytes = _build_lut(paint_base, pos, nrm, cx, cy, cz, px_per_grid, view_specs)
 
     uvhash = hashlib.sha256((paint_mask_u8 > 0).astype(np.uint8).tobytes() + lut_bytes).hexdigest()[:16]
-    fbx_path = os.path.join(pv.VEH_DIR, f"{pv.NAME}.fbx")
-    fbx_rel = os.path.relpath(fbx_path, REPO).replace(os.sep, "/")
-    sources = {fbx_rel: _sha256_file(fbx_path)}
+    sources = _sources(pv.VEH_DIR, pv.NAME, base_skin_path)
 
     if args.no_update_packs:
         uv_rev = int(args.uv or 1)
@@ -1134,9 +1139,7 @@ def _export_semi_trailer(out_dir, args):
     lut_bytes = _encode_lut(skin_size, v0, v1_eff, w1_u8, u0, vv0, u1, vv1)
     uvhash = hashlib.sha256(paint_bool.astype(np.uint8).tobytes() + lut_bytes).hexdigest()[:16]
 
-    fbx_path = os.path.join(st.VEH_DIR, f"{st.NAME}.fbx")
-    fbx_rel = os.path.relpath(fbx_path, REPO).replace(os.sep, "/")
-    sources = {fbx_rel: _sha256_file(fbx_path)}
+    sources = _sources(st.VEH_DIR, st.NAME, base_skin_path)
 
     if args.no_update_packs:
         uv_rev = int(args.uv or 1)

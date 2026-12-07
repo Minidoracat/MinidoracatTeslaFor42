@@ -90,7 +90,8 @@ H.vehicleScripts = {}
 function getScriptManager() return { getVehicle = function(_, name) return H.vehicleScripts[name] end } end
 -- a test's livery fixture: its script as the pack tool writes it (carModelName = the base), then registered
 function H.livery(def)
-    H.vehicleScripts["Base." .. def.id] = { getCarModelName = function() return def.base end }
+    H.vehicleScripts["Base." .. def.id] = { getCarModelName = function() return def.base end,
+        getSkinCount = function() return def.colors and #def.colors or 0 end }
     return MinidoracatTesla.Livery.add(def)
 end
 -- MOD log lines (print) are kept, not shown; test output uses io.write

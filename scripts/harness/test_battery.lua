@@ -531,6 +531,15 @@ wv:getBattery():getInventoryItem():setUsedDelta(0.5)
 local took = B.topUp12V(wv)
 check(near(took, 0.5 * T.Specs["Base.MinidoracatTesla_ModelY"].v12Kwh) and near(wv:getBattery():getInventoryItem():getCurrentUsesFloat(), 1), "topUp12V fills 12V from the pack")
 check(B.topUp12V(wv) == 0, "topUp12V on a full 12V does nothing")
+do -- a livery pack's car whose def was refused: our parts, no Specs entry (Livery.lua L.add)
+    local script0 = wv.script
+    wv.script = "Base.RefusedPack_ModelY_Mark"
+    wv:getBattery():getInventoryItem():setUsedDelta(0.5)
+    check(B.topUp12V(wv) == 0 and near(wv:getBattery():getInventoryItem():getCurrentUsesFloat(), 0.5),
+        "topUp12V on a car that is no Tesla (a refused livery): nothing, no error")
+    wv.script = script0
+    wv:getBattery():getInventoryItem():setUsedDelta(1)
+end
 check(B.set(wv, wp, 0 / 0) == 0, "set turns NaN into 0")
 
 H.section("on a powered charger: the car's own loads skip the pack")

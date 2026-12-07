@@ -64,10 +64,12 @@ function B.topUp12V(vehicle)
     local bat = vehicle:getBattery() -- VehiclePartOwner.java:76
     local item = bat and bat:getInventoryItem()
     local part = B.part(vehicle)
-    if not item or not part then return 0 end
+    -- no spec: a livery pack's car whose def was refused keeps our parts but is no Tesla (Livery.lua L.add)
+    local spec = T.spec(vehicle)
+    if not item or not part or not spec then return 0 end
     local charge = item:getCurrentUsesFloat() -- same accessor as Vehicles.Update.Battery (Vehicles.lua:507)
     if charge >= 0.99 then return 0 end
-    local cap = T.spec(vehicle).v12Kwh -- the car's low voltage battery (Core.lua Specs)
+    local cap = spec.v12Kwh -- the car's low voltage battery (Core.lua Specs)
     local need = (1 - charge) * cap
     local take = B.onCharger(part) and need or math.min(need, B.kwh(part))
     if take <= 0 then return 0 end

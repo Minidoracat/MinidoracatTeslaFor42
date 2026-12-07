@@ -256,7 +256,8 @@ local function update(v, part, ps, o, other)
         if not here then return end -- its square is not loaded: next settle
     end
     local was = T.psState(part)
-    local want = ps.on and T.spec(v).powershare and o ~= nil and o.kind == "WallConnector" and not other
+    local spec = T.spec(v) -- nil: a livery whose def was refused (Livery.lua L.add)
+    local want = ps.on and spec ~= nil and spec.powershare and o ~= nil and o.kind == "WallConnector" and not other
         and part:getInventoryItem() ~= nil
     if ps.gx then
         book(v, part, ps, g)

@@ -9,7 +9,8 @@ module Base
        (:1234-1241, :1298-1306). The part id must be lightbar: the engine reads that id (BaseVehicle.java:3531-3538,
        9897-9911; VehicleCommands.lua:152,166) and a lightbar block adds an empty one when there is none
        (VehicleScript.java:382-387). After template!, so it is the car's last part and every other part keeps its
-       index (saved part data goes by index). One template per car: one part, one mount (the model's offset).
+       index (the network sends parts by index, VehicleParts.java:195,399-408; a save finds them by id, :275-302).
+       One template per car: one part, one mount (the model's offset).
        The bar's look is the model's own palette (MinidoracatTesla_vehicle.frag "light bar"), no skin paints it; its
        L / R lens follow the engine's flash. Model MinidoracatTesla_Lightbar's lenses are red (L, the car's left) and
        blue (R): give the same leftCol / rightCol, or the world lights take vanilla's blue left / red right

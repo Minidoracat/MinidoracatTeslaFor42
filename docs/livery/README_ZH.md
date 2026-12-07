@@ -59,7 +59,7 @@ module Base
 }
 ```
 
-登記。把項目加進佇列，不要直接呼叫主 MOD 的函式：你的檔案可能比主 MOD 先載入。
+登記。把項目加進佇列，寫在檔案最外層（不要包在事件裡：佇列只在遊戲啟動時讀一次），並保留 `or {}` 那一行，才不會蓋掉別的外觀包加的項目。不要直接呼叫主 MOD 的函式：你的檔案可能比主 MOD 先載入。
 
 ```lua
 MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
@@ -92,11 +92,11 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 |
 
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
-`burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`。
+`burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`；`colors` 的筆數要和那台車的 `skin` 數相同。
 
 外觀被拒絕時，`console.txt` 有一行 `[MinidoracatTeslaFor42] livery <id> refused: <原因>`：`NOT_A_TABLE`、`NO_API`、`API_TOO_NEW`
-（玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`、`DUPLICATE_ID`、`NO_SCRIPT`
-（沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。
+（玩家的 Tesla Collection 比你的外觀包需要的舊）、`BAD_ID`、`UNKNOWN_BASE`、`NO_COLORS`、`BAD_COLOR`（也包括 `colors` 筆數和 skin 數不同）、`DUPLICATE_ID`、`NO_SCRIPT`
+（沒有那個 ID 的車，或它的 `carModelName` 不是 `base`）。被拒絕的外觀，車還在遊戲裡，但已經不是特斯拉（沒有儀表、不能充電、App 看不到）：發布前把每一條拒絕都修好。
 
 ## 3. 警示燈
 
@@ -122,12 +122,13 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 ```lua
 require "MinidoracatTesla/API"
 local Z = VehicleZoneDistribution
-if MinidoracatTeslaAPI and MinidoracatTeslaAPI.LIVERY_API and Z and Z.police and Z.police.vehicles then
+local API = MinidoracatTeslaAPI
+if API and (API.LIVERY_API or 0) >= 1 and API.baseOf("MinidoracatTesla_Cybertruck") and Z and Z.police and Z.police.vehicles then
     Z.police.vehicles["Base.MyPack_Cybertruck_Patrol"] = { index = -1, spawnChance = 5 }
 end
 ```
 
-這個檢查是為了：玩家的 Tesla Collection 太舊、沒有車身範本時，車不會生成（否則會生出沒有零件的空殼）。區域名稱在遊戲的
+這個檢查是為了：玩家的 Tesla Collection 比你的外觀包需要的舊（`1` 是你的外觀的 `api`）或沒有那台車時，車不會生成（否則會生出沒有零件的空殼，或不是特斯拉的車）。區域名稱在遊戲的
 `media/lua/shared/VehicleZoneDefinition.lua`（`parkingstall`、`good`、`police`、`fire`、`ambulance`、`spiffo`、`fossoil`…）。
 
 ## 5. 保護存檔的規則

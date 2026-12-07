@@ -12,16 +12,17 @@ local CT = "Base.MinidoracatTesla_Cybertruck"
 local LIVERY = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/Livery.lua"
 -- the pack's vehicle script of an id: carModelName `model` (false: a script that names no car; nil: no script)
 local stubbed = {}
-local function script(id, model)
+local function script(id, model, skins)
     stubbed[#stubbed + 1] = "Base." .. id
-    H.vehicleScripts["Base." .. id] = model ~= nil and { getCarModelName = function() return model or nil end } or nil
+    H.vehicleScripts["Base." .. id] = model ~= nil and { getCarModelName = function() return model or nil end,
+        getSkinCount = function() return skins or 1 end } or nil
 end
 local function def(id, t)
     local d = { api = 1, id = id, base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Test Mark",
         colors = { { h = 0.1, s = 0.6, v = 0.5 } } }
     for k, v in pairs(t or {}) do d[k] = v end
     if type(d.id) == "string" and type(d.base) == "string" and not T.Specs["Base." .. d.id] and not L.UV["Base." .. d.id] then
-        script(d.id, (d.base:gsub("^Base%.", ""))) -- as the pack tool writes it
+        script(d.id, (d.base:gsub("^Base%.", "")), type(d.colors) == "table" and #d.colors or 1) -- as the pack tool writes it
     end
     return d
 end
@@ -118,6 +119,11 @@ refused(def("TestLiv_Half", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 0
 refused(def("TestLiv_Hue1", { colors = { { h = 0.99999999, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue above 0.999 (1 as a float: its whole part is the doors' bits)")
 refused(def("TestLiv_Sum", { colors = { { h = 0.1, s = 0.6, v = 0.5, weight = 1073741824 }, { h = 0.2, s = 0.6, v = 0.5, weight = 1073741824 } } }),
     "BAD_COLOR", "weights that add up past ZombRand's 32-bit bound")
+do
+    local two = def("TestLiv_TwoOne", { colors = { { h = 0.1, s = 0.6, v = 0.5 }, { h = 0.2, s = 0.6, v = 0.5 } } })
+    script("TestLiv_TwoOne", "MinidoracatTesla_Cybertruck", 1)
+    refused(two, "BAD_COLOR", "two colours for a script with one skin")
+end
 refused(def("TestLiv_NaN", { colors = { { h = 0 / 0, s = 0.6, v = 0.5 } } }), "BAD_COLOR", "a hue that is no number")
 refused(def("TestLiv_Bright", { colors = { { h = 0.1, s = 0.6, v = 1.5 } } }), "BAD_COLOR", "a value above 1")
 local ghost = def("TestLiv_Ghost")
