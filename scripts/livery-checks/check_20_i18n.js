@@ -40,6 +40,10 @@ for (const code of CODES) {
   }
 }
 assert(!/<\/|<!--|<br/i.test(i18nSrc), "i18n.js source must not contain </, <!-- or <br (it is inlined into a <script>)");
+const TUTORIAL = "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL";
+for (const code of CODES) {
+  assert(DICT[code]["footer.tutorialUrl"].startsWith(TUTORIAL), `${code} footer.tutorialUrl must point into ${TUTORIAL}*`);
+}
 
 // 4) every key index.html names exists; 5) every English key is used
 const literal = new Set();
@@ -49,6 +53,7 @@ for (const src of [html, i18nSrc.slice(i18nSrc.indexOf("const own ="))]) {
   for (const re of [
     /data-i18n="([^"]+)"/g,
     /data-i18n-placeholder="([^"]+)"/g,
+    /data-i18n-href="([^"]+)"/g,
     /\bt\(\s*"([^"]+)"/g,
     /\bsetText\([^,]+,\s*"([^"]+)"/g,
     /\bsetStatus\(\s*[\w.]+,\s*"([^"]+)"/g,
@@ -80,6 +85,9 @@ for (const m of markup.matchAll(/<input\b[^>]*>/g)) {
   const ph = m[0].match(/\splaceholder="([^"]*)"/);
   const key = m[0].match(/\sdata-i18n-placeholder="([^"]+)"/);
   if (key) assert.equal(decode(ph[1]), en[key[1]], `placeholder of ${key[1]} differs from DICT.en`);
+}
+for (const m of markup.matchAll(/<a\b[^>]*\sdata-i18n-href="([^"]+)"[^>]*>/g)) {
+  assert.equal(m[0].match(/\shref="([^"]*)"/)[1], en[m[1]], `href of ${m[1]} differs from DICT.en`);
 }
 
 // 6b) static text outside keyed elements stays untranslated on purpose: only these technical strings
@@ -136,7 +144,28 @@ const scriptNames = JSON.parse(bundler.match(/const scriptNames = (\[[^\]]*\]);/
 const block = html.slice(html.indexOf("<!-- BUNDLE_SCRIPTS_START -->"), html.indexOf("<!-- BUNDLE_SCRIPTS_END -->"));
 assert(scriptNames.includes("i18n.js"), "bundle_html.js scriptNames must include i18n.js");
 assert.deepEqual(scriptNames, [...block.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]), "bundle_html.js scriptNames must match the scripts index.html loads");
-assert(html.indexOf("<!-- BUNDLE_SCRIPTS_END -->") < html.indexOf("window.TeslaLiveryI18n"), "the page script must come after the bundled scripts");
+assert(html.indexOf("<!-- BUNDLE_SCRIPTS_END -->") < html.indexOf("const i18n = window.TeslaLiveryI18n"), "the page script must come after the bundled scripts");
+
+// 8d) light and dark define the same variables, every variable the page reads is defined, and no other CSS
+// (rules or style attributes) names a color: a literal there would look the same in both themes
+const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+const themeBlock = (head) => {
+  const at = css.indexOf(head);
+  assert(at >= 0, `theme block missing: ${head}`);
+  return css.slice(at, css.indexOf("}", at) + 1);
+};
+const darkBlock = themeBlock(':root, :root[data-theme="dark"] {');
+const lightBlock = themeBlock(':root[data-theme="light"] {');
+const defined = (b) => new Set([...b.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+const darkVars = defined(darkBlock);
+const lightVars = defined(lightBlock);
+assert.deepEqual([...darkVars].filter((v) => !lightVars.has(v)), [], "light theme lacks variables the dark theme defines");
+assert.deepEqual([...lightVars].filter((v) => !darkVars.has(v)), [], "dark theme lacks variables the light theme defines");
+const styleAttrs = [...html.matchAll(/\sstyle="([^"]*)"/g)].map((m) => m[1]);
+const otherCss = [css.replace(darkBlock, "").replace(lightBlock, ""), ...styleAttrs].join("\n");
+for (const m of otherCss.matchAll(/var\((--[\w-]+)\)/g)) assert(darkVars.has(m[1]), `CSS reads undefined variable ${m[1]}`);
+const colorLiterals = otherCss.split("\n").filter((l) => /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?)\(/.test(l));
+assert.deepEqual(colorLiterals, [], "index.html CSS outside the two theme blocks must use variables, not color literals");
 
 function caught(fn) {
   try { fn(); } catch (e) { return e; }
@@ -214,7 +243,7 @@ for (const [err, code, message] of triggered) {
   assert.equal(i18n.setLang("constructor"), "en", "setLang must refuse codes outside LANGS");
 
   // 10) a switch rewrites keyed text with its variables (functions computed again), and leaves raw text alone
-  const makeEl = () => ({ dataset: {}, textContent: "", placeholder: "" });
+  const makeEl = () => ({ dataset: {}, textContent: "", placeholder: "", href: "" });
   const status = makeEl();
   const fileName = makeEl();
   const input = makeEl();
@@ -225,10 +254,12 @@ for (const [err, code, message] of triggered) {
   i18n.setText(errEl, "status.error", { msg: () => { calls++; return i18n.t("err.modIdRequired"); } });
   i18n.setText(fileName, "slot.empty");
   i18n.setRaw(fileName, "left.png (2048x768)");
-  const els = [status, errEl, fileName, input];
+  const link = makeEl();
+  link.dataset.i18nHref = "footer.tutorialUrl";
+  const els = [status, errEl, fileName, input, link];
+  const byAttr = { "[data-i18n]": "i18n", "[data-i18n-placeholder]": "i18nPlaceholder", "[data-i18n-href]": "i18nHref" };
   const fakeRoot = {
-    querySelectorAll: (sel) =>
-      els.filter((e) => (sel === "[data-i18n]" ? own(e.dataset, "i18n") : own(e.dataset, "i18nPlaceholder"))),
+    querySelectorAll: (sel) => els.filter((e) => own(e.dataset, byAttr[sel])),
   };
   assert.equal(status.textContent, "Added Base.MyPack_ModelY_Camo (2 total)");
   i18n.setLang("ja");
@@ -238,6 +269,10 @@ for (const [err, code, message] of triggered) {
   assert.equal(calls, 2, "a function variable must be computed again on a switch");
   assert.equal(fileName.textContent, "left.png (2048x768)", "setRaw text must survive a switch");
   assert.equal(input.placeholder, DICT.ja["ph.liveryName"]);
+  assert.equal(link.href, DICT.ja["footer.tutorialUrl"]);
+  i18n.setLang("zh-Hant");
+  i18n.apply(fakeRoot);
+  assert.equal(link.href, DICT["zh-Hant"]["footer.tutorialUrl"], "a switch must rewrite data-i18n-href links");
   i18n.setLang("en");
 
   // 11) the page language never reaches the files the tool writes

@@ -1,0 +1,100 @@
+# 示範教學：做一台黑白警用 Cybertruck
+
+[English](TUTORIAL.md)
+
+這份教學帶你從一張空白模板做到在遊戲裡看到車。每個欄位的完整規則在[作者指南](README_ZH.md)，這裡只走一遍流程。
+
+![成品：遊戲裡的黑白警用 Cybertruck，旁邊是原廠的 Cybertruck](tutorial/result.jpg)
+
+## 你需要
+
+- Project Zomboid Build 42，並訂閱 [Tesla Collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237)（`42.22.2-0.16.0` 以上）。
+- 有圖層、能存透明 PNG 的繪圖軟體（Krita、GIMP、Photopea、Photoshop 都可以）。
+- 不想畫圖、只想先試工具：下載範例的五張圖
+  （[左](tutorial/sample/left.png)、[右](tutorial/sample/right.png)、[頂](tutorial/sample/top.png)、[前](tutorial/sample/front.png)、[後](tutorial/sample/rear.png)），直接跳到步驟 3。
+
+## 步驟 1：選車，下載線稿模板
+
+打開工具：https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
+
+工具在你的瀏覽器裡執行，圖不會上傳。右上角可以換語言和亮色／暗色主題。
+
+![步驟 1 的畫面](tutorial/zh/step1.png)
+
+1. **車款**選 `Tesla Cybertruck (Cyberbeast)`。
+2. **底色（沒畫到的地方）**選 `隱形黑`。你沒畫的地方都會是這個顏色，所以黑白警車只要畫白色的部分。
+3. **漆面**選 `亮面`（Cybertruck 預設是 `不鏽鋼`）。
+4. 按五個 **線稿模板** 按鈕，下載左、右、頂、前、後五張模板。
+
+## 步驟 2：在模板上畫
+
+模板長這樣。車身（淺色）是畫得上去的地方；玻璃、車燈、輪子和深灰色的飾板不管畫什麼都保持原廠的樣子。
+
+![左視圖的線稿模板](tutorial/template-left.png)
+
+在繪圖軟體打開模板，**新增一個圖層**，畫在新圖層上：
+
+![模板上面疊一層：白色門板、POLICE、徽章、LOUISVILLE](tutorial/paint-layers.png)
+
+畫完把**模板那一層關掉**，存成 PNG。存出來的圖只有你畫的東西，其他地方透明（下圖的灰白格子就是透明）：
+
+![匯出的圖：只有畫上去的部分，其餘透明](tutorial/paint-export.png)
+
+五張圖都這樣做。要注意的事：
+
+- 圖的尺寸要和模板一樣，不要裁切或縮放。
+- 右視圖是從車的右邊看過去，字照正常方向寫，不用鏡像。
+- 不想畫的視圖可以不放，那一面就是底色。
+- 字不要太小：在模板上至少 64 px 高，不然遊戲裡會糊掉。
+- 更多畫圖要點在作者指南的「[畫圖要點](README_ZH.md#畫圖要點)」。
+
+## 步驟 3：把圖放回工具，產生貼圖
+
+![步驟 3 的畫面](tutorial/zh/step3.png)
+
+1. 把五張 PNG 拖到對應的欄位（或按 **瀏覽** 選檔）。
+2. 按 **產生 2048x2048 貼圖**。
+3. 右邊的預覽是整台車攤平的貼圖。位置不對就回繪圖軟體改，再放一次、再產生。
+
+## 步驟 4：命名，加入外觀包，下載
+
+![步驟 4 的畫面](tutorial/zh/step4.png)
+
+1. 在 **打包外觀包（.zip）** 填 **Mod ID**，例如 `MyPoliceTesla`。只能用英文字母、數字和底線。
+2. 填 **MOD 名稱**，例如 `My Police Tesla`。這是玩家在遊戲的 MOD 清單看到的名字。
+3. 回到上面，填 **外觀 ID 後綴**，例如 `Patrol`；再填 **遊戲內顯示名稱**，例如 `Louisville Police`（手機 App 和儀表會顯示）。
+4. 勾 **加上警示燈**，車頂就有紅藍警示燈和警笛。
+5. 按 **加入外觀包**。清單出現 `MyPoliceTesla_Cybertruck_Patrol`，這就是這台車在遊戲裡的 ID。
+6. 還想做別款（同一台車或別台車），回步驟 1 再做一次，每款都按一次 **加入外觀包**。
+7. 按 **下載外觀包（.zip）**。
+
+Mod ID 和車輛 ID 發布之後就不能改，改了會讓玩家存檔裡的車變成別的車。先想好再填。
+
+## 步驟 5：裝進遊戲
+
+把 zip 解壓縮到 `%USERPROFILE%\Zomboid\mods\`，解完應該是這樣：
+
+```
+Zomboid\mods\MyPoliceTesla\
+├─ README.txt
+├─ common\ …
+└─ 42\
+   ├─ mod.info
+   └─ media\ …
+```
+
+開遊戲，在 MOD 清單同時啟用 **Tesla Collection** 和你的 **My Police Tesla**。
+
+## 步驟 6：在遊戲裡看車
+
+外觀包不會自己把車放進世界。先用除錯模式或管理員的載具生成器生一台，車輛 ID 是 `Base.MyPoliceTesla_Cybertruck_Patrol`。
+
+![成品的四個方向](tutorial/result.jpg)
+
+它就是一台 Cybertruck：電量、充電、儀表、手機 App、升級件都和原車一樣，只有外觀不同。按 V 開圓盤可以開警示燈和警笛。
+
+## 接下來
+
+- 讓車自己出現在世界裡（例如警局停車場）：作者指南「[4. 把車放進世界](README_ZH.md#4-把車放進世界)」。
+- 發布到 Workshop 之前一定要讀：「[5. 保護存檔的規則](README_ZH.md#5-保護存檔的規則)」和「[6. 授權](README_ZH.md#6-授權)」。
+- 外觀沒出現、車不像特斯拉：看 `console.txt` 裡的 `livery <id> refused`，原因對照作者指南第 2 節。

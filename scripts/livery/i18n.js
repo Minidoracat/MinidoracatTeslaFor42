@@ -63,6 +63,12 @@
       "btn.clearPack": "Clear Pack",
       "credits.text": "The templates and shading on this page are made from the car models of Minidoracat Tesla Collection. Several of those models are other artists' work under CC BY 4.0 or CC BY-NC 4.0: their names, links and licences are in",
       "footer.report": "Please report translation issues",
+      "footer.tutorial": "Step-by-step tutorial",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Theme",
+      "theme.system": "System",
+      "theme.light": "Light",
+      "theme.dark": "Dark",
 
       "slot.empty": "Drop PNG here or browse",
       "btn.browse": "Browse",
@@ -166,6 +172,12 @@
       "btn.clearPack": "清空外觀包",
       "credits.text": "本頁的線稿模板與明暗取自 Minidoracat Tesla Collection 的車輛模型。其中幾個模型是其他作者以 CC BY 4.0 或 CC BY-NC 4.0 授權的作品，作者、連結與授權寫在",
       "footer.report": "翻譯有問題請回報",
+      "footer.tutorial": "圖文教學",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL_ZH.md",
+      "theme.label": "主題",
+      "theme.system": "跟隨系統",
+      "theme.light": "亮色",
+      "theme.dark": "暗色",
 
       "slot.empty": "把 PNG 拖到這裡，或按「瀏覽」",
       "btn.browse": "瀏覽",
@@ -269,6 +281,12 @@
       "btn.clearPack": "清空外观包",
       "credits.text": "本页的线稿模板与明暗取自 Minidoracat Tesla Collection 的车辆模型。其中几个模型是其他作者以 CC BY 4.0 或 CC BY-NC 4.0 授权的作品，作者、链接与授权见",
       "footer.report": "翻译有问题请反馈",
+      "footer.tutorial": "图文教程",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL_ZH.md",
+      "theme.label": "主题",
+      "theme.system": "跟随系统",
+      "theme.light": "浅色",
+      "theme.dark": "深色",
 
       "slot.empty": "把 PNG 拖到这里，或点击“浏览”",
       "btn.browse": "浏览",
@@ -372,6 +390,12 @@
       "btn.clearPack": "パックを空にする",
       "credits.text": "このページのテンプレートと陰影は Minidoracat Tesla Collection の車両モデルから作られています。一部のモデルは CC BY 4.0 または CC BY-NC 4.0 で公開されている他の作者の作品です。作者名・リンク・ライセンスの記載先：",
       "footer.report": "翻訳の問題はお知らせください",
+      "footer.tutorial": "画像付きチュートリアル",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "テーマ",
+      "theme.system": "システムに合わせる",
+      "theme.light": "ライト",
+      "theme.dark": "ダーク",
 
       "slot.empty": "ここに PNG をドロップするか「参照」から選択",
       "btn.browse": "参照",
@@ -475,6 +499,12 @@
       "btn.clearPack": "팩 비우기",
       "credits.text": "이 페이지의 템플릿과 음영은 Minidoracat Tesla Collection의 차량 모델로 만들었습니다. 그중 일부 모델은 CC BY 4.0 또는 CC BY-NC 4.0으로 공개된 다른 제작자의 작품입니다. 제작자, 링크, 라이선스는 다음 파일에 있습니다:",
       "footer.report": "번역 문제를 알려 주세요",
+      "footer.tutorial": "단계별 튜토리얼",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "테마",
+      "theme.system": "시스템 설정 따르기",
+      "theme.light": "라이트",
+      "theme.dark": "다크",
 
       "slot.empty": "여기에 PNG를 끌어다 놓거나 '찾아보기'로 선택",
       "btn.browse": "찾아보기",
@@ -578,6 +608,12 @@
       "btn.clearPack": "Очистить пакет",
       "credits.text": "Шаблоны и затенение на этой странице сделаны из моделей машин Minidoracat Tesla Collection. Некоторые из этих моделей — работы других авторов под лицензией CC BY 4.0 или CC BY-NC 4.0; имена, ссылки и лицензии указаны в файле",
       "footer.report": "Сообщите об ошибках перевода",
+      "footer.tutorial": "Пошаговое руководство",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Тема",
+      "theme.system": "Как в системе",
+      "theme.light": "Светлая",
+      "theme.dark": "Тёмная",
 
       "slot.empty": "Перетащите PNG сюда или нажмите «Обзор»",
       "btn.browse": "Обзор",
@@ -681,6 +717,12 @@
       "btn.clearPack": "Vaciar paquete",
       "credits.text": "Las plantillas y el sombreado de esta página provienen de los modelos de vehículos de Minidoracat Tesla Collection. Varios de esos modelos son obra de otros artistas bajo CC BY 4.0 o CC BY-NC 4.0: sus nombres, enlaces y licencias están en",
       "footer.report": "Informa de los problemas de traducción",
+      "footer.tutorial": "Tutorial paso a paso",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Tema",
+      "theme.system": "Según el sistema",
+      "theme.light": "Claro",
+      "theme.dark": "Oscuro",
 
       "slot.empty": "Suelta aquí un PNG o pulsa «Examinar»",
       "btn.browse": "Examinar",
@@ -784,6 +826,12 @@
       "btn.clearPack": "Esvaziar pacote",
       "credits.text": "Os gabaritos e o sombreamento desta página vêm dos modelos 3D dos carros do Minidoracat Tesla Collection. Vários desses modelos são obras de outros artistas sob CC BY 4.0 ou CC BY-NC 4.0: nomes, links e licenças estão em",
       "footer.report": "Informe problemas de tradução",
+      "footer.tutorial": "Tutorial passo a passo",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Tema",
+      "theme.system": "Seguir o sistema",
+      "theme.light": "Claro",
+      "theme.dark": "Escuro",
 
       "slot.empty": "Solte um PNG aqui ou clique em \"Procurar\"",
       "btn.browse": "Procurar",
@@ -887,6 +935,12 @@
       "btn.clearPack": "Paketi Temizle",
       "credits.text": "Bu sayfadaki şablonlar ve gölgelendirme Minidoracat Tesla Collection'ın araç modellerinden yapılmıştır. Bu modellerin bazıları CC BY 4.0 veya CC BY-NC 4.0 lisanslı başka sanatçıların eseridir; adları, bağlantıları ve lisansları şu dosyadadır:",
       "footer.report": "Çeviri sorunlarını lütfen bildirin",
+      "footer.tutorial": "Adım adım kılavuz",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Tema",
+      "theme.system": "Sistemle aynı",
+      "theme.light": "Açık",
+      "theme.dark": "Koyu",
 
       "slot.empty": "PNG'yi buraya bırakın veya \"Göz At\"a tıklayın",
       "btn.browse": "Göz At",
@@ -990,6 +1044,12 @@
       "btn.clearPack": "Vider le pack",
       "credits.text": "Les gabarits et l'ombrage de cette page proviennent des modèles de véhicules de Minidoracat Tesla Collection. Plusieurs de ces modèles sont l'œuvre d'autres artistes sous CC BY 4.0 ou CC BY-NC 4.0\u00a0: leurs noms, liens et licences figurent dans",
       "footer.report": "Signalez les problèmes de traduction",
+      "footer.tutorial": "Tutoriel pas à pas",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Thème",
+      "theme.system": "Selon le système",
+      "theme.light": "Clair",
+      "theme.dark": "Sombre",
 
       "slot.empty": "Déposez un PNG ici ou cliquez sur «\u00a0Parcourir\u00a0»",
       "btn.browse": "Parcourir",
@@ -1093,6 +1153,12 @@
       "btn.clearPack": "Wyczyść pakiet",
       "credits.text": "Szablony i cieniowanie na tej stronie pochodzą z modeli pojazdów Minidoracat Tesla Collection. Kilka z tych modeli to prace innych autorów na licencji CC BY 4.0 lub CC BY-NC 4.0: ich nazwy, linki i licencje znajdują się w pliku",
       "footer.report": "Zgłoś problemy z tłumaczeniem",
+      "footer.tutorial": "Samouczek krok po kroku",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Motyw",
+      "theme.system": "Jak w systemie",
+      "theme.light": "Jasny",
+      "theme.dark": "Ciemny",
 
       "slot.empty": "Upuść tutaj PNG lub kliknij „Przeglądaj”",
       "btn.browse": "Przeglądaj",
@@ -1196,6 +1262,12 @@
       "btn.clearPack": "Paket leeren",
       "credits.text": "Die Vorlagen und Schattierungen auf dieser Seite stammen aus den Fahrzeugmodellen von Minidoracat Tesla Collection. Mehrere dieser Modelle sind Werke anderer Künstler unter CC BY 4.0 oder CC BY-NC 4.0: Namen, Links und Lizenzen stehen in",
       "footer.report": "Übersetzungsfehler bitte melden",
+      "footer.tutorial": "Schritt-für-Schritt-Anleitung",
+      "footer.tutorialUrl": "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL.md",
+      "theme.label": "Design",
+      "theme.system": "Wie System",
+      "theme.light": "Hell",
+      "theme.dark": "Dunkel",
 
       "slot.empty": "PNG hier ablegen oder auf „Durchsuchen“ klicken",
       "btn.browse": "Durchsuchen",
@@ -1324,6 +1396,7 @@
   function apply(root) {
     root.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n, el._i18nVars); });
     root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    root.querySelectorAll("[data-i18n-href]").forEach((el) => { el.href = t(el.dataset.i18nHref); });
   }
 
   if (typeof document !== "undefined") {
@@ -1340,10 +1413,14 @@
       opt.textContent = name;
       sel.appendChild(opt);
     }
+    const current = document.getElementById("lang-current");
+    const themeSel = document.getElementById("select-theme");
     const render = () => {
       document.documentElement.lang = lang;
       sel.value = lang;
       sel.setAttribute("aria-label", t("lang.label"));
+      current.textContent = LANGS.find((l) => l[0] === lang)[1];
+      themeSel.setAttribute("aria-label", t("theme.label"));
       apply(document);
     };
     render();

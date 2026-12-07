@@ -11,12 +11,15 @@ the mod files.
 You need: a Tesla Collection version with livery support (its change notes say "livery packs"; `42.22.2-0.15.5` and
 older do not have it), and an image editor that saves PNG with transparency.
 
+First time? Start with the illustrated [tutorial](TUTORIAL.md): from a template to a black-and-white police Cybertruck
+in game, one picture per step.
+
 ## 1. Make a pack with the web tool
 
 Open the tool: https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
 
-It runs in your browser; your pictures are not uploaded anywhere. The interface follows your browser's language; switch
-it in the top-right corner.
+It runs in your browser; your pictures are not uploaded anywhere. The interface language and the light / dark theme
+follow your system by default; switch them in the top-right corner.
 
 1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (Gloss,
    Stainless, Matte / Satin, Soft Gloss or Extra Soft; the semi trailer has Trailer Paint only).
