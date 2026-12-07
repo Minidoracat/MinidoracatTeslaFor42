@@ -180,8 +180,10 @@
       h = (h / 6.0) % 1.0;
       if (h < 0) h += 1.0;
     }
+    let hOut = Math.round(h * 1000) / 1000;
+    if (hOut >= 1.0 || hOut <= 0.0) hOut = 0.0;
     return {
-      h: Math.round(h * 1000) / 1000,
+      h: hOut,
       s: Math.round(Math.min(1.0, s + 0.47) * 1000) / 1000,
       v: Math.round(Math.min(1.0, v + 0.05) * 1000) / 1000,
     };
@@ -275,7 +277,7 @@
       let da = 0.0, dr = 0.0, dg = 0.0, db = 0.0;
       if (img0 && !img1) {
         sampleBilinear(img0, lut.u0[p] * INV_65535, lut.v0uv[p] * INV_65535, s0);
-        dr = s0[0]; dg = s0[1]; db = s0[2]; da = s0[3];
+        dr = s0[0]; dg = s0[1]; db = s0[2]; da = (1.0 - w1) * s0[3];
       } else if (!img0 && img1) {
         sampleBilinear(img1, lut.u1[p] * INV_65535, lut.v1uv[p] * INV_65535, s1);
         dr = s1[0]; dg = s1[1]; db = s1[2]; da = w1 * s1[3];
@@ -286,10 +288,16 @@
         const wa1 = w1 * s1[3];
         da = wa0 + wa1;
         if (da > 1e-6) {
-          const inv = 1.0 / da;
-          dr = (wa0 * s0[0] + wa1 * s1[0]) * inv;
-          dg = (wa0 * s0[1] + wa1 * s1[1]) * inv;
-          db = (wa0 * s0[2] + wa1 * s1[2]) * inv;
+          if (wa1 === 0.0) {
+            dr = s0[0]; dg = s0[1]; db = s0[2];
+          } else if (wa0 === 0.0) {
+            dr = s1[0]; dg = s1[1]; db = s1[2];
+          } else {
+            const inv = 1.0 / da;
+            dr = (wa0 * s0[0] + wa1 * s1[0]) * inv;
+            dg = (wa0 * s0[1] + wa1 * s1[1]) * inv;
+            db = (wa0 * s0[2] + wa1 * s1[2]) * inv;
+          }
         }
       }
 

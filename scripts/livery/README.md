@@ -56,7 +56,7 @@ Options:
 - `--base <id|#RRGGBB|R,G,B>`: Base paint under transparent pixels (defaults to the car's first base color).
 - `--finish <id>`: Shader alpha finish flag (`gloss`=254, `stainless`=253, `matte`=252, `soft`=251).
 - `--blend <smooth|hard>`: Normal-based dual-view blending (`smooth`, default) or single-view hard cut (`hard`).
-- `--pack <dir>`: Explicit pack directory.
+- `--pack <dir>`: Explicit pack directory (defaults to searching `temp/livery-packs/<car>`, `temp/livery-tool/packs/<car>`, `scripts/livery/packs/<car>`).
 - `--mod <dir>`: Output B42 mod pack folder (creates or updates existing `42/mod.info`, scripts, Lua, textures, and `README.txt`).
 - `--mod-id <ModId>`: Mod ID (ASCII letters, digits, underscores `[A-Za-z0-9_]+`). Required when creating a new `--mod` folder.
 - `--mod-name <Name>`: Single-line mod display name for `mod.info` (defaults to `--mod-id`).
@@ -78,5 +78,5 @@ To add more vehicles later, place their exported pack folders under the `--packs
 
 ## Important Notes for Generated Packs
 
-- **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into random vanilla cars, losing frunk contents permanently). Never rename or delete published vehicle IDs.
+- **Save compatibility**: Never remove a livery mod from an existing save while any of its vehicles remain in the world (Project Zomboid converts vehicles with missing scripts into another random vehicle, losing frunk contents permanently). Never rename or delete published vehicle IDs.
 - **CC BY-NC 4.0**: The Model Y and Model Y L body models in `MinidoracatTeslaFor42` are derived from CC BY-NC 4.0 models by BloxBloger. Packs containing Model Y / Model Y L liveries must be non-commercial and include attribution (automatically written to `README.txt`).

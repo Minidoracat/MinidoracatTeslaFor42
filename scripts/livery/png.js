@@ -280,16 +280,20 @@
             rgba[di + 2] = recon[si + 4];
             rgba[di + 3] = recon[si + 6];
           } else if (colorType === 2) {
+            const r16 = (recon[si] << 8) | recon[si + 1];
+            const g16 = (recon[si + 2] << 8) | recon[si + 3];
+            const b16 = (recon[si + 4] << 8) | recon[si + 5];
             rgba[di] = recon[si];
             rgba[di + 1] = recon[si + 2];
             rgba[di + 2] = recon[si + 4];
-            rgba[di + 3] = 255;
+            rgba[di + 3] = (trnsRgb && trnsRgb[0] === r16 && trnsRgb[1] === g16 && trnsRgb[2] === b16) ? 0 : 255;
           } else if (colorType === 4) {
             rgba[di] = rgba[di + 1] = rgba[di + 2] = recon[si];
             rgba[di + 3] = recon[si + 2];
           } else if (colorType === 0) {
+            const g16 = (recon[si] << 8) | recon[si + 1];
             rgba[di] = rgba[di + 1] = rgba[di + 2] = recon[si];
-            rgba[di + 3] = 255;
+            rgba[di + 3] = (trnsGray === g16) ? 0 : 255;
           }
         }
       }

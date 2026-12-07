@@ -250,8 +250,12 @@ def main(argv):
     bad = 0
     print(f"vehicle_parts: {rev} -> worktree, {len(vanilla)} vanilla template files")
     for car in sorted(set(a) | set(b)):
-        if car not in a or car not in b:
-            print(f"  {car}: only in {'worktree' if car in b else rev}")
+        if car not in b:
+            print(f"  {car}: MISSING in worktree (present in {rev})")
+            bad += 1
+            continue
+        if car not in a:
+            print(f"  {car}: only in worktree")
             continue
         ra, rb = a[car], b[car]
         diff = [k for k in ra if json.dumps(ra[k], sort_keys=True) != json.dumps(rb[k], sort_keys=True)]
@@ -271,21 +275,28 @@ def main(argv):
     if "--extra" in argv:  # another mod's cars on our templates (a livery pack, the E2E fixture): each against its
         # carModelName's car (worktree side): the same parts in order, plus at most a trailing light bar part
         d = argv[argv.index("--extra") + 1]
-        extra = {os.path.relpath(p, d): open(p, encoding="utf-8").read()
-                 for p in glob.glob(os.path.join(d, "**", "*.txt"), recursive=True)}
-        ext = resolve(extra, vanilla + list(new.values()))
-        for car, r in sorted(ext.items()):
-            ids = [p for p, _ in r["parts"]]
-            base = r["scalars"].get("carModelName", "").removeprefix("Base.")
-            bids = [p for p, _ in b[base]["parts"]] if base in b else None
-            lb = ids.index("lightbar") if "lightbar" in ids else None
-            same = bids is not None and ids[:len(bids)] == bids and ids[len(bids):] in ([], ["lightbar"])
-            rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
-                    if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
-            print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "
-                  f"{lb}, lightbar {r['lightbar'] or '-'}, part order {'base + light bar' if same and lb is not None else 'same' if same else 'DIFFERENT'}"
-                  f"{', DIFF ' + ','.join(rest) if rest else ''}")
-            bad += (not same) or bool(rest)
+        if not os.path.isdir(d):
+            print(f"  extra: directory not found ({d})")
+            bad += 1
+        else:
+            extra = {os.path.relpath(p, d): open(p, encoding="utf-8").read()
+                     for p in glob.glob(os.path.join(d, "**", "*.txt"), recursive=True)}
+            ext = resolve(extra, vanilla + list(new.values()))
+            print(f"  extra: checked {len(ext)} vehicle(s) in {d}")
+            if not ext:
+                bad += 1
+            for car, r in sorted(ext.items()):
+                ids = [p for p, _ in r["parts"]]
+                base = r["scalars"].get("carModelName", "").removeprefix("Base.")
+                bids = [p for p, _ in b[base]["parts"]] if base in b else None
+                lb = ids.index("lightbar") if "lightbar" in ids else None
+                same = bids is not None and ids[:len(bids)] == bids and ids[len(bids):] in ([], ["lightbar"])
+                rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
+                        if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
+                print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "
+                      f"{lb}, lightbar {r['lightbar'] or '-'}, part order {'base + light bar' if same and lb is not None else 'same' if same else 'DIFFERENT'}"
+                      f"{', DIFF ' + ','.join(rest) if rest else ''}")
+                bad += (not same) or bool(rest)
     print("vehicle_parts:", "FAIL" if bad else "OK")
     return 1 if bad else 0
 

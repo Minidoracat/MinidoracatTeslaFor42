@@ -119,18 +119,19 @@
     ALIAS_TO_CAR[("Base." + info.base).toLowerCase()] = k;
   }
 
-  function resolveCarInfo(car, meta) {
-    if (car) {
-      const key = ALIAS_TO_CAR[String(car).trim().toLowerCase()];
+  function resolveFromMeta(meta) {
+    if (!meta || typeof meta !== "object") return null;
+    if (meta.car) {
+      const key = ALIAS_TO_CAR[String(meta.car).trim().toLowerCase()];
       if (key) return CAR_INFO[key];
     }
-    if (meta && meta.scriptName) {
+    if (meta.scriptName) {
       const m = String(meta.scriptName).match(/^(?:Base\.)?MinidoracatTesla_([A-Za-z0-9_]+)$/);
       if (m) {
         const pascal = m[1];
         const aliasKey = ALIAS_TO_CAR[pascal.toLowerCase()];
         if (aliasKey) return CAR_INFO[aliasKey];
-        const normCar = String(car || pascal).trim().toLowerCase();
+        const normCar = String(meta.car || pascal).trim().toLowerCase();
         return {
           car: normCar,
           pascal,
@@ -143,6 +144,34 @@
         };
       }
     }
+    return null;
+  }
+
+  function resolveCarInfo(car, meta) {
+    const fromMeta = resolveFromMeta(meta);
+    if (car) {
+      const norm = String(car).trim().toLowerCase();
+      const key = ALIAS_TO_CAR[norm];
+      if (key) {
+        const fromCar = CAR_INFO[key];
+        if (fromMeta && fromCar.car !== fromMeta.car) {
+          throw new Error(
+            `Pack meta car "${fromMeta.car}" does not match --car "${fromCar.car}"`
+          );
+        }
+        return fromCar;
+      }
+      if (fromMeta) {
+        if (fromMeta.car !== norm && fromMeta.pascal.toLowerCase() !== norm) {
+          throw new Error(
+            `Pack meta car "${fromMeta.car}" does not match car "${car}"`
+          );
+        }
+        return fromMeta;
+      }
+      throw new Error(`Unknown Tesla car model: "${car}"`);
+    }
+    if (fromMeta) return fromMeta;
     throw new Error(`Unknown Tesla car model: "${car}"`);
   }
 
@@ -465,6 +494,19 @@
   }
 
   // --- Validation & Generators ---
+  // Engine identifies trailer/burnt/smashed vehicles via case-sensitive substring of vehicle script name.
+  const FORBIDDEN_ID_SUBSTRINGS = ["Trailer", "Burnt", "Smashed"];
+
+  function checkForbiddenIdSubstrings(val, label) {
+    for (const word of FORBIDDEN_ID_SUBSTRINGS) {
+      if (val.includes(word)) {
+        throw new Error(
+          `${label} "${val}" cannot contain "${word}" (PZ engine treats vehicle script names containing Trailer, Burnt, or Smashed as special vehicle states)`
+        );
+      }
+    }
+  }
+
   function validateModId(modId) {
     if (typeof modId !== "string" || !modId.trim()) {
       throw new Error("Mod ID is required");
@@ -473,6 +515,7 @@
     if (!/^[A-Za-z0-9_]+$/.test(id)) {
       throw new Error(`Invalid Mod ID "${modId}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
     }
+    checkForbiddenIdSubstrings(id, "Mod ID");
     const lower = id.toLowerCase();
     if (lower === "minidoracatteslafor42" || lower === "minidoracattesla") {
       throw new Error(`Invalid Mod ID "${id}": cannot collide with the main MOD ID`);
@@ -488,6 +531,7 @@
     if (!/^[A-Za-z0-9_]+$/.test(s)) {
       throw new Error(`Invalid livery ID suffix "${suffix}": only ASCII letters, digits, and underscores ([A-Za-z0-9_]+) are allowed`);
     }
+    checkForbiddenIdSubstrings(s, "Livery ID suffix");
     return s;
   }
 
@@ -520,8 +564,13 @@
       throw new Error(`Invalid uv revision for "${suffix}": ${entry.uv}`);
     }
     const hsv = entry.hsv;
-    if (!hsv || !Number.isFinite(hsv.h) || !Number.isFinite(hsv.s) || !Number.isFinite(hsv.v)) {
-      throw new Error(`Invalid damage HSV for "${suffix}"`);
+    if (
+      !hsv ||
+      !Number.isFinite(hsv.h) || hsv.h < 0 || hsv.h >= 1 ||
+      !Number.isFinite(hsv.s) || hsv.s < 0 || hsv.s > 1 ||
+      !Number.isFinite(hsv.v) || hsv.v < 0 || hsv.v > 1
+    ) {
+      throw new Error(`Invalid damage HSV for "${suffix}": expected 0 <= h < 1 and 0 <= s, v <= 1`);
     }
     const pngBytes = entry.pngBytes;
     if (!(pngBytes instanceof Uint8Array) || pngBytes.length < 8) {
@@ -547,26 +596,63 @@
     };
   }
 
+  const _utf8Enc = new TextEncoder();
+  const _utf8Dec = new TextDecoder("utf-8");
+
   function escapeLuaString(s) {
-    return String(s)
-      .replace(/\\/g, "\\\\")
-      .replace(/"/g, '\\"')
-      .replace(/\r/g, "\\r")
-      .replace(/\n/g, "\\n");
+    const bytes = _utf8Enc.encode(String(s));
+    let out = "";
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      if (b === 0x5c) out += "\\\\";
+      else if (b === 0x22) out += '\\"';
+      else if (b === 0x0d) out += "\\r";
+      else if (b === 0x0a) out += "\\n";
+      else if (b < 32 || b > 127) out += "\\" + String(b).padStart(3, "0");
+      else out += String.fromCharCode(b);
+    }
+    return out;
   }
 
   function unescapeLuaString(s) {
-    let out = "";
+    const bytes = [];
     for (let i = 0; i < s.length; i++) {
       if (s[i] === "\\" && i + 1 < s.length) {
         const nxt = s[i + 1];
-        if (nxt === "n") { out += "\n"; i++; continue; }
-        if (nxt === "r") { out += "\r"; i++; continue; }
-        if (nxt === "\\" || nxt === '"' || nxt === "'") { out += nxt; i++; continue; }
+        if (nxt === "n") { bytes.push(0x0a); i++; continue; }
+        if (nxt === "r") { bytes.push(0x0d); i++; continue; }
+        if (nxt === "t") { bytes.push(0x09); i++; continue; }
+        if (nxt === "\\" || nxt === '"' || nxt === "'") {
+          bytes.push(nxt.charCodeAt(0));
+          i++;
+          continue;
+        }
+        if (nxt >= "0" && nxt <= "9") {
+          let j = i + 1;
+          let val = 0;
+          let digits = 0;
+          while (j < s.length && digits < 3 && s[j] >= "0" && s[j] <= "9") {
+            val = val * 10 + (s.charCodeAt(j) - 0x30);
+            j++;
+            digits++;
+          }
+          bytes.push(val & 0xff);
+          i = j - 1;
+          continue;
+        }
       }
-      out += s[i];
+      const code = s.charCodeAt(i);
+      if (code < 128) {
+        bytes.push(code);
+      } else {
+        const cp = s.codePointAt(i);
+        const ch = String.fromCodePoint(cp);
+        const encoded = _utf8Enc.encode(ch);
+        for (let k = 0; k < encoded.length; k++) bytes.push(encoded[k]);
+        if (cp > 0xffff) i++;
+      }
     }
-    return out;
+    return _utf8Dec.decode(new Uint8Array(bytes));
   }
 
   function buildModInfoText(modId, modName, description) {
@@ -666,7 +752,7 @@
       "WARNING: Removing This Mod From an Existing Save",
       "-----------------------------------------------",
       "- NEVER remove this livery pack from a save while any of its vehicles still exist in the world.",
-      "- If removed, Project Zomboid cannot find the vehicle script and permanently converts each affected vehicle into a random vanilla vehicle; items stored in the front trunk (frunk) will be lost, and re-adding the mod later will NOT restore them.",
+      "- If removed, Project Zomboid cannot find the vehicle script and permanently converts each affected vehicle into another random vehicle; items stored in the front trunk (frunk) will be lost, and re-adding the mod later will NOT restore them.",
       "- Before uninstalling, salvage, destroy, or otherwise remove all vehicles added by this pack from your save.",
       "- Once published, never rename or delete vehicle IDs in this pack.",
       "",
@@ -707,14 +793,20 @@
     }
 
     const validated = [];
-    const seenIds = new Set();
+    const seenIds = new Map();
     for (const rawEntry of spec.entries) {
       const v = validateEntry(modId, rawEntry);
       const lowerId = v.vehicleId.toLowerCase();
       if (seenIds.has(lowerId)) {
-        throw new Error(`Duplicate vehicle ID in pack: "${v.vehicleId}"`);
+        const prev = seenIds.get(lowerId);
+        if (prev === v.vehicleId) {
+          throw new Error(`Duplicate vehicle ID in pack: "${v.vehicleId}"`);
+        }
+        throw new Error(
+          `Vehicle ID "${v.vehicleId}" conflicts with existing "${prev}" (differs only by letter case)`
+        );
       }
-      seenIds.add(lowerId);
+      seenIds.set(lowerId, v.vehicleId);
       validated.push(v);
     }
 
@@ -768,30 +860,42 @@
     const description = infoMap.description || "";
 
     const lightbarMap = {};
+    const scriptVehicleIds = [];
+    const scriptBlocks = {};
     if (scriptText) {
+      const normScript = String(scriptText).replace(/\r\n/g, "\n");
       const vehRe = /\bvehicle\s+([A-Za-z0-9_]+)\s*\{/g;
       let m;
-      while ((m = vehRe.exec(scriptText)) !== null) {
+      while ((m = vehRe.exec(normScript)) !== null) {
         const vid = m[1];
         let depth = 1;
         let idx = m.index + m[0].length;
-        while (idx < scriptText.length && depth > 0) {
-          if (scriptText[idx] === "{") depth++;
-          else if (scriptText[idx] === "}") depth--;
+        while (idx < normScript.length && depth > 0) {
+          if (normScript[idx] === "{") depth++;
+          else if (normScript[idx] === "}") depth--;
           idx++;
         }
-        const block = scriptText.slice(m.index + m[0].length, idx - 1);
+        const block = normScript.slice(m.index + m[0].length, idx - 1);
+        scriptVehicleIds.push(vid);
+        scriptBlocks[vid] = normScript.slice(m.index, idx);
         lightbarMap[vid] = /\/part\/lightbar\b/.test(block) || /\blightbar\s*\{/.test(block);
       }
     }
 
     const entries = [];
+    const luaEntryIds = [];
+    const luaBlocks = [];
     if (luaText) {
+      const normLua = String(luaText).replace(/\r\n/g, "\n");
       const entryRe = /MinidoracatTeslaLiveries\[#MinidoracatTeslaLiveries\s*\+\s*1\]\s*=\s*\{([\s\S]*?)\n\}/g;
       let m;
-      while ((m = entryRe.exec(luaText)) !== null) {
+      while ((m = entryRe.exec(normLua)) !== null) {
         const blk = m[1];
         const idM = blk.match(/\bid\s*=\s*"([^"]+)"/);
+        if (idM) {
+          luaEntryIds.push(idM[1]);
+          luaBlocks.push({ id: idM[1], raw: m[0] });
+        }
         const baseM = blk.match(/\bbase\s*=\s*"([^"]+)"/);
         const uvM = blk.match(/\buv\s*=\s*(\d+)/);
         const nameM = blk.match(/\bname\s*=\s*"((?:[^"\\]|\\.)*)"/);
@@ -822,7 +926,90 @@
       }
     }
 
-    return { modId, modName, description, entries };
+    return { modId, modName, description, entries, scriptVehicleIds, scriptBlocks, luaEntryIds, luaBlocks };
+  }
+
+  function verifyLosslessExistingPack(parsed, luaText, scriptText) {
+    const manualMsg = (target) =>
+      `This livery pack was edited by hand (${target} is not what the tool writes): the tool cannot add to it without losing your edits. Add the new livery by hand.`;
+
+    const modId = validateModId(parsed.modId);
+    const luaFileName = `42/media/lua/shared/${modId}/Liveries.lua`;
+    const scriptFileName = `42/media/scripts/vehicles/${modId}.txt`;
+
+    const entryIdSet = new Set(parsed.entries.map((e) => e.vehicleId));
+    for (const vid of parsed.scriptVehicleIds || []) {
+      if (!entryIdSet.has(vid)) {
+        throw new Error(manualMsg(`vehicle "${vid}" in ${scriptFileName}`));
+      }
+    }
+    for (const lid of parsed.luaEntryIds || []) {
+      if (!entryIdSet.has(lid)) {
+        throw new Error(manualMsg(`entry "${lid}" in ${luaFileName}`));
+      }
+    }
+
+    const validated = [];
+    for (const e of parsed.entries) {
+      const info = resolveCarInfo(e.car);
+      const suffix = validateSuffix(e.suffix);
+      const name = validateSingleLine(e.name, "Livery display name");
+      const vehicleId = `${modId}_${info.pascal}_${suffix}`;
+      if (vehicleId !== e.vehicleId) {
+        throw new Error(manualMsg(`entry "${e.vehicleId}" in ${luaFileName}`));
+      }
+      validated.push({
+        info,
+        suffix,
+        vehicleId,
+        name,
+        uv: e.uv,
+        hsv: e.hsv,
+        lightbar: Boolean(e.lightbar),
+      });
+    }
+
+    const normLua = String(luaText || "").replace(/\r\n/g, "\n");
+    const rebuiltLua = buildLiveriesLuaText(validated);
+    if (normLua !== rebuiltLua) {
+      let firstMismatch = luaFileName;
+      const diskBlocks = parsed.luaBlocks || [];
+      for (let i = 0; i < Math.max(diskBlocks.length, validated.length); i++) {
+        const db = diskBlocks[i];
+        const ve = validated[i];
+        if (!db || !ve) {
+          firstMismatch = (db && db.id) || (ve && ve.vehicleId) || luaFileName;
+          break;
+        }
+        const expectedBlock = buildLiveriesLuaText([ve]).split("\n").slice(3).join("\n").trimEnd();
+        if (db.id !== ve.vehicleId || db.raw !== expectedBlock) {
+          firstMismatch = db.id || ve.vehicleId;
+          break;
+        }
+      }
+      throw new Error(manualMsg(`${firstMismatch} (${luaFileName})`));
+    }
+
+    const normScript = String(scriptText || "").replace(/\r\n/g, "\n");
+    const rebuiltScript = buildVehicleScriptText(validated);
+    if (normScript !== rebuiltScript) {
+      let firstMismatch = scriptFileName;
+      const diskVehIds = parsed.scriptVehicleIds || [];
+      for (let i = 0; i < Math.max(diskVehIds.length, validated.length); i++) {
+        const vid = diskVehIds[i];
+        const ve = validated[i];
+        if (!vid || !ve || vid !== ve.vehicleId) {
+          firstMismatch = vid || (ve && ve.vehicleId) || scriptFileName;
+          break;
+        }
+        const expectedVeh = buildVehicleScriptText([ve]).replace(/^module Base\n\{\n|\n\}\n$/g, "").trim();
+        if ((parsed.scriptBlocks[vid] || "").trim() !== expectedVeh) {
+          firstMismatch = vid;
+          break;
+        }
+      }
+      throw new Error(manualMsg(`${firstMismatch} (${scriptFileName})`));
+    }
   }
 
   return {
@@ -834,9 +1021,12 @@
     validateModId,
     validateSuffix,
     validateSingleLine,
+    escapeLuaString,
+    unescapeLuaString,
     makeVehicleId,
     validateEntry,
     buildPackFiles,
     parseExistingPackTexts,
+    verifyLosslessExistingPack,
   };
 });

@@ -223,6 +223,34 @@ def _open_or_build_whole(rebuild=False):
     raise SystemExit(f"Missing {whole_blend}; build the vehicle first before exporting livery pack.")
 
 
+def _bake_cache_digest(car, present_opt):
+    me = car.data
+    co = pv.mesh_co(car).astype(np.float32)
+    lv = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("vertex_index", lv)
+    uv0 = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers["UV0"].data.foreach_get("uv", uv0)
+
+    h = hashlib.sha256()
+    header = json.dumps({
+        "skin_size": int(cv.SKIN),
+        "uv_fill": bool(cv.C.get("UV_FILL")),
+        "layers": sorted(present_opt),
+    }, sort_keys=True).encode("utf-8")
+    h.update(header)
+    h.update(co.tobytes())
+    h.update(lv.tobytes())
+    h.update(uv0.tobytes())
+    for attr_name in ("b_aux", "b_hgt", "b_badge", *sorted(present_opt)):
+        if attr_name in me.color_attributes:
+            h.update(attr_name.encode("utf-8"))
+            h.update(_corner_rgb(me, attr_name).astype(np.float32).tobytes())
+    whole_blend = os.path.join(cv.TMP, "skf_whole.blend")
+    if os.path.isfile(whole_blend):
+        h.update(_sha256_file(whole_blend).encode("ascii"))
+    return h.hexdigest()
+
+
 def _bake_or_load(car, use_cache=True):
     cache_path = os.path.join(cv.TMP, "livery_bake_cache.npz")
     co = pv.mesh_co(car)
@@ -233,14 +261,17 @@ def _bake_or_load(car, use_cache=True):
     optional_attrs = ("b_rail", "b_tone", "b_recess", "b_col")
     me = car.data
     present_opt = [a for a in optional_attrs if a in me.color_attributes]
+    input_digest = _bake_cache_digest(car, present_opt)
 
     if use_cache and os.path.isfile(cache_path):
-        z = np.load(cache_path)
-        need_keys = [a[2:] for a in present_opt]
-        if all(k in z.files for k in need_keys):
-            print("CACHE load", cache_path)
-            return {k: z[k] for k in z.files}
-        print("CACHE stale (missing layers), rebaking", need_keys)
+        with np.load(cache_path) as z:
+            need_keys = [a[2:] for a in present_opt]
+            saved_digest = str(z["cache_digest"].item()) if "cache_digest" in z.files else None
+            if saved_digest == input_digest and all(k in z.files for k in need_keys):
+                print("CACHE load", cache_path)
+                return {k: z[k] for k in z.files if k != "cache_digest"}
+            reason = "digest mismatch" if saved_digest != input_digest else f"missing layers {need_keys}"
+            print(f"CACHE stale ({reason}), rebaking")
 
     me.uv_layers.active = me.uv_layers["UV0"]
     me.uv_layers["UV0"].active_render = True
@@ -285,10 +316,11 @@ def _bake_or_load(car, use_cache=True):
     if "col" in b:
         data["col"] = b["col"][::-1, :, :3].astype(np.float32)
 
+    data["cache_digest"] = np.array(input_digest)
     os.makedirs(cv.TMP, exist_ok=True)
     np.savez_compressed(cache_path, **data)
     print("CACHE saved", cache_path)
-    return data
+    return {k: v for k, v in data.items() if k != "cache_digest"}
 
 
 def _fill_missing_paint(paint_base, baked_cov, pos, nrm, ao, hgt):
@@ -835,7 +867,7 @@ def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources, reset_uvhas
 
 def _export_skf_car(car_id, out_dir, args):
     car = _open_or_build_whole(rebuild=args.rebuild_whole)
-    data = _bake_or_load(car, use_cache=not args.no_cache)
+    data = _bake_or_load(car, use_cache=(not args.no_cache) and (not args.rebuild_whole))
 
     default_paint = pv.PAINTS[0][0]
     base_skin_path = os.path.join(pv.TEX_DIR, f"{pv.NAME}_{default_paint}.png")

@@ -41,9 +41,9 @@ function findPackDir(car, explicitPack) {
   if (explicitPack) return path.resolve(explicitPack);
   const root = path.resolve(__dirname, "..", "..");
   const candidates = [
+    path.join(root, "temp", "livery-packs", car),
     path.join(root, "temp", "livery-tool", "packs", car),
     path.join(root, "scripts", "livery", "packs", car),
-    path.join(root, "temp", "livery-t0", "pack", car),
   ];
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, "meta.json"))) return dir;
@@ -106,11 +106,19 @@ function loadExistingModDir(modDir) {
   if (!prelim.modId) {
     throw new Error(`Existing mod.info at ${modInfoPath} is missing id=`);
   }
-  const luaPath = path.join(modDir, "42", "media", "lua", "shared", prelim.modId, "Liveries.lua");
-  const scriptPath = path.join(modDir, "42", "media", "scripts", "vehicles", `${prelim.modId}.txt`);
-  const luaText = fs.existsSync(luaPath) ? fs.readFileSync(luaPath, "utf8") : "";
-  const scriptText = fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, "utf8") : "";
+  const luaRel = `42/media/lua/shared/${prelim.modId}/Liveries.lua`;
+  const scriptRel = `42/media/scripts/vehicles/${prelim.modId}.txt`;
+  const luaPath = path.join(modDir, luaRel);
+  const scriptPath = path.join(modDir, scriptRel);
+  for (const [p, rel] of [[luaPath, luaRel], [scriptPath, scriptRel]]) {
+    if (!fs.existsSync(p)) {
+      throw new Error(`This livery pack was edited by hand (${rel} is missing): the tool cannot add to it. Add the new livery by hand.`);
+    }
+  }
+  const luaText = fs.readFileSync(luaPath, "utf8");
+  const scriptText = fs.readFileSync(scriptPath, "utf8");
   const parsed = packgen.parseExistingPackTexts(modInfoText, luaText, scriptText);
+  packgen.verifyLosslessExistingPack(parsed, luaText, scriptText);
 
   for (const entry of parsed.entries) {
     const texPath = path.join(modDir, "42", "media", "textures", "Vehicles", `${entry.vehicleId}.png`);
@@ -146,8 +154,10 @@ async function main() {
     throw new Error("Missing output target: specify --out <skin.png> and/or --mod <modDir>");
   }
 
-  const car = args.car || "cybertruck";
-  const packDir = findPackDir(car, args.pack);
+  const packDir = findPackDir(args.car || "cybertruck", args.pack);
+  const rawMeta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
+  const carInfo = packgen.resolveCarInfo(args.pack ? (args.car || null) : (args.car || "cybertruck"), rawMeta);
+  const car = carInfo.car;
 
   // Validate mod-pack inputs up front before decoding/baking large images.
   let modDir = null;
@@ -184,8 +194,6 @@ async function main() {
 
     const suffix = packgen.validateSuffix(args.id);
     const displayName = packgen.validateSingleLine(args.name, "Livery display name (--name)");
-    const rawMeta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
-    const carInfo = packgen.resolveCarInfo(car, rawMeta);
 
     if (args.lightbar && !packgen.hasLightbarTemplate(carInfo.car)) {
       const supported = packgen.LIGHTBAR_CARS.map((c) => (packgen.CAR_INFO[c] ? packgen.CAR_INFO[c].pascal : c)).join(", ");
@@ -195,10 +203,17 @@ async function main() {
     }
 
     const vehicleId = packgen.makeVehicleId(modId, carInfo.car, suffix, rawMeta);
-    if (args["no-overwrite"] && existingMod) {
-      const dup = existingMod.entries.find((e) => e.vehicleId.toLowerCase() === vehicleId.toLowerCase());
-      if (dup) {
-        throw new Error(`Duplicate vehicle ID "${vehicleId}" in existing mod pack`);
+    if (existingMod) {
+      const ciMatch = existingMod.entries.find((e) => e.vehicleId.toLowerCase() === vehicleId.toLowerCase());
+      if (ciMatch) {
+        if (ciMatch.vehicleId !== vehicleId) {
+          throw new Error(
+            `Vehicle ID "${vehicleId}" conflicts with existing "${ciMatch.vehicleId}" (differs only by letter case)`
+          );
+        }
+        if (args["no-overwrite"]) {
+          throw new Error(`Duplicate vehicle ID "${vehicleId}" in existing mod pack`);
+        }
       }
     }
 
@@ -254,7 +269,7 @@ async function main() {
     };
 
     const existIdx = entries.findIndex(
-      (e) => e.vehicleId && e.vehicleId.toLowerCase() === newEntryMeta.vehicleId.toLowerCase()
+      (e) => e.vehicleId === newEntryMeta.vehicleId
     );
     if (existIdx >= 0) {
       entries[existIdx] = newEntry;

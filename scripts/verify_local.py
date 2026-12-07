@@ -7,6 +7,7 @@
 TallHats.lua（坐著時要藏的高帽子）是 seat_head.py --tall-lua 量出來的：scripts/tall_hats.py 比對它檔頭記的各車輸入雜湊
 （FBX、車輛腳本、坐姿片段、量測程式），改了車殼或坐姿沒重產就不過。2026-11-18 前沒有這一關，五台車的列過期都沒人發現。
 升級件（防護件、車用冰箱）的零件與物品契約：scripts/upgrades_check.py（逐條見它的檔頭）。
+塗裝資料包來源雜湊與 Livery.lua L.UV 版次：scripts/livery_check.py（逐條見它的檔頭）。
 """
 import subprocess
 import sys
@@ -25,5 +26,6 @@ seat, seat_out = run("scripts/seat_anim.py", "--check")
 skin, skin_out = run("scripts/skin_check.py")
 tall, tall_out = run("scripts/tall_hats.py")
 upg, upg_out = run("scripts/upgrades_check.py")
-print(("坐姿片段與節點是最新：" if seat == 0 else "坐姿片段或節點跟生成器不符：") + seat_out + "；" + skin_out + "；" + tall_out + "；" + upg_out)
-sys.exit(seat or skin or tall or upg)
+liv, liv_out = run("scripts/livery_check.py")
+print(("坐姿片段與節點是最新：" if seat == 0 else "坐姿片段或節點跟生成器不符：") + seat_out + "；" + skin_out + "；" + tall_out + "；" + upg_out + "；" + liv_out)
+sys.exit(seat or skin or tall or upg or liv)

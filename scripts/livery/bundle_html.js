@@ -74,9 +74,9 @@ function collectPackDirs(args) {
     const root = path.resolve(__dirname, "..", "..");
     if (args.car) {
       const candidates = [
+        path.join(root, "temp", "livery-packs", args.car),
         path.join(root, "temp", "livery-tool", "packs", args.car),
         path.join(root, "scripts", "livery", "packs", args.car),
-        path.join(root, "temp", "livery-t0", "pack", args.car),
       ];
       const found = candidates.find((d) => fs.existsSync(path.join(d, "meta.json")));
       if (!found) {
@@ -85,9 +85,9 @@ function collectPackDirs(args) {
       addDir(found);
     } else {
       const defaultCandidates = [
+        path.join(root, "temp", "livery-packs"),
         path.join(root, "temp", "livery-tool", "packs"),
         path.join(root, "scripts", "livery", "packs"),
-        path.join(root, "temp", "livery-t0", "pack"),
       ];
       for (const cand of defaultCandidates) {
         if (fs.existsSync(cand)) {
@@ -104,21 +104,62 @@ function collectPackDirs(args) {
   return dirs;
 }
 
+function resolveSafePackFile(packDirReal, rawName, label, required) {
+  if (typeof rawName !== "string" || !rawName) {
+    throw new Error(`Invalid ${label} path in meta.json: expected non-empty filename`);
+  }
+  if (rawName === "." || rawName.includes("..") || rawName.includes("/") || rawName.includes("\\") || path.basename(rawName) !== rawName) {
+    throw new Error(`Unsafe ${label} path "${rawName}" in meta.json: must be a plain filename inside the pack folder`);
+  }
+  const fullPath = path.join(packDirReal, rawName);
+  let exists = false;
+  try {
+    fs.lstatSync(fullPath);
+    exists = true;
+  } catch {}
+  if (!exists) {
+    if (required) {
+      throw new Error(`Missing ${label} file "${rawName}" in ${packDirReal}`);
+    }
+    return null;
+  }
+  const realFile = fs.realpathSync(fullPath);
+  const rel = path.relative(packDirReal, realFile);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`Path escape for ${label} "${rawName}": realpath resolves outside ${packDirReal}`);
+  }
+  return realFile;
+}
+
 function buildPackPayload(packDir, noTemplates) {
-  const meta = JSON.parse(fs.readFileSync(path.join(packDir, "meta.json"), "utf8"));
+  const packDirReal = fs.realpathSync(packDir);
+  const meta = JSON.parse(fs.readFileSync(path.join(packDirReal, "meta.json"), "utf8"));
+  if (!meta || !meta.files || typeof meta.files !== "object") {
+    throw new Error(`Invalid meta.json in ${packDir}: missing files object`);
+  }
+  const basePath = resolveSafePackFile(packDirReal, meta.files.base, "files.base", true);
+  const maskPath = resolveSafePackFile(packDirReal, meta.files.paintMask, "files.paintMask", true);
+  const shadePath = resolveSafePackFile(packDirReal, meta.files.shade, "files.shade", true);
+  const lutPath = resolveSafePackFile(packDirReal, meta.files.lut, "files.lut", true);
+
   const templatesB64 = {};
-  if (!noTemplates && meta.files.templates) {
+  if (meta.files.templates) {
+    if (typeof meta.files.templates !== "object" || Array.isArray(meta.files.templates)) {
+      throw new Error(`Invalid files.templates in ${packDir}/meta.json`);
+    }
     for (const [vk, fn] of Object.entries(meta.files.templates)) {
-      const fp = path.join(packDir, fn);
-      if (fs.existsSync(fp)) templatesB64[vk] = toB64(fp);
+      const fp = resolveSafePackFile(packDirReal, fn, `files.templates.${vk}`, false);
+      if (!noTemplates && fp) {
+        templatesB64[vk] = toB64(fp);
+      }
     }
   }
   return {
     meta,
-    basePngB64: toB64(path.join(packDir, meta.files.base)),
-    maskPngB64: toB64(path.join(packDir, meta.files.paintMask)),
-    shadePngB64: toB64(path.join(packDir, meta.files.shade)),
-    lutB64: toB64(path.join(packDir, meta.files.lut)),
+    basePngB64: toB64(basePath),
+    maskPngB64: toB64(maskPath),
+    shadePngB64: toB64(shadePath),
+    lutB64: toB64(lutPath),
     templatesB64,
   };
 }
@@ -142,10 +183,10 @@ function main() {
   const outArg = args.out || path.join(__dirname, "..", "..", "temp", "livery-tool", "site");
   const outSiteDir = path.resolve(outArg.endsWith(".html") ? path.dirname(outArg) : outArg);
   const outPacksDir = path.join(outSiteDir, "packs");
-  fs.mkdirSync(outPacksDir, { recursive: true });
 
   const indexEntries = [];
   const seenCars = new Set();
+  const stagedPackFiles = [];
 
   for (const packDir of packDirs) {
     const payload = buildPackPayload(packDir, Boolean(args.noTemplates));
@@ -169,10 +210,8 @@ function main() {
       `    window.__teslaLiveryOnPackLoaded(${JSON.stringify(carId)}, p);\n` +
       `  }\n` +
       `})();\n`;
-    fs.writeFileSync(packJsPath, packJsContent, "utf8");
-
     const sizeMb = (Buffer.byteLength(packJsContent, "utf8") / 1024 / 1024).toFixed(2);
-    console.log(`  pack ${carId} -> packs/${packJsName} (${sizeMb} MB)`);
+    stagedPackFiles.push({ carId, packJsName, packJsPath, packJsContent, sizeMb });
 
     indexEntries.push({
       car: carId,
@@ -185,7 +224,6 @@ function main() {
   }
 
   const indexJsContent = `window.TESLA_LIVERY_PACK_INDEX = ${JSON.stringify(indexEntries, null, 2)};\n`;
-  fs.writeFileSync(path.join(outPacksDir, "index.js"), indexJsContent, "utf8");
 
   let html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const scriptNames = ["png.js", "core.js", "zip.js", "packgen.js"];
@@ -199,6 +237,13 @@ function main() {
   html = html.replace(/<!-- BUNDLE_PACKS_START -->[\s\S]*?<!-- BUNDLE_PACKS_END -->/, () => packsBlock);
 
   const outHtml = path.join(outSiteDir, "index.html");
+
+  fs.mkdirSync(outPacksDir, { recursive: true });
+  for (const item of stagedPackFiles) {
+    fs.writeFileSync(item.packJsPath, item.packJsContent, "utf8");
+    console.log(`  pack ${item.carId} -> packs/${item.packJsName} (${item.sizeMb} MB)`);
+  }
+  fs.writeFileSync(path.join(outPacksDir, "index.js"), indexJsContent, "utf8");
   fs.writeFileSync(outHtml, html, "utf8");
   console.log(
     `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s))`

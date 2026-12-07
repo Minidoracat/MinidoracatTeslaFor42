@@ -394,7 +394,7 @@
         </div>
 
         <div class="notice-box" id="pack-notice">
-          Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to random vanilla cars).
+          Note: Never remove a livery mod from an existing save while its vehicles exist in the world (PZ converts missing scripts to another random vehicle).
           <span id="pack-ccnc-note" style="display:none;"><strong> CC BY-NC 4.0:</strong> Model Y / Model Y L liveries in this pack are non-commercial and require attribution (included in README.txt).</span>
         </div>
 
@@ -743,10 +743,32 @@
         }
       };
 
+      function evictOtherPacks(keepCarId) {
+        for (const k of Array.from(packs.keys())) {
+          if (k !== keepCarId) packs.delete(k);
+        }
+        for (const k of Array.from(loadingPromises.keys())) {
+          if (k !== keepCarId) loadingPromises.delete(k);
+        }
+        if (window.TESLA_LIVERY_PACKS) {
+          for (const k of Object.keys(window.TESLA_LIVERY_PACKS)) {
+            if (k !== keepCarId) delete window.TESLA_LIVERY_PACKS[k];
+          }
+        }
+      }
+
+      function releaseRawPackPayload(carId) {
+        if (window.TESLA_LIVERY_PACKS && Object.prototype.hasOwnProperty.call(window.TESLA_LIVERY_PACKS, carId)) {
+          delete window.TESLA_LIVERY_PACKS[carId];
+        }
+      }
+
       function loadPackScript(entry) {
         return new Promise((resolve, reject) => {
           if (window.TESLA_LIVERY_PACKS && window.TESLA_LIVERY_PACKS[entry.car]) {
-            resolve(window.TESLA_LIVERY_PACKS[entry.car]);
+            const payload = window.TESLA_LIVERY_PACKS[entry.car];
+            releaseRawPackPayload(entry.car);
+            resolve(payload);
             return;
           }
           pendingScriptResolvers.set(entry.car, resolve);
@@ -754,11 +776,14 @@
           s.src = entry.file;
           s.async = true;
           s.onload = () => {
+            s.remove();
             if (window.TESLA_LIVERY_PACKS && window.TESLA_LIVERY_PACKS[entry.car]) {
+              const payload = window.TESLA_LIVERY_PACKS[entry.car];
+              releaseRawPackPayload(entry.car);
               const r = pendingScriptResolvers.get(entry.car);
               if (r) {
                 pendingScriptResolvers.delete(entry.car);
-                r(window.TESLA_LIVERY_PACKS[entry.car]);
+                r(payload);
               }
             } else if (pendingScriptResolvers.has(entry.car)) {
               pendingScriptResolvers.delete(entry.car);
@@ -766,6 +791,7 @@
             }
           };
           s.onerror = () => {
+            s.remove();
             pendingScriptResolvers.delete(entry.car);
             reject(new Error(`Failed to load pack script "${entry.file}"`));
           };
@@ -776,26 +802,28 @@
       async function loadCarPack(carId) {
         requestedCarId = carId;
         if (packs.has(carId)) {
+          evictOtherPacks(carId);
           refreshCarControls(carId);
           return packs.get(carId);
         }
 
         const entry = indexMap.get(carId);
-        if (!entry) {
+        const embeddedRaw = window.TESLA_LIVERY_EMBEDDED_PACKS && window.TESLA_LIVERY_EMBEDDED_PACKS[carId];
+        if (!entry && !embeddedRaw) {
           setStatus(elPackInfo, `Unknown car pack "${carId}"`, "err");
           return null;
         }
 
         elBtnGen.disabled = true;
         isReady = false;
-        setStatus(elPackInfo, `Loading ${entry.displayName || carId} pack...`, "");
+        setStatus(elPackInfo, `Loading ${(entry && entry.displayName) || (embeddedRaw && embeddedRaw.meta && embeddedRaw.meta.displayName) || carId} pack...`, "");
 
         let promise = loadingPromises.get(carId);
         if (!promise) {
           promise = (async () => {
-            const raw = await loadPackScript(entry);
+            const raw = entry ? await loadPackScript(entry) : embeddedRaw;
+            releaseRawPackPayload(carId);
             const decoded = await decodePackPayload(raw);
-            packs.set(carId, decoded);
             return decoded;
           })();
           loadingPromises.set(carId, promise);
@@ -804,7 +832,11 @@
         try {
           const decoded = await promise;
           if (requestedCarId === carId) {
+            packs.set(carId, decoded);
+            evictOtherPacks(carId);
             refreshCarControls(carId);
+          } else {
+            loadingPromises.delete(carId);
           }
           return decoded;
         } catch (err) {
@@ -856,11 +888,16 @@
       }
 
       async function generateSkin() {
-        const pack = packs.get(activeCarId);
+        const carId = activeCarId;
+        const pack = packs.get(carId);
         if (!pack) return;
         setStatus(elBakeStatus, "Baking 2048x2048 skin...", "");
         elBtnGen.disabled = true;
         await new Promise((r) => setTimeout(r, 10));
+        if (activeCarId !== carId || requestedCarId !== carId) {
+          elBtnGen.disabled = !isReady;
+          return;
+        }
 
         try {
           const t0 = performance.now();
@@ -874,9 +911,18 @@
           const pngBytes = packGenLib.encodeDeterministicPng(res.width, res.height, res.rgba);
           const ms = Math.round(performance.now() - t0);
 
-          res.carId = activeCarId;
+          if (activeCarId !== carId || requestedCarId !== carId) {
+            return;
+          }
+
+          res.carId = carId;
           res.uv = pack.meta.uv;
-          res.meta = pack.meta;
+          res.meta = {
+            car: pack.meta.car,
+            scriptName: pack.meta.scriptName,
+            displayName: pack.meta.displayName,
+            license: pack.meta.license || null,
+          };
           lastResult = res;
           lastPngBytes = pngBytes;
           drawPreview(res.width, res.height, res.rgba);
@@ -890,9 +936,11 @@
             "ok"
           );
         } catch (err) {
-          setStatus(elBakeStatus, `Bake error: ${err.message}`, "err");
+          if (activeCarId === carId) {
+            setStatus(elBakeStatus, `Bake error: ${err.message}`, "err");
+          }
         } finally {
-          elBtnGen.disabled = false;
+          elBtnGen.disabled = !isReady;
         }
       }
 
@@ -917,7 +965,10 @@
             const left = document.createElement("div");
             const title = document.createElement("div");
             title.className = "pack-item-title";
-            title.innerHTML = `<span class="mono">${modIdPreview}_${info.pascal}_${entry.suffix}</span>`;
+            const idSpan = document.createElement("span");
+            idSpan.className = "mono";
+            idSpan.textContent = `${modIdPreview}_${info.pascal}_${entry.suffix}`;
+            title.appendChild(idSpan);
             if (entry.lightbar) {
               const badge = document.createElement("span");
               badge.className = "badge";
@@ -976,8 +1027,13 @@
 
           for (const existing of packEntries) {
             const existingVid = packGenLib.makeVehicleId(modId, existing.car, existing.suffix, existing.meta);
-            if (existingVid.toLowerCase() === validated.vehicleId.toLowerCase()) {
+            if (existingVid === validated.vehicleId) {
               throw new Error(`Duplicate vehicle ID: "${validated.vehicleId}"`);
+            }
+            if (existingVid.toLowerCase() === validated.vehicleId.toLowerCase()) {
+              throw new Error(
+                `Vehicle ID "${validated.vehicleId}" conflicts with existing "${existingVid}" (differs only by letter case)`
+              );
             }
           }
 
@@ -1114,6 +1170,7 @@
             Object.keys(templatesB64).length > 0 ? templatesB64 : null
           );
           packs.set(meta.car, pack);
+          evictOtherPacks(meta.car);
           if (!Array.from(elCar.options).some((o) => o.value === meta.car)) {
             const opt = document.createElement("option");
             opt.value = meta.car;
@@ -1157,16 +1214,13 @@
           return;
         }
         for (const carId of keys) {
-          const pack = await decodePackPayload(embedded[carId]);
-          packs.set(carId, pack);
           const opt = document.createElement("option");
           opt.value = carId;
-          opt.textContent = pack.meta.displayName || carId;
+          opt.textContent = (embedded[carId].meta && embedded[carId].meta.displayName) || carId;
           elCar.appendChild(opt);
         }
         elCar.value = keys[0];
-        requestedCarId = keys[0];
-        refreshCarControls(keys[0]);
+        await loadCarPack(keys[0]);
       }
 
       window.__teslaLivery = {
