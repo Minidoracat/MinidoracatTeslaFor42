@@ -21,8 +21,7 @@ Supported `--car` names: `model_y`, `model_yl`, `model_3`, `model_s`, `model_x`,
 & "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_pack.py -- --car cybertruck --out temp/livery-packs/cybertruck
 ```
 
-- Exporting updates `scripts/livery/packs.json` (`car`, `vehicle`, `uv`, `uvhash`, `sources` sha256). If `uvhash` changed without bumping `uv` (`--uv <n+1>`), the exporter aborts.
-- `semi_trailer` shares one `SIDE_UV` across both side walls in `MinidoracatTesla_SemiTrailer.fbx`; paint the `left` view (the right side mirrors it).
+- Exporting updates `scripts/livery/packs.json` (`car`, `vehicle`, `uv`, `uvhash`, `sources` sha256). If `uvhash` changed without bumping `uv` (`--uv <n+1>`), the exporter aborts (use `--reset-uvhash` only for pre-release UV fixes).
 
 ## CLI Usage
 

@@ -60,7 +60,8 @@ def f4(*v):
 
 # ---------------- UV0 atlas (u, v in 0..1, v up) ----------------
 # islands: planar maps of the big faces; swatches: flat colours, every loop at the cell centre
-SIDE_UV = ((0.004, 0.996), (0.565, 0.985))     # u along d, v along z (T_FLOOR..TH); both sides share it
+SIDE_L_UV = ((0.004, 0.996), (0.779, 0.985))   # left wall (x < 0): u along d, v along z (T_FLOOR..TH)
+SIDE_R_UV = ((0.004, 0.996), (0.560, 0.766))   # right wall (x > 0): u along d, v along z (equal height, >=6 px gap)
 ROOF_UV = ((0.004, 0.996), (0.430, 0.545))     # u along d, v along x
 REAR_UV = ((0.005, 0.355), (0.005, 0.395))     # u along x (left to right seen from behind), v along z
 FRONT_UV = ((0.385, 0.735), (0.005, 0.395))    # u along x (left to right seen from the front), v along z
@@ -85,8 +86,10 @@ def lerp(r, t):
 
 
 def uv0(kind, x, d, z):
-    if kind == "side":
-        return lerp(SIDE_UV[0], d / TL), lerp(SIDE_UV[1], (z - T_FLOOR) / (TH - T_FLOOR))
+    if kind == "side_l":
+        return lerp(SIDE_L_UV[0], d / TL), lerp(SIDE_L_UV[1], (z - T_FLOOR) / (TH - T_FLOOR))
+    if kind == "side_r":
+        return lerp(SIDE_R_UV[0], d / TL), lerp(SIDE_R_UV[1], (z - T_FLOOR) / (TH - T_FLOOR))
     if kind == "roof":
         return lerp(ROOF_UV[0], d / TL), lerp(ROOF_UV[1], (x + TW / 2) / TW)
     if kind == "rear":       # seen from behind the trailer's left is on the viewer's right
@@ -208,9 +211,10 @@ def body():
     for k in range(3):
         a, b = k * THIRD, min((k + 1) * THIRD, REAR)
         if k:
-            m.box(-hw, hw, a, b, T_FLOOR, TH, "side", faces="xXzZ", side_kind={"z": "under", "Z": "roof"})
+            m.box(-hw, hw, a, b, T_FLOOR, TH, "side_l", faces="xXzZ",
+                  side_kind={"x": "side_l", "X": "side_r", "z": "under", "Z": "roof"})
             continue
-        m.box(-hw, hw, R, b, T_FLOOR, TH, "side", faces="xX")
+        m.box(-hw, hw, R, b, T_FLOOR, TH, "side_l", faces="xX", side_kind={"x": "side_l", "X": "side_r"})
         for z, up, kind in ((TH, 1, "roof"), (T_FLOOR, -1, "under")):
             m.quad([(-hw + R, 0, z), (hw - R, 0, z), (hw - R, b, z), (-hw + R, b, z)], (0, 0, up), kind)
             for s in (-1, 1):
@@ -411,9 +415,21 @@ def wheel():
 # ---------------- textures ----------------
 def save_png(name, rgba):
     h, w = rgba.shape[:2]
+    path = os.path.join(TEX_DIR, name + ".png")
+    if os.path.isfile(path):
+        old_img = bpy.data.images.load(path)
+        ow, oh = old_img.size
+        if (oh, ow) == (h, w):
+            old_u8 = np.round(np.clip(np.array(old_img.pixels[:], np.float32).reshape(oh, ow, 4), 0, 1) * 255).astype(np.uint8)
+            new_u8 = np.round(np.clip(np.asarray(rgba, np.float32), 0, 1) * 255).astype(np.uint8)
+            if np.array_equal(old_u8, new_u8):
+                bpy.data.images.remove(old_img)
+                print("PNG unchanged, skipped:", path)
+                return None
+        bpy.data.images.remove(old_img)
     img = bpy.data.images.new(name, w, h, alpha=True)
     img.pixels.foreach_set(np.ascontiguousarray(rgba, np.float32).ravel())
-    img.filepath_raw = os.path.join(TEX_DIR, name + ".png")
+    img.filepath_raw = path
     img.file_format = "PNG"
     img.save()
     return img
@@ -439,17 +455,18 @@ def skin(n=1024):
     px = np.zeros((n, n, 4), np.float32)
     px[..., :3], px[..., 3] = 0.5, 1.0
     white = np.array(SWATCH["white"], np.float32)
-    # sides: sheet and post, posts every 0.61 m (24 in) with two rivet rows each, sheet laps every 1.22 m; road grime
-    # on the lowest 0.5 m
-    sl, (u, v) = region(n, SIDE_UV)
-    d, z = u * TL, T_FLOOR + v * (TH - T_FLOOR)
-    c = np.broadcast_to(white, d.shape + (3,)).copy()
-    post = np.arange(0.305, TL, 0.61)
-    rivet = lines(d, np.concatenate((post - 0.04, post + 0.04)), 0.022) & (np.abs(((z - T_FLOOR) / 0.1) % 1 - 0.5) < 0.13)
-    c[lines(d, np.arange(1.22, TL, 1.22), 0.02)] *= 0.93
-    c[rivet] *= 0.74
-    c *= (1 - 0.10 * np.clip((T_FLOOR + 0.5 - z) / 0.5, 0, 1))[..., None]
-    px[sl][..., :3] = c
+    # sides (left and right separate UV islands): sheet and post, posts every 0.61 m (24 in) with two rivet rows
+    # each, sheet laps every 1.22 m; road grime on the lowest 0.5 m
+    for rect in (SIDE_L_UV, SIDE_R_UV):
+        sl, (u, v) = region(n, rect)
+        d, z = u * TL, T_FLOOR + v * (TH - T_FLOOR)
+        c = np.broadcast_to(white, d.shape + (3,)).copy()
+        post = np.arange(0.305, TL, 0.61)
+        rivet = lines(d, np.concatenate((post - 0.04, post + 0.04)), 0.022) & (np.abs(((z - T_FLOOR) / 0.1) % 1 - 0.5) < 0.13)
+        c[lines(d, np.arange(1.22, TL, 1.22), 0.02)] *= 0.93
+        c[rivet] *= 0.74
+        c *= (1 - 0.10 * np.clip((T_FLOOR + 0.5 - z) / 0.5, 0, 1))[..., None]
+        px[sl][..., :3] = c
     # roof: translucent-white panel with the roof bows every 0.6 m
     sl, (u, v) = region(n, ROOF_UV)
     d = u * TL

@@ -118,17 +118,12 @@ def _compute_view_specs(car_id, span):
     w_side = 2048
     h_side = max(512, _ceil64(sz * px + 180.0))
     w_front = max(512, _ceil64(sx * px + 200.0))
-    right_lbl = (
-        "RIGHT VIEW (SHARED WITH LEFT SIDE_UV - PAINT LEFT VIEW)"
-        if car_id == "semi_trailer"
-        else "RIGHT VIEW  |  <-- REAR     FRONT -->"
-    )
     return px, [
-        {"id": 0, "name": "left",  "label": "LEFT VIEW  |  <-- FRONT     REAR -->", "width": w_side,  "height": h_side},
-        {"id": 1, "name": "right", "label": right_lbl,                               "width": w_side,  "height": h_side},
-        {"id": 2, "name": "top",   "label": "TOP VIEW  |  FRONT UP  |  L / R",      "width": w_front, "height": w_side},
-        {"id": 3, "name": "front", "label": "FRONT VIEW  |  <-- RIGHT    LEFT -->", "width": w_front, "height": h_side},
-        {"id": 4, "name": "rear",  "label": "REAR VIEW  |  <-- LEFT     RIGHT -->", "width": w_front, "height": h_side},
+        {"id": 0, "name": "left",  "label": "LEFT VIEW  |  <-- FRONT     REAR -->",  "width": w_side,  "height": h_side},
+        {"id": 1, "name": "right", "label": "RIGHT VIEW  |  <-- REAR     FRONT -->", "width": w_side,  "height": h_side},
+        {"id": 2, "name": "top",   "label": "TOP VIEW  |  FRONT UP  |  L / R",       "width": w_front, "height": w_side},
+        {"id": 3, "name": "front", "label": "FRONT VIEW  |  <-- RIGHT    LEFT -->",  "width": w_front, "height": h_side},
+        {"id": 4, "name": "rear",  "label": "REAR VIEW  |  <-- LEFT     RIGHT -->",  "width": w_front, "height": h_side},
     ]
 
 
@@ -805,7 +800,7 @@ def _load_packs_json():
         return json.load(f)
 
 
-def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources):
+def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources, reset_uvhash=False):
     entries = _load_packs_json()
     by_car = {e["car"]: e for e in entries}
     prev = by_car.get(car_id)
@@ -817,7 +812,7 @@ def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources):
     else:
         uv_rev = 1
 
-    if prev is not None and prev["uvhash"] != uvhash and uv_rev <= int(prev["uv"]):
+    if not reset_uvhash and prev is not None and prev["uvhash"] != uvhash and uv_rev <= int(prev["uv"]):
         raise SystemExit(
             f"ABORT {car_id}: uvhash changed ({prev['uvhash']} -> {uvhash}) while uv stayed at {uv_rev}. "
             f"Bump --uv {int(prev['uv']) + 1} and rerun export_pack.py."
@@ -894,7 +889,7 @@ def _export_skf_car(car_id, out_dir, args):
     if args.no_update_packs:
         uv_rev = int(args.uv or 1)
     else:
-        uv_rev = _update_packs_json(car_id, pv.NAME, args.uv, uvhash, sources)
+        uv_rev = _update_packs_json(car_id, pv.NAME, args.uv, uvhash, sources, reset_uvhash=args.reset_uvhash)
 
     shutil.copyfile(base_skin_path, os.path.join(out_dir, "base.png"))
     _write_png(os.path.join(out_dir, "paint_mask.png"), paint_mask_u8)
@@ -1003,10 +998,11 @@ def _export_semi_trailer(out_dir, args):
     island_v = np.zeros((skin_size, skin_size), dtype=np.float32)
 
     islands = [
-        (0, st.SIDE_UV),   # left (shared with right)
-        (2, st.ROOF_UV),   # top
-        (3, st.FRONT_UV),  # front
-        (4, st.REAR_UV),   # rear
+        (0, st.SIDE_L_UV),  # left wall (x < 0)
+        (1, st.SIDE_R_UV),  # right wall (x > 0)
+        (2, st.ROOF_UV),    # top
+        (3, st.FRONT_UV),   # front
+        (4, st.REAR_UV),    # rear
     ]
     for vid, rect in islands:
         sl_bu, (uu, vv) = st.region(skin_size, rect, pad=6)
@@ -1051,13 +1047,21 @@ def _export_semi_trailer(out_dir, args):
     n_pix = len(ys)
     pts = np.zeros((n_pix, 3), dtype=np.float32)
 
-    m_side = ids == 0
-    if m_side.any():
-        d = iu[m_side] * st.TL
-        z = st.T_FLOOR + iv[m_side] * (st.TH - st.T_FLOOR)
-        pts[m_side, 0] = -st.g(st.TW / 2)
-        pts[m_side, 1] = st.g(st.TL / 2 - d)
-        pts[m_side, 2] = st.g(z)
+    m_side_l = ids == 0
+    if m_side_l.any():
+        d = iu[m_side_l] * st.TL
+        z = st.T_FLOOR + iv[m_side_l] * (st.TH - st.T_FLOOR)
+        pts[m_side_l, 0] = -st.g(st.TW / 2)
+        pts[m_side_l, 1] = st.g(st.TL / 2 - d)
+        pts[m_side_l, 2] = st.g(z)
+
+    m_side_r = ids == 1
+    if m_side_r.any():
+        d = iu[m_side_r] * st.TL
+        z = st.T_FLOOR + iv[m_side_r] * (st.TH - st.T_FLOOR)
+        pts[m_side_r, 0] = st.g(st.TW / 2)
+        pts[m_side_r, 1] = st.g(st.TL / 2 - d)
+        pts[m_side_r, 2] = st.g(z)
 
     m_roof = ids == 2
     if m_roof.any():
@@ -1090,7 +1094,7 @@ def _export_semi_trailer(out_dir, args):
     vv0 = np.zeros(n_pix, dtype=np.float32)
     u1 = np.zeros(n_pix, dtype=np.float32)
     vv1 = np.zeros(n_pix, dtype=np.float32)
-    for vid in (0, 2, 3, 4):
+    for vid in (0, 1, 2, 3, 4):
         m = v0 == vid
         if m.any():
             u0[m], vv0[m] = _project_coords(vid, pts[m], cx, cy, cz, px_per_grid, view_specs)
@@ -1105,7 +1109,7 @@ def _export_semi_trailer(out_dir, args):
     if args.no_update_packs:
         uv_rev = int(args.uv or 1)
     else:
-        uv_rev = _update_packs_json("semi_trailer", st.NAME, args.uv, uvhash, sources)
+        uv_rev = _update_packs_json("semi_trailer", st.NAME, args.uv, uvhash, sources, reset_uvhash=args.reset_uvhash)
 
     shutil.copyfile(base_skin_path, os.path.join(out_dir, "base.png"))
     _write_png(os.path.join(out_dir, "paint_mask.png"), paint_mask)
@@ -1124,8 +1128,10 @@ def _export_semi_trailer(out_dir, args):
     me.uv_layers["UV0"].data.foreach_get("uv", uv0)
     uv0_c = uv0.reshape(-1, 2)[tl[:, 0]]
     is_paint_tri = (
-        ((uv0_c[:, 0] >= st.SIDE_UV[0][0] - 0.01) & (uv0_c[:, 0] <= st.SIDE_UV[0][1] + 0.01) &
-         (uv0_c[:, 1] >= st.SIDE_UV[1][0] - 0.01) & (uv0_c[:, 1] <= st.SIDE_UV[1][1] + 0.01))
+        ((uv0_c[:, 0] >= st.SIDE_L_UV[0][0] - 0.01) & (uv0_c[:, 0] <= st.SIDE_L_UV[0][1] + 0.01) &
+         (uv0_c[:, 1] >= st.SIDE_L_UV[1][0] - 0.01) & (uv0_c[:, 1] <= st.SIDE_L_UV[1][1] + 0.01))
+        | ((uv0_c[:, 0] >= st.SIDE_R_UV[0][0] - 0.01) & (uv0_c[:, 0] <= st.SIDE_R_UV[0][1] + 0.01) &
+           (uv0_c[:, 1] >= st.SIDE_R_UV[1][0] - 0.01) & (uv0_c[:, 1] <= st.SIDE_R_UV[1][1] + 0.01))
         | ((uv0_c[:, 0] >= st.ROOF_UV[0][0] - 0.01) & (uv0_c[:, 0] <= st.ROOF_UV[0][1] + 0.01) &
            (uv0_c[:, 1] >= st.ROOF_UV[1][0] - 0.01) & (uv0_c[:, 1] <= st.ROOF_UV[1][1] + 0.01))
         | ((uv0_c[:, 0] >= st.REAR_UV[0][0] - 0.01) & (uv0_c[:, 0] <= st.REAR_UV[0][1] + 0.01) &
@@ -1153,8 +1159,6 @@ def _export_semi_trailer(out_dir, args):
         "paintPixelCount": int(paint_bool.sum()),
         "keepPixelCount": int(paint_bool.sum()),
         "pxPerGrid": px_per_grid,
-        "sharedSideUv": True,
-        "sharedSideNote": "Left and right trailer walls share SIDE_UV in MinidoracatTesla_SemiTrailer.fbx; paint the left view (right side mirrors it).",
         "views": view_specs,
         "finishes": [{"id": "opaque", "label": "Trailer Paint (255)", "alpha": 255}],
         "defaultFinish": "opaque",
@@ -1180,6 +1184,8 @@ def main():
     p.add_argument("--no-cache", action="store_true")
     p.add_argument("--rebuild-whole", action="store_true")
     p.add_argument("--no-update-packs", action="store_true")
+    p.add_argument("--reset-uvhash", action="store_true",
+                   help="Allow overwriting uvhash at the current uv revision (pre-release fixes only)")
     args = p.parse_args(_ARGV)
 
     car_id = _canonical_car(args.car)
