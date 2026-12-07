@@ -12,7 +12,8 @@ Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin and B42 livery mod pa
 - `packgen.js`: Shared B42 livery mod pack template generator, validation rules, and deterministic pure-JS PNG encoder (ensuring CLI and Browser produce byte-identical mod files).
 - `bake.js`: Bun CLI entrypoint (single PNG output and/or B42 mod pack folder output with multi-livery accumulation).
 - `index.html`: Standalone UI in 12 languages (`file://` and `https://` compatible) with lazy per-car pack loading, multi-livery pack builder, and `.zip` download.
-- `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js`) for dynamic per-car loading.
+- `bundle_html.js`: Builds a static site directory (`index.html` + `packs/index.js` + `packs/<car>.js`) for dynamic per-car loading, plus the tutorial pages.
+- `tutorial.html`: Template of the tutorial pages. `bundle_html.js` renders `docs/livery/TUTORIAL.md` and `TUTORIAL_ZH.md` into `tutorial.html` and `tutorial-zh.html` with the stylesheet of `index.html`, and copies `docs/livery/tutorial/` (the pictures) next to them. Edit the Markdown, not the built pages.
 
 ## Export a Vehicle Pack
 

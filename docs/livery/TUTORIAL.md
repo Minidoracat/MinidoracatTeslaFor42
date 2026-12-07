@@ -18,7 +18,7 @@ This walk-through goes from an empty template to the car in your game. The full 
 
 ## Step 1: pick the car and download the templates
 
-Open the tool: https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
+Open the tool: <https://minidoracat.github.io/MinidoracatTeslaFor42/livery/>
 
 It runs in your browser and uploads nothing. Language and light / dark theme are at the top right.
 

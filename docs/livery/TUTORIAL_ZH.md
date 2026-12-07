@@ -15,7 +15,7 @@
 
 ## 步驟 1：選車，下載線稿模板
 
-打開工具：https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
+打開工具：<https://minidoracat.github.io/MinidoracatTeslaFor42/livery/>
 
 工具在你的瀏覽器裡執行，圖不會上傳。右上角可以換語言和亮色／暗色主題。
 

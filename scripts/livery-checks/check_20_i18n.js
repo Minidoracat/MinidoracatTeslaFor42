@@ -40,7 +40,7 @@ for (const code of CODES) {
   }
 }
 assert(!/<\/|<!--|<br/i.test(i18nSrc), "i18n.js source must not contain </, <!-- or <br (it is inlined into a <script>)");
-const TUTORIAL = "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/TUTORIAL";
+const TUTORIAL = "https://minidoracat.github.io/MinidoracatTeslaFor42/livery/tutorial";
 for (const code of CODES) {
   assert(DICT[code]["footer.tutorialUrl"].startsWith(TUTORIAL), `${code} footer.tutorialUrl must point into ${TUTORIAL}*`);
 }

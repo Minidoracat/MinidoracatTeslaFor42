@@ -164,6 +164,52 @@ function buildPackPayload(packDir, noTemplates) {
   };
 }
 
+const GUIDE_URL = "https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/";
+const TUTORIALS = [
+  { lang: "en", md: "TUTORIAL.md", page: "tutorial.html" },
+  { lang: "zh-Hant", md: "TUTORIAL_ZH.md", page: "tutorial-zh.html" },
+];
+
+// The tutorial pages: docs/livery/TUTORIAL*.md rendered into tutorial.html with the tool's stylesheet and interface strings.
+function writeTutorialPages(outSiteDir, toolHtml) {
+  const docsDir = path.join(__dirname, "..", "..", "docs", "livery");
+  const { DICT, LANGS } = require("./i18n.js");
+  const template = fs.readFileSync(path.join(__dirname, "tutorial.html"), "utf8");
+  const style = toolHtml.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const langName = (code) => LANGS.find((l) => l[0] === code)[1];
+  for (const tut of TUTORIALS) {
+    // the page's language menu replaces the guide's link to the other language
+    const md = fs.readFileSync(path.join(docsDir, tut.md), "utf8").replace(/^\[[^\]]+\]\(TUTORIAL(_ZH)?\.md\)\s*$/m, "");
+    const body = Bun.markdown
+      .html(md, { autolinks: true })
+      .replace(/href="(README(?:_ZH)?\.md[^"]*)"/g, (_, p) => `href="${GUIDE_URL}${p}"`);
+    const t = DICT[tut.lang];
+    const fill = {
+      LANG: tut.lang,
+      TITLE: body.match(/<h1>([^<]*)<\/h1>/)[1],
+      STYLE: style,
+      TOOL_TITLE: t.title,
+      LANG_LABEL: t["lang.label"],
+      LANG_NAME: langName(tut.lang),
+      LANG_OPTIONS: TUTORIALS.map(
+        (o) => `<option value="${o.page}"${o === tut ? " selected" : ""}>${langName(o.lang)}</option>`
+      ).join(""),
+      THEME_LABEL: t["theme.label"],
+      THEME_SYSTEM: t["theme.system"],
+      THEME_LIGHT: t["theme.light"],
+      THEME_DARK: t["theme.dark"],
+      BODY: body,
+    };
+    // @@FIELD@@, not double braces: verify_mod.py takes those for scaffold placeholders nobody filled in
+    const html = template.replace(/@@(\w+)@@/g, (_, k) => {
+      if (!(k in fill)) throw new Error(`tutorial.html: unknown field @@${k}@@`);
+      return fill[k];
+    });
+    fs.writeFileSync(path.join(outSiteDir, tut.page), html, "utf8");
+  }
+  fs.cpSync(path.join(docsDir, "tutorial"), path.join(outSiteDir, "tutorial"), { recursive: true });
+}
+
 function printUsage() {
   console.log(
     "Usage: bun scripts/livery/bundle_html.js [--packs <dir>] [--pack <dir> ...] " +
@@ -245,9 +291,11 @@ function main() {
   }
   fs.writeFileSync(path.join(outPacksDir, "index.js"), indexJsContent, "utf8");
   fs.writeFileSync(outHtml, html, "utf8");
+  writeTutorialPages(outSiteDir, html);
   console.log(
-    `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s))`
+    `Bundled livery site -> ${outSiteDir} (index.html ${(Buffer.byteLength(html, "utf8") / 1024).toFixed(1)} KB, ${indexEntries.length} car pack(s), ${TUTORIALS.length} tutorial page(s))`
   );
 }
 
-main();
+if (require.main === module) main();
+module.exports = { writeTutorialPages, TUTORIALS };
