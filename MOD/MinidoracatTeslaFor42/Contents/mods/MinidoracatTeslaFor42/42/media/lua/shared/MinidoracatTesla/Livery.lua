@@ -32,7 +32,7 @@ L.UV = {
     ["Base.MinidoracatTesla_ModelY"] = 1, ["Base.MinidoracatTesla_ModelYL"] = 1, ["Base.MinidoracatTesla_Model3"] = 2,
     ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 1, ["Base.MinidoracatTesla_Cybertruck"] = 1,
     ["Base.MinidoracatTesla_Roadster"] = 1, ["Base.MinidoracatTesla_Cybercab"] = 1, ["Base.MinidoracatTesla_Semi"] = 1,
-    ["Base.MinidoracatTesla_Roadster2"] = 1, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
+    ["Base.MinidoracatTesla_Roadster2"] = 2, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
 }
 -- the one body that is no Tesla (Core.lua Specs): its liveries get no spec, only their base (the Semi's hitch asks)
 L.TRAILER = "Base.MinidoracatTesla_SemiTrailer"
