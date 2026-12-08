@@ -232,13 +232,13 @@ T.Specs = {
         -- Model Y L paints: China's six ($MTY87, Lexicon 2026-10-30) and the US Marine Blue ($MTY83, 2026-07-10).
         -- Same order and append-only rules as above; h/s/v by convert.py build.
         colors = {
-            { name = "StealthGrey", code = "PN01", h = 0.725, s = 0.523, v = 0.28 },
-            { name = "PearlWhite", code = "PPSW", h = 0.701, s = 0.48, v = 0.885 },
-            { name = "DiamondBlack", code = "PX02", h = 0.932, s = 0.518, v = 0.21 },
-            { name = "UltraRed", code = "PR01", h = 0.986, s = 1.0, v = 0.493 },
-            { name = "CosmicSilver", code = "PN03", h = 0.984, s = 0.504, v = 0.519 },
-            { name = "GlacierBlue", code = "PB01", h = 0.603, s = 0.751, v = 0.442 },
-            { name = "MarineBlue", code = "PB02", h = 0.6, s = 0.823, v = 0.265 },
+            { name = "StealthGrey", code = "PN01", h = 0.725, s = 0.523, v = 0.279 },
+            { name = "PearlWhite", code = "PPSW", h = 0.701, s = 0.48, v = 0.884 },
+            { name = "DiamondBlack", code = "PX02", h = 0.938, s = 0.516, v = 0.209 },
+            { name = "UltraRed", code = "PR01", h = 0.986, s = 1.0, v = 0.491 },
+            { name = "CosmicSilver", code = "PN03", h = 0.981, s = 0.504, v = 0.516 },
+            { name = "GlacierBlue", code = "PB01", h = 0.603, s = 0.75, v = 0.439 },
+            { name = "MarineBlue", code = "PB02", h = 0.599, s = 0.821, v = 0.263 },
         },
     },
     -- Roadster 2.5 Sport (the last of the first-generation Roadster, 2012; references/roadster.md, specs-roadster.md B)

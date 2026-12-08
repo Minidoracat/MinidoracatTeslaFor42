@@ -28,6 +28,30 @@ CAR = dict(
     # the filled and grown texels stay out of the paint's blur and quantiles: with UV_FILL alone 20-32 % of the
     # baked texels moved (PearlWhite p75 +2..3, Model Y Quicksilver p50 +7; tonechk.sh 2026-11-13), with it none
     UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the 1,473
+    # smart_project slivers (89.0% empty UV square, 1.007 px/cm visible paint, 9.2% bilinear 512 mask misread).
+    # Weights:
+    # - vis_dark=0.52 / hid_dark=0.30 / glass=0.50 shrink the 20.9 m^2 dark trim + underbody (visible_dark still
+    #   1.252 px/cm, 1.24x uv=1) and 17.7 m^2 glass (LightBarL 2,695 > 2,625 uv=1) so exterior paint reaches
+    #   2.110 px/cm (2.10x uv=1) with all body / door / lid panels within 0.3% of each other (2.110-2.117 px/cm);
+    #   stop=1.60 enlarges the brake lamp C-bars for the 512 lights/mask textures (15.5-16.2 -> 189.7-193.6).
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones (17 px measured); corner_cells=7 keeps non-cabin
+    #   UVs >=37.3 px off corners.
+    # - LAMPS head_cut before_unwrap=True runs head_cut + second zones() before unwrap() so head_boxes split into
+    #   their own LightLH/LightRH islands instead of sharing islands with Head across a 0 px border (mask misread
+    #   0.0000 nearest / 0.00001 bilinear).
+    # The new layout gives the paint's tone quantiles other texel shares, so the spread is pinned to uv=1's
+    # (PAINT_ANCHORS, convert.py, from a uv=1 rebuild): 3D-visible paint within 1.0 level of uv=1 across all 7
+    # colours (p5..p95).
+    PAINT_ANCHORS=(0.07807, 0.163, 0.23478, 0.30941, 0.44026, 0.50343, 0.57208, 0.6191),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.52, hid_dark=0.30, glass=0.50,
+            light=1.0, stop=1.60,
+        ),
+    ),
     PORT=(-1.7666, 0.8725),                # (y, z pre-centre) where the left corner lamp's outboard end put it before
     #                                        the prep's `lamp` reshaped the lamps: the in-game plug.z 0.90 is measured
     # China's six ($MTY87) and the US Marine Blue ($MTY83): order = Core.lua Specs colors (skin index is saved: only
@@ -193,7 +217,7 @@ CAR = dict(
                blade="Badge_BLADE", blade_rgb=(236, 78, 44), blade_flush=True, blade_swatch=True, blade_round=0.019,
                blade_split=True, brake=("Plane.043", 0.39),
                head_cut=dict(mats=("black_base", "chrome"), lo=(0.50, 1.60, -0.30), hi=(0.75, 1.86, -0.23),
-                             x=(0.580, 0.680), y=(1.830,)),
+                             x=(0.580, 0.680), y=(1.830,), before_unwrap=True),
                head_boxes=((("black_base", "chrome"), (0.580, 1.60, -0.30), (0.680, 1.830, -0.23)),)),
     # part lines, side view (y, z): S, BF, BR off this source's panel edges; D the rear door glass / quarter glass
     # divider bar's middle; R1 (z ascending) the rear door's rear edge, upright from the belt to the arch since the
