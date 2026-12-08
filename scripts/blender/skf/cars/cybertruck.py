@@ -2,7 +2,7 @@
 Keys as in model_y.py (each is the module constant it sets); the keys only this car has are read with C.get and are off
 for the others: SRC_YFRONT / SRC_STRETCH (an FBX source, scaled onto the official size), DROP_FACES, FACE_PARTS,
 PART_OBJS, TIRE, PORT, CERBERUS, BED_TUB, LIGHTS, TONNEAU_T, FILMS, FILM_MIX, PAINT_ALPHAS, EXTRA_AREAS, TIRE_SHOULDER,
-CELL_PRISMS, UV_HOLD_MOVE.
+CELL_PRISMS, UV_HOLD_MOVE, PAINT_BLUR, UV_FILL_REACH.
 SRC is scripts/blender/skf/prep_cybertruck.py's output (the source fitted to the official renders and the manual). The
 source's body is one welded shell with real 4 mm panel gaps, so its doors are split face by face along those gaps
 (FACE_PARTS); the frunk lid (Body.012), tailgate (Body.005) and tonneau (Body.004, two triangles) are their own objects.
@@ -51,6 +51,33 @@ CAR = dict(
     # sampled the skin's black (dashes along the rear doors' rear seam, 2026-11-12)
     UV_FILL=True,
     UV_FILL_TONE=True,                     # the paint's tones from the baked texels only (quantiles unchanged)
+    # 4 px @2048 (= 1 texel @512): acute dark underbody tips ending inside the outer 1-2 px of Cycles's 16 px margin
+    # otherwise missed fill_slivers(reach=0.75) and blended black under 512 bilinear filtering
+    UV_FILL_REACH=4.0,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the smart_project
+    # sliver margin waste (79.7% empty UV square, 1.057 px/cm visible paint) and 15.0% 512-mask wrong-zone reads.
+    # - hollow_bbox=0.005 pulls the long thin panel-gap bevel strips (0.3 mm wide, <300 cm2) out of square buckets
+    #   where two orthogonal strips otherwise formed giant empty L-shaped boxes (~15% wasted area), raising fill to ~38.5%.
+    # - Weights: Cybertruck has 77.7 m2 total surface (42.7% hidden underbody/bumper dark, 16.3% hidden paint, 7.7% glass);
+    #   vis_dark=0.55 / hid_dark=0.35 / hid_paint=0.40 / glass=0.38 shrink unseen backing and dark trim (hid_dark=0.35 keeps
+    #   the thin Glass Black slivers by the front quarter windows wide enough to bake without falling onto a neighbour's 16 px
+    #   margin edge; visible dark still ~1.25 px/cm, > uv=1's 1.051) so all 7 exterior paint meshes reach ~2.18 px/cm (>2x uv=1);
+    #   LightBarL=1.35 keeps the roof/quarter glass 512 coverage above uv=1 (1,370 texels); stop=1.60 enlarges the 150 cm2
+    #   bumper brake lamps ~10x.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones; corner_cells=7 keeps non-cabin UVs >=37 px off corners.
+    # PAINT_ANCHORS pins the 8 paint-tone quantiles to uv=1's layout (from a uv=1 rebuild), and PAINT_BLUR=6 keeps the
+    # same ~5.6 cm physical AO-denoising radius as uv=1's r=3 at ~2x texel density so the narrow ~6 cm roof stainless rails
+    # beside the dark glass seam do not shift Stainless's steep p88..p92 slope; all 12 paints stay within 2 levels of uv=1.
+    PAINT_ANCHORS=(0.07929, 0.08166, 0.13593, 0.24231, 0.33444, 0.49277, 0.58515, 0.61798),
+    PAINT_BLUR=6,
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.005, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=0.40, vis_dark=0.55, hid_dark=0.35, glass=0.38,
+            light=1.0, stop=1.60, LightBarL=1.35,
+        ),
+    ),
     # paint tone (convert.py: a x ramp / GAIN + b, sRGB 0-1): offsets only, so the ramp's spread stays the shop
     # image's; fitted on the front door of the in-game screenshots (cybertruck-body-sp fl-max, zoom 0.5; satin
     # door ~ skin - 17 per channel) against the shop image's door. Calibration knob: refit after changing the paint

@@ -233,11 +233,14 @@ def _bake_cache_digest(car, present_opt):
     me.uv_layers["UV0"].data.foreach_get("uv", uv0)
 
     h = hashlib.sha256()
-    header = json.dumps({
+    hdr = {
         "skin_size": int(cv.SKIN),
         "uv_fill": bool(cv.C.get("UV_FILL")),
         "layers": sorted(present_opt),
-    }, sort_keys=True).encode("utf-8")
+    }
+    if cv.C.get("UV_FILL_REACH") is not None:
+        hdr["uv_fill_reach"] = float(cv.C["UV_FILL_REACH"])
+    header = json.dumps(hdr, sort_keys=True).encode("utf-8")
     h.update(header)
     h.update(co.tobytes())
     h.update(lv.tobytes())
@@ -439,8 +442,9 @@ def _compute_shade(car, data, paint_base, keep_mask, pos, nrm, ao, hgt, gink=Non
     lit = 0.55 + 0.45 * ao
     q_raw = (cv.PAINT_Q[0] + cv.PAINT_Q[1] * np.clip((nz + 0.3) / 1.2, 0.0, 1.0) + cv.PAINT_Q[2] * hgt) * lit
     pm = keep_mask.astype(np.float32)
-    den = np.maximum(pv.box_blur(pv.box_blur(pm, 3), 3), 1e-6)
-    qb = pv.box_blur(pv.box_blur(q_raw * pm, 3), 3) / den
+    br = int(cv.C.get("PAINT_BLUR", 3))
+    den = np.maximum(pv.box_blur(pv.box_blur(pm, br), br), 1e-6)
+    qb = pv.box_blur(pv.box_blur(q_raw * pm, br), br) / den
     qb = np.where(keep_mask | (den > 0.05), qb, q_raw)
 
     pc, tg = zip(*cv.C.get("PAINT_TARGET", cv.PAINT_TARGET))
