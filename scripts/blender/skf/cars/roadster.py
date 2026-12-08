@@ -205,6 +205,31 @@ CAR = dict(
                       yz=((0.6102, 0.1503), (0.6302, 0.1503), (0.6302, 0.4803), (0.6102, 0.4803))),),
     SEAL_CLIP=True,
     RAIL=None,
+    # convert.py fill_slivers (as model_3.py): fills empty texels under sliver UVs (31 black-sampling triangles
+    # remained without it, 10 visible along the door rear hems and tail, down from 1,300 at uv=1 -> 0 with it);
+    # UV_FILL_TONE keeps filled/grown texels out of the paint blur and quantiles so baked texels stay unchanged
+    UV_FILL=True,
+    UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to replace the 1,372
+    # smart_project slivers (82.5% empty UV square, 1.696 px/cm visible paint, 10.4% 512-mask zone mismatch from
+    # END_ZONES splitting uncut islands). Weights:
+    # - vis_dark=0.60 / hid_dark=0.35 / glass=0.35 shrink dark trim & soft top (still 2.17 px/cm, 1.27x uv=1),
+    #   10.1 m^2 unseen underbody/backing and shader-drawn glass so exterior paint reaches 3.47 px/cm (2.05x uv=1),
+    #   with body, doors, hood and trunk all within 3.469-3.471 px/cm; stop=1.60 enlarges the small round brake
+    #   lamps (StopL/R ~10x 512 covered texels vs uv=1).
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones; corner_cells=7 keeps non-cabin UVs >=37 px off corners.
+    # Paint tone across all 17 in-game-calibrated colours (CAL untouched) is pinned to uv=1's spread via
+    # PAINT_ANCHORS (from a uv=1 rebuild): 3D-visible paint stays within 1 level of uv=1 across p5..p95 in all 17
+    # colours (temp/uvall/roadster/r3/vis3d.txt); hid_paint stays 1.0 (no layout-bound tone hacks).
+    PAINT_ANCHORS=(0.07677, 0.15589, 0.22156, 0.30525, 0.44888, 0.51095, 0.54577, 0.57964),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.60, hid_dark=0.35, glass=0.35,
+            light=1.0, stop=1.60,
+        ),
+    ),
     # collapse targets (tris; the build prints the components' new sizes, COMPS): specific names before "Paint"
     DECIMATE={"PaintMirror": 1400, "PaintHoop": 1600, "PaintHood": 1700, "PaintTrunk": 1200, "PaintDoor": 1800,
               "PaintPort": 99999, "Paint": 14000, "Trim": 9000, "Glass": 2600, "light_reflector_bowl": 900,
