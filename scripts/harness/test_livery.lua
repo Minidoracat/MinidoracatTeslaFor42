@@ -375,6 +375,11 @@ local iSign, iLens = frag:find("if (cell == LB_SIGN)", 1, true), frag:find("if (
 check(frag:find("const int LB_SIGN = 16;", 1, true) and iSign and iLens and iSign < iLens
     and frag:find("max(TextureLightsEnables2[0][1], TextureLightsEnables2[0][2])", 1, true),
     "the frag: the sign's face (cell 16) reads the headlight slots 4 / 8, ahead of the lens branch (LB_LIT has 4 colours)")
+local iLamp = frag:find("if (cell > LB_SIGN)", 1, true)
+check(API.SHADER_API == 1 and frag:find("const int LB_LAMP = 17;", 1, true)
+    and iSign and iLamp and iLens and iSign < iLamp and iLamp < iLens
+    and frag:find("LB_CELL[cell < 3 ? cell : 2]", 1, true),
+    "the frag and API: SHADER_API 1, lamp face (cell 17, 18+ fallback) between LB_SIGN and LB_LENS0, low cells clamped to LB_CELL")
 
 H.section("livery: the E2E fixture's Patrol (T2), Unit (T3) and Cruiser (T4) register, their script layout")
 -- the family E2E fixture (testmods/TeslaLiveryT1) when the family repo sits beside this one; else the same defs here
@@ -387,9 +392,10 @@ script("TeslaLivT1_Cybertruck_Mark", "MinidoracatTesla_Cybertruck")
 script("TeslaLivT1_Cybertruck_Patrol", "MinidoracatTesla_Cybertruck")
 script("TeslaLivT1_Cybertruck_Unit", "MinidoracatTesla_Cybertruck")
 script("TeslaLivT1_Model3_Cruiser", "MinidoracatTesla_Model3")
--- T5 (the third batch, phase=batch3): the red / red and blue / blue bars, the pack's own part
+-- T5 (the third batch, phase=batch3): the red / red and blue / blue bars, the pack's own part; T6 (phase=lamp): its lamp face
 local T5 = { TeslaLivT1_Model3_Red = "MinidoracatTesla_Model3", TeslaLivT1_ModelX_Blue = "MinidoracatTesla_ModelX",
-    TeslaLivT1_Cybertruck_Own = "MinidoracatTesla_Cybertruck", TeslaLivT1_Cybertruck_OwnRaw = "MinidoracatTesla_Cybertruck" }
+    TeslaLivT1_Cybertruck_Own = "MinidoracatTesla_Cybertruck", TeslaLivT1_Cybertruck_OwnRaw = "MinidoracatTesla_Cybertruck",
+    TeslaLivT1_Cybertruck_Lamp = "MinidoracatTesla_Cybertruck" }
 for id, base in pairs(T5) do script(id, base) end
 if fixLua then
     assert(load(fixLua, "TeslaLiveryT1.lua"))()
@@ -418,13 +424,13 @@ if fixLua then
     end
 end
 local sp = T.Specs[PATROL]
-check(type(q) == "table" and #q == (fixLua and 8 or 4) and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
+check(type(q) == "table" and #q == (fixLua and 9 or 4) and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
     and T.Specs[MARK] and T.Specs[UNIT] and T.Specs[UNIT].livery == q[3] and specCount() == cntF + #q
     and T.Specs[CRUISER] and T.Specs[CRUISER].livery == q[4] and T.Specs[CRUISER].base == M3
     and logs(nF, "livery " .. PATROL .. " on " .. CT) == 1 and logs(nF, "livery " .. UNIT .. " on " .. CT) == 1
     and logs(nF, "livery " .. CRUISER .. " on " .. M3) == 1 and t5ok,
     "the fixture's queue: Mark, Patrol and Unit on the Cybertruck, Cruiser on the Model 3 (and T5's Red, Blue, Own, "
-        .. "OwnRaw on theirs), one line each")
+        .. "OwnRaw, T6's Lamp on theirs), one line each")
 check(sp and #sp.colors == 1 and sp.colors[1].name == "T2 Patrol" and sp.colors[1].h == 0.667 and sp.colors[1].v == 0.183,
     "Patrol: its paint (bake.js's damage tint) under its own name")
 local pv = H.vehicle({ script = PATROL, pack = "Base.MinidoracatTesla_CybertruckBattery", kwh = 61.5 })

@@ -96,8 +96,9 @@ def program(name, gl21, vsuffix="_static"):
 def lightbar_pixels():
     """MinidoracatTesla_vehicle (static, GL 3.3) drawn over the window with every vertex on one UV1 code, read back:
     the light bar's L / R lens (UV1 u -LB_U - 0.5 - cell) lit only by its own TextureLightsEnables2 slot (2 = [2][0],
-    13 = [1][3]: uploaded transposed as the engine does, Shader.java:712-716), the taxi sign's face (cell 16) lit by
-    either headlight slot (4 = [0][1], 8 = [0][2]) and by no light bar slot, and a paint texel on mask colZone25
+    13 = [1][3]: uploaded transposed as the engine does, Shader.java:712-716), the taxi sign's face (cell 16) and a
+    livery pack's white lamp face (cell 17, 18+ white fallback) lit by either headlight slot (4 = [0][1], 8 = [0][2])
+    and by no light bar slot, an unused low cell (5) clamped to LB_CELL[2], and a paint texel on mask colZone25
     (our roof glass zone) under a lit lights texel stays the skin with either slot on. -> failures."""
     import ctypes
     import numpy as np
@@ -148,6 +149,7 @@ def lightbar_pixels():
 
     LB_U = 64.0
     sign = -LB_U - 0.5 - 16
+    lamp = -LB_U - 0.5 - 17
     cases = [  # (label, UV1 u, enables2 slots set, test on (r, g, b)[, ambient])
         ("L lens (red) with slot 2", -LB_U - 0.5 - 8, (2,), lambda c: c[0] > 230 and c[2] < 120),
         ("L lens (red) with slot 13 only: off", -LB_U - 0.5 - 8, (13,), lambda c: c[0] < 90),
@@ -164,6 +166,13 @@ def lightbar_pixels():
         ("taxi sign face, none: off", sign, (), lambda c: c[0] < 100 and c[1] < 80, 0.3),
         ("taxi sign face, none, daylight: yellow", sign, (), lambda c: c[0] > 230 and 150 < c[1] < 215 and c[2] < 40),
         ("taxi sign letters (cell 1) with slot 4: dark", -LB_U - 0.5 - 1, (4, 8), lambda c: max(c) < 40, 0.3),
+        # livery pack's own part lamp face (cell 17; 18+ white fallback) and unused low cells clamped to LB_CELL[2]
+        ("lamp face with slot 4 (headlight R)", lamp, (4,), lambda c: min(c) > 245, 0.3),
+        ("lamp face with slot 8 (headlight L)", lamp, (8,), lambda c: min(c) > 245, 0.3),
+        ("lamp face with slots 2 and 13 only: off", lamp, (2, 13), lambda c: 50 < min(c) and max(c) < 100, 0.3),
+        ("lamp face, none, daylight: off-white", lamp, (), lambda c: min(c) > 215 and c[2] < c[0]),
+        ("cell 18 with slot 4: white fallback", lamp - 1, (4,), lambda c: min(c) > 245, 0.3),
+        ("cell 5 with all slots: clamped to centre module", -LB_U - 0.5 - 5, (2, 13, 4, 8), lambda c: 25 < min(c) and max(c) < 50),
     ]
     for label, u1, slots, ok, *amb in cases:
         c = draw(u1, slots, *amb)

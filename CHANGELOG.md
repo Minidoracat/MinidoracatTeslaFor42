@@ -19,6 +19,7 @@
 - **外觀包的警示燈可以選全紅或全藍**：除了原本的左紅右藍，消防、救護這類外觀可以用兩邊都紅或都藍的燈罩，閃燈照到地上的光也是同一色。八台有警示燈的車都能用。
 - **外觀包網頁工具加燈罩顏色選單**：勾了警示燈之後可以選紅藍、全紅或全藍，3D 預覽跟著換色。
 - **外觀包可以在車上加自己的零件**：例如尾翼、燈條，由外觀包自己做模型；車窗玻璃不會擋住它們。
+- **外觀包自己的零件可以有跟大燈一起亮的燈面**：例如車頂 LED 燈條，開大燈時燈面亮白光；要 12V 電瓶有電、至少一顆大燈是好的。
 - **外觀包網頁工具標出要重烘的外觀**：把舊的外觀包 zip 拖回去時，車身貼圖排列已經換過的外觀會標「舊版貼圖排列：要重烘」。
 
 ### 變更
@@ -29,7 +30,7 @@
 
 - **Roadster 前輪拱看得到乘客的腿**：從斜前方看初代 Roadster，前輪拱後上緣內側會露出駕駛與副駕的小腿和鞋，現在補上了內襯。
 
-> 技術要點：全紅、全藍的範本是 `MinidoracatTesla_LightbarRed_<車>`、`MinidoracatTesla_LightbarBlue_<車>`（零件 id 仍是 `lightbar`），`leftCol`／`rightCol` 寫 `1;0;0` 或 `0;0;1`。外觀包自帶零件寫成 `template = <ModId>_<名稱>/part/TeslaLivery<名稱>,`（範本寫在 `module Base`），接在主 MOD 的配件之後；新增 `MinidoracatTeslaAPI.glassLast(vehicle)`（只影響呼叫的那台機器，專用伺服器上不做事）。`bake.js` 重烘已有的車時要保留它原本的零件與順序，只能往後加（沒發布過的車加 `--replace-parts`）；工具寫的 `README.txt` 在每個外觀後面列出自帶零件（`own part <零件 id>`）。`api` 維持 1；更舊的 Tesla Collection 找不到範本時，車照樣載入：沒有推桿、計程車頂燈或自帶零件；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常。作者說明在 GitHub 的 `docs/livery/` 第 3 節。Model S 的貼圖版次（外觀包的 `uv`）從 1 升到 2：舊外觀照樣載入，log 寫 `made for UV 1 of its car, now 2`；外觀包重烘時用 `bake.js` 和同一個 `--id`（網頁工具不能取代包裡已有的外觀）。Roadster 的內襯不改車身貼圖排列，Roadster 外觀的 `uv` 維持 1。
+> 技術要點：全紅、全藍的範本是 `MinidoracatTesla_LightbarRed_<車>`、`MinidoracatTesla_LightbarBlue_<車>`（零件 id 仍是 `lightbar`），`leftCol`／`rightCol` 寫 `1;0;0` 或 `0;0;1`。外觀包自帶零件寫成 `template = <ModId>_<名稱>/part/TeslaLivery<名稱>,`（範本寫在 `module Base`），接在主 MOD 的配件之後；新增 `MinidoracatTeslaAPI.glassLast(vehicle)`（只影響呼叫的那台機器，專用伺服器上不做事）。`bake.js` 重烘已有的車時要保留它原本的零件與順序，只能往後加（沒發布過的車加 `--replace-parts`）；工具寫的 `README.txt` 在每個外觀後面列出自帶零件（`own part <零件 id>`）。`api` 維持 1；更舊的 Tesla Collection 找不到範本時，車照樣載入：沒有推桿、計程車頂燈或自帶零件；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常。作者說明在 GitHub 的 `docs/livery/` 第 3 節。Model S 的貼圖版次（外觀包的 `uv`）從 1 升到 2：舊外觀照樣載入，log 寫 `made for UV 1 of its car, now 2`；外觀包重烘時用 `bake.js` 和同一個 `--id`（網頁工具不能取代包裡已有的外觀）。Roadster 的內襯不改車身貼圖排列，Roadster 外觀的 `uv` 維持 1。外觀包自帶零件的發光燈面拆成同零件的第二個 model，用 `shader = MinidoracatTesla_vehicle`、UV1 `(-81.5, 0.5)`（cell 17，v 固定 0.5），在 init 以 `(MinidoracatTeslaAPI.SHADER_API or 0) >= 1` 守衛（`SHADER_API = 1`，`api` 維持 1），開大燈亮白光、不照亮地面。
 
 ## [42.22.2-0.17.0] - 2026-12-07
 

@@ -136,11 +136,12 @@ The first three are parts the main MOD draws: tick them in the tool, or pass `--
 `carModelName` in this order: light bar, push bar, taxi sign, your own parts, then the skins. Write each `/part/<id>`
 exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 
-The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars
-and `MinidoracatTeslaAPI.glassLast` need `42.22.2-0.18.0` or later. On an older one the car still loads and
-`console.txt` has a line `template "..." not found`: the car has no push bar, taxi sign or part of your own, and a
-red-only or blue-only light bar has no bar on the roof while its lights and siren still work (the game makes them from
-the `lightbar` block).
+The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars,
+`MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
+`42.22.2-0.18.0` or later. On an older one the car still loads and `console.txt` has a line `template "..." not found`:
+the car has no push bar, taxi sign or part of your own, a red-only or blue-only light bar has no bar on the roof while
+its lights and siren still work (the game makes them from the `lightbar` block), and a lamp face guarded as shown below
+stays hidden.
 
 ### Light bar
 
@@ -256,6 +257,67 @@ older Tesla Collection versions do not have it.
 To check a pack's vehicle scripts, run `python scripts/vehicle_parts.py --extra <your pack>/42/media/scripts` in
 Tesla Collection's repository (edit `PZ` at the top of the script to your game's `media/scripts` folder): every
 vehicle must keep the car's parts as they are, then the main MOD's parts, then only `TeslaLivery` parts.
+
+#### Lamp faces that light with the headlights
+
+To make part of your own accessory light up with the headlights (for example, the lens of a roof LED bar), split the
+lamp faces into a second model on the same part: keep the housing and brackets on your `vehiclewheel` model (with your
+own texture) and put the lamp faces on the main MOD's vehicle shader `MinidoracatTesla_vehicle` (`42.22.2-0.18.0` or
+later; `api` stays `1` and skins do not need rebaking). One part can show several models at once, keeping the same part
+id and template name.
+
+In the lamp model script, omit `texture` (a vehicle shader always takes the car's textures, not the model's own), keep
+`static`, `invertX` and `scale` the same as the housing model, and omit `offset`:
+
+```
+module Base
+{
+    model MyPack_LedBar_Lamp
+    {
+        mesh = vehicles/MyPack_LedBar_Lamp,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+}
+```
+
+The lamp mesh needs two UV layers and outward normals: `UV0` is not read but must exist, and every vertex of `UV1` must
+be `(-81.5, 0.5)` (cell 17). **Always set `v` to `0.5` (other `v` values are reserved), and use cell 17 only (other
+cells are internal to the main MOD).** Do not clamp UVs to 0-1 on FBX export (see `make_object()` in the main MOD's
+`scripts/blender/skf/lightbar.py` and `export_fbx()` in `scripts/blender/common/pzveh.py`):
+
+```python
+me = bpy.context.object.data            # lamp faces only, normals outward
+uv0, uv1 = me.uv_layers.new(name="UV0"), me.uv_layers.new(name="UV1")
+for l in me.loops:
+    uv0.data[l.index].uv = (0.5, 0.5)   # unread, but the first layer must exist
+    uv1.data[l.index].uv = (-81.5, 0.5) # cell 17
+```
+
+Add a second `model Lamp { file = MyPack_LedBar_Lamp, }` after `model Default` (the housing) in your part template, and
+guard showing it in `init` with `MinidoracatTeslaAPI.SHADER_API`:
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitLedBar(vehicle, part)
+    part:setModelVisible("Default", true)
+    local api = MinidoracatTeslaAPI
+    part:setModelVisible("Lamp", api ~= nil and (api.SHADER_API or 0) >= 1)
+    if api and api.glassLast then api.glassLast(vehicle) end
+end
+```
+
+On an older Tesla Collection without `SHADER_API`, the lamp model stays hidden (showing the housing underneath) instead
+of reading an undefined palette cell.
+
+- **When it lights**: same as the headlights and taxi sign — headlights on, 12 V battery charged, and at least one
+  working headlight.
+- **Colour**: white only (full white when lit, unaffected by ambient lighting; lit off-white when off; exact shade may
+  be tuned).
+- **No ground light**: only the lamp face itself lights up; it does not cast a beam on the ground.
+- **Sentry Mode**: flashes together with the headlights when Sentry Mode flashes the lights.
 
 ## 4. Putting the cars in the world
 

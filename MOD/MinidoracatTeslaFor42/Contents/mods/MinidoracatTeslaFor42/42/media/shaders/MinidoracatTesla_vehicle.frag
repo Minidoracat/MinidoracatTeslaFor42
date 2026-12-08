@@ -198,10 +198,16 @@ const float LB_SMOKE = 0.16;       // an unlit lens: this much of its colour ove
 // taxi sign (part TeslaTaxiSign: model MinidoracatTesla_TaxiSign, lightbar.py SHAPE=taxi) on the same palette: its
 // face, cell LB_SIGN, lights with either headlight (slot 4 HeadlightRight = [0][1], 8 HeadlightLeft = [0][2]; the
 // engine sets them while the headlights are on with charge in the 12V battery, BaseVehicle.java:5892-5919); its letters
-// and feet are cell 1, its base cell 0. Cells 3-7 stay free.
+// and feet are cell 1, its base cell 0. Cells 3-7 stay free. 17: LB_LAMP.
 const int LB_SIGN = 16;
 const vec3 LB_SIGN_COL = vec3(1.0, 0.76, 0.08);   // taxi yellow
 const float LB_SIGN_CORE = 0.18;   // a lit face's white core (calibration knob)
+// livery pack's own part lamp face (public contract: shader MinidoracatTesla_vehicle, UV1 (-81.5, 0.5) = cell LB_LAMP
+// with v = 0.5 and other v reserved, same headlight condition as LB_SIGN; MinidoracatTeslaAPI.SHADER_API = 1). Cells >
+// LB_SIGN without their own colour fall back to white (18+ stay white on this version); cells < LB_LENS0 clamp to
+// LB_CELL so no cell reads past the palette.
+const int LB_LAMP = 17;
+const vec3 LB_LAMP_COL = vec3(238.0, 238.0, 230.0) / 255.0;   // unlit white lens (calibration knob)
 const float GLASS_DOOR_U = 16.0;   // pzveh.py
 const float GLASS_TINT_U = 128.0;  // pzveh.py: a car's glass tint level (GLASS_SHUT) rides UV1 u + this x the level
 
@@ -283,9 +289,15 @@ void main()
 			gl_FragColor = vec4(mix(LB_SIGN_COL * lit, mix(LB_SIGN_COL, vec3(1.0), LB_SIGN_CORE), step(0.5, headlit)), TexturePainColor.a);
 			return;
 		}
+		if (cell > LB_SIGN)
+		{
+			float headlit = max(TextureLightsEnables2[0][1], TextureLightsEnables2[0][2]);
+			gl_FragColor = vec4(mix(LB_LAMP_COL * lit, vec3(1.0), step(0.5, headlit)), TexturePainColor.a);
+			return;
+		}
 		if (cell < LB_LENS0)
 		{
-			gl_FragColor = vec4(LB_CELL[cell] / 255.0 * lit, TexturePainColor.a);
+			gl_FragColor = vec4(LB_CELL[cell < 3 ? cell : 2] / 255.0 * lit, TexturePainColor.a);
 			return;
 		}
 		int k = cell - LB_LENS0;

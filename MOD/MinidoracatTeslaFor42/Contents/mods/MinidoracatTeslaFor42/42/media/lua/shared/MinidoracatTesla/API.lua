@@ -29,6 +29,9 @@ end
 -- Livery packs (shared/MinidoracatTesla/Livery.lua has the format). A pack queues its defs in the global
 -- MinidoracatTeslaLiveries rather than calling addLivery: its Lua may run before this file.
 API.LIVERY_API = T.Livery.API
+-- Shader palette revision available to a livery pack's own parts (1: cell 17 white headlight lamp, UV1 (-81.5, 0.5);
+-- architecture.md 13). Test `(MinidoracatTeslaAPI.SHADER_API or 0) >= 1` before showing a lamp model.
+API.SHADER_API = 1
 -- -> true, or false and the reason (one log line)
 function API.addLivery(def) return T.Livery.add(def) end
 -- the registered def of a livery car (vehicle or script name); nil for a factory Tesla or another car

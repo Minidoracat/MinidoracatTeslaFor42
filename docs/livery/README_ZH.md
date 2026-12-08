@@ -109,8 +109,8 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈、你自己的零件，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
 會換掉車子的碰撞形狀。
 
-推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈和 `MinidoracatTeslaAPI.glassLast` 要 `42.22.2-0.18.0` 以上。
-在更舊的版本，車照樣載入、`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈或你自己的零件；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）。
+推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上。
+在更舊的版本，車照樣載入、`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈或你自己的零件；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）；照下方守衛寫的燈面不會顯示。
 
 ### 警示燈
 
@@ -208,6 +208,55 @@ end
 
 檢查外觀包的車輛腳本：在 Tesla Collection 的 repo 跑 `python scripts/vehicle_parts.py --extra <你的外觀包>/42/media/scripts`（先把腳本開頭的 `PZ` 改成你遊戲的 `media/scripts` 資料夾）：
 每台車要原樣保留車子的零件，接著是主 MOD 的零件，最後只能是 `TeslaLivery` 開頭的零件。
+
+#### 跟大燈一起亮的燈面
+
+如果要讓自己零件的一部分跟著大燈亮（例如車頂 LED 燈條的發光面），把燈面拆成同一個零件的第二個 model：外殼與支架留在原本的 `vehiclewheel` model（用你自己的貼圖），燈面改用主 MOD 的車輛 shader `MinidoracatTesla_vehicle`（`42.22.2-0.18.0` 以上，外觀包 `api` 維持 1，貼圖不必重烘）。同一個零件可以同時顯示多個 model，原本的零件 id 與範本名不變。
+
+燈面的 model 腳本不要寫 `texture`（車輛 shader 一律讀車身貼圖，不會讀 model 自己的貼圖），`static`、`invertX` 與 `scale` 照外殼那份寫、不寫 `offset`：
+
+```
+module Base
+{
+    model MyPack_LedBar_Lamp
+    {
+        mesh = vehicles/MyPack_LedBar_Lamp,
+        shader = MinidoracatTesla_vehicle,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+}
+```
+
+燈面網格要有兩層 UV、法線朝外：第一層（`UV0`）內容不會被讀但必須存在，第二層（`UV1`）每個頂點都填 `(-81.5, 0.5)`（cell 17）。**`v` 一律填 `0.5`，其他 `v` 值保留；只使用 cell 17，其餘 cell 是主 MOD 內部的。** 匯出 FBX 時不要把 UV 夾在 0–1 之間（做法見主 MOD 的 `scripts/blender/skf/lightbar.py` `make_object()` 與 `scripts/blender/common/pzveh.py` `export_fbx()`）：
+
+```python
+me = bpy.context.object.data            # 只含燈面的網格，法線朝外
+uv0, uv1 = me.uv_layers.new(name="UV0"), me.uv_layers.new(name="UV1")
+for l in me.loops:
+    uv0.data[l.index].uv = (0.5, 0.5)   # 不會被讀，但第一層要在
+    uv1.data[l.index].uv = (-81.5, 0.5) # cell 17
+```
+
+在零件範本的 `model Default`（外殼）後面加上第二個 `model Lamp { file = MyPack_LedBar_Lamp, }`，並在 `init` 檢查 `MinidoracatTeslaAPI.SHADER_API` 後才顯示燈面：
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitLedBar(vehicle, part)
+    part:setModelVisible("Default", true)
+    local api = MinidoracatTeslaAPI
+    part:setModelVisible("Lamp", api ~= nil and (api.SHADER_API or 0) >= 1)
+    if api and api.glassLast then api.glassLast(vehicle) end
+end
+```
+
+在沒有 `SHADER_API` 的舊版 Tesla Collection 上，燈面不會顯示（露出原本的外殼），避免走到未定義的色格。
+
+- **亮的條件**：和大燈、計程車頂燈相同——大燈開著、12V 電瓶有電、左右至少一顆大燈是好的。
+- **顏色**：只有白色（亮時純白、不受環境光壓暗；沒亮時是受光照的淡灰白，深淺可能微調）。
+- **只亮燈面，不照亮地面**：不會額外產生照在地上的燈光光錐。
+- **哨兵模式**：哨兵警報閃燈時，燈面會跟著大燈一起閃。
 
 ## 4. 把車放進世界
 

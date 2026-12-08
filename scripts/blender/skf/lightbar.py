@@ -15,6 +15,7 @@ one point (the frag never reads it there). Car's left = mesh -X (pzveh.py axes) 
     "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py
     SHAPE=taxi "$B" -b --factory-startup --python scripts/blender/skf/lightbar.py      # the taxi sign
     SHAPE=taxi TAXI_FACE=bar "$B" ...    # the sign lit as a light bar instead (cells 12 / 13; temp/taxisign only)
+    SHAPE=taxi TAXI_FACE=lamp "$B" ...   # the sign face as the white lamp cell 17 (temp/taxisign/lamp only)
     LENS=red "$B" ...    # both lenses red (MinidoracatTesla_LightbarRed.fbx); LENS=blue: both blue (...Blue.fbx)
 
 Writes models_X/vehicles/MinidoracatTesla_Lightbar.fbx, checks each MOUNTS car against its shipped body, doors and
@@ -34,7 +35,8 @@ SHAPE=taxi: the Model 3 taxi roof sign (template MinidoracatTesla_TaxiSign_Model
 palette and checks: a plate on four feet carrying a trapezoid sign with TAXI raised on its front and back faces; the
 face is cell LB_SIGN (16: lights with the headlights, the frag's "taxi sign"), the letters and feet cell 1, the plate
 cell 0. Writes models_X/vehicles/MinidoracatTesla_TaxiSign.fbx (TAXI_FACE=bar: the face as the amber L / R lenses,
-cells 12 / 13, to temp/taxisign/MinidoracatTesla_TaxiSignBar.fbx, a comparison only) and temp/taxisign/check.json.
+cells 12 / 13, to temp/taxisign/MinidoracatTesla_TaxiSignBar.fbx, a comparison only; TAXI_FACE=lamp: cell LB_LAMP 17
+to temp/taxisign/lamp/MinidoracatTesla_TaxiSignLamp.fbx, a fixture / author example) and temp/taxisign/check.json.
 """
 import json, os, sys
 import bmesh
@@ -101,13 +103,14 @@ MOUNTS = {
 # ---- the taxi sign (SHAPE=taxi): about 60 x 23 cm on its plate, the sign 17.6 cm over the feet' underside; letters
 # 11.4 cm high on the sloped faces, raised 6 mm
 SHAPE = os.environ.get("SHAPE", "bar")
-BAR_FACE = os.environ.get("TAXI_FACE") == "bar"
-SIGN = 16             # the frag's LB_SIGN
+BAR_FACE = SHAPE == "taxi" and os.environ.get("TAXI_FACE") == "bar"
+LAMP_FACE = SHAPE == "taxi" and os.environ.get("TAXI_FACE") == "lamp"
+SIGN, LAMP = 16, 17   # the frag's LB_SIGN, LB_LAMP
 SIGN_X, SIGN_Z = 0.225, 0.115         # the sign's half length; its height over the plate
 SIGN_D = (0.17, 0.07)                 # its depth at the plate / at its top
 LETTER_H, LETTER_S, LETTER_T = 0.094, 0.019, 0.005   # letter height, stroke, how far they stand off the face
 if SHAPE == "taxi":
-    NAME = "MinidoracatTesla_TaxiSign" + ("Bar" if BAR_FACE else "")
+    NAME = "MinidoracatTesla_TaxiSign" + ("Bar" if BAR_FACE else "Lamp" if LAMP_FACE else "")
     HALF, DEPTH, CHAMFER = 0.248, 0.19, 0.015
     FOOT_H, FOOT_WH, FOOT_IN = 0.012, (0.05, 0.05), (0.05, 0.035)
     BASE = (FOOT_H, FOOT_H + 0.018)
@@ -188,7 +191,7 @@ def taxi_pieces():
         q = [top, bot[::-1], [bot[0], bot[1], top[1], top[0]], [bot[2], bot[3], top[3], top[2]]]
         e = 1 if sx > 0 else 3            # the outer end: corners 1, 2 (x1) or 3, 0 (x0)
         q.append([bot[e], bot[(e + 1) % 4], top[(e + 1) % 4], top[e]])
-        out.append((q, (LENS0 + 2 * COLOUR["amber"] + (sx > 0)) if BAR_FACE else SIGN))
+        out.append((q, (LENS0 + 2 * COLOUR["amber"] + (sx > 0)) if BAR_FACE else LAMP if LAMP_FACE else SIGN))
     L = np.hypot(b - t, SIGN_Z)
     for sy in (1, -1):                     # front, back
         ex = np.array([-sy, 0.0, 0.0])
@@ -359,7 +362,7 @@ def _draw_lightbar(buf, P, tris, cells, map_fn):
                LENS0 + 2 * COLOUR["red"]: (225, 45, 45), LENS0 + 2 * COLOUR["red"] + 1: (225, 45, 45),
                LENS0 + 2 * COLOUR["blue"]: (45, 110, 235), LENS0 + 2 * COLOUR["blue"] + 1: (45, 110, 235),
                LENS0 + 2 * COLOUR["amber"]: (240, 150, 30), LENS0 + 2 * COLOUR["amber"] + 1: (240, 150, 30),
-               SIGN: (250, 200, 30)}
+               SIGN: (250, 200, 30), LAMP: (238, 238, 230)}
     for t, c in zip(tris, cells):
         pts = P[t]
         px, py = map_fn(pts)
@@ -632,11 +635,13 @@ def main():
     V, F, C = build()
     ob = make_object(V, F, C)
     taxi = os.path.join(pv.REPO, "temp", "taxisign")
-    tmp = os.path.join(pv.REPO, "temp", "lightbar") if SHAPE != "taxi" else os.path.join(taxi, "bar") if BAR_FACE else taxi
+    tmp = (os.path.join(pv.REPO, "temp", "lightbar") if SHAPE != "taxi"
+           else os.path.join(taxi, "bar") if BAR_FACE
+           else os.path.join(taxi, "lamp") if LAMP_FACE else taxi)
     if SHAPE != "taxi" and LENS_PAIR != "redblue":
         tmp = os.path.join(tmp, LENS_PAIR)
     os.makedirs(tmp, exist_ok=True)
-    out = os.path.join(taxi if BAR_FACE else pv.VEH_DIR, NAME + ".fbx")
+    out = os.path.join(taxi if BAR_FACE else tmp if LAMP_FACE else pv.VEH_DIR, NAME + ".fbx")
     tmp_out = os.path.join(tmp, NAME + ".tmp.fbx")
     pv.export_fbx(ob, tmp_out)
     rv, rt, ru1 = pv.read_fbx(tmp_out)[0]
