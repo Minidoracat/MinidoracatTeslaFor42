@@ -85,14 +85,14 @@ T.Specs = {
         -- damage overlays to the paint (vehicle_common.frag.glsl:6-15), written by scripts/blender/skf/convert.py build
         -- from each skin's median paint colour; the skins themselves are full colour.
         colors = {
-            { name = "StealthGrey", code = "PN01", h = 0.759, s = 0.572, v = 0.231 },
-            { name = "PearlWhite", code = "PPSW", h = 0.597, s = 0.492, v = 0.854 },
-            { name = "DiamondBlack", code = "PX02", h = 0.922, s = 0.55, v = 0.179 },
-            { name = "Quicksilver", code = "PN00", h = 0.795, s = 0.525, v = 0.352 },
-            { name = "UltraRed", code = "PR01", h = 0.996, s = 1.0, v = 0.399 },
-            { name = "GlacierBlue", code = "PB01", h = 0.606, s = 0.793, v = 0.369 },
-            { name = "MarineBlue", code = "PB02", h = 0.61, s = 0.801, v = 0.215 },
-            { name = "FrostBlue", code = "PB00", h = 0.61, s = 0.839, v = 0.483 },
+            { name = "StealthGrey", code = "PN01", h = 0.763, s = 0.574, v = 0.227 },
+            { name = "PearlWhite", code = "PPSW", h = 0.592, s = 0.491, v = 0.85 },
+            { name = "DiamondBlack", code = "PX02", h = 0.923, s = 0.551, v = 0.178 },
+            { name = "Quicksilver", code = "PN00", h = 0.799, s = 0.525, v = 0.343 },
+            { name = "UltraRed", code = "PR01", h = 0.996, s = 1.0, v = 0.389 },
+            { name = "GlacierBlue", code = "PB01", h = 0.606, s = 0.794, v = 0.361 },
+            { name = "MarineBlue", code = "PB02", h = 0.615, s = 0.786, v = 0.21 },
+            { name = "FrostBlue", code = "PB00", h = 0.611, s = 0.839, v = 0.48 },
         },
     },
     ["Base.MinidoracatTesla_Model3"] = {
