@@ -13,15 +13,20 @@ How (does not alter vertex positions, normals, or triangles on the car mesh -- w
    tighter and unwrapped; any residual bad island uses planar projection along its area-weighted mean normal (falling
    back to smart_project only if planar still flips).
 4. Normalize every island to true 3D area scale, apply per-class / per-zone weights, and rotate to minimum AABB.
-5. Two-level exact-shape packing on an R x R bitmask grid (default R=256, 1 cell = 2 texels @512):
+   Weights (cfg["weights"]): a class weight (vis_paint, hid_paint, glass, stop, light, vis_dark, hid_dark), times
+   `<Zone>` (every island of that 512 mask zone); `<Zone>_paint` REPLACES the whole weight of that zone's paint islands.
+5. Two-level exact-shape packing on an R x R bitmask grid (R = grid_res; Model S 384: 1 cell = 1.33 texels @512):
    - Small islands sharing (mask_zone, paint, rgb, lamp, glass, vis_paint) pack tightly into super-island buckets
      (inner gap >= inner_margin_uv so Cycles bake / blur never bleeds across islands, while same-zone islands share
      identical mask colour).
    - Large or hollow islands stay concave/holed standalone shapes so buckets and smaller islands pack inside their
      cutouts (door openings, window frames, roof rails).
-   - Inter-group clearance is mathematically enforced by Chebyshev dilation of `gap_cells` (>= 4 texels @512).
+   - Inter-group clearance: Chebyshev dilation by `gap_cells` cells (Model S 2 cells: >= 2.67 texels @512; the
+     closest two mask zones measured 2.75, 11 px @2048).
    - Four corners are reserved for pzveh.cabin_corners (CORNER_PX + Cycles bake margin).
 6. Copy UV0 back to the original mesh by 1-to-1 loop index, place SWATCH faces in the right strip, and copy to UV1.
+7. Self-check: no two islands share a texel at 2048 (else SystemExit); the log prints the closest two mask zones.
+Every cfg key is required (cars/model_s.py UV_REPACK): no default combination has ever been built.
 """
 from collections import deque
 import math
@@ -511,6 +516,39 @@ def _bitmask_pack(items, G, swatch_u, R=256, gap_cells=2, corner_cells=4):
     return placed
 
 
+def _self_check(isl_data, out_uv, size=2048, reach=24):
+    """Rasterize every island (conservative, as the packer does) at `size`: the texels two islands share, and the
+    Chebyshev px between the closest two texels of different 512 mask zones (None past `reach`)."""
+    lab = np.zeros((size, size), np.int32)
+    zone = np.zeros((size, size), np.int32)
+    clash = 0
+    for k, d in enumerate(isl_data, 1):
+        T = out_uv[d["lp"]].reshape(-1, 3, 2) * size
+        o = np.maximum(np.floor(T.reshape(-1, 2).min(0)).astype(np.int64), 0)
+        m = _rasterize_tris_bool(T - o, 1.0)
+        m = m[:size - o[1], :size - o[0]]
+        win = lab[o[1]:o[1] + m.shape[0], o[0]:o[0] + m.shape[1]]
+        clash += int((m & (win != 0)).sum())
+        win[m] = k
+        zone[o[1]:o[1] + m.shape[0], o[0]:o[0] + m.shape[1]][m] = d["bkey"][0] + 1
+    nz = np.pad(zone != 0, 1)
+    inner = np.ones((size, size), bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            inner &= nz[1 + dy:1 + dy + size, 1 + dx:1 + dx + size]
+    ys, xs = np.nonzero((zone != 0) & ~inner)
+    zb = zone[ys, xs]
+    for r in range(1, reach + 1):
+        for dy in range(-r, r + 1):
+            for dx in ((-r, r) if abs(dy) < r else range(-r, r + 1)):
+                yy, xx = ys + dy, xs + dx
+                ok = (yy >= 0) & (yy < size) & (xx >= 0) & (xx < size)
+                z2 = zone[yy[ok], xx[ok]]
+                if ((z2 != 0) & (z2 != zb[ok])).any():
+                    return clash, r
+    return clash, None
+
+
 def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
     """Build UV0 / UV1 on `car` using normal-cone chart unwrapping and exact-shape two-level packing."""
     orig_me = car.data
@@ -533,10 +571,11 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
     # Position-welded temporary mesh (strictly within identical boundary keys; exact 1-to-1 face order)
     co = pv.mesh_co(car)
     tris = np.array([p.vertices[:] for p in orig_me.polygons], dtype=np.int64)
-    qpos = np.round(co / cfg.get("weld_tol", 1e-5)).astype(np.int64)
+    qpos = np.round(co / cfg["weld_tol"]).astype(np.int64)
     v_per_corner = tris.ravel()
     vkeys = np.c_[qpos[v_per_corner], np.repeat(fkeys, 3)]
     uniq_vkeys, inv = np.unique(vkeys, axis=0, return_inverse=True)
+    inv = inv.ravel()
     w_co = np.zeros((len(uniq_vkeys), 3), dtype=np.float64)
     w_co[inv] = co[v_per_corner]
     w_tris = inv.reshape(-1, 3)
@@ -564,10 +603,10 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
 
     cid = _cone_charts(
         bm, f_nrm, f_area_cm2,
-        cone_deg=cfg.get("cone_deg", 75.0),
-        edge_deg=cfg.get("edge_deg", 70.0),
-        min_chart_cm2=cfg.get("min_chart_cm2", 40.0),
-        absorb_cone_deg=cfg.get("absorb_cone_deg", 85.0),
+        cone_deg=cfg["cone_deg"],
+        edge_deg=cfg["edge_deg"],
+        min_chart_cm2=cfg["min_chart_cm2"],
+        absorb_cone_deg=cfg["absorb_cone_deg"],
     )
     for e in bm.edges:
         e.seam = True if len(e.link_faces) != 2 else bool(cid[e.link_faces[0].index] != cid[e.link_faces[1].index])
@@ -656,15 +695,15 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
     isls = mesh_utils.mesh_linked_uv_islands(tmp_me)
 
     # Scale each island to true 3D physical size * class/zone weight, rotate to min AABB
-    w_cfg = cfg.get("weights", {})
+    w_cfg = cfg["weights"]
     stop_zones = {zn.index("StopL"), zn.index("StopR")}
     light_zones = {zn.index(z) for z in ("LightLH", "LightRH", "LightLT", "LightRT")}
-    standalone_cm2 = cfg.get("standalone_cm2", 300.0)
-    hollow_bbox = cfg.get("hollow_bbox", 0.20)
-    R = cfg.get("grid_res", 256)
-    gap_cells = cfg.get("gap_cells", 2)
-    corner_cells = cfg.get("corner_cells", 4)
-    inner_margin_uv = cfg.get("inner_margin_uv", 0.0035)
+    standalone_cm2 = cfg["standalone_cm2"]
+    hollow_bbox = cfg["hollow_bbox"]
+    R = cfg["grid_res"]
+    gap_cells = cfg["gap_cells"]
+    corner_cells = cfg["corner_cells"]
+    inner_margin_uv = cfg["inner_margin_uv"]
 
     isl_data = []
     for idx, isl in enumerate(isls):
@@ -808,6 +847,10 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
         for i, dd in enumerate(((-h, -h), (h, -h), (0, h))):
             out_uv[ls[sobj == name] + i] = (cu + dd[0], cv_ + dd[1])
 
+    clash, gap = _self_check(isl_data, out_uv)
+    if clash:
+        raise SystemExit(f"UV_REPACK: {clash} texels @2048 shared by two islands")
+
     flat = out_uv.ravel()
     orig_me.uv_layers["UV0"].data.foreach_set("uv", flat)
     orig_me.uv_layers.new(name="UV1").data.foreach_set("uv", flat)
@@ -817,4 +860,5 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
     bpy.data.meshes.remove(tmp_me)
     pv.select_only(car)
     print(f"UV_REPACK {len(isl_data)} islands ({len(standalones)} standalone, {len(real_buckets)} buckets), "
-          f"fallback_sp={len(bad2_sp)} faces, G={best_G:.4f}")
+          f"re-cut {len(bad1)} / planar {len(bad2)} islands, fallback_sp={len(bad2_sp)} faces, G={best_G:.4f}, "
+          f"island overlap 0, closest mask zones {gap} px @2048")

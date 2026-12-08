@@ -19,7 +19,7 @@ depth (the passenger referenced apart from the car, module comment at SAG) hides
         vertex whose ray reaches the camera without hitting a front-facing shell, door, cabin or glass face is a leak
         (seen through culled back-faces, or outside the car; seen through glass is not a leak). Reports leaked / total
         vertices, worst camera direction, body-part breakdown, and spatially clustered "last crossed back-face"
-        positions and normals; written into --json under each seat's "holes" key.
+        positions and normals; written into --json under each seat's "holes" key. Doors and lids closed only.
     SHIFT="Model3/Rear:dy:dz ..." (env): what-if, those passengers moved (grid) before a rebuild; DIAG: see the code.
     FBX_DIR="path/to/fbx" (env): optional override for Tesla vehicle FBX directory (default MOD/.../models_X/vehicles).
 Exit 1 when a Tesla seat shows the head, a cap or helmet in COMMON, or a hairstyle that clears vanilla ModernCar's

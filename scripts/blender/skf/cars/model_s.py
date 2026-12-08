@@ -317,19 +317,24 @@ CAR = dict(
     UV_FILL=True,                          # (convert.py fill_slivers) texels the bake left black under sliver UVs
     UV_FILL_TONE=True,                     # (convert.py textures) the filled texels stay out of the paint's quantiles
     # r9 (uv=2): normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the ~3,800
-    # smart_project slivers (95.2% empty UV square, 0.65 px/cm visible paint) while keeping every 512 mask zone >= uv=1
+    # smart_project slivers (95.2% empty UV square, 0.65 px/cm visible paint). Weights: only Light* / Stop* have a
+    # visual reason (the 512 lights texture); the other zone multipliers were fitted to keep each 512 mask zone's texel
+    # count >= uv=1 (inflated by the old slivers' margins): do not copy them to another car. Hood_paint / Roof_paint
+    # bring the frunk and the roof rails to the doors' density (Hood 0.80 left them at 1.21 px/cm, the doors 1.94-2.62;
+    # now 1.84 / 1.86, doors 1.81-2.46); hid_paint 1.25 offsets their brighter texels in the skin's paint quantiles
+    # (PAINT_ANCHORS): the 8 paints' visible p50 / p90 stay within 2 levels of uv=1 (1.08: 3 levels)
     UV_REPACK=dict(
-        cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
         standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=2, corner_cells=6, inner_margin_uv=0.0030,
         weights=dict(
-            vis_paint=1.0, hid_paint=1.08, vis_dark=0.95, hid_dark=0.55, glass=1.0,
+            vis_paint=1.0, hid_paint=1.25, vis_dark=0.95, hid_dark=0.55, glass=1.0,
             Boot=1.18,
             DoorLH=1.40, DoorLT=1.73, DoorRH=1.28, DoorRT=1.67,
             GuardLH=1.56, GuardLT=1.39, GuardRH=1.50, GuardRT=1.30,
-            Head=1.57, Hood=0.80, Tail=1.13,
+            Head=1.57, Hood=0.80, Hood_paint=1.30, Tail=1.13,
             LightLH=2.13, LightLT=2.41, LightRH=2.04, LightRT=2.18,
             StopL=2.40, StopR=2.24,
-            Roof=0.24, Roof_paint=0.80,
+            Roof=0.24, Roof_paint=1.30,
             WinH=0.53, WinLH=0.68, WinLT=0.58, WinRH=0.67, WinRT=0.57, WinT=0.54, LightBarL=0.59,
         ),
     ),

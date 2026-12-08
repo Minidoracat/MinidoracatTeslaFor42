@@ -830,7 +830,7 @@
           e.lightbar && (e.lightbar === "red" || e.lightbar === "blue" ? `lightbar (${e.lightbar})` : "lightbar"),
           e.pushbar && "push bar",
           e.taxiSign && "taxi sign",
-          ...e.parts.map((p) => `own part ${p.split("/part/")[1]}`),
+          ...(e.parts || []).map((p) => `own part ${p.split("/part/")[1]}`),
         ].filter(Boolean);
         return `- Base.${e.vehicleId} — ${e.name} (${[e.info.displayName, `uv=${e.uv}`, ...extras].join(", ")})`;
       }),

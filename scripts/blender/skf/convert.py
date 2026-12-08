@@ -1687,7 +1687,8 @@ def unwrap(car, obj, big=None, c=None):
     narrower than a texel (5 mm; ~1 cm at 2048, 4 cm at 512), so on own islands they took the neighbours' colours.
     big (STOP_UV_SCALE, Model X): the islands made only of these faces that many times larger before the packing
     (the brake zones' few texels at 512 were mostly the bake's margin round them: 125-616 per side, build to build).
-    UV_REPACK (optional dict, Model S uv=2): normal-cone chart unwrapping + exact-shape two-level packing."""
+    UV_REPACK (optional dict, Model S uv=2): normal-cone chart unwrapping + exact-shape two-level packing; needs `c`
+    (the classified faces) and replaces `big` (its own per-zone weights)."""
     if C.get("UV_REPACK"):
         import uv_repack
         uv_repack.unwrap_repack(car, c, C["UV_REPACK"], pv, ZN, SWATCH, SWATCH_U, SKIN, LAMPS, C.get("WORDMARK"))

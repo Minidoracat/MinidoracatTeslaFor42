@@ -1,4 +1,5 @@
-"""blender -b --python fbx_cmp.py -- a.fbx b.fbx : per mesh, triangle multiset (0.1 mm) and UV0 diffs"""
+"""blender -b --python fbx_cmp.py -- a.fbx b.fbx : per mesh, triangle multiset (0.1 mm) and UV0 diffs (not UV1,
+normals or winding: a diagnostic, not a release check)"""
 import sys
 from collections import Counter
 import bpy, numpy as np
