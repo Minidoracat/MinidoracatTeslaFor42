@@ -113,10 +113,10 @@
     "car": "semi_trailer",
     "vehicle": "MinidoracatTesla_SemiTrailer",
     "uv": 1,
-    "uvhash": "a85253c98a2a5bfa",
+    "uvhash": "a3ed9ec04b8f83a4",
     "sources": {
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "b4410338704c368be0aced6a91f81080f1eea99c255d3fb9809f17003fc0ab48",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailer.png": "d71209a7074e5ff823a2d28c27d69a69a1506783fe30db2a1b615db172ca4b62"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailer.png": "27c674dad2c6645dc7422d55dc8ca583d502ab1303bc165a9bae26b377bb77c7"
     }
   }
 ]

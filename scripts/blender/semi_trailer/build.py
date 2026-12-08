@@ -65,7 +65,7 @@ SIDE_R_UV = ((0.004, 0.996), (0.560, 0.766))   # right wall (x > 0): u along d, 
 ROOF_UV = ((0.004, 0.996), (0.430, 0.545))     # u along d, v along x
 REAR_UV = ((0.005, 0.355), (0.005, 0.395))     # u along x (left to right seen from behind), v along z
 FRONT_UV = ((0.385, 0.735), (0.005, 0.395))    # u along x (left to right seen from the front), v along z
-SW_U0, SW_V0, SW_CELL, SW_COLS = 0.76, 0.005, 32 / 1024, 7
+SW_U0, SW_V0, SW_CELL, SW_COLS = 0.76, 0.005, 32 / 1024, 7  # SW_CELL = 1/32 UV width (64 px at 2048; UV fixed)
 SWATCH = {   # sRGB 0..1
     "alu": (0.78, 0.79, 0.80), "frame": (0.86, 0.87, 0.87), "steel": (0.42, 0.43, 0.44), "chassis": (0.10, 0.10, 0.11),
     "under": (0.20, 0.20, 0.21), "rubber": (0.06, 0.06, 0.06), "tape_r": (0.80, 0.08, 0.07), "tape_w": (0.95, 0.95, 0.93),
@@ -435,9 +435,16 @@ def save_png(name, rgba):
     return img
 
 
-def region(n, r, pad=6):
+SKIN_SIZE = 2048
+SKIN_PAD = round(6 * SKIN_SIZE / 1024)   # 12 px at 2048 (same UV bleed / 3 texels at 512 as 6 px at 1024)
+CORNER_PX = 12                           # matches pzveh.CORNER_PX at 2048 (3 texels at 512; stays outside SIDE_L pad)
+
+
+def region(n, r, pad=None):
     """Pixel slices (rows = v from the bottom, cols = u) of a UV rect ((u0, u1), (v0, v1)) grown by pad px, and the
     island coordinates (0..1, clamped in the pad) of every pixel centre."""
+    if pad is None:
+        pad = round(6 * n / 1024)
     (u0, u1), (v0, v1) = r
     c0, c1 = max(int(u0 * n) - pad, 0), min(int(math.ceil(u1 * n)) + pad, n)
     r0, r1 = max(int(v0 * n) - pad, 0), min(int(math.ceil(v1 * n)) + pad, n)
@@ -451,7 +458,7 @@ def lines(t, at, width):
     return (np.abs(t[..., None] - np.asarray(at)) < width / 2).any(-1)
 
 
-def skin(n=1024):
+def skin(n=SKIN_SIZE):
     px = np.zeros((n, n, 4), np.float32)
     px[..., :3], px[..., 3] = 0.5, 1.0
     white = np.array(SWATCH["white"], np.float32)
@@ -496,8 +503,8 @@ def skin(n=1024):
         px[sl][..., :3] = rgb
     # the four corners in pzveh.CABIN_UV0_RGB (scripts/skin_check.py gates every Tesla skin; Viewpoint reads them);
     # no face of this trailer samples there (the rear island's corner is behind the right corner post)
-    for rs in (slice(0, 12), slice(n - 12, n)):
-        for cs in (slice(0, 12), slice(n - 12, n)):
+    for rs in (slice(0, CORNER_PX), slice(n - CORNER_PX, n)):
+        for cs in (slice(0, CORNER_PX), slice(n - CORNER_PX, n)):
             px[rs, cs, :3] = np.array((52, 52, 56)) / 255
     return px
 
