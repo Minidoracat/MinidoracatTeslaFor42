@@ -864,7 +864,9 @@ def _update_packs_json(car_id, vehicle, uv_rev_arg, uvhash, sources, reset_uvhas
     if not reset_uvhash and prev is not None and prev["uvhash"] != uvhash and uv_rev <= int(prev["uv"]):
         raise SystemExit(
             f"ABORT {car_id}: uvhash changed ({prev['uvhash']} -> {uvhash}) while uv stayed at {uv_rev}. "
-            f"Bump --uv {int(prev['uv']) + 1} and rerun export_pack.py."
+            f"If {os.path.join(cv.TMP, 'skf_whole.blend')} was built before the current MOD FBX (e.g. the car was "
+            f"rebuilt in another worktree), rerun with --rebuild-whole first; bump --uv {int(prev['uv']) + 1} only "
+            f"for a deliberate UV change."
         )
 
     by_car[car_id] = {
