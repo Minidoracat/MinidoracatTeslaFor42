@@ -40,3 +40,19 @@ if isServer() and not T.guardRegistered then
     T.guardRegistered = true
     Events.OnClientCommand.Add(function(module, command, player, args) T.guardCommand(module, command, player, args) end)
 end
+
+-- SP has no startEngine command: the car controller starts the engine itself on a drive key (CarController.java:
+-- 329-337, 938-941), past the guard above and ISStartVehicleEngine. A 0% pack's charge is cleared on that key, before
+-- the start finds fuel (VehicleEngine.java:311-316): it fails as an empty pack's does (card #214 E2E bw214-sp-*).
+-- shortcut: keyboard only; a controller's trigger waits for the next part update (a game minute), as before.
+function T.onDriveKey(key)
+    local core = getCore()
+    if key ~= core:getKey("Forward") and key ~= core:getKey("Backward") then return end
+    for pn = 0, getNumActivePlayers() - 1 do
+        local p = getSpecificPlayer(pn)
+        local v = p and p:getVehicle()
+        local part = v and v:getDriver() == p and T.isTesla(v) and T.Battery.part(v)
+        if part and T.Battery.dead(part) and T.Battery.check then T.Battery.check(v, part) end
+    end
+end
+if not isClient() and not isServer() then Events.OnKeyStartPressed.Add(T.onDriveKey) end

@@ -121,6 +121,20 @@ do
     check(blocked == false and args.vehicle == nil and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
         "Guard vehicle/startEngine zeroes 0% Tesla pack before vanilla runs and returns false")
 
+    -- SP drive key (no startEngine command there): the forward key clears a 0% pack's charge, another key leaves it
+    local core0, nap0, gsp0 = getCore, getNumActivePlayers, getSpecificPlayer
+    getCore = function() return { getKey = function(_, n) return n == "Forward" and 17 or n == "Backward" and 31 or 0 end } end
+    getNumActivePlayers = function() return 1 end
+    getSpecificPlayer = function(i) return i == 0 and drv or nil end
+    p:setContainerContentAmount(25)
+    p:getModData().sentKwh = 25
+    T.onDriveKey(30)
+    local kept = p:getContainerContentAmount()
+    T.onDriveKey(17)
+    check(kept == 25 and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
+        "SP forward key in a 0% Tesla clears the pack's charge before the start finds it; another key leaves it")
+    getCore, getNumActivePlayers, getSpecificPlayer = core0, nap0, gsp0
+
     H.removeVehicle(v)
 end
 
