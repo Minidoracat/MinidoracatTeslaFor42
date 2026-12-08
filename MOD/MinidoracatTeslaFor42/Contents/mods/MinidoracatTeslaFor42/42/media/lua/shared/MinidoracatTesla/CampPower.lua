@@ -40,7 +40,7 @@ function C.canChargeItem(player, vehicle, item)
     if not part then return false end
     if player:getVehicle() ~= vehicle then return false, "NOT_INSIDE" end
     if not part:getModData().camp then return false, "NOT_CAMPING" end
-    if T.Battery.pct(part) < C.minPct() and not T.Battery.onCharger(part) then return false, "CAMP_LOW_BATTERY" end
+    if T.Battery.pct(part) < C.minPct() and not T.Battery.onCharger(part) then return false, T.Battery.lowWhy(part, "CAMP_LOW_BATTERY") end
     if C.itemNeed(item) <= 0 then return false, "FULL" end
     return true
 end

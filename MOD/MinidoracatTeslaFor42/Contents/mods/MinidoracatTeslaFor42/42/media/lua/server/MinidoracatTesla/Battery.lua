@@ -17,20 +17,101 @@ T.MOBILE_IN_TRUNK_PCT = 25
 T.PHONE_IN_GLOVEBOX_PCT = 25
 T.InstallComplete = T.InstallComplete or {}
 
--- Clamp, store, and transmit only when it moved >= 1% of capacity (or hit empty / full).
+-- Run fn inside Armor.around when present: protection kits settle pending exterior damage first and re-snapshot
+-- afterwards, so intentional pack condition changes (electrical wear) are neither blocked nor restored on the next minute.
+local function kept(v, fn)
+    local A = T.Armor
+    if A and A.around then return A.around(v, fn) end
+    return fn()
+end
+
+-- Apply electrical wear (condition points) to the pack item. Fractional points accumulate on item modData.wear; only
+-- whole points are deducted, stopping at 1% (0% comes from physical damage only). Returns whole points deducted.
+function B.wear(vehicle, part, points)
+    if type(points) ~= "number" or points <= 0 or points ~= points then return 0 end
+    local item = part and part:getInventoryItem()
+    if not item or part:getCondition() <= 1 then return 0 end
+    local imd = item:getModData()
+    local w = (tonumber(imd.wear) or 0) + points
+    local whole = math.floor(w + 1e-9)
+    if whole < 1 then
+        imd.wear = w
+        return 0
+    end
+    local dropped = 0
+    kept(vehicle, function()
+        local cur = part:getCondition()
+        if cur <= 1 then
+            imd.wear = 0
+            return
+        end
+        local nxt = math.max(1, cur - whole)
+        dropped = cur - nxt
+        imd.wear = nxt <= 1 and 0 or math.max(0, w - dropped)
+        if dropped > 0 then
+            part:setCondition(nxt)
+            vehicle:transmitPartCondition(part)
+            -- the smaller pack can no longer hold what it had (the mechanics window shows the raw content)
+            local cap = B.capacity(part)
+            if part:getContainerContentAmount() > cap then part:setContainerContentAmount(cap) end
+        end
+    end)
+    return dropped
+end
+
+-- Clamp, store, transmit on >= 1% move (or empty / full, or once when cap == 0), and book electrical wear on discharge.
 function B.set(vehicle, part, kwh)
     local cap = B.capacity(part)
+    local before = B.kwh(part)
     if type(kwh) ~= "number" or kwh ~= kwh then kwh = 0 end
     kwh = math.max(0, math.min(kwh, cap))
     part:setContainerContentAmount(kwh) -- VehiclePart.java:387-408
     local md = part:getModData()
     local sent = md.sentKwh
-    if type(sent) ~= "number" or math.abs(kwh - sent) >= cap / 100
-        or (kwh == 0 and sent ~= 0) or (kwh == cap and sent ~= cap) then
+    local send = cap <= 0 and sent ~= 0
+        or cap > 0 and (type(sent) ~= "number" or math.abs(kwh - sent) >= cap / 100
+            or (kwh == 0 and sent ~= 0) or (kwh == cap and sent ~= cap))
+    if send then
         md.sentKwh = kwh
         vehicle:transmitPartModData(part) -- whole part modData, flag 16 (BaseVehicle.java:8225-8232)
     end
+    local item = part:getInventoryItem()
+    if item then
+        local imd = item:getModData()
+        if cap > 0 and kwh >= cap * 0.1 - 1e-6 then imd.deep = nil end
+        local used = before - kwh
+        if used > 0 and cap > 0 then
+            local mul, nom = T.wearMul(), B.nominal(part)
+            if mul > 0 and nom > 0 then
+                local pts = used / nom * B.WEAR_PER_PACK * mul
+                if before > 0 and kwh <= 0 and not imd.deep then
+                    imd.deep = true
+                    pts = pts + B.WEAR_PER_PACK * mul
+                end
+                B.wear(vehicle, part, pts)
+            end
+        end
+    end
     return kwh
+end
+
+-- One-time migration for pre-durability saves (md.dur = 1; lifts an unmarked 0% pack to 1% so its charge survives),
+-- then forces any marked 0% pack's stored content to 0 so vanilla hasEnoughGasToRun() also blocks starting.
+function B.check(vehicle, ...) -- ...: the pack part when the caller has it (the part hook)
+    local part = ... or B.part(vehicle)
+    if not part or not part:getInventoryItem() then return end
+    local md = part:getModData()
+    if not md.dur then
+        if part:getCondition() <= 0 then
+            part:setCondition(1)
+            vehicle:transmitPartCondition(part)
+        end
+        md.dur = 1
+        vehicle:transmitPartModData(part)
+    end
+    if part:getCondition() <= 0 and part:getContainerContentAmount() > 0 then
+        B.set(vehicle, part, 0)
+    end
 end
 
 -- Add up to kwh without passing targetPct (0-100, default 100). Returns the kWh actually added.
@@ -225,13 +306,14 @@ end
 -- mechanics window is open (BaseVehicle.java:3507-3511): the phone app's last record (Remote.lua) follows the car then.
 function T.Update.Battery(vehicle, part, elapsedMinutes)
     if not part:getInventoryItem() then return end
+    B.check(vehicle, part)
     local remember = T.Remote and T.Remote.remember
     if remember and instanceof(vehicle, "BaseVehicle") then remember(vehicle) end -- not a VirtualVehicle
     local chg = part:getModData().chg
     if chg and T.Charge then T.Charge.checkCable(vehicle, part, chg) end
     local km = B.summonKm(vehicle) -- every update: a summon's start position is taken here
     local m = math.min(elapsedMinutes or 0, T.MAX_ELAPSED)
-    if m <= 0 then return end
+    if m <= 0 or not B.usable(part) then return end
     local s = T.spec(vehicle)
     if not s then return end
     -- a truck that feeds other cars (Powershare, the bed outlet): whether it moved (Charging.lua C.noteMove)
@@ -320,3 +402,8 @@ T.ServerCommands.chill = function(player, args)
     T.log("chill " .. (md.chill and "on" or "off") .. " vid=" .. v:getId() .. " force=" .. v:getEnginePower()
         .. " by " .. player:getUsername())
 end
+
+-- Every spawn and load (BaseVehicle.java:8013 -> createPhysics :913): migrate pre-durability saves and zero 0% packs.
+Events.OnSpawnVehicleEnd.Add(function(v)
+    if T.isTesla(v) then B.check(v) end
+end)

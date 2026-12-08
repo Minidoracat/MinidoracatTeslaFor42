@@ -19,4 +19,13 @@ module Base
         ConditionModifier = 1.2,
         Fixer = Base.MetalPipe=3; MetalWelding=5,
     }
+
+    /* High voltage battery packs: repairable at 1%+ condition in place (template GasTank repairMechanic = true) or */
+    /* in inventory (shared/MinidoracatTesla/PackRepair.lua enforces the 1% floor and refuses 0%). */
+    fixing MinidoracatTesla_FixPack
+    {
+        Require = Base.MinidoracatTesla_ModelYBattery;Base.MinidoracatTesla_Model3Battery;Base.MinidoracatTesla_CybertruckBattery;Base.MinidoracatTesla_ModelSBattery;Base.MinidoracatTesla_ModelXBattery;Base.MinidoracatTesla_ModelYLBattery;Base.MinidoracatTesla_RoadsterBattery;Base.MinidoracatTesla_CybercabBattery;Base.MinidoracatTesla_Roadster2Battery;Base.MinidoracatTesla_SemiBattery,
+        Fixer = Base.ElectronicsScrap=3; Electricity=4;Mechanics=5,
+        Fixer = Base.ElectricWire=4; Electricity=4;Mechanics=5,
+    }
 }

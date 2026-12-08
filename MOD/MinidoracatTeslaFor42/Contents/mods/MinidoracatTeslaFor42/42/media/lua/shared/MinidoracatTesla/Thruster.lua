@@ -202,6 +202,7 @@ function H.can(player, vehicle, act, ...)
     if vehicle:getVehicleTowedBy() or vehicle:getVehicleTowing() then return false, "TOWED" end
     local part = T.Battery.part(vehicle)
     if not part or not part:getInventoryItem() then return false, "NO_PACK" end
+    if not T.Battery.usable(part) then return false, "PACK_DEAD" end
     local md = part:getModData()
     if md.chg ~= nil then return false, "CABLE_PLUGGED" end
     local why = T.vmRefusal(player, vehicle, { "DRIVE" }, query)

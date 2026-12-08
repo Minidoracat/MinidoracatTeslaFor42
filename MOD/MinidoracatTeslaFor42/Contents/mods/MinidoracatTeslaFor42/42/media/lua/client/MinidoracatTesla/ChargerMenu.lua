@@ -149,6 +149,8 @@ local function onFill(playerNum, context, worldObjects, test)
             if not notOwner(opt, player, v) then
                 if not part:getInventoryItem() then
                     disable(opt, "IGUI_MinidoracatTesla_Deny_NO_PACK")
+                elseif not T.Battery.usable(part) then
+                    disable(opt, "IGUI_MinidoracatTesla_Deny_PACK_DEAD")
                 elseif not T.stopped(v) then
                     disable(opt, "IGUI_MinidoracatTesla_Deny_MOVING")
                 elseif not T.cableReaches(info.kind, sq:getX(), sq:getY(), sq:getZ(), v) then

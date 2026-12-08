@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Hochvoltbatterie",
     "IGUI_MinidoracatTesla_Part_Engine": "Antriebseinheit",
     "IGUI_MinidoracatTesla_Part_Battery": "Niederspannungsbatterie",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Hängt das Fahrzeug an einem Ladegerät mit Strom, lädt das Ladegerät sie nach; sonst die Hochvoltbatterie, solange diese mindestens 5 %% hat. <LINE> Versorgt Licht, Radio, Sirene und Alarmanlage. Jeder Start verbraucht etwas davon, bei 10 %% oder weniger springt das Fahrzeug nicht an. Hupe und Herbeirufen brauchen sie ebenfalls.",
     "IGUI_MinidoracatTesla_Part_Heater": "Wärmepumpe",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Haube",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Hinterer Kofferraum",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Kühlschrank aus: Batterie unter 20 %%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Kein Kühlschrank eingebaut",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Steckdosen der Ladefläche aus",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: Das Schloss ist kaputt und verriegelt nicht"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: Das Schloss ist kaputt und verriegelt nicht",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Speichert elektrische Energie. Die Prozentzahl in der Liste ist die Restladung bezogen auf die Werkskapazität; die Zahl in Klammern ist der Zustand.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "Diese Batterie: Zustand %1%%, nutzbare Kapazität %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Niedrigerer Zustand speichert weniger Strom: bei 50%% Zustand bleiben %1%% Kapazität, bei 1%% etwa %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "Auf diesem Server verringert der Zustand die Kapazität nicht, aber bei 0%% Zustand ist die Batterie trotzdem unbrauchbar.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "Energieverbrauch beim Fahren oder Parken nutzt die Batterie ab: etwa 1%% Zustand pro verbrauchter voller Ladung, plus eine weitere volle Ladung beim Entladen auf 0. Elektrischer Verschleiss stoppt bei 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "Energieverbrauch beim Fahren oder Parken nutzt die Batterie ab: 1%% Zustand pro etwa %1 verbrauchten vollen Ladungen, plus eine weitere volle Ladung beim Entladen auf 0. Elektrischer Verschleiss stoppt bei 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "Elektrischer Verschleiss ist auf diesem Server abgeschaltet.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Unfälle, Schüsse und fehlgeschlagener Ein-/Ausbau senken den Zustand ebenfalls. Ein Verstärkungssatz oder Frontschutzbügel-Satz fängt Unfall- und Schussschaden zuerst ab, elektrischen Verschleiss aber nicht.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "Eine Batterie mit 0%% Zustand kann nicht starten, laden oder Strom liefern und lässt sich nicht reparieren; sie muss ersetzt werden.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "Ab 1%% Zustand kannst du hier per Rechtsklick auf Repariere klicken; jede Reparatur stellt weniger wieder her als die vorige.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "Hochvoltbatterie beschädigt",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "0%% Zustand: kein Starten, Laden oder Strom",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Hochvoltbatterie ist beschädigt (0%% Zustand)"
 }

@@ -18,7 +18,15 @@ local function neutralize(args)
 end
 
 function T.guardCommand(module, command, player, args)
-    if module ~= "vehicle" or command ~= "setContainerContentAmount" or type(args) ~= "table" then return false end
+    if module ~= "vehicle" then return false end
+    -- MP W-key start (CarController.java:329-333 -> VehicleCommands.lua:10-16, no args.vehicle): zero a 0% pack before
+    -- vanilla tryStartEngine checks hasEnoughGasToRun(), without neutralizing the command.
+    if command == "startEngine" then
+        local v = player and player:getVehicle()
+        if v and T.isTesla(v) and T.Battery.check then T.Battery.check(v) end
+        return false
+    end
+    if command ~= "setContainerContentAmount" or type(args) ~= "table" then return false end
     if args.part ~= T.BATTERY_PART or type(args.vehicle) ~= "number" then return false end
     local v = getVehicleById(args.vehicle)
     if not v or not T.isTesla(v) or T.isAdmin(player) then return false end

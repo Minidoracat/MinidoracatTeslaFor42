@@ -21,5 +21,9 @@
     "Sandbox_MinidoracatTesla_CampMinBattery": "露营模式电量下限",
     "Sandbox_MinidoracatTesla_CampMinBattery_tooltip": "电量低于这个百分比时无法开启露营模式，露营中降到这以下会自动关闭。\n和实车的低电量模式一样可设 10～20%%，默认 20。",
     "Sandbox_MinidoracatTesla_BluetoothRange": "停电时 App 蓝牙距离（格）",
-    "Sandbox_MinidoracatTesla_BluetoothRange_tooltip": "有电网时手机 App 不限距离；停电后只剩蓝牙，只在车辆这么多格内连得上（1 格＝1 米）。0＝停电后连不上车辆。\n召唤另受 AutoDrive「召唤距离（格）」与游戏约 64 格的车辆物理范围限制，取最小的那个。\n默认 50。"
+    "Sandbox_MinidoracatTesla_BluetoothRange_tooltip": "有电网时手机 App 不限距离；停电后只剩蓝牙，只在车辆这么多格内连得上（1 格＝1 米）。0＝停电后连不上车辆。\n召唤另受 AutoDrive「召唤距离（格）」与游戏约 64 格的车辆物理范围限制，取最小的那个。\n默认 50。",
+    "Sandbox_MinidoracatTesla_BatteryWearMultiplier": "电池磨损倍率",
+    "Sandbox_MinidoracatTesla_BatteryWearMultiplier_tooltip": "开车和停车时从高压电池用掉的电，会慢慢磨损电池耐久。\n1.0（默认）：大约每用掉一次满电（以全新电池的容量计）的电量，耐久少 1%%；把电从有用到 0，再多算一次满电的磨损。\n按默认续航约每开 75 公里少 1%%；从 100%% 磨到最低的 1%%，约要开 7,500 公里，以时速 50 公里约要开 150 小时（现实时间）。\n2＝两倍快；0.5＝一半；0＝不会因为用电而磨损。\n哨兵、露营、冰箱、车斗插座这些停车时的用电也算。插着有电的充电设备时，车上用电由充电设备供应，不算磨损；充电本身也不算。\n用电磨损最低停在 1%%；只有撞击、枪击、拆装失败会让电池变成 0%%。\n「续航倍率」和原版「耗油量」会改变每公里用的电，上面的公里数会跟着变。\n0～10，默认 1。",
+    "Sandbox_MinidoracatTesla_BatteryCapacityLoss": "电池耐久对容量的影响",
+    "Sandbox_MinidoracatTesla_BatteryCapacityLoss_tooltip": "耐久越低，高压电池能存的电越少，续航跟着变短。这个值是耐久 1%% 时少掉的容量比例。\n0.5（默认）：耐久 75%% 剩 87.5%% 容量，50%% 剩 75%%，1%% 剩约 50%%。\n1：容量和耐久同比例，耐久 37%% 只剩 37%%。\n0：耐久不影响容量。\n不论怎么设，耐久 0%% 的电池都不能发动、充电或供电。\n0～1，默认 0.5。"
 }

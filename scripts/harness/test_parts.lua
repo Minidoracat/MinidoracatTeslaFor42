@@ -145,6 +145,28 @@ check(same and T.partNameKey(SM, "IGUI_MinidoracatTesla_Tip_AppLock") == "IGUI_M
     .. "brakes and suspension (the front ones as on every Tesla)")
 end
 check(ISVehicleMechanics.render(tw) == "IGUI_MinidoracatTesla_OutOfCharge", "Tesla: empty pack says out of charge")
+do -- PartNames also rewrites the denominator of getTextOrNull("IGUI_Vehicle_ContainerCapacity_Electricity", ...)
+    local savedNull = getTextOrNull
+    local got = {}
+    local customNull = function(k, a1) got[#got + 1] = { k, a1 }; return tostring(k) .. ":" .. tostring(a1) end
+    getTextOrNull = customNull
+    local capCar = H.vehicle({ script = "Base.MinidoracatTesla_Semi", kwh = 400 })
+    capCar.parts.GasTank:setCondition(37)
+    local fakeWin = { vehicle = capCar, draw = function()
+        return getTextOrNull("IGUI_Vehicle_ContainerCapacity_Electricity", "400 / 822"),
+            getTextOrNull("IGUI_Vehicle_ContainerCapacity_Other", "10 / 20")
+    end }
+    T.withPartNames(fakeWin, "draw", function(self) return self.vehicle end)
+    local a, b = fakeWin:draw()
+    check(a == "IGUI_Vehicle_ContainerCapacity_Electricity:400 / 563"
+        and b == "IGUI_Vehicle_ContainerCapacity_Other:10 / 20"
+        and getTextOrNull == customNull and got[1][2] == "400 / 563" and got[2][2] == "10 / 20",
+        "PartNames: Electricity capacity denominator replaced by effective capacity (563), other keys untouched")
+    check(getTextOrNull("IGUI_Vehicle_ContainerCapacity_Electricity", "400 / 822") == "IGUI_Vehicle_ContainerCapacity_Electricity:400 / 822",
+        "PartNames: getTextOrNull restored after wrapped call")
+    getTextOrNull = savedNull
+    H.removeVehicle(capCar)
+end
 local vw = { vehicle = H.vehicle({ script = "Base.CarNormal" }) }
 ISVehicleMechanics.initParts(vw)
 check(vw.names[1] == "IGUI_VehiclePartGasTank" and getText == vanillaGetText, "vanilla car: vanilla names, getText restored")

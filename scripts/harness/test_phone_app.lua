@@ -895,11 +895,26 @@ check(R.remember(v).km == 0, "Gas Consumption 0, empty pack: the record says 0 k
 gas:setContainerContentAmount(gasKwh)
 SandboxVars.CarGasConsumption = nil
 check(R.remember(v).km ~= nil, "...a number again once driving takes charge")
+-- r.soh records pack condition (37, 0, nil when no pack)
+do
+    local c0, it0 = gas:getCondition(), gas.item
+    gas:setCondition(37)
+    local s37 = R.remember(v).soh
+    gas:setCondition(0)
+    local s0 = R.remember(v).soh
+    gas.item = nil
+    local snil = R.remember(v).soh
+    gas.item = it0
+    gas:setCondition(c0)
+    check(s37 == 37 and s0 == 0 and snil == nil,
+        "Remote.remember records r.soh = 37, 0 at dead pack, nil when pack missing")
+end
 v.running = wasRunning
 -- the battery update also runs for VirtualVehicle (no getKeyId): no record, the drain goes on
 local realRemember, remembered = R.remember, 0
 R.remember = function() remembered = remembered + 1 end
-local fakePart = { getInventoryItem = function() return {} end, getModData = function() return {} end }
+local fakePart = { getInventoryItem = function() return {} end, getModData = function() return { dur = 1 } end,
+    getCondition = function() return 100 end }
 T.Update.Battery({ _class = "VirtualVehicle" }, fakePart, 0)
 check(remembered == 0, "battery update with a VirtualVehicle (no getKeyId): no record")
 T.Update.Battery({ _class = "BaseVehicle" }, fakePart, 0)
@@ -1351,6 +1366,13 @@ check(rereadU == true and a.sSub2 == "IGUI_MinidoracatTesla_Deny_NO_LINK|50", "b
 state()
 check(a.sBat == metricBat and a.sDist == "IGUI_MinidoracatTesla_App_Meters|11",
     "... the home page as before (" .. a.sBat .. ", " .. tostring(a.sDist) .. ")")
+-- pack health (soh): home page swaps the battery line to HUD_PackDead at 0% only
+state({ soh = 0 })
+check(a.packDead == true and a.sBat == "IGUI_MinidoracatTesla_HUD_PackDead",
+    "app home: soh 0 shows HUD_PackDead in place of battery line")
+state({ soh = 1 })
+check(a.packDead == false and a.sBat == metricBat,
+    "app home: soh 1 keeps the normal battery line")
 getText = realGTkm
 a.distKey = nil -- the distance line again in the harness's plain getText
 state()

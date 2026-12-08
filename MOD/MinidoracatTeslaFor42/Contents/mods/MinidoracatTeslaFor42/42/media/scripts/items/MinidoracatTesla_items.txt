@@ -13,6 +13,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     item MinidoracatTesla_Model3Battery
@@ -27,6 +28,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Cyberbeast: 123 kWh (tesla.com Cybertruck page 2026-10-30, Powershare: "truck's 123 kWh battery") */
@@ -42,6 +44,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Model S Plaid: Tesla publishes no kWh; EV Database's nominal 100 kWh (ev-database.org car 3384) */
@@ -57,6 +60,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Model X Plaid: 100 kWh nominal (EV Database; Tesla publishes no kWh), Core.lua T.Packs */
@@ -72,6 +76,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Model Y L: 82.0 kWh (China MIIT filing as reported by the press; Tesla publishes no kWh), Core.lua T.Packs */
@@ -87,6 +92,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Roadster 2.5: 56 kWh (tesla.com 2013 battery page), Core.lua T.Packs */
@@ -102,6 +108,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Cybercab: 47.6 kWh (EPA filing 326 V x 146 Ah), Core.lua T.Packs; MaxCapacity rounded up */
@@ -117,6 +124,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Roadster Rocket: 150 kWh (Not a Tesla App; MotorTrend only says ">100"), Core.lua T.Packs */
@@ -132,6 +140,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Semi Long Range: 822 kWh (temp/plan-semi-1117/specs.md 1), Core.lua T.Packs */
@@ -147,6 +156,7 @@ module Base
         ChanceToSpawnDamaged = 0,
         MechanicsItem = true,
         WorldStaticModel = CarBattery,
+        Tooltip = Tooltip_MinidoracatTesla_Pack,
     }
 
     /* Drive Unit Parts: repairs a Tesla's drive unit (Engine part) in place of Base.EngineParts; values copied from */

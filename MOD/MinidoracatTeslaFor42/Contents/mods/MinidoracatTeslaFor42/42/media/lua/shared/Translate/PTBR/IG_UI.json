@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Bateria de alta tensão",
     "IGUI_MinidoracatTesla_Part_Engine": "Unidade motriz",
     "IGUI_MinidoracatTesla_Part_Battery": "Bateria de baixa tensão",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Com o veículo conectado a um carregador com energia, é o carregador que a recarrega; caso contrário, a bateria de alta tensão a recarrega enquanto tiver 5%% ou mais. <LINE> Alimenta as luzes, o rádio, a sirene e o alarme. Cada partida gasta um pouco e com 10%% ou menos o veículo não dá partida. A buzina e Chamar também precisam dela.",
     "IGUI_MinidoracatTesla_Part_Heater": "Bomba de calor",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Tampa do porta-malas dianteiro",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Porta-malas",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Geladeira desligada: bateria abaixo de 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Nenhuma geladeira instalada",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Desligar tomadas da caçamba",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: a trava está quebrada e não vai trancar"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: a trava está quebrada e não vai trancar",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Armazena energia elétrica. A porcentagem na lista é a carga restante em relação à capacidade de uma bateria nova; o número entre parênteses é a condição.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "Esta bateria: condição %1%%, capacidade útil %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Menor condição guarda menos carga: com 50%% mantém %1%% de capacidade e com 1%% cerca de %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "Neste servidor a condição não reduz a capacidade, mas com 0%% a bateria continua inutilizável.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "Usar energia dirigindo ou estacionado desgasta a bateria: cerca de 1%% de condição por carga completa gasta, mais uma carga completa extra ao zerar. O desgaste elétrico para em 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "Usar energia dirigindo ou estacionado desgasta a bateria: 1%% de condição a cada cerca de %1 cargas completas gastas, mais uma carga completa extra ao zerar. O desgaste elétrico para em 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "O desgaste elétrico está desativado neste servidor.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Batidas, tiros e falhas ao remover ou instalar também baixam a condição. Um Kit de reforço ou Kit de quebra-mato absorve primeiro danos de batidas e tiros, mas não o desgaste elétrico.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "Uma bateria com 0%% não dá partida, não carrega nem fornece energia e não tem conserto; precisa trocar.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "Com 1%% ou mais você pode clicar com o botão direito em Reparar aqui; cada reparo recupera menos que o anterior.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "Bateria de alta tensão danificada",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Condição 0%%: sem partida, carga ou energia",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "A bateria de alta tensão está danificada (condição 0%%)"
 }

@@ -82,6 +82,7 @@ function R.remember(v, ...)
         kwh, added, left, cap = T.Battery.chargeEstimate(part, chg, T.hours())
     end -- same as the HUD between settlements
     r.pct = math.floor(math.min(100, kwh * 100 / math.max(1, cap)) + 0.5)
+    r.soh = part and part:getInventoryItem() and part:getCondition() or nil
     local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0), the app shows "--"; an empty pack is 0
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
     r.locked = T.lockState(v)

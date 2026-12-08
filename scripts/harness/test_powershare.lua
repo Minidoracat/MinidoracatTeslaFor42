@@ -6,6 +6,8 @@ H.side(false, true)
 
 local saved = { getCell = getCell, getWorld = getWorld, instanceItem = instanceItem, IsoGenerator = IsoGenerator,
     getOnlinePlayers = getOnlinePlayers, getSpecificPlayer = getSpecificPlayer, getSandboxOptions = getSandboxOptions }
+local savedWearMul = SandboxVars.MinidoracatTesla.BatteryWearMultiplier
+SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 0 -- keep 123 / 78.4 kWh exact for float32 limit arithmetic; wear is tested in test_battery_wear.lua
 
 local T, B, C -- set once Powershare is loaded (the fakes below read the clock)
 
@@ -828,4 +830,5 @@ for _ = 1, 20 do H.fire("OnTick") end
 H.setMultiplier(1)
 check(H.count("OnTick") == ticks0 and H.count("EveryOneMinute") == mins0, "Powershare adds no OnTick / EveryOneMinute")
 
+SandboxVars.MinidoracatTesla.BatteryWearMultiplier = savedWearMul
 for k, v in pairs(saved) do _G[k] = v end

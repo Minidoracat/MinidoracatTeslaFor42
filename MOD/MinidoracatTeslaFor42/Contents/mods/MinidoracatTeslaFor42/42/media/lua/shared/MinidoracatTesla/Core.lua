@@ -571,6 +571,10 @@ local function sandbox(name, default)
     return v
 end
 function T.rangeMul() return math.max(0.25, math.min(10, sandbox("RangeMultiplier", 1))) end
+-- electrical wear multiplier on the drive pack (sandbox BatteryWearMultiplier, 0-10, default 1; Battery.lua B.set/B.wear)
+function T.wearMul() return math.max(0, math.min(10, sandbox("BatteryWearMultiplier", 1))) end
+-- share of nominal pack capacity lost as condition approaches 0% (sandbox BatteryCapacityLoss, 0-1, default 0.5; B.capacity)
+function T.capLoss() return math.max(0, math.min(1, sandbox("BatteryCapacityLoss", 0.5))) end
 -- vanilla sandbox Gas Consumption (CarGasConsumption 0-100, default 1; SandboxOptions.java:184) multiplies the petrol a
 -- running engine burns, idling too (Vehicles.lua:485); the drive and summon draw follow it the same way (user
 -- 2026-10-29). Unreadable: 1.
@@ -617,20 +621,40 @@ end
 -- ---- battery readers (any side) ----
 local B = T.Battery
 T.DCDC_MIN_PCT = 5   -- the drive pack keeps the 12V topped up while it holds at least this much
+B.WEAR_PER_PACK = 1  -- condition points worn per nominal pack's kWh discharged at BatteryWearMultiplier = 1
 function B.part(vehicle)
     if not T.isTesla(vehicle) then return nil end
     local part = vehicle:getPartById(T.BATTERY_PART)
     if part and part:getContainerContentType() == T.CONTENT_TYPE then return part end
     return nil
 end
--- capped at the exact pack size: vanilla repair() (admin / debug "repair", E2E probe spawns) fills the tank to the
--- item's whole-number MaxCapacity (VehiclePart.java:989-992), 79 for a 78.1 kWh pack, and nothing writes it back
--- until the next Battery.set; uncapped, that first write looked like 0.9 kWh spent on whatever it was for
-function B.kwh(part) return part and math.min(part:getContainerContentAmount(), B.capacity(part)) or 0 end -- VehiclePart.java:375
-function B.capacity(part)
+-- factory capacity of the fitted pack (kWh, T.Packs); 0 without a pack item
+function B.nominal(part)
     local item = part and part:getInventoryItem()
     if not item then return 0 end
     return T.Packs[item:getFullType()] or part:getContainerCapacity() -- VehiclePart.java:349-361
+end
+function B.usable(part)
+    return part ~= nil and part:getInventoryItem() ~= nil and part:getCondition() > 0
+end
+function B.dead(part)
+    return part ~= nil and part:getInventoryItem() ~= nil and part:getCondition() <= 0
+end
+-- deny code for a pack that failed a level check: PACK_DEAD at 0% condition, else the caller's low-battery code
+function B.lowWhy(part, fallback)
+    return B.dead(part) and "PACK_DEAD" or fallback
+end
+-- capped at the effective pack size: vanilla repair() (admin / debug "repair", E2E probe spawns) fills the tank to the
+-- item's whole-number MaxCapacity (VehiclePart.java:989-992), 79 for a 78.1 kWh pack, and nothing writes it back
+-- until the next Battery.set; uncapped, that first write looked like 0.9 kWh spent on whatever it was for
+function B.kwh(part) return part and math.min(part:getContainerContentAmount(), B.capacity(part)) or 0 end -- VehiclePart.java:375
+-- effective capacity (kWh): nominal scaled down by condition and BatteryCapacityLoss; 0 when missing or at 0% condition
+function B.capacity(part)
+    local nom = B.nominal(part)
+    if nom <= 0 then return 0 end
+    local cond = part:getCondition()
+    if cond <= 0 then return 0 end
+    return nom * (1 - T.capLoss() * (1 - math.min(100, cond) / 100))
 end
 function B.pct(part)
     local cap = B.capacity(part)
@@ -640,9 +664,10 @@ end
 -- Plugged in and the charger has power (grid or a running generator, chg.power from the last settle, also while full
 -- or stopped): the car's own loads (motor standby, climate, camp, 12V, sentry) run on the charger, not the pack. Model Y
 -- owner's manual, Charging Instructions: "when Model Y is parked and plugged in ... it uses energy from the charging
--- equipment instead of the battery". Writers: server Battery.lua B.draw.
+-- equipment instead of the battery". Writers: server Battery.lua B.draw. A dead pack (0% condition) never passes.
 function B.onCharger(part)
-    local chg = part and part:getModData().chg
+    if not B.usable(part) then return false end
+    local chg = part:getModData().chg
     return chg ~= nil and chg.power ~= nil
 end
 
@@ -769,7 +794,7 @@ end
 -- menu's start-engine slice ISVehicleMenu.lua:88-106). Empty pack = cannot start. A plugged-in car may start (powers
 -- on in Park, owner's manual "Shifting"); CheckOperate keeps it from driving off.
 function T.CheckEngine.Battery(vehicle, part)
-    return part:getInventoryItem() ~= nil and vehicle:hasEnoughGasToRun()
+    return B.usable(part) and vehicle:hasEnoughGasToRun()
 end
 
 -- GasTank checkOperate: the local driver's input reaches the car only while this is true (BaseVehicle.java:4616-4625

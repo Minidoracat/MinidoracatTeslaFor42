@@ -1075,8 +1075,10 @@ function App:read()
     local offGrid = st ~= nil and not st.deny and not self.grid and not link
     self.sSub2 = vmOnly and txt("NotPaired") or (offGrid and denyText("NO_LINK"))
         or (rec and not link and txt("FootOff")) or nil
+    self.packDead = rec and st.soh ~= nil and st.soh <= 0
     -- no km: no range limit (Gas Consumption 0, Remote.lua record); the game fonts have no ∞
-    self.sBat = rec and (txt(imp and "Miles" or "Km", st.km and tostring(U.len(st.km)) or "--") .. sep .. tostring(st.pct) .. "%") or ""
+    self.sBat = self.packDead and getText("IGUI_MinidoracatTesla_HUD_PackDead")
+        or rec and (txt(imp and "Miles" or "Km", st.km and tostring(U.len(st.km)) or "--") .. sep .. tostring(st.pct) .. "%") or ""
     self.pct = rec and st.pct or 0
     self.sWhen = hasPos and (link and txt("JustNow") or ageText(ageH)) or ""
     self.sTitle = TITLE[self.page] and txt(TITLE[self.page]) or ""
@@ -1312,7 +1314,7 @@ function App:layout()
     local tw = w - 2 * pad
     if page == "home" then
         self.yBat = y
-        self.sBatFit = fitText(self.sBat, tw - u(30))
+        self.sBatFit = fitText(self.sBat, self.packDead and tw or (tw - u(30)))
         y = y + FH + u(2)
         self.ySub, self.sSubFit = y, fitText(self.sSub, tw)
         y = y + FH
@@ -1682,7 +1684,7 @@ function App:prerender()
         if b.joypadFocused and b:isVisible() and b.cy >= self.yBody then focusRing(self, b) end
     end
     if page == "home" then
-        if self.rec then batteryBar(self, pad, self.yBat - o) end
+        if self.rec and not self.packDead then batteryBar(self, pad, self.yBat - o) end
         for _, id in ipairs(self.quick or QUICK) do
             local b = self.b[id]
             local c = not b.lit and C.weak or (b.on and C.text or C.text2)
@@ -1796,7 +1798,8 @@ function App:render()
     local clip = self.scrollMax > 0
     if clip then self:setStencilRect(0, self.yBody, w, self.yBodyEnd - self.yBody) end
     if page == "home" then
-        jo:DrawText(Sm, self.sBatFit, pad + math.floor(30 * S), self.yBat - o, c2[1], c2[2], c2[3], 1)
+        local bc = self.packDead and C.warn or c2
+        jo:DrawText(Sm, self.sBatFit, self.packDead and pad or (pad + math.floor(30 * S)), self.yBat - o, bc[1], bc[2], bc[3], 1)
         jo:DrawText(Sm, self.sSubFit, pad, self.ySub - o, c2[1], c2[2], c2[3], 1)
         if self.sSub2s then
             for i = 1, #self.sSub2s do jo:DrawText(Sm, self.sSub2s[i], pad, self.ySub2 + (i - 1) * self.FH - o, c2[1], c2[2], c2[3], 1) end

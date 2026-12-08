@@ -29,6 +29,14 @@ function S.settle(vehicle, ...)
     local md = part:getModData()
     local s = md.sentry
     if not s then return end
+    if not T.Battery.usable(part) then
+        md.sentry = nil
+        S.forget(vehicle:getId())
+        T.log("sentry off dead pack vid=" .. vehicle:getId())
+        T.Inbox.notify(s.by, T.Inbox.entry(vehicle, "lowBattery", "sentry"))
+        vehicle:transmitPartModData(part)
+        return
+    end
     t = t or now()
     local at = tonumber(s.at) or t
     local dt = math.max(0, t - at)

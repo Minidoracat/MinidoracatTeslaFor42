@@ -15,9 +15,23 @@ local T = MinidoracatTesla
 local unpack = unpack or table.unpack
 
 local vanillaGetText -- set only while a wrapped method runs for a Tesla
+local vanillaGetTextOrNull
 local script -- that Tesla's script name
+local currentVehicle -- that Tesla
 local function teslaGetText(key, ...)
     return vanillaGetText(T.partNameKey(script, key) or key, ...)
+end
+local function teslaGetTextOrNull(key, ...)
+    local a1 = ...
+    if key == "IGUI_Vehicle_ContainerCapacity_Electricity" and type(a1) == "string" and currentVehicle then
+        local part = T.Battery.part(currentVehicle)
+        if part and part:getInventoryItem() then
+            local cap = math.floor(T.Battery.capacity(part) + 0.5)
+            local eff = a1:gsub(" / %d+$", " / " .. tostring(cap))
+            return vanillaGetTextOrNull(key, eff)
+        end
+    end
+    return vanillaGetTextOrNull(key, ...)
 end
 
 -- Wrap owner[name]; vehicleOf(...) picks the car from the call's arguments.
@@ -26,10 +40,13 @@ function T.withPartNames(owner, name, vehicleOf)
     owner[name] = function(...)
         local v = vehicleOf(...)
         if vanillaGetText or not T.isTesla(v) then return orig(...) end
-        script = v:getScriptName()
+        script, currentVehicle = v:getScriptName(), v
         vanillaGetText, getText = getText, teslaGetText
+        if getTextOrNull then vanillaGetTextOrNull, getTextOrNull = getTextOrNull, teslaGetTextOrNull end
         local r = { pcall(orig, ...) }
         getText, vanillaGetText = vanillaGetText, nil -- restore even when orig errors
+        if vanillaGetTextOrNull then getTextOrNull, vanillaGetTextOrNull = vanillaGetTextOrNull, nil end
+        script, currentVehicle = nil, nil
         if not r[1] then error(r[2]) end
         return unpack(r, 2)
     end

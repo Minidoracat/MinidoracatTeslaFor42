@@ -90,7 +90,7 @@ function S.canArm(player, vehicle, ...)
     local locked, _, ajar = T.lockState(vehicle)
     if not locked then return false, "UNLOCKED" end
     if ajar then return false, "BROKEN_LOCK_OPEN" end
-    if T.Battery.pct(part) < S.MIN_PCT and not T.Battery.onCharger(part) then return false, "LOW_BATTERY" end
+    if T.Battery.pct(part) < S.MIN_PCT and not T.Battery.onCharger(part) then return false, T.Battery.lowWhy(part, "LOW_BATTERY") end
     return true
 end
 
@@ -125,7 +125,7 @@ function C.canEnable(player, vehicle, ...)
     if type(thr) == "table" and thr.busy then return false, "MOVING" end
     -- shutting the motor off stays the driver's call, like the vanilla shut-off (ISShutOffVehicleEngine.lua:5-8)
     if vehicle:isEngineRunning() and vehicle:getDriver() ~= player then return false, "NOT_DRIVER" end
-    if T.Battery.pct(part) < C.minPct() and not T.Battery.onCharger(part) then return false, "CAMP_LOW_BATTERY" end
+    if T.Battery.pct(part) < C.minPct() and not T.Battery.onCharger(part) then return false, T.Battery.lowWhy(part, "CAMP_LOW_BATTERY") end
     return true
 end
 

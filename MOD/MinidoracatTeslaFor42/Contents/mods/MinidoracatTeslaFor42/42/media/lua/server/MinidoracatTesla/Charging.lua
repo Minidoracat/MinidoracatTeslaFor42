@@ -542,7 +542,7 @@ function C.settle(o, now, ...)
     local part = B.part(v)
     local md = part:getModData()
     local chg = md.chg
-    if not part:getInventoryItem() then return C.stop(o, v, "pack") end -- the pack gone some other way than below
+    if not B.usable(part) then return C.stop(o, v, "pack") end -- pack gone or at 0% condition
     local iso = o:getIsoObject()
     if not iso then return C.schedule(o, now + C.RETRY_H) end
     if not here and not T.cableReaches(o.kind, o.x, o.y, o.z, v) then return C.stop(o, v, "tooFar") end
@@ -843,6 +843,7 @@ function C.plug(player, v, iso)
     local part = B.part(v)
     if not part then return T.deny(player, "NO_VEHICLE", vid) end
     if not part:getInventoryItem() then return T.deny(player, "NO_PACK", vid) end
+    if not B.usable(part) then return T.deny(player, "PACK_DEAD", vid) end
     if part:getModData().chg then return T.deny(player, "PLUGGED", vid) end
     -- a thruster action running: its tank's refill would change hands mid-action (server Thruster.lua)
     local thr = part:getModData().thr
@@ -1061,6 +1062,7 @@ function C.setStopped(v, stop)
     local part, chg, o = chargerOf(v)
     if not part then return false, chg end
     C.settle(o, T.hours())
+    if not part:getModData().chg then return false, B.dead(part) and "PACK_DEAD" or "NOT_PLUGGED" end
     if stop then chg.paused = "stopped" elseif chg.paused == "stopped" then chg.paused = nil end
     C.settle(o, T.hours())
     return true
@@ -1073,11 +1075,12 @@ T.ServerCommands.chargeInfo = function(player, args)
 end
 
 T.ServerCommands.chargeTarget = function(player, args)
-    local v, _, chg, o = linked(player, args, T.mayUseCable)
+    local v, part, chg, o = linked(player, args, T.mayUseCable)
     if not v then return end
     local pct = tonumber(args.pct)
     if not pct or pct ~= pct then return end -- NaN (0/0 over the wire) would set the target to 100 past the clamp
     C.settle(o, T.hours())
+    if not part:getModData().chg then return end
     chg.target = math.max(50, math.min(100, math.floor(pct + 0.5)))
     if chg.paused == "stopped" or chg.paused == "full" then chg.paused = nil end
     C.settle(o, T.hours())
@@ -1087,6 +1090,7 @@ T.ServerCommands.chargeStop = function(player, args)
     local v, part, chg, o = linked(player, args, T.mayUnplug)
     if not v then return end
     C.settle(o, T.hours())
+    if not part:getModData().chg then return end
     chg.paused = "stopped"
     C.settle(o, T.hours())
 end

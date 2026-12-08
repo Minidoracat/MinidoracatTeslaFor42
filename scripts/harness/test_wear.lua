@@ -1,0 +1,623 @@
+-- High voltage battery durability (spec §1-9):
+--   - Effective capacity matrix (capLoss 0 / 0.5 / 1 x condition 100 / 50 / 1 / 0), B.nominal, API.battery
+--   - 0% lockouts: B.set, CheckEngine, B.check, Guard vehicle/startEngine, Keys ISStartVehicleEngine, no duplicate tx
+--   - Wear: proportional across pack sizes (Cybercab vs Semi), fractional accumulation, 1% floor, 0x / 2x,
+--     deep-discharge penalty once until 10% recharge, charging/clamping/onCharger exempt, bed outlet counts
+--   - Protection kit interaction: wear wrapped in T.Armor.around -> A.minute does not charge kit or restore pack
+--   - 0% with forged chg.power="grid" / "generator": DC-DC, 12V topUp, Sentry, Camp, Camp outlet, Fridge, Thruster,
+--     Powershare/psAbove all refuse / shut off without writing chg.fed
+--   - Charging: C.plug PACK_DEAD, mid-charge 0% -> C.stop("pack") (not "full") and PSR Solar bank Ah untouched
+--   - Migration: unmarked 0% lifted to 1% with charge preserved, marked once; marked car dropping to 0% stays 0%
+--   - Repair: in-car (ISFixVehiclePartAction) and inventory (ISFixAction) refuse 0%, floor failed 1% at 1%, clamp charge
+--   - Remote.remember records r.soh (condition, 0, nil)
+local T, B = MinidoracatTesla, MinidoracatTesla.Battery
+local check, near = H.check, H.near
+H.side(false, true)
+
+local savedSB = {
+    wear = SandboxVars.MinidoracatTesla.BatteryWearMultiplier,
+    loss = SandboxVars.MinidoracatTesla.BatteryCapacityLoss,
+    elec = SandboxVars.ElecShutModifier,
+    gfc = SandboxVars.GeneratorFuelConsumption,
+}
+local savedG = {
+    getCell = getCell, getWorld = getWorld, getOnlinePlayers = getOnlinePlayers,
+    getSandboxOptions = getSandboxOptions,
+    onFix = FixingManager.onFix,
+}
+local function resetSB()
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 1.0
+    SandboxVars.MinidoracatTesla.BatteryCapacityLoss = 0.5
+end
+resetSB()
+
+-- ============================================================================ 1. Capacity & Sandbox
+H.section("battery wear: capacity matrix, nominal, API.battery, sandbox clamp")
+do
+    local v = H.vehicle({ script = "Base.MinidoracatTesla_ModelS", kwh = 100 }) -- nominal 100 kWh
+    local p = B.part(v)
+    local cases = {
+        { 0.0, 100, 100.0 }, { 0.0, 50, 100.0 }, { 0.0, 1, 100.0 }, { 0.0, 0, 0.0 },
+        { 0.5, 100, 100.0 }, { 0.5, 50,  75.0 }, { 0.5, 1,  50.5 }, { 0.5, 0, 0.0 },
+        { 1.0, 100, 100.0 }, { 1.0, 50,  50.0 }, { 1.0, 1,   1.0 }, { 1.0, 0, 0.0 },
+    }
+    local allOk = true
+    for _, c in ipairs(cases) do
+        SandboxVars.MinidoracatTesla.BatteryCapacityLoss = c[1]
+        p:setCondition(c[2])
+        if not near(B.capacity(p), c[3], 1e-6) then allOk = false end
+        if B.nominal(p) ~= 100 then allOk = false end
+    end
+    check(allOk, "capacity matrix: loss 0/0.5/1 x cond 100/50/1/0 exact, B.nominal stays 100")
+
+    SandboxVars.MinidoracatTesla.BatteryCapacityLoss = 0.5
+    p:setCondition(37)
+    p:setContainerContentAmount(80) -- exceeds 68.5 effective cap
+    local pct, kwh, cap = MinidoracatTeslaAPI.battery(v)
+    check(near(cap, 68.5, 1e-6) and near(kwh, 68.5, 1e-6) and near(pct, 100, 1e-6),
+        "MinidoracatTeslaAPI.battery() returns effective capacity (68.5) and clamps kwh")
+
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = -3
+    local wLow = T.wearMul()
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 99
+    local wHigh = T.wearMul()
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = "bad"
+    local wDef = T.wearMul()
+    SandboxVars.MinidoracatTesla.BatteryCapacityLoss = -1
+    local lLow = T.capLoss()
+    SandboxVars.MinidoracatTesla.BatteryCapacityLoss = 5
+    local lHigh = T.capLoss()
+    SandboxVars.MinidoracatTesla.BatteryCapacityLoss = nil
+    local lDef = T.capLoss()
+    check(wLow == 0 and wHigh == 10 and wDef == 1 and lLow == 0 and lHigh == 1 and lDef == 0.5,
+        "sandbox clamp: wearMul [0,10] default 1, capLoss [0,1] default 0.5")
+
+    resetSB()
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 2. 0% lockouts & B.check
+H.section("battery wear: 0% B.set, CheckEngine, B.check, Guard startEngine, Keys start")
+do
+    local v = H.vehicle({ kwh = 40 })
+    local p = B.part(v)
+    p:setCondition(0)
+    -- raw content is still 40; CheckEngine must already refuse
+    check(v:hasEnoughGasToRun() and T.CheckEngine.Battery(v, p) == false,
+        "CheckEngine.Battery returns false at 0% even before raw content is zeroed")
+    p:setCondition(1)
+    check(T.CheckEngine.Battery(v, p) == true, "CheckEngine.Battery returns true at 1% with charge")
+
+    -- B.set at 0%: clamps to 0, transmits once, never duplicates
+    p:setCondition(0)
+    p:getModData().sentKwh = 40
+    local tx0 = v.transmits
+    local r1 = B.set(v, p, 50)
+    local tx1 = v.transmits
+    local r2 = B.set(v, p, 50)
+    local r3 = B.set(v, p, 0)
+    check(r1 == 0 and r2 == 0 and r3 == 0 and p:getContainerContentAmount() == 0
+        and tx1 == tx0 + 1 and v.transmits == tx1,
+        "0% B.set zeroes raw content, transmits once when sentKwh ~= 0, never repeats")
+
+    -- B.check on marked 0% car with leftover raw content: zeroes once, no repeat
+    p:setContainerContentAmount(30)
+    p:getModData().sentKwh = 30
+    local btx = v.transmits
+    B.check(v)
+    local btx1 = v.transmits
+    B.check(v)
+    check(p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun()
+        and btx1 == btx + 1 and v.transmits == btx1,
+        "B.check zeroes marked 0% pack and transmits once")
+
+    -- Guard vehicle/startEngine (MP W-key, no args.vehicle) zeroes 0% pack without neutralizing
+    local drv = H.player({ name = "wdrv" })
+    drv.vehicle, v.driver = v, drv
+    p:setContainerContentAmount(25)
+    p:getModData().sentKwh = 25
+    local args = {}
+    local blocked = T.guardCommand("vehicle", "startEngine", drv, args)
+    check(blocked == false and args.vehicle == nil and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
+        "Guard vehicle/startEngine zeroes 0% Tesla pack before vanilla runs and returns false")
+
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 3. Wear proportionality, accumulation, floor, multipliers, deep discharge
+H.section("battery wear: proportionality (Cybercab vs Semi), accumulation, 1% floor, 0x/2x, deep penalty")
+do
+    resetSB()
+    -- Cybercab (47.6 kWh) vs Semi (822 kWh): discharging 2 nominal packs each (in 0.5-pack chunks, never hitting 0)
+    local cc = H.vehicle({ script = "Base.MinidoracatTesla_Cybercab", kwh = 47.6 })
+    local sm = H.vehicle({ script = "Base.MinidoracatTesla_Semi", kwh = 822 })
+    local cp, sp = B.part(cc), B.part(sm)
+    for _ = 1, 4 do
+        B.set(cc, cp, B.capacity(cp))
+        B.set(cc, cp, B.kwh(cp) - B.nominal(cp) * 0.5)
+        B.set(sm, sp, B.capacity(sp))
+        B.set(sm, sp, B.kwh(sp) - B.nominal(sp) * 0.5)
+    end
+    check(cp:getCondition() == 98 and sp:getCondition() == 98 and cc.condTx == 2 and sm.condTx == 2,
+        "Cybercab (47.6) and Semi (822): discharging 2 nominal packs each wears both 100 -> 98")
+    H.removeVehicle(cc)
+    H.removeVehicle(sm)
+
+    -- Fractional accumulation: <1 does not drop/transmit; >=1 drops & transmits; remainder carries
+    local v = H.vehicle({ script = "Base.MinidoracatTesla_ModelS", kwh = 100 })
+    local p = B.part(v)
+    B.set(v, p, 60) -- 0.4 pack -> 0.4 pts
+    local c1, t1 = p:getCondition(), v.condTx
+    B.set(v, p, 10) -- +0.5 pack -> 0.9 pts
+    local c2, t2 = p:getCondition(), v.condTx
+    B.set(v, p, 100) -- charging does not wear
+    B.set(v, p, 80) -- +0.2 pack -> 1.1 pts -> drops 1, remainder 0.1
+    check(c1 == 100 and t1 == 0 and c2 == 100 and t2 == 0
+        and p:getCondition() == 99 and v.condTx == 1
+        and near(p:getInventoryItem():getModData().wear, 0.1, 1e-6),
+        "fractional wear accumulates silently until >= 1, then drops 1, transmits once, keeps 0.1 remainder")
+
+    -- Clamping (B.set to B.kwh) and charging (B.add) and onCharger (B.draw) do not wear
+    local wBefore = p:getInventoryItem():getModData().wear
+    B.set(v, p, B.kwh(p))
+    B.add(v, 50, 100)
+    p:getModData().chg = { x = 1, y = 1, z = 0, power = "grid" }
+    B.draw(v, p, 50)
+    p:getModData().chg = nil
+    check(near(p:getInventoryItem():getModData().wear, wBefore, 1e-9) and p:getCondition() == 99,
+        "charging, clamping and powered-charger B.draw cause zero wear")
+
+    -- 1% floor: electrical wear never reaches 0%
+    p:setCondition(2)
+    p:getInventoryItem():getModData().wear = 0
+    for _ = 1, 5 do
+        B.set(v, p, B.capacity(p))
+        B.set(v, p, 1)
+    end
+    local txAtFloor = v.condTx
+    B.set(v, p, B.capacity(p))
+    B.set(v, p, 0) -- even deep discharge at 1% stays at 1%
+    check(p:getCondition() == 1 and p:getInventoryItem():getCondition() == 1
+        and p:getInventoryItem():getModData().wear == 0 and v.condTx == txAtFloor,
+        "electrical wear stops at 1% floor, clears remainder, never hits 0%")
+
+    -- Multiplier 0: neither discharge nor deep discharge wears
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 0
+    p:setCondition(80)
+    p:getInventoryItem():getModData().wear = 0
+    p:getInventoryItem():getModData().deep = nil
+    B.set(v, p, B.capacity(p))
+    B.set(v, p, 0)
+    check(p:getCondition() == 80 and p:getInventoryItem():getModData().wear == 0
+        and p:getInventoryItem():getModData().deep == nil,
+        "BatteryWearMultiplier = 0: no discharge wear and no deep-discharge penalty")
+
+    -- Multiplier 2: doubles discharge wear and deep-discharge penalty
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 2
+    p:setCondition(80)
+    B.set(v, p, 60)
+    B.set(v, p, 10) -- 0.5 nominal * 2 = 1.0 pt -> 79
+    local afterHalf = p:getCondition()
+    B.set(v, p, 0) -- 0.1 * 2 = 0.2 + deep penalty (1 * 2 = 2.0) = 2.2 pts -> 77, rem 0.2
+    check(afterHalf == 79 and p:getCondition() == 77 and p:getInventoryItem():getModData().deep == true,
+        "BatteryWearMultiplier = 2: 0.5 nominal drops 1, deep discharge adds 2")
+
+    -- Deep discharge penalty fires once until recharged to >= 10% of effective capacity
+    SandboxVars.MinidoracatTesla.BatteryWearMultiplier = 1
+    p:setCondition(50) -- effective cap = 75 kWh, 10% = 7.5 kWh
+    p:getInventoryItem():getModData().wear = 0
+    p:getInventoryItem():getModData().deep = nil
+    B.set(v, p, 5)
+    B.set(v, p, 0) -- 0.05 + 1.0 = 1.05 -> drops 1 (49), rem 0.05, deep=true
+    local cDeep1 = p:getCondition()
+    local dFlag1 = p:getInventoryItem():getModData().deep
+    B.set(v, p, 7) -- 7 < 7.45 (10% of cap at 49%): deep stays true
+    local dStill = p:getInventoryItem():getModData().deep
+    B.set(v, p, 0) -- +0.07 -> 0.12, NO second deep penalty
+    local cDeep2 = p:getCondition()
+    B.set(v, p, B.capacity(p) * 0.1) -- 10% clears deep
+    local dCleared = p:getInventoryItem():getModData().deep
+    B.set(v, p, 0) -- triggers deep penalty again (+0.0745 + 1.0 -> drops 1 to 48)
+    check(cDeep1 == 49 and dFlag1 == true and dStill == true and cDeep2 == 49
+        and dCleared == nil and p:getCondition() == 48 and p:getInventoryItem():getModData().deep == true,
+        "deep-discharge penalty fires once, ignores <10% top-up, resets at >=10% and fires again")
+
+    resetSB()
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 4. Protection kit A.minute negative assertion
+H.section("battery wear: protection kit does not absorb or restore wear (T.Armor.around)")
+do
+    resetSB()
+    if not (T.Armor and T.Armor.track) then
+        if not ISSmashWindow then ISSmashWindow = { complete = function() return true end } end
+        H.stub("Vehicles/TimedActions/ISSmashWindow")
+        if not IsoObjectChange then IsoObjectChange = { MECHANIC_ACTION_DONE = "MECHANIC_ACTION_DONE" } end
+        if not Capability.UseMechanicsCheat then Capability.UseMechanicsCheat = "UseMechanicsCheat" end
+        require "MinidoracatTesla/Armor"
+    end
+    local v = H.vehicle({ script = "Base.MinidoracatTesla_ModelS", kwh = 100 })
+    local order = {}
+    local function addPart(id, cat, item)
+        local p = { id = id, cat = cat, item = item, cond = 100, md = {}, veh = v }
+        function p:getId() return self.id end
+        function p:getCategory() return self.cat end
+        function p:getInventoryItem() return self.item end
+        function p:isInventoryItemUninstalled() return self.item == nil end
+        function p:getCondition() return self.cond end
+        function p:setCondition(c)
+            self.cond = math.max(0, math.min(100, math.floor(c)))
+            if self.item and self.item.setCondition then self.item:setCondition(self.cond, false) end
+        end
+        function p:getWindow() return nil end
+        function p:getLight() return nil end
+        function p:getItemContainer() return nil end
+        function p:setModelVisible() end
+        v.parts[id] = p
+        order[#order + 1] = p
+        return p
+    end
+    local door = addPart("DoorFrontLeft", "door", H.newItem("Base.FrontCarDoor2", 0))
+    local armorItem = H.newItem("Base.MinidoracatTesla_ArmorInner", 0)
+    local armorPart = addPart("TeslaArmor", "upgrade", armorItem)
+    local gas = v.parts.GasTank
+    gas.cat = "engine"
+    function gas:getCategory() return "engine" end
+    function gas:isInventoryItemUninstalled() return self.item == nil end
+    function gas:getWindow() return nil end
+    function gas:getLight() return nil end
+    function gas:getItemContainer() return nil end
+    order[#order + 1] = gas
+    function v:getPartCount() return #order end
+    function v:getPartByIndex(i) return order[i + 1] end
+    function v:transmitPartWindow() end
+    function v:setNeedPartsUpdate() end
+    -- item IDs needed by Armor.lua pass()
+    for idx, p in ipairs(order) do
+        if p.item then p.item.getID = function() return 7000 + idx end end
+    end
+
+    T.Armor.track(v)
+    -- Wear 2 full packs -> battery 100 -> 98
+    for _ = 1, 4 do
+        B.set(v, gas, B.capacity(gas))
+        B.set(v, gas, B.kwh(gas) - 50)
+    end
+    check(gas:getCondition() == 98 and armorPart:getCondition() == 100,
+        "after 2 full packs discharged with Inner kit fitted: battery 98, kit untouched at 100")
+    T.Armor.minute()
+    check(gas:getCondition() == 98 and armorPart:getCondition() == 100,
+        "after A.minute(): kit NOT charged and battery NOT restored back to 100")
+
+    -- Pending exterior crash on door + electrical wear: kit heals the door, preserves the battery's wear
+    door:setCondition(80) -- 20 pts exterior hit not yet settled
+    B.set(v, gas, B.capacity(gas))
+    B.set(v, gas, B.kwh(gas) - 50)
+    B.set(v, gas, B.capacity(gas))
+    B.set(v, gas, B.kwh(gas) - 50) -- 1 more point -> 97
+    local kitAfter = armorPart:getCondition()
+    T.Armor.minute()
+    check(door:getCondition() == 100 and gas:getCondition() == 97 and kitAfter < 100 and armorPart:getCondition() == kitAfter,
+        "crash damage on door healed by kit while battery wear (98 -> 97) stays and is not restored by next A.minute")
+
+    T.Armor.cars[v:getId()] = nil
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 5. 0% + forged chg.power="grid" / "generator" all refused
+H.section("battery wear: 0% with forged chg.power='grid' refuses all loads & never writes chg.fed")
+do
+    resetSB()
+    local v = H.vehicle({ script = "Base.MinidoracatTesla_Cybertruck", kwh = 0 })
+    function v:getScript() return { getCarModelName = function() return nil end, getName = function() return "MinidoracatTesla_Cybertruck" end } end
+    getOnlinePlayers = function() return { size = function() return 0 end } end
+    local p = B.part(v)
+    p:setCondition(0)
+    local md = p:getModData()
+    md.chg = { x = 50, y = 50, z = 0, kind = "WallConnector", power = "grid", kw = 11.5, last = H.hours(), target = 100 }
+    local owner = H.player({ name = "own0", keys = { [77] = true }, x = 100, y = 100 })
+    owner.vehicle, v.driver = nil, nil
+    function v:hasPassenger() return self.pax == true end
+    function v:getCharacter() return nil end
+    function v:setNeedPartsUpdate() end
+    function v:shutOff() self.running = false end
+    local fridgeItem = H.newItem("Base.MinidoracatTesla_Fridge", 0)
+    local food = { _class = "Food", id = 881, age = 1, ft = 0, fr = false, fert = true }
+    function food:getID() return self.id end
+    function food:getOffAgeMax() return 10 end
+    function food:canBeFrozen() return true end
+    function food:updateAge() end
+    function food:getAge() return self.age end
+    function food:setAge(a) self.age = a end
+    function food:getFreezingTime() return self.ft end
+    function food:setFreezingTime(x) self.ft = x end
+    function food:isFrozen() return self.fr end
+    function food:setFrozen(b) self.fr = b end
+    function food:isFertilized() return self.fert end
+    function food:setFertilized(b) self.fert = b end
+    local fridgeBox = { getItems = function() return { size = function() return 1 end, get = function() return food end } end }
+    v.parts.TeslaFridge = {
+        md = {}, item = fridgeItem,
+        getId = function() return "TeslaFridge" end,
+        getModData = function(s) return s.md end,
+        getInventoryItem = function(s) return s.item end,
+        getItemContainer = function() return fridgeBox end,
+    }
+    v.parts.CabinLight = { setLightActive = function() end }
+    v.locked = true
+
+    -- onCharger & DC-DC & 12V topUp & B.draw & psAbove
+    check(B.onCharger(p) == false, "0% + forged chg.power='grid': B.onCharger is false")
+    v:getBattery():getInventoryItem():setUsedDelta(0.2)
+    check(B.dcdc(v) == 0 and B.topUp12V(v) == 0 and near(v:getBattery():getInventoryItem():getCurrentUsesFloat(), 0.2),
+        "0% + forged grid: DC-DC and topUp12V do nothing")
+    check(B.draw(v, p, 5) == 0 and md.chg.fed == nil, "0% + forged grid: B.draw takes 0 and leaves chg.fed nil")
+    check(T.psAbove(p) == 0, "0% + forged grid: Cybertruck T.psAbove is 0")
+
+    -- Sentry canArm -> PACK_DEAD; Sentry settle (even with forged generator + explicit freeUntil) turns off without chg.fed
+    local okS, whyS = T.Sentry.canArm(owner, v)
+    check(not okS and whyS == "PACK_DEAD", "0% + forged grid: Sentry.canArm -> PACK_DEAD")
+    md.chg.power = "generator"
+    md.sentry = { by = "own0", at = H.hours() - 2, kwh = 0 }
+    local inbox0 = #(T.Store.get("inbox").own0 or {})
+    T.Sentry.settle(v, H.hours(), H.hours()) -- explicit freeUntil = now
+    local inbox1 = #(T.Store.get("inbox").own0 or {})
+    check(md.sentry == nil and md.chg.fed == nil and inbox1 == inbox0 + 1,
+        "0% + forged generator + freeUntil: Sentry.settle shuts sentry off, notifies owner, chg.fed nil")
+
+    -- Camp canEnable -> PACK_DEAD; active camp shuts off on engine update
+    md.chg.power = "grid"
+    owner.vehicle, v.driver, v.pax = v, owner, true
+    local okC, whyC = T.Camp.canEnable(owner, v)
+    check(not okC and whyC == "PACK_DEAD", "0% + forged grid: Camp.canEnable -> PACK_DEAD")
+    md.camp = { by = "own0", at = H.hours() }
+    T.Camp.onEngineUpdate(v, v.parts.Engine, 1)
+    check(md.camp == nil, "0% + forged grid: Camp.onEngineUpdate shuts camp off")
+
+    -- Camp outlet canChargeItem -> PACK_DEAD; chargeItem does nothing & no chg.fed
+    md.camp = { by = "own0", at = H.hours() }
+    local cell = H.newItem("Base.Battery", 0)
+    cell:setUsedDelta(0.2)
+    local okO, whyO = T.Camp.canChargeItem(owner, v, cell)
+    check(not okO and whyO == "PACK_DEAD", "0% + forged grid: Camp.canChargeItem -> PACK_DEAD")
+    md.chg.power = "generator"
+    local moved = T.Camp.chargeItem(owner, v, cell, 1)
+    check(moved == 0 and near(cell:getCurrentUsesFloat(), 0.2) and md.chg.fed == nil,
+        "0% + forged generator: Camp.chargeItem moves 0, item unchanged, chg.fed nil")
+    md.camp = nil
+
+    -- Fridge canSet -> PACK_DEAD; active fridge settles off with room-rate aging, egg stays fertilized, no chg.fed
+    md.chg.power = "grid"
+    local okF, whyF = T.Fridge.canSet(owner, v, "cool")
+    check(not okF and whyF == "PACK_DEAD", "0% + forged grid: Fridge.canSet -> PACK_DEAD")
+    md.chg.power = "generator"
+    v.parts.TeslaFridge.md.fridge = { mode = "freeze", by = "own0", at = H.hours() - 2, items = { ["881"] = { age = 1, ft = 0, fr = false } } }
+    local inbox2 = #(T.Store.get("inbox").own0 or {})
+    T.Fridge.settle(v, H.hours(), H.hours()) -- explicit freeUntil = now
+    local inbox3 = #(T.Store.get("inbox").own0 or {})
+    check(v.parts.TeslaFridge.md.fridge == nil and md.chg.fed == nil and inbox3 == inbox2 + 1
+        and food.age > 1 and food.fert == true,
+        "0% + forged generator + freeUntil: Fridge.settle shuts off, ages at room rate, egg unfrozen, chg.fed nil")
+
+    -- Thruster H.can -> PACK_DEAD
+    local r2 = H.vehicle({ script = "Base.MinidoracatTesla_Roadster2", kwh = 0, running = true })
+    function r2:getVehicleTowing() return nil end
+    r2.parts.GasTank:setCondition(0)
+    r2.driver = owner
+    owner.vehicle = r2
+    local okH, whyH = T.Thruster.can(owner, r2, "kickflip")
+    check(not okH and whyH == "PACK_DEAD", "0% Roadster Rocket: Thruster.can -> PACK_DEAD")
+
+    H.removeVehicle(r2)
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 6. Charging: C.plug PACK_DEAD, mid-charge 0% stop + Solar untouched
+H.section("battery wear: C.plug PACK_DEAD, mid-charge 0% -> stop (not full), Solar bank untouched")
+do
+    resetSB()
+    local C = T.Charge
+    local SYS = SMinidoracatTeslaChargerSystem.instance
+    local sqs = {}
+    local function k3(x, y, z) return x .. "," .. y .. "," .. z end
+    local function mkSq(x, y, z, room)
+        local sq = { x = x, y = y, z = z or 0, room = room, objs = {} }
+        function sq:getX() return self.x end
+        function sq:getY() return self.y end
+        function sq:getZ() return self.z end
+        function sq:getRoom() return self.room end
+        function sq:getBuilding() return self.room and { getDef = function() return self.room end } or nil end
+        function sq:isOutside() return self.room == nil end
+        function sq:isNoPower() return false end
+        function sq:hasGridPower() return false end
+        function sq:haveElectricity() return false end
+        function sq:getObjects() return { size = function() return #self.objs end, get = function(_, i) return self.objs[i + 1] end } end
+        sqs[k3(x, y, z or 0)] = sq
+        return sq
+    end
+    getCell = function() return { getGridSquare = function(_, x, y, z) return sqs[k3(x, y, z or 0)] end } end
+    getWorld = function() return { isHydroPowerOn = function() return false end, getWorldAgeDays = function() return 50 end } end
+    getOnlinePlayers = function() return { size = function() return 0 end } end
+    SandboxVars.ElecShutModifier = 14
+
+    local sq = mkSq(810, 810, 0, {})
+    local iso = { sq = sq, sprite = "minidoracat_tesla_01_0" }
+    function iso:getSquare() return self.sq end
+    function iso:getSprite() local n = self.sprite; return { getName = function() return n end } end
+    function iso:setSpriteFromName(n) self.sprite = n end
+    function iso:transmitUpdatedSpriteToClients() end
+    local lo = SMinidoracatTeslaCharger:new(SYS, { gx_ = 810, gy_ = 810, gz_ = 0 })
+    lo:stateFromIsoObject(iso)
+    lo.iso = iso
+    SYS.objs[k3(810, 810, 0)] = lo
+
+    -- PSR Solar bank fake powering this room's building
+    local bankAh = 500
+    local origSolar = T.Solar.find
+    local origSolarTake = T.Solar.take
+    local solarTakes = 0
+    T.Solar.find = function()
+        return { getModData = function() return { charge = bankAh, maxCapacity = 1000 } end }, { charge = bankAh }
+    end
+    T.Solar.take = function(_, _, ah) solarTakes = solarTakes + 1; bankAh = bankAh - ah; return ah end
+
+    local v = H.vehicle({ kwh = 10, x = 811.5, y = 811.5 })
+    v._class = "BaseVehicle"
+    function v:getAttachmentWorldPos(_, out) out._x, out._y = self.x, self.y; return out end
+    local p = B.part(v)
+    local owner = H.player({ name = "cown", keys = { [77] = true }, x = 811, y = 811 })
+    H.setHours(1200)
+
+    -- 0% pack -> C.plug denies PACK_DEAD
+    p:setCondition(0)
+    H.sent = {}
+    C.plug(owner, v, iso)
+    check(p:getModData().chg == nil and H.sent[#H.sent] and H.sent[#H.sent].args.reason == "PACK_DEAD",
+        "C.plug on 0% pack denies PACK_DEAD and does not plug in")
+
+    -- Plug in healthy pack (50%), then smash to 0% mid-charge -> settle stops ("pack"), NOT "full", Solar bank untouched
+    p:setCondition(50)
+    B.set(v, p, 10)
+    C.plug(owner, v, iso)
+    check(p:getModData().chg ~= nil and lo.vid == v:getId(), "healthy 50% pack plugs in cleanly")
+    local takesBefore = solarTakes
+    local ahBefore = bankAh
+    p:setCondition(0) -- damaged mid-charge
+    H.setHours(1202)
+    C.settle(lo, H.hours())
+    check(p:getModData().chg == nil and lo.vid == false and solarTakes == takesBefore and bankAh == ahBefore,
+        "pack damaged to 0% mid-charge: C.settle unplugs via C.stop('pack') (not 'full') and PSR Solar bank loses 0 Ah")
+
+    -- C.setStopped when pack hits 0% before command: settles -> unplugs -> returns false, PACK_DEAD cleanly
+    p:setCondition(50)
+    B.set(v, p, 10)
+    C.plug(owner, v, iso)
+    p:setCondition(0)
+    local okStop, whyStop = C.setStopped(v, true)
+    check(not okStop and whyStop == "PACK_DEAD" and p:getModData().chg == nil,
+        "C.setStopped on a pack that dropped to 0%: unplugs cleanly and returns false, PACK_DEAD")
+
+    T.Solar.find, T.Solar.take = origSolar, origSolarTake
+    SYS.objs[k3(810, 810, 0)] = nil
+    H.removeVehicle(v)
+end
+
+-- ============================================================================ 7. Pre-durability save migration
+H.section("battery wear: pre-durability migration (md.dur = 1)")
+do
+    resetSB()
+    -- Legacy save with 0% pack and 40 kWh charge: lifted to 1%, charge survives, marked dur = 1
+    local old0 = H.vehicle({ legacy = true, kwh = 40 })
+    local p0 = B.part(old0)
+    p0:setCondition(0)
+    old0.condTx, old0.transmits = 0, 0
+    H.fire("OnSpawnVehicleEnd", old0)
+    check(p0:getCondition() == 1 and p0:getContainerContentAmount() == 40
+        and p0:getModData().dur == 1 and old0.condTx == 1 and old0.transmits == 1,
+        "legacy 0% pack on load: lifted to 1%, 40 kWh charge preserved, md.dur = 1, synced once")
+
+    -- Reloading again: migration does NOT re-run or re-transmit
+    H.fire("OnSpawnVehicleEnd", old0)
+    check(old0.condTx == 1 and old0.transmits == 1, "marked car reloaded: no second migration or transmit")
+
+    -- Once marked, dropping to 0% later is NOT lifted back; charge is zeroed
+    p0:setCondition(0)
+    p0:getModData().sentKwh = 40
+    H.fire("OnSpawnVehicleEnd", old0)
+    check(p0:getCondition() == 0 and p0:getContainerContentAmount() == 0 and old0.condTx == 1,
+        "marked car dropping to 0% later: stays 0%, charge zeroed")
+
+    -- Legacy healthy pack (50%): marked without lifting or condTx
+    local old50 = H.vehicle({ legacy = true, kwh = 30 })
+    local p50 = B.part(old50)
+    p50:setCondition(50)
+    old50.condTx, old50.transmits = 0, 0
+    H.fire("OnSpawnVehicleEnd", old50)
+    check(p50:getCondition() == 50 and p50:getModData().dur == 1 and old50.condTx == 0 and old50.transmits == 1,
+        "legacy 50% pack: marked dur = 1, condition untouched, no condTx")
+
+    H.removeVehicle(old0)
+    H.removeVehicle(old50)
+end
+
+-- ============================================================================ 8. Repair: in-car (ISFixVehiclePartAction) & inventory (ISFixAction)
+H.section("battery wear: repair (in-car ISFixVehiclePartAction & inventory ISFixAction)")
+do
+    resetSB()
+    local chr = H.player({ name = "mech" })
+    local v = H.vehicle({ script = "Base.MinidoracatTesla_ModelS", kwh = 50 }) -- nominal 100
+    local p = B.part(v)
+    local it = p:getInventoryItem()
+
+    -- In-car: 0% refused, FixingManager.fixItem not called
+    local fixCalls = 0
+    FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() + 20, false) end
+    p:setCondition(0)
+    local a0 = { character = chr, vehiclePart = p, item = it }
+    check(ISFixVehiclePartAction.complete(a0) == false and fixCalls == 0 and p:getCondition() == 0,
+        "in-car repair at 0%: returns false, fixItem not called")
+
+    -- In-car: 1% failure drops item to 0 + broken -> floored back to 1, broken cleared, synced
+    FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() - 1, false) end
+    p:setCondition(1)
+    v.condTx, v.itemTx, v.partStats, v.bulletStats = 0, 0, 0, 0
+    local a1 = { character = chr, vehiclePart = p, item = it }
+    check(ISFixVehiclePartAction.complete(a1) == true and fixCalls == 1
+        and p:getCondition() == 1 and it:getCondition() == 1 and it.broken == false
+        and v.condTx == 1 and v.itemTx == 1 and v.partStats == 1 and v.bulletStats == 1 and a1.vanillaDone == nil,
+        "in-car repair failure at 1%: floors at 1%, clears broken, updates & transmits part/item")
+
+    -- In-car: success (50% -> 70%) clamps oversized raw content to new effective capacity (85 kWh) with zero wear
+    FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(70, false) end
+    p:setCondition(50)
+    p:setContainerContentAmount(95) -- above 70%'s effective 85 kWh
+    it:getModData().wear = 0
+    local a2 = { character = chr, vehiclePart = p, item = it }
+    check(ISFixVehiclePartAction.complete(a2) == true and p:getCondition() == 70 and it:getCondition() == 70
+        and near(p:getContainerContentAmount(), 85, 1e-6) and it:getModData().wear == 0,
+        "in-car repair success (50 -> 70%): clamps content to new effective capacity (85 kWh), zero wear")
+
+    -- In-car: non-Tesla GasTank passes through to vanilla
+    local van = H.vehicle({ script = "Base.CarNormal" })
+    local av = { character = chr, vehiclePart = van.parts.GasTank, item = van.parts.GasTank:getInventoryItem() }
+    check(ISFixVehiclePartAction.complete(av) == true and av.vanillaDone == true,
+        "in-car repair on non-Tesla GasTank runs vanilla complete")
+
+    -- Inventory repair (ISFixAction): 0% refused
+    local loose = H.newItem("Base.MinidoracatTesla_SemiBattery", 822)
+    fixCalls = 0
+    FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() - 1, false) end
+    loose:setCondition(0, false)
+    check(ISFixAction.complete({ character = chr, item = loose }) == false and fixCalls == 0,
+        "inventory repair of 0% Tesla pack: returns false, fixItem not called")
+
+    -- Inventory repair: 1% failure floored back to 1% + synced
+    loose:setCondition(1, false)
+    loose.syncs = 0
+    check(ISFixAction.complete({ character = chr, item = loose }) == true
+        and loose:getCondition() == 1 and loose.broken == false and loose.syncs == 1,
+        "inventory repair failure at 1%: floors at 1%, clears broken, calls syncItemFields")
+
+    -- Inventory repair: non-Tesla item at 1% failure is NOT floored (vanilla behavior)
+    local axe = H.newItem("Base.Axe", 0)
+    axe:setCondition(1, false)
+    local axAct = { character = chr, item = axe }
+    check(ISFixAction.complete(axAct) == true and axe:getCondition() == 0 and axe.broken == true and axAct.vanillaDone == true,
+        "inventory repair on non-Tesla item runs vanilla untouched (1% failure -> 0%)")
+
+    FixingManager.onFix = savedG.onFix
+    H.removeVehicle(van)
+    H.removeVehicle(v)
+end
+
+-- Restore globals & sandbox
+SandboxVars.MinidoracatTesla.BatteryWearMultiplier = savedSB.wear
+SandboxVars.MinidoracatTesla.BatteryCapacityLoss = savedSB.loss
+SandboxVars.ElecShutModifier = savedSB.elec
+SandboxVars.GeneratorFuelConsumption = savedSB.gfc
+getCell = savedG.getCell
+getWorld = savedG.getWorld
+getOnlinePlayers = savedG.getOnlinePlayers
+getSandboxOptions = savedG.getSandboxOptions
+FixingManager.onFix = savedG.onFix

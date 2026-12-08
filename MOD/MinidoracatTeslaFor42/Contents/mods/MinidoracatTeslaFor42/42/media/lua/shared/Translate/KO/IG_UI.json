@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "고전압 배터리",
     "IGUI_MinidoracatTesla_Part_Engine": "구동 장치",
     "IGUI_MinidoracatTesla_Part_Battery": "저전압 배터리",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "전원이 있는 충전기에 연결되어 있으면 충전기에서, 그렇지 않으면 고전압 배터리가 5%% 이상 남아 있을 때 고전압 배터리에서 자동 충전됩니다. <LINE> 조명, 라디오, 사이렌, 경보 장치에 전력을 공급합니다. 시동할 때마다 조금씩 줄어들며, 10%% 이하에서는 시동이 걸리지 않습니다. 경적과 호출에도 필요합니다.",
     "IGUI_MinidoracatTesla_Part_Heater": "히트 펌프",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "후드",
     "IGUI_MinidoracatTesla_Part_TruckBed": "후면 트렁크",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "냉장고가 꺼졌습니다: 배터리 20%% 미만",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "냉장고가 장착되어 있지 않습니다",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "적재함 콘센트 끄기",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: 잠금장치가 고장나 잠기지 않습니다"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: 잠금장치가 고장나 잠기지 않습니다",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "전기를 저장합니다. 목록의 퍼센트는 새 배터리 용량 대비 남은 충전량이며, 괄호 안은 내구도입니다.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "이 배터리: 내구도 %1%%, 사용 가능 용량 %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "내구도가 낮을수록 저장 용량이 줄어듭니다: 내구도 50%%일 때 용량 %1%%, 1%%일 때 약 %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "이 서버에서는 내구도가 용량에 영향을 주지 않지만, 내구도 0%%에서는 사용할 수 없습니다.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "주행 및 주차 중 전력을 쓰면 마모됩니다: 완충 1회분 전력을 쓸 때마다 내구도가 약 1%% 줄고, 0까지 비우면 완충 1회분 마모가 추가됩니다. 전력 마모는 1%%에서 멈춥니다.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "주행 및 주차 중 전력을 쓰면 마모됩니다: 완충 약 %1회분 전력을 쓸 때마다 내구도가 1%% 줄고, 0까지 비우면 완충 1회분 마모가 추가됩니다. 전력 마모는 1%%에서 멈춥니다.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "이 서버에서는 전력 사용에 의한 마모가 꺼져 있습니다.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "충돌, 총격, 탈부착 실패로도 내구도가 줄어듭니다. 차체 보강 키트나 불바 키트가 장착되어 있으면 충돌과 총격 피해를 먼저 흡수하지만 전력 마모는 막지 못합니다.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "내구도 0%% 배터리는 시동, 충전, 전력 공급이 불가능하고 수리도 할 수 없어 교체해야 합니다.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "내구도 1%% 이상이면 여기서 우클릭해 '수리하기'를 할 수 있으며, 수리할수록 회복량이 줄어듭니다.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "고전압 배터리 손상됨",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "내구도 0%%: 시동·충전·전력 공급 불가",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "고전압 배터리가 손상되었습니다 (내구도 0%%)"
 }

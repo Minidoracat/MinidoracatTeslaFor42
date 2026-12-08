@@ -83,6 +83,7 @@ module Base
         {
             category = engine,
             specificItem = false,
+            repairMechanic = true,
             durability = 5,
             container
             {

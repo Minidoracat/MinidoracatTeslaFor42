@@ -930,6 +930,23 @@ check(flyFirst == 9 and h.msgId == 1, "a door open while landing: the landing's 
 tesla.parts.DoorFrontLeft.door.open = false
 slow()
 check(h.msgId == id0 and h.msgTitle == title0, "landed, door shut: the pill as before the flight (" .. tostring(h.msgTitle) .. ")")
+-- dead pack (0% condition): msgId 10 beats door open / low battery, but flying still goes first
+tesla.parts.GasTank:setCondition(0)
+tesla.parts.DoorFrontLeft.door.open = true
+slow()
+local deadOverDoor = h.msgId
+local deadTitle, deadSub, deadIcon = h.msgTitle, h.msgSub, h.msgIcon
+fl = "land"
+slow()
+local flyOverDead = h.msgId
+fl = nil
+tesla.parts.DoorFrontLeft.door.open = false
+tesla.parts.GasTank:setCondition(100)
+slow()
+check(deadOverDoor == 10 and deadTitle == "IGUI_MinidoracatTesla_HUD_PackDead"
+    and deadSub == "IGUI_MinidoracatTesla_HUD_PackDeadSub" and deadIcon == "i_warn"
+    and flyOverDead == 9 and h.msgId == id0,
+    "0% pack: msgId 10 (HUD_PackDead / HUD_PackDeadSub, i_warn) beats door open, flying still beats it")
 local realAir2 = T.Thruster.air
 T.Thruster.air = function() return nil end -- a car without thrusters: H.flight never asked
 local asked = false
