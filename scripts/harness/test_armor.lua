@@ -310,6 +310,14 @@ H.spAction(ISSmashWindow, smash(pane), function() pane.cond = 0 end) -- no minut
 H.fire("EveryOneMinute")
 check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
     "...nor complete's settle with the action already off the queue (the pane named by complete), nor the next minute")
+-- complete's early settle lets the sentry look, but leaves it the pane being smashed: Sentry's own smash hook reports it
+-- with the smasher's name (or not at all for the owner), never an anonymous alert first (round 4 Codex)
+v, pane = knockable("Inner")
+local skipped
+T.Sentry.look = function(car_, ...) if car_ == v then skipped = ... end end
+H.spAction(ISSmashWindow, smash(pane), function() pane.cond = 0 end)
+T.Sentry.look = nil
+check(skipped == pane, "SP: complete's early settle hands the sentry the pane being smashed to leave out")
 v, pane = knockable("Inner")
 pane.cond = 80 -- a zombie's hit since the last minute
 -- an Armor Glass smash: Truck.lua's complete (wrapped inside this one) takes 34 in its own A.around

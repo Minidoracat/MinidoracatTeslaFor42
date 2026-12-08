@@ -559,8 +559,6 @@ function C.settle(o, now, ...)
     local own = { kw = kw, peak = chg.peak }
     local sq = iso:getSquare()
     local t0 = math.min(chg.last or now, now)
-    local cap = B.capacity(part)
-    local limit = cap * chg.target / 100
     local gUntil = gridUntil(o.kind, sq)
     local fuel = T.fuelPerKwh() -- litres per kWh: a full charge costs the same at any charging speed or curve
     local ahK = T.Solar.ahPerKwh() -- a PSR bank's Ah per kWh, the same way
@@ -591,6 +589,9 @@ function C.settle(o, now, ...)
     chg.hold = nil
     -- the air first, off the pack: the charge below pays it back
     settleAir(v, part)
+    -- the capacity after it: a refill that wears a point shrinks the pack and the target with it
+    local cap = B.capacity(part)
+    local limit = cap * chg.target / 100
     local wasKw = 0
     if prevSup then
         wasKw = (draws[o] and draws[o].kw) or math.min(chg.kw or 0, shareLeft(o, supKey, wasSrc))

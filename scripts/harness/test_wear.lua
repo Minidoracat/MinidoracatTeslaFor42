@@ -121,18 +121,22 @@ do
     check(blocked == false and args.vehicle == nil and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
         "Guard vehicle/startEngine zeroes 0% Tesla pack before vanilla runs and returns false")
 
-    -- SP drive key (no startEngine command there): the forward key clears a 0% pack's charge, another key leaves it
+    -- SP drive key (no startEngine command there): the forward key clears a 0% pack's charge, another key leaves it.
+    -- Either key of a binding counts (Core.java isKey: the key or its second, as vanilla's controller reads it)
     local core0, nap0, gsp0 = getCore, getNumActivePlayers, getSpecificPlayer
-    getCore = function() return { getKey = function(_, n) return n == "Forward" and 17 or n == "Backward" and 31 or 0 end } end
+    local binds = { Forward = { 17, 200 }, Backward = { 31, 208 } }
+    getCore = function()
+        return { isKey = function(_, n, k) local b = binds[n]; return b ~= nil and (b[1] == k or b[2] == k) end }
+    end
     getNumActivePlayers = function() return 1 end
     getSpecificPlayer = function(i) return i == 0 and drv or nil end
     p:setContainerContentAmount(25)
     p:getModData().sentKwh = 25
     T.onDriveKey(30)
     local kept = p:getContainerContentAmount()
-    T.onDriveKey(17)
+    T.onDriveKey(200)
     check(kept == 25 and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
-        "SP forward key in a 0% Tesla clears the pack's charge before the start finds it; another key leaves it")
+        "SP forward key (its second binding) in a 0% Tesla clears the pack's charge before the start finds it; another key leaves it")
     getCore, getNumActivePlayers, getSpecificPlayer = core0, nap0, gsp0
 
     H.removeVehicle(v)
@@ -208,6 +212,18 @@ do
         and near(wNoPower, wPlain + 10 / nom, 1e-6) and near(wTarget, wNoPower + 5 / nom, 1e-6) and p:getCondition() == 99,
         "charging, clamping, powered-charger B.draw and a refill the charger charges back cause zero wear; a refill while "
             .. "stopped or shut out (nopower), the part above the target, and a plain pack draw while plugged in wear")
+    -- a Cybertruck's feed while full holds no share (chg.kw 0: the others may hold it all, round 4 Codex): the refill
+    -- wears; with a share it holds, it is charged back
+    p:getInventoryItem():getModData().wear = 0
+    B.set(v, p, B.capacity(p) * 0.9)
+    p:getModData().chg = { x = 1, y = 1, z = 0, power = "powershare", sup = 7, kw = 0, paused = "full", target = 100 }
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
+    local wFull0 = p:getInventoryItem():getModData().wear
+    p:getModData().chg.kw, p:getModData().chg.paused = 11, nil
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
+    check(near(wFull0, 10 / nom, 1e-6) and near(p:getInventoryItem():getModData().wear, wFull0, 1e-9),
+        "a refill on a full car fed by a Cybertruck (no share held) wears; with a share held it is charged back, no wear")
+    p:getModData().chg = nil
 
     -- 1% floor: electrical wear never reaches 0%
     p:setCondition(2)
@@ -622,6 +638,19 @@ do
     C.settle(lo, H.hours())
     check(p:getCondition() == 100 and near(B.kwh(p), nom * 0.9, 1e-3) and p:getModData().chg.paused == "full",
         "C.settle on a pack the kit owes: paid first, charged to 90% of the whole pack, then full")
+    -- a refill that wears a point in the same settle (settleAir) shrinks the target with the pack: read after it, the
+    -- charge stops at the new target and reads full (round 4 Codex)
+    local repayStub = B.repay
+    B.repay = repay0
+    local hs0, hc0 = T.Thruster.settle, T.Thruster.conf
+    T.Thruster.conf = function() return true end
+    T.Thruster.settle = function(_, q) q:setCondition(q:getCondition() - 1) end
+    p:setContainerContentAmount(nom * 0.85)
+    H.setHours(1214)
+    C.settle(lo, H.hours())
+    T.Thruster.settle, T.Thruster.conf, B.repay = hs0, hc0, repayStub
+    check(p:getCondition() == 99 and near(B.kwh(p), B.capacity(p) * 0.9, 1e-3) and p:getModData().chg.paused == "full",
+        "C.settle with a refill wearing a point: the target read after it, charged to 90% of the smaller pack, full")
     -- the car's loads a source could not pay come off a pack the kit owes (here a hit to 0%: it reads 0 kWh) with the
     -- debt below 0 kept for B.set to move (C.payFed unclamped)
     p:getModData().chg = nil

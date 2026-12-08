@@ -47,7 +47,7 @@ end
 -- shortcut: keyboard only; a controller's trigger waits for the next part update (a game minute), as before.
 function T.onDriveKey(key)
     local core = getCore()
-    if key ~= core:getKey("Forward") and key ~= core:getKey("Backward") then return end
+    if not (core:isKey("Forward", key) or core:isKey("Backward", key)) then return end -- a binding's key or its second
     for pn = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(pn)
         local v = p and p:getVehicle()

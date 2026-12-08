@@ -22,7 +22,13 @@ local function now() return getGameTime():getWorldAgeHours() end
 -- standby (Battery.onCharger): free until `freeUntil` (world hour), by default until its power ended
 -- (Charge.powerUntil: the grid shut-off, which an unloaded car can pass; without that module, while plugged in). On a
 -- generator that standby costs its fuel (chg.fed, as Battery.draw).
-function S.settle(vehicle, ...)
+-- vehicle id -> true while its standby is settled: a pack write in there can wear a point, and the wear's early kit
+-- settle (Battery.lua B.wear -> Armor.lua A.settle -> S.look) must not settle or alert the same car again (it would
+-- take the same stretch twice and ring twice). shortcut: a loss on another window the kit then puts back unseen goes
+-- unreported; it takes that wear point landing in the minute of that loss.
+local busy = {}
+
+local function settle(vehicle, ...)
     local t, freeUntil = ...
     local part = T.Battery.part(vehicle)
     if not part then return end
@@ -64,6 +70,15 @@ function S.settle(vehicle, ...)
     end
     T.Battery.topUp12V(vehicle) -- the vanilla alarm needs 12V > 0 (BaseVehicle.java:9397-9399)
     vehicle:transmitPartModData(part)
+end
+
+function S.settle(vehicle, ...)
+    local id = vehicle:getId()
+    if busy[id] then return end
+    busy[id] = true
+    local ok, err, trace = pcall(settle, vehicle, ...)
+    busy[id] = nil
+    if not ok then error(err, trace or 0) end -- Kahlua's second argument is the trace (BaseLib.java:248-257)
 end
 
 -- Already on: stays as it is. A fresh record would drop the standby drain since the last settle (`at`) and hand
@@ -375,14 +390,15 @@ function S.smashing(vehicle, ...)
     return false
 end
 
-function S.checkWindows(vehicle, actor)
+function S.checkWindows(vehicle, actor, ...)
+    local skip = ... -- optional: a pane whose own hook reports it (a smash completing: S.look below)
     local s = armedState(vehicle)
     if not s then return end
     if not s.win then return S.markWindows(vehicle) end -- armed before windows were watched
     local hitId, hitCond
     for i = 0, vehicle:getPartCount() - 1 do
         local p = vehicle:getPartByIndex(i)
-        if p:getWindow() then
+        if p ~= skip and p:getWindow() then
             local id, c = p:getId(), p:getCondition()
             local was = s.win[id]
             if was and c < was then
@@ -409,9 +425,13 @@ local function lastHitter(id, t)
 end
 
 -- one car's look out of turn: a protection kit about to put its windows back before the minute's scan (Armor.lua
--- A.settle); blamed as the scan would
-function S.look(vehicle)
-    if armedState(vehicle) then S.checkWindows(vehicle, lastHitter(vehicle:getId(), now())) end
+-- A.settle); blamed as the scan would. smashed (optional): the pane a smash is completing, left to the smash hook
+-- (SP breaks it before complete runs, S.smashing no longer sees the action); none while its standby is settled
+function S.look(vehicle, ...)
+    local smashed = ...
+    if armedState(vehicle) and not busy[vehicle:getId()] then
+        S.checkWindows(vehicle, lastHitter(vehicle:getId(), now()), smashed)
+    end
 end
 
 function S.scan()
