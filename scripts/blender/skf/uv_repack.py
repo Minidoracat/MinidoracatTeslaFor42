@@ -27,6 +27,8 @@ How (does not alter vertex positions, normals, or triangles on the car mesh -- w
 6. Copy UV0 back to the original mesh by 1-to-1 loop index, place SWATCH faces in the right strip, and copy to UV1.
 7. Self-check: no two islands share a texel at 2048 (else SystemExit); the log prints the closest two mask zones.
 Every cfg key is required (cars/model_s.py UV_REPACK): no default combination has ever been built.
+Optional key: `bucket_max` (int, Cybercab: its Grille adds 762 2-face strips to one Head bucket, where O(K*F^2)
+MaxRects stalls; when set, any bucket larger than `bucket_max` is chunked after sorting by size; unset cars unchanged).
 """
 from collections import deque
 import math
@@ -760,10 +762,19 @@ def unwrap_repack(car, c, cfg, pv, zn, swatch, swatch_u, skin, lamps, wordmark):
             standalones.append(d)
         else:
             buckets.setdefault(d["bkey"], []).append(d)
+    max_b = cfg.get("bucket_max")
     real_buckets = []
     for bkey, blist in sorted(buckets.items()):
         if len(blist) == 1:
             standalones.append(blist[0])
+        elif max_b and len(blist) > max_b:
+            blist_s = sorted(blist, key=lambda d: (-max(d["w"], d["h"]), -(d["w"] * d["h"]), d["id"]))
+            for i in range(0, len(blist_s), max_b):
+                chunk = blist_s[i:i + max_b]
+                if len(chunk) == 1:
+                    standalones.append(chunk[0])
+                else:
+                    real_buckets.append((bkey, chunk))
         else:
             real_buckets.append((bkey, blist))
 

@@ -256,6 +256,27 @@ CAR = dict(
     PAINT_MAT="Paint",
     UV_FILL=True,                          # (convert.py fill_slivers) texels the bake left black under sliver UVs
     UV_FILL_TONE=True,                     # (convert.py textures) the filled texels stay out of the paint's quantiles
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the 3,627
+    # smart_project slivers (85.2% empty UV square, 1.510 px/cm visible paint; Grille alone had 762 2-face strips).
+    # - bucket_max=64 chunks oversized buckets (Grille's 789-island Head bucket stalled MaxRects) after sorting by size.
+    # - inner_margin_uv=0.0080 keeps same-bucket islands >=17 px @2048 apart so Head trim strips that GROOVE_INK +
+    #   MASK_PAINT_GUARD later re-zone to GuardLH/GuardRH still hold >=15 px @2048 mask-zone clearance (at 0.0030 they
+    #   sat 8 px from Head neighbours). gap_cells=3 @384 and corner_cells=7 keep cross-zone >=17 px and corners >=37 px.
+    # - Weights: vis_dark=0.55 / hid_dark=0.35 shrink dark trim (still 1.969 px/cm, 1.28x uv=1) and 10.2 m^2 hidden
+    #   backing so exterior paint reaches 3.374 px/cm (2.23x uv=1; body 3.375, doors 3.364, trunk 3.379, within 0.4%);
+    #   glass=0.50 keeps panes at 1.689 px/cm; stop=1.60 lifts brake/lamp 512 coverage 3.2x-16.6x over uv=1.
+    # The new layout gives the paint's tone quantiles other texel shares, so the spread is pinned to uv=1's
+    # (PAINT_ANCHORS, convert.py, from a uv=1 rebuild): 3D-visible Gold within 1 level of uv=1 across p5..p95.
+    PAINT_ANCHORS=(0.12698, 0.24756, 0.31629, 0.45754, 0.51819, 0.5851, 0.61594, 0.62),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0080,
+        bucket_max=64,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.55, hid_dark=0.35, glass=0.50,
+            light=1.0, stop=1.60,
+        ),
+    ),
     HGT_CORNER=True,                       # (convert.py textures: the collapsed body's big triangles drew steps)
     # the hood's seam groove (the hood stays on the body: no SEAM_LINE part) drawn as an even line along the prep's
     # own hood path instead of its 5 mm groove's ragged dark texels (convert.py groove_ink)

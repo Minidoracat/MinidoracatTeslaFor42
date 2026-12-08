@@ -2,12 +2,12 @@
   {
     "car": "cybercab",
     "vehicle": "MinidoracatTesla_Cybercab",
-    "uv": 1,
-    "uvhash": "ae0e172024824886",
+    "uv": 2,
+    "uvhash": "6abcc44f280865d0",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab.fbx": "3bdab3b99a627c6e7e38373d4b1dd1a94df1b726c5be327955fef4f7bb8e4a54",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab_Doors.fbx": "a0ae006478a63724b8600d08c9884a8bfcd2194fe5bc1c143f9094b82e17471e",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Cybercab_Gold.png": "0d5c1f7b01a9deeec7d5cd94a6a10080a2aeeb3e244c2a4a983b8a344c55a269"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab.fbx": "589b0d2066181a5c7efb24cc25b4e7b74a83b05362b2663d474e072d40a43493",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Cybercab_Doors.fbx": "c5e0605188df73e407e3b8d955223a15473e05dc86a87bf43654982c554fd34d",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Cybercab_Gold.png": "568e840c003c2163866d83728c68ac2b7021354d433a9bf3f883822712b61807"
     }
   },
   {
