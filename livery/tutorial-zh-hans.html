@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>教程：制作一辆黑白警用 Cybertruck</title>
+  <script>
+    // The theme the tool saved (teslaLiveryTheme = light | dark), else the system's, before the first paint.
+    (function () {
+      "use strict";
+      var KEY = "teslaLiveryTheme";
+      var root = document.documentElement;
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      var choice = null;
+      try { choice = localStorage.getItem(KEY); } catch (e) {}
+      if (choice !== "light" && choice !== "dark") choice = "system";
+      function applyTheme() {
+        root.dataset.theme = choice === "system" ? (mq.matches ? "dark" : "light") : choice;
+      }
+      applyTheme();
+      mq.addEventListener("change", applyTheme);
+      document.addEventListener("DOMContentLoaded", function () {
+        var sel = document.getElementById("select-theme");
+        var label = document.getElementById("theme-current");
+        function show() { label.textContent = sel.selectedOptions[0].textContent; }
+        sel.value = choice;
+        show();
+        sel.addEventListener("change", function () {
+          choice = sel.value;
+          try {
+            if (choice === "system") localStorage.removeItem(KEY);
+            else localStorage.setItem(KEY, choice);
+          } catch (e) {}
+          applyTheme();
+          show();
+        });
+        document.getElementById("select-lang").addEventListener("change", function () { location.href = this.value; });
+      });
+    })();
+  </script>
+  <style>
+    :root, :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1318;
+      --panel: #171d26;
+      --panel-2: #1f2733;
+      --border: #2c3747;
+      --field-border: #4a5c76;
+      --text: #e6ecf4;
+      --muted: #93a1b5;
+      --accent: #3b82f6;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --on-primary: #ffffff;
+      --link: #93c5fd;
+      --ok: #22c55e;
+      --ok-bg: #132a1d;
+      --warn: #f59e0b;
+      --warn-bg: #261d0f;
+      --err: #f87171;
+      --err-bg: #2c1618;
+      --btn-hover-bg: #263140;
+      --btn-hover-border: #4a5c76;
+      --danger-text: #fca5a5;
+      --danger-border: #5b2b2b;
+      --danger-hover-bg: #3f1d1d;
+      --danger-hover-border: #7f1d1d;
+      --slot-border: #3d4d63;
+      --drag-bg: #1d2d44;
+      --ok-border: #2f5e42;
+      --thumb-check-a: #262f3b;
+      --thumb-check-b: #1c232d;
+      --preview-check-a: #1f2630;
+      --preview-check-b: #161b23;
+      --preview-3d-a: #222a36;
+      --preview-3d-b: #12171f;
+      --locked-bg: #141922;
+      --shadow: rgba(0, 0, 0, 0.45);
+      --code-bg: #10151c;
+      --code-text: #cbd5e1;
+      --badge-bg: #1d3a5f;
+      --badge-text: #93c5fd;
+      --notice-bg: #1c1912;
+      --notice-border: #594417;
+      --notice-text: #fcd34d;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #e8edf3;
+      --panel: #f5f7fa;
+      --panel-2: #fbfcfd;
+      --border: #b9c4d1;
+      --field-border: #7a8aa0;
+      --text: #1a2330;
+      --muted: #4a586b;
+      --accent: #2563eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --on-primary: #ffffff;
+      --link: #1d4ed8;
+      --ok: #15703a;
+      --ok-bg: #dff2e6;
+      --warn: #9a4a05;
+      --warn-bg: #fcf0d8;
+      --err: #b42020;
+      --err-bg: #fbe8e8;
+      --btn-hover-bg: #e6ecf3;
+      --btn-hover-border: #8d9cb0;
+      --danger-text: #b42323;
+      --danger-border: #e0b0b0;
+      --danger-hover-bg: #fbeaea;
+      --danger-hover-border: #cf8585;
+      --slot-border: #95a4b7;
+      --drag-bg: #dfe9fb;
+      --ok-border: #5fae7b;
+      --thumb-check-a: #d5dce5;
+      --thumb-check-b: #eef2f6;
+      --preview-check-a: #d3dae3;
+      --preview-check-b: #edf1f5;
+      --preview-3d-a: #dde5ef;
+      --preview-3d-b: #c7d2e0;
+      --locked-bg: #e3e9f0;
+      --shadow: rgba(30, 41, 59, 0.22);
+      --code-bg: #eef2f7;
+      --code-text: #243041;
+      --badge-bg: #dbe6fa;
+      --badge-text: #1c4a94;
+      --notice-bg: #fbf3df;
+      --notice-border: #dcbc6a;
+      --notice-text: #674700;
+    }
+    * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: clip; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-brand { min-width: 0; flex: 1 1 320px; }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      overflow-wrap: anywhere;
+    }
+    header .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 0 1 auto;
+    }
+    .tutorial-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .tutorial-link:hover { text-decoration: underline; }
+    .tutorial-link svg { width: 16px; height: 16px; flex: none; }
+    main {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      flex: 1 0 auto;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .steps-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .preview-col {
+      position: sticky;
+      top: 20px;
+      min-width: 0;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .preview-col { position: static; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .step-card.is-warn { border-color: var(--warn); }
+    .step-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      margin-top: 1px;
+    }
+    .step-card.is-done .step-num {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+    .step-card.is-warn .step-num {
+      background: var(--warn-bg);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+    .step-card.is-cur .step-num {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .step-head-text { min-width: 0; flex: 1; }
+    .step-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .step-summary {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+    .step-card.is-warn .step-summary { color: var(--warn); }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input[type="color"], input[type="text"], button {
+      font: inherit;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    input[type="text"].is-invalid {
+      border-color: var(--warn);
+    }
+    input[type="text"][readonly], input[type="text"].is-locked {
+      background: var(--locked-bg);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .field { margin-bottom: 12px; min-width: 0; }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end; /* a long label that wraps (de, es) must not push its input below its neighbour's */
+    }
+    .form-grid-2 .field { margin-bottom: 0; }
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+    .field-head label { margin-bottom: 0; }
+    .field-val {
+      font-size: 11px;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .field-val.ok { color: var(--ok); }
+    .field-val.err { color: var(--warn); }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row:has(> .field) { align-items: flex-end; }
+    .row > * { flex: 1; min-width: 0; }
+    .picker {
+      position: relative;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .picker:hover { border-color: var(--btn-hover-border); background: var(--btn-hover-bg); }
+    .picker:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .picker svg { width: 18px; height: 18px; flex: none; }
+    /* the native select covers the whole control, border included, invisible: a click on the icon opens its menu */
+    .picker select { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; }
+    :root[data-theme="light"] .icon-moon, :root:not([data-theme="light"]) .icon-sun { display: none; }
+    .adv-menu {
+      position: relative;
+      flex: none;
+    }
+    .adv-menu-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .adv-menu-btn:hover { border-color: var(--btn-hover-border); background: var(--btn-hover-bg); }
+    .adv-menu-btn svg { width: 14px; height: 14px; flex: none; }
+    .adv-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 4px);
+      min-width: 240px;
+      max-width: calc(100vw - 24px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      box-shadow: 0 8px 24px var(--shadow);
+      z-index: 30;
+    }
+    .adv-popover .btn {
+      width: 100%;
+      justify-content: flex-start;
+      border-color: transparent;
+      background: transparent;
+      text-align: left;
+    }
+    .adv-popover .btn:hover:not(:disabled) {
+      background: var(--btn-hover-bg);
+      border-color: var(--border);
+    }
+    .view-name { text-transform: uppercase; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      max-width: 100%;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--btn-hover-border); background: var(--btn-hover-bg); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-danger {
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover-bg); border-color: var(--danger-hover-border); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .custom-color-input {
+      width: 100%;
+      height: 36px;
+      padding: 2px;
+      background: var(--panel-2);
+      border: 1px solid var(--field-border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tpl-block { margin-top: 12px; }
+    .multi-drop {
+      border: 1px dashed var(--slot-border);
+      border-radius: 8px;
+      padding: 16px 14px;
+      background: var(--panel-2);
+      text-align: center;
+      margin-bottom: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .multi-drop.dragover {
+      border-color: var(--accent);
+      background: var(--drag-bg);
+    }
+    .multi-drop-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .multi-drop .btn { margin-top: 10px; }
+    .drop-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .drop-slot {
+      border: 1px dashed var(--slot-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-slot.dragover {
+      border-color: var(--accent);
+      background: var(--drag-bg);
+    }
+    .drop-slot.loaded {
+      border-style: solid;
+      border-color: var(--ok-border);
+    }
+    .drop-slot.bad {
+      border-style: solid;
+      border-color: var(--warn);
+    }
+    .thumb {
+      width: 68px;
+      height: 36px;
+      border-radius: 4px;
+      background: repeating-conic-gradient(var(--thumb-check-a) 0% 25%, var(--thumb-check-b) 0% 50%) 50% / 12px 12px;
+      object-fit: contain;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .slot-info { flex: 1 1 130px; min-width: 0; }
+    .slot-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+    .slot-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drop-slot:not(.loaded) .slot-meta { white-space: normal; }
+    .slot-err { font-size: 11px; color: var(--warn); margin-top: 2px; overflow-wrap: anywhere; }
+    .slot-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; }
+    .slot-actions .btn { padding: 5px 9px; font-size: 12px; }
+    input[type="file"].hidden-input { display: none; }
+    .step2-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+    .accessories-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .preview-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .preview-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .preview-tab.active {
+      background: var(--btn-hover-bg);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .preview-tab:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .auto-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .auto-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex: none;
+    }
+    .auto-badge.is-ok .auto-dot { background: var(--ok); }
+    .auto-badge.is-ok { color: var(--ok); }
+    .auto-badge.is-busy .auto-dot { background: var(--warn); }
+    .auto-badge.is-err .auto-dot { background: var(--err); }
+    .auto-badge.is-err { color: var(--err); }
+    .preview-wrap {
+      background: repeating-conic-gradient(var(--preview-check-a) 0% 25%, var(--preview-check-b) 0% 50%) 50% / 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 360px;
+      overflow: hidden;
+      padding: 12px;
+    }
+    .preview-3d-wrap {
+      position: relative;
+      height: 420px;
+      min-height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, var(--preview-3d-a), var(--preview-3d-b));
+    }
+    #preview-3d-stage {
+      width: 100%;
+      height: 100%;
+    }
+    .preview-3d-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--panel-2);
+      opacity: 0.85;
+    }
+    .preview-fallback {
+      margin-top: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .preview-credit {
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
+    .zip-drop {
+      margin-top: 12px;
+      border: 1px dashed var(--slot-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .zip-drop.dragover {
+      border-color: var(--accent);
+      background: var(--drag-bg);
+    }
+    .zip-drop-text {
+      font-size: 12px;
+      color: var(--muted);
+      flex: 1 1 180px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .kept-notes {
+      margin-top: 10px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .kept-notes-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .kept-notes-file {
+      margin-top: 4px;
+      font-weight: 600;
+    }
+    .kept-notes-lines {
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: var(--code-text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #preview-canvas {
+      max-width: 100%;
+      max-height: 520px;
+      image-rendering: auto;
+      border-radius: 4px;
+      box-shadow: 0 8px 28px var(--shadow);
+    }
+    .preview-meta { margin-top: 8px; min-height: 16px; }
+    .id-box, .hsv-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .id-box { margin-top: 12px; }
+    .id-box span, .hsv-box span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 18px;
+      overflow-wrap: anywhere;
+    }
+    .status:empty { display: none; }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+    .status.err { color: var(--err); }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      margin: 6px 0;
+      cursor: pointer;
+    }
+    .check-row input { width: auto; margin: 0; flex: none; }
+    .check-row select { width: auto; flex: none; }
+    .check-row.sub { margin-left: 24px; }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+    .hint.warn { color: var(--warn); }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      overflow-wrap: anywhere;
+    }
+    .pack-list-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .pack-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .pack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pack-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pack-item-title {
+      font-size: 13px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .pack-item-body { min-width: 0; flex: 1; }
+    .pack-item-meta {
+      font-size: 11px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      vertical-align: middle;
+    }
+    .done-box {
+      margin-top: 14px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .done-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ok);
+      overflow-wrap: anywhere;
+    }
+    .done-install {
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+    .done-warn {
+      font-size: 12px;
+      color: var(--warn);
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
+    .done-id-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .done-id-row {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code-text);
+    }
+    .done-id-row span { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+    .adv-accordion {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .adv-accordion summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .adv-accordion summary::-webkit-details-marker { display: none; }
+    .adv-accordion summary::after { content: "›"; font-size: 16px; transition: transform 0.15s; }
+    .adv-accordion[open] summary::after { transform: rotate(90deg); }
+    .adv-body {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .notice-box {
+      background: var(--notice-bg);
+      border: 1px solid var(--notice-border);
+      color: var(--notice-text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      padding: 14px 24px;
+    }
+    .footer-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .footer-inner a { color: var(--link); }
+    .footer-inner a + a { margin-left: 12px; }
+    @media (max-width: 640px) {
+      header { padding: 12px 14px; }
+      main { padding: 14px 12px; }
+      footer { padding: 12px 14px; }
+      .picker { padding: 0; }
+      .picker-text { display: none; }
+      .form-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+  
+    main { display: block; max-width: 920px; }
+    .back-link { font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; }
+    .back-link:hover { text-decoration: underline; }
+    article {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 28px 24px;
+      font-size: 15px;
+      line-height: 1.7;
+      overflow-wrap: break-word;
+    }
+    article h1 { font-size: 24px; line-height: 1.3; }
+    article h2 { font-size: 18px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); }
+    article a { color: var(--link); }
+    article img { display: block; max-width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; }
+    article li { margin: 4px 0; }
+    article code { background: var(--code-bg); color: var(--code-text); border-radius: 4px; padding: 1px 5px; font-size: 0.9em; }
+    article pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.4; }
+    article pre code { padding: 0; }
+    @media (max-width: 640px) {
+      main { padding: 12px; }
+      article { padding: 4px 16px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back-link" href="index.html">&larr; Tesla Collection 外观包制作工具</a>
+    <div class="row">
+      <div class="picker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M2.5 12h19" /><path d="M12 2.5c2.6 2.7 3.9 5.9 3.9 9.5s-1.3 6.8-3.9 9.5c-2.6-2.7-3.9-5.9-3.9-9.5s1.3-6.8 3.9-9.5z" /></svg>
+        <span class="picker-text">简体中文</span>
+        <select id="select-lang" aria-label="语言" autocomplete="off"><option value="tutorial.html">English</option><option value="tutorial-zh.html">繁體中文</option><option value="tutorial-zh-hans.html" selected>简体中文</option><option value="tutorial-ja.html">日本語</option><option value="tutorial-ko.html">한국어</option><option value="tutorial-ru.html">Русский</option><option value="tutorial-es.html">Español</option><option value="tutorial-pt.html">Português</option><option value="tutorial-tr.html">Türkçe</option><option value="tutorial-fr.html">Français</option><option value="tutorial-pl.html">Polski</option><option value="tutorial-de.html">Deutsch</option></select>
+      </div>
+      <div class="picker">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z" /></svg>
+        <span class="picker-text" id="theme-current"></span>
+        <select id="select-theme" aria-label="主题" autocomplete="off">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </div>
+    </div>
+  </header>
+  <main>
+    <article>
+<h1>教程：制作一辆黑白警用 Cybertruck</h1>
+<p>这份教程带你从一张空白模板做到在游戏里看到车。每个栏位的完整规则在<a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md">作者指南</a>，这里只走一遍流程。</p>
+<p><img src="tutorial/result.jpg" alt="成品：游戏里的黑白警用 Cybertruck，旁边是原厂的 Cybertruck" /></p>
+<h2>你需要</h2>
+<ul>
+<li>Project Zomboid Build 42，并订阅 <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237">Tesla Collection</a>（<code>42.22.2-0.16.0</code> 以上）。</li>
+<li>支持图层、能保存透明 PNG 的绘图软件（Krita、GIMP、Photopea、Photoshop 都可以）。</li>
+<li>不想画图、只想先试工具：下载示例的五张图
+（<a href="tutorial/sample/left.png">左</a>、<a href="tutorial/sample/right.png">右</a>、<a href="tutorial/sample/top.png">顶</a>、<a href="tutorial/sample/front.png">前</a>、<a href="tutorial/sample/rear.png">后</a>），直接跳到步骤 3。</li>
+</ul>
+<h2>步骤 1：选车，下载线稿模板</h2>
+<p>打开工具：<a href="https://minidoracat.github.io/MinidoracatTeslaFor42/livery/">https://minidoracat.github.io/MinidoracatTeslaFor42/livery/</a></p>
+<p>工具在你的浏览器里运行，图片不会上传。右上角可以切换语言和浅色／深色主题。</p>
+<p><img src="tutorial/zh-hans/step1.png" alt="步骤 1 的画面" /></p>
+<ol>
+<li><strong>车型</strong>：选择 <code>Tesla Cybertruck (Cyberbeast)</code>。</li>
+<li><strong>底色（未绘制的区域）</strong>：选择 <code>隐形黑</code>。你没画的地方都会是这个颜色，所以黑白警车只需要画白色的部分。</li>
+<li><strong>漆面</strong>：选择 <code>亮面</code>（Cybertruck 默认是 <code>不锈钢</code>）。</li>
+<li>点击 <strong>下载五张线稿模板（.zip）</strong>，解压后会得到 <code>cybertruck_template_left.png</code> 以及右、顶、前、后四张模板。</li>
+</ol>
+<h2>步骤 2：在模板上绘制</h2>
+<p>模板长这样。车身（浅色）是可以画上去的区域；玻璃、车灯、轮子和深灰色饰板无论画什么都保持原厂样子。</p>
+<p><img src="tutorial/template-left.png" alt="左视图的线稿模板" /></p>
+<p>在绘图软件中打开模板，<strong>新建一个图层</strong>，画在新图层上：</p>
+<p><img src="tutorial/paint-layers.png" alt="模板上面叠一层：白色车门、POLICE、徽章、LOUISVILLE" /></p>
+<p>画完后把<strong>模板图层隐藏</strong>，保存为 PNG。导出的图片只包含你画的内容，其余部分透明（下图的灰白格子就是透明）：</p>
+<p><img src="tutorial/paint-export.png" alt="导出的图片：只有画上去的部分，其余透明" /></p>
+<p>五张图都按这样处理。需要注意：</p>
+<ul>
+<li>图片尺寸要和模板完全一致，不要裁剪或缩放。</li>
+<li>右视图是从车身右侧看过去，文字按正常方向写，不要镜像。</li>
+<li>不想画的视图可以不放，那一面会保持底色。</li>
+<li>文字不要太小：在模板上至少 64 px 高，否则游戏里会糊掉。</li>
+<li>文件名里保留 <code>left</code>、<code>right</code>、<code>top</code>、<code>front</code> 或 <code>rear</code>：工具靠它把图片放进对应位置。</li>
+<li>更多绘图要点见作者指南的“<a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md#%E7%95%AB%E5%9C%96%E8%A6%81%E9%BB%9E">畫圖要點</a>”。</li>
+</ul>
+<h2>步骤 3：把图片放回工具，查看预览</h2>
+<p><img src="tutorial/zh-hans/step3.png" alt="步骤 3 的画面" /></p>
+<ol>
+<li>把五张 PNG 一次拖到 <strong>把五张 PNG 一起拖到这里</strong>（或点击 <strong>选择文件</strong> 一起选中）。</li>
+<li>每张图按文件名自动放进对应的格子。也可以一张一张放：拖到那一格，或点击那一格的 <strong>浏览</strong>。</li>
+<li>勾选 <strong>加上警灯</strong>，车顶就会有警灯和警笛；下面的 <strong>灯罩颜色</strong> 菜单保持 <strong>红蓝（警车）</strong>，或改成 <strong>红红（消防）</strong>、<strong>蓝蓝（救护）</strong>。再下一行 <strong>加上警车推杆</strong> 会在前保险杠加装推杆（Cybertruck、Model 3、Model Y、Model X），这个例子不勾选。Model 3 另有 <strong>加上出租车顶灯</strong>。</li>
+<li>右侧的预览会自动更新。<strong>车身预览</strong> 显示整辆车：拖拽可以旋转，滚轮可以缩放。亮面、哑光只是接近游戏里的效果。</li>
+<li><strong>摊平贴图</strong> 是游戏实际使用的整张贴图。位置不对就回绘图软件修改，再放进来一次。</li>
+</ol>
+<h2>步骤 4：命名并下载</h2>
+<p><img src="tutorial/zh-hans/step4.png" alt="步骤 4 的画面" /></p>
+<ol>
+<li><strong>游戏内显示名称</strong>：例如 <code>Louisville Police</code>（手机 App 和仪表盘会显示）。</li>
+<li><strong>外观 ID 后缀</strong>：例如 <code>Patrol</code>。</li>
+<li><strong>Mod ID</strong>：例如 <code>MyPoliceTesla</code>。只能使用英文字母、数字和下划线。</li>
+<li><strong>MOD 名称（选填）</strong>：例如 <code>My Police Tesla</code>。这是玩家在游戏 MOD 列表里看到的名字；留空就用 Mod ID。</li>
+<li>下方的框显示这辆车在游戏里的 ID：<code>Base.MyPoliceTesla_Cybertruck_Patrol</code>。</li>
+<li>点击 <strong>下载外观包（.zip）</strong>。</li>
+<li>绿色框会告诉你解压到哪里，并再次列出刷车用的车辆 ID。</li>
+<li>同一个外观包里还想做其他涂装（同一款车或别的车）：下载前点击 <strong>＋再做一款，加进同一个外观包</strong>。当前这一款会加入清单、两个名称清空，再从步骤 1 做下一款。之后点击 <strong>下载外观包（.zip）</strong>，清单里的和当前画面上的会一起打包进同一个 zip。</li>
+</ol>
+<p>Mod ID 和车辆 ID 发布之后就不能修改，修改会让玩家存档里的车变成别的车。填之前先想好。</p>
+<h2>步骤 5：安装进游戏</h2>
+<p>把 zip 解压到 <code>%USERPROFILE%\Zomboid\mods\</code>，解压完应该是这样：</p>
+<pre><code>Zomboid\mods\MyPoliceTesla\
+├─ README.txt
+├─ common\ …
+└─ 42\
+   ├─ mod.info
+   └─ media\ …
+</code></pre>
+<p>启动游戏，在 MOD 菜单中同时启用 <strong>Tesla Collection</strong> 和你的 <strong>My Police Tesla</strong>。</p>
+<h2>步骤 6：在游戏里看车</h2>
+<p>外观包不会自己把车放进世界。先用调试模式或管理员的刷车工具生成一辆，车辆 ID 是 <code>Base.MyPoliceTesla_Cybertruck_Patrol</code>。</p>
+<p><img src="tutorial/result.jpg" alt="成品的四个方向" /></p>
+<p>它完全就是一辆 Cybertruck：电量、充电、仪表盘、手机 App、升级件都和原车一样，只有外观不同。按 V 打开轮盘菜单可以开关警灯和警笛。</p>
+<h2>之后：向同一个外观包继续加车</h2>
+<p>留好那个 zip。以后想再加车：</p>
+<p><img src="tutorial/zh-hans/step7.png" alt="向之前做的外观包里加车" /></p>
+<ol>
+<li>打开工具，先别添加任何涂装，把旧的 zip 拖到 <strong>已经有外观包？把 .zip 拖进来继续加</strong>（或点击 <strong>选择 .zip</strong>）。</li>
+<li>Mod ID 会锁定为旧外观包的 ID，这样玩家存档里已有的车 ID 才不会变。点击 <strong>清空外观包</strong> 可以解锁。</li>
+<li>旧的外观排在清单最前面，标着“从 zip 文件名读回”。旧款不能单独移除：移除了，存档里那些车会变成别的车。</li>
+<li>按步骤 1 到 4 做新的一款，点击 <strong>下载外观包（.zip）</strong>。解压覆盖 <code>Zomboid\mods\</code> 里的旧文件夹。你手动修改过的 <code>mod.info</code> 或 <code>README.txt</code> 会保留你的版本，工具会列出原本要添加的行；你另外放进外观包的文件也会原样保留。</li>
+</ol>
+<h2>接下来</h2>
+<ul>
+<li>让车自己刷新在世界里（例如警局停车场）：见作者指南“<a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md#4-%E6%8A%8A%E8%BB%8A%E6%94%BE%E9%80%B2%E4%B8%96%E7%95%8C">4. 把車放進世界</a>”。</li>
+<li>发布到 Workshop 之前先读：“<a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md#5-%E4%BF%9D%E8%AD%B7%E5%AD%98%E6%AA%94%E7%9A%84%E8%A6%8F%E5%89%87">5. 保護存檔的規則</a>”和“<a href="https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md#6-%E6%8E%88%E6%AC%8A">6. 授權</a>”。</li>
+<li>涂装没出现，或车不像特斯拉：在 <code>console.txt</code> 里搜索 <code>livery &lt;id&gt; refused</code>，原因列在作者指南第 2 节。</li>
+</ul>
+
+    </article>
+  </main>
+</body>
+</html>
