@@ -119,7 +119,7 @@
     "IGUI_MinidoracatTesla_Part_Engine": "驅動單元",
     "IGUI_MinidoracatTesla_Part_Battery": "低電壓電池",
     "IGUI_MinidoracatTesla_CondInfoGasTank": "儲存電能。<LINE> 清單上前面的百分比是剩餘電量，括號裡是零件狀況。<LINE> 狀況不影響容量、續航、充電和發動，<LINE> 降到 0%% 也能照常使用、拆下和裝回。<LINE> 這顆電池不能修理。",
-    "IGUI_MinidoracatTesla_CondInfoBattery": "插著有電的充電設備時，由充電設備補電；<LINE> 沒插時，高電壓電池剩 5%% 以上才會替它補電。<LINE> 車燈、收音機、警笛和警報都用它的電。<LINE> 每次發動都會用掉一點，剩 10%% 以下就發不動。<LINE> 喇叭和召喚也需要它。",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "插著有電的充電設備時，由充電設備補電；<LINE> 其他時候，高電壓電池剩 5%% 以上就會替它補電。<LINE> 車燈、收音機、警笛和警報都用它的電。<LINE> 每次發動都會用掉一點，剩 10%% 以下就發不動。<LINE> 喇叭和召喚也需要它。",
     "IGUI_MinidoracatTesla_Part_Heater": "加熱幫浦",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "前蓋",
     "IGUI_MinidoracatTesla_Part_TruckBed": "後行李廂",
