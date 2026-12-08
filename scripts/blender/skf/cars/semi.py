@@ -261,6 +261,25 @@ CAR = dict(
     SRC_UNKNOWN="Trim",
     UV_FILL=True,
     UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to replace smart_project's
+    # fragmented islands (74.8% empty UV square, 1.049 px/cm visible paint across 28.6 m^2 of cab paint). Weights:
+    # - Semi carries 29.7 m^2 of visible dark trim/skirts/rear-wall plus 24.9 m^2 of hidden backing, so vis_dark=0.58 /
+    #   hid_dark=0.35 / glass=0.35 shrink those regions (visible dark still rises to 1.26 px/cm, +17.5% over uv=1) while
+    #   lifting exterior paint to 2.17 px/cm (2.06x uv=1; Body 2.17, DoorFrontLeft/Right 2.16). stop=1.60 enlarges the
+    #   172 cm^2 brake lamps for the 512 lights/mask textures.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones (measured 17 px non-wrapping); corner_cells=7 keeps
+    #   non-cabin UVs >=37 px off corners.
+    # The new layout shifts paint texel shares across parts, so the tone spread is pinned to uv=1's (PAINT_ANCHORS,
+    # convert.py, from a uv=1 rebuild): White 3D-visible paint stays within <=1 level of uv=1 across p5..p95.
+    PAINT_ANCHORS=(0.18257, 0.23425, 0.28144, 0.35216, 0.4827, 0.61169, 0.61805, 0.61916),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.58, hid_dark=0.35, glass=0.35,
+            light=1.0, stop=1.60,
+        ),
+    ),
     HGT_CORNER=True,
     GROOVE_INK=None,
     # sRGB 230 x the shell's ratio to the white paint (prep_semi.py COLORS: base = 0.80 x q ** 2.2): the skirts and

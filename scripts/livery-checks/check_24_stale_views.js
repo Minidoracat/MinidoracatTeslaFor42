@@ -87,12 +87,12 @@ const { bootPage, metaOf, pngFile } = require("./_page.js");
   assert.equal(get("pack-status").textContent, "", "the pack card's status line stays as it was");
   console.log("PASS: an Add error shows next to the Add button");
 
-  // 5) Skin size is never hardcoded (semi_trailer is 1024x1024)
+  // 5) Skin size is never hardcoded (semi_trailer is 2048x2048)
   await api.loadCarPack("semi_trailer");
-  assert.equal(api.getLastResult().width, 1024, "trailer bakes at 1024x1024");
+  assert.equal(api.getLastResult().width, 2048, "trailer bakes at 2048x2048");
   assert.equal(get("add-status").textContent, "", "switching car clears the last Add result");
   get("btn-download").listeners.click();
-  assert(downloads.some((d) => d.filename === "semi_trailer_livery_1024.png"), "downloaded skin PNG filename uses 1024");
+  assert(downloads.some((d) => d.filename === "semi_trailer_livery_2048.png"), "downloaded skin PNG filename uses 2048");
   console.log("PASS: skin size follows the active car pack");
 })().catch((err) => {
   console.error(err);

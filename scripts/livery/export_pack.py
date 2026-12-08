@@ -1018,11 +1018,12 @@ def _export_semi_trailer(out_dir, args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob = st.body()
 
-    skin_size = 1024
     base_skin_path = os.path.join(st.TEX_DIR, f"{st.NAME}.png")
     b_img = bpy.data.images.load(base_skin_path)
     base_rgba = np.round(np.clip(pv.img_np(b_img)[::-1], 0.0, 1.0) * 255.0).astype(np.uint8)
     bpy.data.images.remove(b_img)
+    skin_size = int(base_rgba.shape[0])
+    assert base_rgba.shape[0] == base_rgba.shape[1], f"Non-square trailer skin: {base_rgba.shape}"
 
     co = pv.mesh_co(ob)
     lo_, hi_ = co.min(0).astype(np.float32), co.max(0).astype(np.float32)
@@ -1030,7 +1031,7 @@ def _export_semi_trailer(out_dir, args):
     cx, cy, cz = (float((lo_[i] + hi_[i]) * 0.5) for i in range(3))
     px_per_grid, view_specs = _compute_view_specs("semi_trailer", span)
 
-    # Mark paintable regions on 1024x1024 top-down image matching build.py's region(1024, rect, pad=6)
+    # Mark paintable regions on top-down image matching build.py's region(skin_size, rect, pad)
     paint_mask = np.zeros((skin_size, skin_size), dtype=np.uint8)
     island_id = np.full((skin_size, skin_size), -1, dtype=np.int8)
     island_u = np.zeros((skin_size, skin_size), dtype=np.float32)
@@ -1043,8 +1044,9 @@ def _export_semi_trailer(out_dir, args):
         (3, st.FRONT_UV),   # front
         (4, st.REAR_UV),    # rear
     ]
+    pad = getattr(st, "SKIN_PAD", round(6 * skin_size / 1024))
     for vid, rect in islands:
-        sl_bu, (uu, vv) = st.region(skin_size, rect, pad=6)
+        sl_bu, (uu, vv) = st.region(skin_size, rect, pad=pad)
         r0_bu = sl_bu[0].start
         r1_bu = sl_bu[0].stop
         c0 = sl_bu[1].start
@@ -1059,12 +1061,13 @@ def _export_semi_trailer(out_dir, args):
         island_u[r_td0:r_td1, c0:c1] = uu_td
         island_v[r_td0:r_td1, c0:c1] = vv_td
 
-    # Exclude 12x12 Viewpoint corners (CABIN_UV0_RGB in build.py:481-483) and swatch area (SW_U0)
-    for rs in (slice(0, 12), slice(skin_size - 12, skin_size)):
-        for cs in (slice(0, 12), slice(skin_size - 12, skin_size)):
+    # Exclude Viewpoint corners (CABIN_UV0_RGB in build.py) and swatch area (SW_U0)
+    corner_px = getattr(st, "CORNER_PX", 12)
+    for rs in (slice(0, corner_px), slice(skin_size - corner_px, skin_size)):
+        for cs in (slice(0, corner_px), slice(skin_size - corner_px, skin_size)):
             paint_mask[rs, cs] = 0
     sw_c0 = int(st.SW_U0 * skin_size)
-    sw_r_max_bu = int(math.ceil((st.SW_V0 + 3 * st.SW_CELL) * skin_size)) + 2
+    sw_r_max_bu = int(math.ceil((st.SW_V0 + 3 * st.SW_CELL) * skin_size)) + max(2, round(2 * skin_size / 1024))
     paint_mask[skin_size - sw_r_max_bu:skin_size, sw_c0:skin_size] = 0
 
     paint_bool = paint_mask > 0
