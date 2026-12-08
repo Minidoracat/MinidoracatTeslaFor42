@@ -102,6 +102,34 @@ CAR = dict(
     DIMS=(round(_BB[1][1] - _BB[0][1], 4), round(_BB[1][0] - _BB[0][0], 4), round(_BB[1][2], 4)),
     PORT_NOTE="Roadster Rocket: under the rear wing, the left rear deck (Not a Tesla App #4850; roadster2.md)",
     PAINTS=[("AnoWhite", None)],
+    # convert.py fill_slivers (model_3.py): fills empty texels under sub-texel sliver triangles (fans, nozzles, narrow
+    # lamp lips) so 512 bilinear sampling never hits black (8 black-sampling triangles in uv=1 -> 0 in uv=2);
+    # UV_FILL_TONE keeps filled/grown texels out of the paint blur and quantiles.
+    UV_FILL=True,
+    UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py). In uv=1 smart_project(60 deg)
+    # left 51.3% of the skin empty and gave unseen Trim/Liner (9.28 m^2, 18.6% UV) and glass (7.1% UV) the same scale
+    # as exterior paint (only 13.3% UV, 2.767 px/cm), with 10.2% paint/trim borders inside UV islands and non-cabin UVs
+    # 16.9 px from corners. Weights & layout:
+    # - standalone_cm2=15.0 keeps slender head/tail lamp strips standalone instead of packing them into L-shaped hollow
+    #   buckets (reclaiming ~10% empty space, empty 51.3% -> 40.4%).
+    # - vis_paint=1.0 / hid_paint=1.0 lift visible paint to 3.954 px/cm (1.43x uv=1; body/wing/trunk 3.983, doors
+    #   3.847) and keep the wing underside at the same density; vis_dark=0.74 keeps visible dark trim at 3.011 px/cm
+    #   (>= uv=1's 2.871); hid_dark=0.30 shrinks fully unseen backing; glass=0.35 with LightBarL=2.15 shrinks side/front/
+    #   rear glass while keeping the roof glass (LightBarL) above uv=1 (4,339 vs 4,103 texels @512); light=1.15 /
+    #   stop=1.20 keep all lamp/stop 512 coverages at 2.3-2.7x uv=1 and keep the narrow headlamp lip above 1 px wide.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones (17 px measured); corner_cells=7 keeps non-cabin UVs
+    #   >=37.3 px off corners.
+    # Tone is pinned purely via PAINT_ANCHORS (from a uv=1 rebuild): 3D-visible AnoWhite within 1 level of uv=1.
+    PAINT_ANCHORS=(0.13966, 0.18237, 0.29557, 0.42721, 0.51042, 0.55557, 0.59678, 0.61479),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=15.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.74, hid_dark=0.30, glass=0.35,
+            light=1.15, stop=1.20, LightBarL=2.15,
+        ),
+    ),
     # (dark, median, bright) sRGB: the official pictures are studio-dark (02 door p10 / p50 / p90 (42,42,52) /
     # (51,51,61) / (62,62,72): only the hue, 10 bluer than red); the Roadster 2.5's Arctic White chart (roadster.py)
     # cooled by that hue. [推測] until an E2E paint measure (CAL)
