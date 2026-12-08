@@ -2284,9 +2284,15 @@ def stage_build():
     zmid = float(ctr[2])
     shift = np.array([0.0, ctr[1], zmid])
     pv.set_co(car, co - shift)
+    # head_cut before_unwrap (Model Y L uv=2): run the cut and second zones() before unwrap() so head_boxes split into
+    # own UV islands instead of sharing islands with Head across a 0 px border; without it, behaviour is unchanged
+    hc_pre = bool(LAMPS.get("head_cut") and LAMPS["head_cut"].get("before_unwrap"))
+    if hc_pre:
+        head_cut(car)
+        c = zones(car, names, sizes, shift)
     unwrap(car, c["obj"], np.isin(c["zone"], [ZN.index("StopL"), ZN.index("StopR")]) if C.get("STOP_UV_SCALE") else None,
            c=c)
-    if LAMPS.get("head_cut"):              # (Model Y L) after the packing: new faces, so classified anew
+    if LAMPS.get("head_cut") and not hc_pre:   # (Model Y L uv=1) after the packing: new faces, so classified anew
         head_cut(car)
         c = zones(car, names, sizes, shift)
     textures(car, c, shift)

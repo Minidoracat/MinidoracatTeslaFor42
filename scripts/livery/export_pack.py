@@ -156,13 +156,17 @@ def _rebuild_whole_blend():
     zmid = float(ctr[2])
     shift = np.array([0.0, ctr[1], zmid])
     pv.set_co(car, co - shift)
+    hc_pre = bool(cv.LAMPS.get("head_cut") and cv.LAMPS["head_cut"].get("before_unwrap"))
+    if hc_pre:
+        cv.head_cut(car)
+        c = cv.zones(car, names, sizes, shift)
     cv.unwrap(
         car,
         c["obj"],
         np.isin(c["zone"], [cv.ZN.index("StopL"), cv.ZN.index("StopR")]) if cv.C.get("STOP_UV_SCALE") else None,
         c=c,
     )
-    if cv.LAMPS.get("head_cut"):
+    if cv.LAMPS.get("head_cut") and not hc_pre:
         cv.head_cut(car)
         c = cv.zones(car, names, sizes, shift)
 
