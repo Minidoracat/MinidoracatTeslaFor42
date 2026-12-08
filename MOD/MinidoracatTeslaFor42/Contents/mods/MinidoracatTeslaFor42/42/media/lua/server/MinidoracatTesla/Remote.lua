@@ -81,7 +81,7 @@ function R.remember(v, ...)
         local added -- unused here
         kwh, added, left, cap = T.Battery.chargeEstimate(part, chg, T.hours())
     end -- same as the HUD between settlements
-    r.pct = math.floor(math.min(100, kwh * 100 / math.max(1, cap)) + 0.5)
+    r.pct = cap > 0 and math.floor(math.min(100, kwh * 100 / cap) + 0.5) or 0 -- a worn pack can hold under 1 kWh
     r.soh = part and part:getInventoryItem() and part:getCondition() or nil
     local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0), the app shows "--"; an empty pack is 0
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
@@ -428,7 +428,9 @@ local function summon(player, v, on, args)
     if part and part:getModData().chg then return "CABLE_PLUGGED" end
     if v:getVehicleTowing() or v:getVehicleTowedBy() then return "TOWED" end
     if v:getBatteryCharge() <= 0 then return "NO_12V" end
-    if not v:isEngineRunning() and not v:isEngineWorking() then return "CANT_START" end -- empty pack, broken motor
+    if not v:isEngineRunning() and not v:isEngineWorking() then -- empty pack, broken motor
+        return T.Battery.lowWhy(part, "CANT_START")
+    end
     local ok, why = api.startSummon(player, v, opts)
     if not ok then return type(why) == "string" and why or "CANT_START" end
     local info = api.summonInfo(v)

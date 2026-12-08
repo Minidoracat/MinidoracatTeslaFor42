@@ -3,7 +3,9 @@
 -- Vanilla ISFixVehiclePartAction:complete (ISFixVehiclePartAction.lua:41) references an undefined local `part` in its
 -- non-item-container branch, and FixingManager.fixItem drops condition by 1 on failure (which would turn 1% into 0%
 -- and permanently destroy the pack). Here:
---   - 0% packs are refused (return false, no materials spent).
+--   - 0% packs are refused (return false, no materials spent), and so is an in-car pack already at full condition.
+--   - So is a repair whose materials left the main inventory mid-action: vanilla fixItem repairs first and takes what
+--     is there after (FixingManager.java:35-67,87-104).
 --   - A failed repair on a 1%+ pack stops at 1% (condition restored to 1 without sound, clearing broken).
 --   - In-car repair runs inside T.Armor.around so protection kits settle exterior damage first and re-snapshot after,
 --     skips doInventoryItemStats (no container capacity overwrite), syncs condition + item, and clamps charge via B.set.
@@ -19,6 +21,19 @@ local function kept(v, fn)
     return fn()
 end
 
+-- what FixingManager.useFixer can still take: items of the fixer's full type in the main inventory, the pack aside
+local function enough(chr, fixer, item)
+    local need, name, items = fixer:getNumberOfUse(), fixer:getFixerName(), chr:getInventory():getItems()
+    for i = 0, items:size() - 1 do
+        local it = items:get(i)
+        if it ~= item and it:getFullType() == name then
+            need = need - (instanceof(it, "DrainableComboItem") and it:getCurrentUses() or 1)
+            if need <= 0 then return true end
+        end
+    end
+    return false
+end
+
 local origPartComplete = ISFixVehiclePartAction.complete
 function ISFixVehiclePartAction:complete()
     local part = self.vehiclePart
@@ -27,7 +42,10 @@ function ISFixVehiclePartAction:complete()
         return origPartComplete(self)
     end
     local item = part:getInventoryItem()
-    if not item then return false end
+    -- the pack the repair began on (ISFixVehiclePartAction:new), not one swapped in meanwhile; vanilla's mechanics menu
+    -- offers a repair at full condition too (ISVehicleMechanics.lua:224)
+    if not item or item ~= self.item or item:getCondition() >= item:getConditionMax()
+        or not enough(self.character, self.fixer, item) then return false end
     local ok = kept(vehicle, function()
         if part:getCondition() <= 0 or item:getCondition() <= 0 then return false end
         FixingManager.fixItem(item, self.character, self.fixing, self.fixer)
@@ -50,7 +68,7 @@ function ISFixAction:complete()
     if not (item and T.Packs[item:getFullType()]) then
         return origItemComplete(self)
     end
-    if item:getCondition() <= 0 then return false end
+    if item:getCondition() <= 0 or not enough(self.character, self.fixer, item) then return false end
     local ok = origItemComplete(self)
     if item:getCondition() <= 0 then
         item:setCondition(1, false)

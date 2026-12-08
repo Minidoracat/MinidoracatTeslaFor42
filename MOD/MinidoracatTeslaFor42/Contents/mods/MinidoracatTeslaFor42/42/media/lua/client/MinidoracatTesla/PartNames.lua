@@ -26,8 +26,11 @@ local function teslaGetTextOrNull(key, ...)
     if key == "IGUI_Vehicle_ContainerCapacity_Electricity" and type(a1) == "string" and currentVehicle then
         local part = T.Battery.part(currentVehicle)
         if part and part:getInventoryItem() then
-            local cap = math.floor(T.Battery.capacity(part) + 0.5)
+            local kwh = T.Battery.capacity(part)
+            local cap = math.floor(kwh + 0.5)
             local eff = a1:gsub(" / %d+$", " / " .. tostring(cap))
+            -- raw content above a pack a hit wore smaller (the next Battery.set trims it)
+            if part:getContainerContentAmount() > kwh then eff = tostring(math.floor(kwh * 1000 + 0.5) / 1000) .. " / " .. cap end
             return vanillaGetTextOrNull(key, eff)
         end
     end
@@ -56,6 +59,29 @@ local function windowVehicle(self) return self.vehicle end
 T.withPartNames(ISVehicleMechanics, "initParts", windowVehicle)
 -- render draws the car overlay tooltips and the selected part's detail (ISVehicleMechanics.lua:1142,1221): one wrap per frame
 T.withPartNames(ISVehicleMechanics, "render", windowVehicle)
+-- The out-of-charge line (charge <= 0.1, a dead pack too) skips getTextOrNull: vanilla appends " (0 / " .. the item's
+-- whole-number capacity .. ")" itself (ISVehicleMechanics.lua:1084,1265). The same swap to the effective capacity on
+-- the part detail it draws and the car overlay tooltip it sets.
+local renderNames = ISVehicleMechanics.render
+function ISVehicleMechanics:render(...)
+    local v = self.vehicle
+    local part = v and T.isTesla(v) and T.Battery.part(v)
+    if not (part and part:getInventoryItem()) then return renderNames(self, ...) end
+    local from = " (0 / " .. part:getContainerCapacity() .. ")"
+    local to = " (0 / " .. math.floor(T.Battery.capacity(part) + 0.5) .. ")"
+    if from == to then return renderNames(self, ...) end -- full size (or capacity loss off): nothing to swap
+    local function fix(s)
+        if type(s) == "string" and s:sub(-#from) == from then return s:sub(1, -#from - 1) .. to end
+        return s
+    end
+    local own, draw = rawget(self, "drawText"), self.drawText
+    if draw then self.drawText = function(me, text, ...) return draw(me, fix(text), ...) end end
+    local r = { pcall(renderNames, self, ...) }
+    self.drawText = own
+    if self.tooltip then self.tooltip.description = fix(self.tooltip.description) end
+    if not r[1] then error(r[2]) end
+    return unpack(r, 2)
+end
 -- same vehicle pick as the menu itself (ISVehicleMenu.lua:278,294)
 T.withPartNames(ISVehicleMenu, "showRadialMenuOutside", function(playerObj)
     return not playerObj:getVehicle() and ISVehicleMenu.getVehicleToInteractWith(playerObj) or nil

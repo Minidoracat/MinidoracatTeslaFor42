@@ -51,6 +51,7 @@ function F.settle(v, ...)
     local at = tonumber(s.at) or t
     local dt = math.max(0, t - at)
     local md = bp:getModData()
+    if B.dead(bp) then B.check(v, bp) end -- a protection kit pays a hit to 0% first
     local usable = B.usable(bp)
     local free, paid = 0, 0
     if usable then

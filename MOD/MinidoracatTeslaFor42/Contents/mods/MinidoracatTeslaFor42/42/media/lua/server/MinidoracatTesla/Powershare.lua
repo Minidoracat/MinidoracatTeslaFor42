@@ -337,6 +337,7 @@ function PS.set(player, v, what, on, ...)
     end
     local ok, deny = T.mayUseCable(player, v)
     if not ok then return deny end
+    if on and B.dead(part) then return "PACK_DEAD" end -- turning off stays possible
     local md = part:getModData()
     if what == "outlet" then
         if (md.outlet == true) == on then return nil end

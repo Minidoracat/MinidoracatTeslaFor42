@@ -17,11 +17,12 @@ T.MOBILE_IN_TRUNK_PCT = 25
 T.PHONE_IN_GLOVEBOX_PCT = 25
 T.InstallComplete = T.InstallComplete or {}
 
--- Run fn inside Armor.around when present: protection kits settle pending exterior damage first and re-snapshot
--- afterwards, so intentional pack condition changes (electrical wear) are neither blocked nor restored on the next minute.
+-- Run fn inside Armor.around when present: protection kits settle pending exterior damage first (refitting a pane or
+-- light knocked out, as their minute does: the new snapshot would else keep it lost) and re-snapshot afterwards, so
+-- intentional pack changes (electrical wear, a dead pack's charge) are neither blocked nor restored on the next minute.
 local function kept(v, fn)
     local A = T.Armor
-    if A and A.around then return A.around(v, fn) end
+    if A and A.around then return A.around(v, fn, true) end
     return fn()
 end
 
@@ -54,6 +55,9 @@ function B.wear(vehicle, part, points)
             -- the smaller pack can no longer hold what it had (the mechanics window shows the raw content)
             local cap = B.capacity(part)
             if part:getContainerContentAmount() > cap then part:setContainerContentAmount(cap) end
+            -- VehicleManager's parked guard would put the condition back (ParkedGuard.lua:258-261)
+            local mvm = MinidoracatVehicleManager
+            if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(vehicle) end
         end
     end)
     return dropped
@@ -80,7 +84,9 @@ function B.set(vehicle, part, kwh)
         local imd = item:getModData()
         if cap > 0 and kwh >= cap * 0.1 - 1e-6 then imd.deep = nil end
         local used = before - kwh
-        if used > 0 and cap > 0 then
+        -- plugged into a powered charger nothing wears (the car's loads run on it): what still comes off the pack is the
+        -- thruster refill the charger pays back, or a short stretch it covers for a source that ran short (Charging.lua)
+        if used > 0 and cap > 0 and not B.onCharger(part) then
             local mul, nom = T.wearMul(), B.nominal(part)
             if mul > 0 and nom > 0 then
                 local pts = used / nom * B.WEAR_PER_PACK * mul
@@ -95,22 +101,26 @@ function B.set(vehicle, part, kwh)
     return kwh
 end
 
--- One-time migration for pre-durability saves (md.dur = 1; lifts an unmarked 0% pack to 1% so its charge survives),
--- then forces any marked 0% pack's stored content to 0 so vanilla hasEnoughGasToRun() also blocks starting.
+-- One-time migration for pre-durability saves (md.dur = 1, an empty slot too; lifts an unmarked 0% pack to 1% so its
+-- charge survives). Then a 0% pack: a protection kit may still owe it this loss (it settles every minute), so the kit
+-- settles first; a pack still at 0% has its stored content forced to 0, so vanilla hasEnoughGasToRun() also blocks
+-- starting. Callers about to treat a 0% pack as dead (starting, charging, sentry, fridge) call this first.
 function B.check(vehicle, ...) -- ...: the pack part when the caller has it (the part hook)
     local part = ... or B.part(vehicle)
-    if not part or not part:getInventoryItem() then return end
-    local md = part:getModData()
+    if not part then return end
+    local md, item = part:getModData(), part:getInventoryItem()
     if not md.dur then
-        if part:getCondition() <= 0 then
+        if item and part:getCondition() <= 0 then
             part:setCondition(1)
             vehicle:transmitPartCondition(part)
         end
         md.dur = 1
         vehicle:transmitPartModData(part)
     end
-    if part:getCondition() <= 0 and part:getContainerContentAmount() > 0 then
-        B.set(vehicle, part, 0)
+    if item and part:getCondition() <= 0 then
+        kept(vehicle, function()
+            if part:getCondition() <= 0 and part:getContainerContentAmount() > 0 then B.set(vehicle, part, 0) end
+        end)
     end
 end
 
@@ -313,13 +323,15 @@ function T.Update.Battery(vehicle, part, elapsedMinutes)
     if chg and T.Charge then T.Charge.checkCable(vehicle, part, chg) end
     local km = B.summonKm(vehicle) -- every update: a summon's start position is taken here
     local m = math.min(elapsedMinutes or 0, T.MAX_ELAPSED)
-    if m <= 0 or not B.usable(part) then return end
+    if m <= 0 then return end
     local s = T.spec(vehicle)
     if not s then return end
     -- a truck that feeds other cars (Powershare, the bed outlet): whether it moved (Charging.lua C.noteMove)
     if (s.powershare or s.bedOutlet) and T.Charge and T.Charge.noteMove then T.Charge.noteMove(vehicle, part) end
-    -- thrusters: the tank's refill from this pack, a long flight's noise (Thruster.lua H.onUpdate)
+    -- thrusters: the tank's refill from this pack, a long flight's noise (Thruster.lua H.onUpdate); with a dead pack
+    -- too: it refills nothing then, and a flight its driver left still ends here
     if s.thruster and T.Thruster and T.Thruster.onUpdate and instanceof(vehicle, "BaseVehicle") then T.Thruster.onUpdate(vehicle, part) end
+    if not B.usable(part) then return end
     local used = 0
     if vehicle:isEngineRunning() then
         if km then

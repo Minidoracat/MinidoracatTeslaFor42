@@ -29,6 +29,7 @@ function S.settle(vehicle, ...)
     local md = part:getModData()
     local s = md.sentry
     if not s then return end
+    if T.Battery.dead(part) then T.Battery.check(vehicle, part) end -- a protection kit pays a hit to 0% first
     if not T.Battery.usable(part) then
         md.sentry = nil
         S.forget(vehicle:getId())

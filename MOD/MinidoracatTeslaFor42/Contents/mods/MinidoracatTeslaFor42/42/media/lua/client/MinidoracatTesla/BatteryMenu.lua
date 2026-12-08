@@ -27,7 +27,8 @@ local function buildPackInfo(part)
         lines[#lines + 1] = getText("IGUI_MinidoracatTesla_PackInfo_CapOff")
     else
         local p50 = math.floor((1 - loss * 0.5) * 100 + 0.5)
-        local p1 = math.max(1, math.floor((1 - loss) * 100 + 0.5))
+        -- B.capacity at 1%, rounded down ("about": 50.5% reads 50, as the sandbox tooltip and the change notes say)
+        local p1 = math.max(1, math.floor((1 - loss * 0.99) * 100 + 1e-9))
         lines[#lines + 1] = getText("IGUI_MinidoracatTesla_PackInfo_Cap", tostring(p50), tostring(p1))
     end
     local mul = T.wearMul()
@@ -49,18 +50,21 @@ local function setPartInfo(win, text)
     if opt and opt.toolTip then opt.toolTip.description = text end
 end
 
-local function blockDeadRepair(win)
+-- tip: why it is greyed out (nil: none; a pack at full condition, PackRepair.lua refuses it)
+local function blockRepair(win, ...)
+    local why = ...
     local opt = win.context:getOptionFromName(getText("ContextMenu_Repair"))
     if not opt then return end
     opt.notAvailable = true
     opt.subOption = nil
+    if not why then return end
     local tip = opt.toolTip
     if not tip then
         tip = ISToolTip:new()
         if tip.initialise then tip:initialise() end
         opt.toolTip = tip
     end
-    tip.description = getText("IGUI_MinidoracatTesla_PackInfo_Dead")
+    tip.description = why
 end
 
 local doPartContextMenu = ISVehicleMechanics.doPartContextMenu
@@ -72,7 +76,12 @@ function ISVehicleMechanics:doPartContextMenu(part, x, y)
     local vehicle = part:getVehicle()
     if not self.context or not T.isTesla(vehicle) then return end
     if part == B.part(vehicle) then
-        if B.dead(part) then blockDeadRepair(self) end
+        local item = part:getInventoryItem()
+        if B.dead(part) then
+            blockRepair(self, getText("IGUI_MinidoracatTesla_PackInfo_Dead"))
+        elseif item and item:getCondition() >= item:getConditionMax() then
+            blockRepair(self)
+        end
         setPartInfo(self, buildPackInfo(part))
     elseif part:getId() == "Battery" then
         setPartInfo(self, getText("IGUI_MinidoracatTesla_CondInfoBattery"))

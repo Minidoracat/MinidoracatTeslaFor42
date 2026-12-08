@@ -179,6 +179,7 @@ local function newItem(fullType, maxCap)
     function it:getCurrentUsesFloat() return self.uses end
     function it:setUsedDelta(v) self.uses = v end
     function it:getCondition() return self.cond end
+    function it:getConditionMax() return 100 end
     function it:setCondition(v, sound)
         self.cond = math.max(0, math.min(100, math.floor(v)))
         self.broken = self.cond <= 0

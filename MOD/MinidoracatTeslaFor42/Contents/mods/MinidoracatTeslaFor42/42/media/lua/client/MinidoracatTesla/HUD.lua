@@ -456,7 +456,8 @@ function HUD:readSlow()
         else
             cs = 1
             local k2, add, hrs = T.Battery.chargeEstimate(part, chg, T.hours())
-            st.pct = math.min(100, math.floor(T.Battery.pct(part) + (k2 - kwh) * 100 / math.max(1, T.Battery.capacity(part)) + 0.5))
+            local cap = T.Battery.capacity(part) -- a worn pack can hold under 1 kWh
+            st.pct = cap > 0 and math.min(100, math.floor(T.Battery.pct(part) + (k2 - kwh) * 100 / cap + 0.5)) or 0
             st.range = kpk and math.floor(k2 * kpk + 0.5) or (k2 <= 0 and 0 or nil)
             added = kpk and math.floor(add * kpk + 0.5)
             mins = math.floor(hrs * 60 + 0.5)

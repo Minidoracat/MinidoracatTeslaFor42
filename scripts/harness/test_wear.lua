@@ -132,14 +132,19 @@ do
     local cc = H.vehicle({ script = "Base.MinidoracatTesla_Cybercab", kwh = 47.6 })
     local sm = H.vehicle({ script = "Base.MinidoracatTesla_Semi", kwh = 822 })
     local cp, sp = B.part(cc), B.part(sm)
+    local savedMVM, touched = MinidoracatVehicleManager, {}
+    MinidoracatVehicleManager = { Parked = { touch = function(v) touched[v] = (touched[v] or 0) + 1 end } }
     for _ = 1, 4 do
         B.set(cc, cp, B.capacity(cp))
         B.set(cc, cp, B.kwh(cp) - B.nominal(cp) * 0.5)
         B.set(sm, sp, B.capacity(sp))
         B.set(sm, sp, B.kwh(sp) - B.nominal(sp) * 0.5)
     end
+    MinidoracatVehicleManager = savedMVM
     check(cp:getCondition() == 98 and sp:getCondition() == 98 and cc.condTx == 2 and sm.condTx == 2,
         "Cybercab (47.6) and Semi (822): discharging 2 nominal packs each wears both 100 -> 98")
+    check(touched[cc] == 2 and touched[sm] == 2,
+        "each whole point of wear tells VehicleManager's parked guard (MVM.Parked.touch), so it keeps the new condition")
     H.removeVehicle(cc)
     H.removeVehicle(sm)
 
@@ -163,9 +168,10 @@ do
     B.add(v, 50, 100)
     p:getModData().chg = { x = 1, y = 1, z = 0, power = "grid" }
     B.draw(v, p, 50)
+    B.set(v, p, B.kwh(p) - 30) -- the thruster refill takes from the pack plugged in; the charger pays it back
     p:getModData().chg = nil
     check(near(p:getInventoryItem():getModData().wear, wBefore, 1e-9) and p:getCondition() == 99,
-        "charging, clamping and powered-charger B.draw cause zero wear")
+        "charging, clamping, powered-charger B.draw and a pack draw while on a powered charger cause zero wear")
 
     -- 1% floor: electrical wear never reaches 0%
     p:setCondition(2)
@@ -300,6 +306,17 @@ do
     T.Armor.minute()
     check(door:getCondition() == 100 and gas:getCondition() == 97 and kitAfter < 100 and armorPart:getCondition() == kitAfter,
         "crash damage on door healed by kit while battery wear (98 -> 97) stays and is not restored by next A.minute")
+
+    -- A hit takes the pack to 0% before the kit's minute: B.check lets the kit pay first, the charge stays
+    B.set(v, gas, 60)
+    local kitBefore = armorPart:getCondition()
+    gas:setCondition(0)
+    B.check(v, gas)
+    local kitPaid = armorPart:getCondition()
+    check(gas:getCondition() == 97 and near(B.kwh(gas), 60, 1e-6) and kitPaid < kitBefore,
+        "pack hit to 0% before the kit settled: B.check settles first, condition back to 97, charge kept, kit paid")
+    T.Armor.minute()
+    check(armorPart:getCondition() == kitPaid and gas:getCondition() == 97, "the next A.minute does not charge the kit twice")
 
     T.Armor.cars[v:getId()] = nil
     H.removeVehicle(v)
@@ -546,6 +563,12 @@ H.section("battery wear: repair (in-car ISFixVehiclePartAction & inventory ISFix
 do
     resetSB()
     local chr = H.player({ name = "mech" })
+    -- MinidoracatTesla_FixPack's first fixer (3 electronics scrap), in the main inventory
+    local fixer = { getNumberOfUse = function() return 3 end, getFixerName = function() return "Base.ElectronicsScrap" end }
+    local bag = {}
+    for _ = 1, 3 do bag[#bag + 1] = H.newItem("Base.ElectronicsScrap", 0) end
+    local items = { size = function() return #bag end, get = function(_, i) return bag[i + 1] end }
+    chr.getInventory = function() return { getItems = function() return items end } end
     local v = H.vehicle({ script = "Base.MinidoracatTesla_ModelS", kwh = 50 }) -- nominal 100
     local p = B.part(v)
     local it = p:getInventoryItem()
@@ -554,7 +577,7 @@ do
     local fixCalls = 0
     FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() + 20, false) end
     p:setCondition(0)
-    local a0 = { character = chr, vehiclePart = p, item = it }
+    local a0 = { character = chr, vehiclePart = p, item = it, fixer = fixer }
     check(ISFixVehiclePartAction.complete(a0) == false and fixCalls == 0 and p:getCondition() == 0,
         "in-car repair at 0%: returns false, fixItem not called")
 
@@ -562,7 +585,7 @@ do
     FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() - 1, false) end
     p:setCondition(1)
     v.condTx, v.itemTx, v.partStats, v.bulletStats = 0, 0, 0, 0
-    local a1 = { character = chr, vehiclePart = p, item = it }
+    local a1 = { character = chr, vehiclePart = p, item = it, fixer = fixer }
     check(ISFixVehiclePartAction.complete(a1) == true and fixCalls == 1
         and p:getCondition() == 1 and it:getCondition() == 1 and it.broken == false
         and v.condTx == 1 and v.itemTx == 1 and v.partStats == 1 and v.bulletStats == 1 and a1.vanillaDone == nil,
@@ -573,10 +596,23 @@ do
     p:setCondition(50)
     p:setContainerContentAmount(95) -- above 70%'s effective 85 kWh
     it:getModData().wear = 0
-    local a2 = { character = chr, vehiclePart = p, item = it }
+    local a2 = { character = chr, vehiclePart = p, item = it, fixer = fixer }
     check(ISFixVehiclePartAction.complete(a2) == true and p:getCondition() == 70 and it:getCondition() == 70
         and near(p:getContainerContentAmount(), 85, 1e-6) and it:getModData().wear == 0,
         "in-car repair success (50 -> 70%): clamps content to new effective capacity (85 kWh), zero wear")
+
+    -- In-car refusals before fixItem: full condition, another pack swapped in mid-action, materials gone mid-action
+    fixCalls = 0
+    p:setCondition(100)
+    local full = ISFixVehiclePartAction.complete({ character = chr, vehiclePart = p, item = it, fixer = fixer })
+    p:setCondition(60)
+    local swapped = ISFixVehiclePartAction.complete({ character = chr, vehiclePart = p,
+        item = H.newItem("Base.MinidoracatTesla_ModelSBattery", 100), fixer = fixer })
+    table.remove(bag)
+    local short = ISFixVehiclePartAction.complete({ character = chr, vehiclePart = p, item = it, fixer = fixer })
+    check(full == false and swapped == false and short == false and fixCalls == 0 and p:getCondition() == 60,
+        "in-car repair refused at 100%, on a pack swapped in, and with 2 of 3 scrap left: fixItem not called")
+    bag[#bag + 1] = H.newItem("Base.ElectronicsScrap", 0)
 
     -- In-car: non-Tesla GasTank passes through to vanilla
     local van = H.vehicle({ script = "Base.CarNormal" })
@@ -589,15 +625,22 @@ do
     fixCalls = 0
     FixingManager.onFix = function(item) fixCalls = fixCalls + 1; item:setCondition(item:getCondition() - 1, false) end
     loose:setCondition(0, false)
-    check(ISFixAction.complete({ character = chr, item = loose }) == false and fixCalls == 0,
+    check(ISFixAction.complete({ character = chr, item = loose, fixer = fixer }) == false and fixCalls == 0,
         "inventory repair of 0% Tesla pack: returns false, fixItem not called")
 
     -- Inventory repair: 1% failure floored back to 1% + synced
     loose:setCondition(1, false)
     loose.syncs = 0
-    check(ISFixAction.complete({ character = chr, item = loose }) == true
+    check(ISFixAction.complete({ character = chr, item = loose, fixer = fixer }) == true
         and loose:getCondition() == 1 and loose.broken == false and loose.syncs == 1,
         "inventory repair failure at 1%: floors at 1%, clears broken, calls syncItemFields")
+
+    -- Inventory repair: materials gone mid-action refused before fixItem
+    table.remove(bag)
+    fixCalls = 0
+    check(ISFixAction.complete({ character = chr, item = loose, fixer = fixer }) == false and fixCalls == 0,
+        "inventory repair with 2 of 3 scrap left: returns false, fixItem not called")
+    bag[#bag + 1] = H.newItem("Base.ElectronicsScrap", 0)
 
     -- Inventory repair: non-Tesla item at 1% failure is NOT floored (vanilla behavior)
     local axe = H.newItem("Base.Axe", 0)

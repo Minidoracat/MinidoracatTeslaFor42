@@ -542,6 +542,7 @@ function C.settle(o, now, ...)
     local part = B.part(v)
     local md = part:getModData()
     local chg = md.chg
+    if B.dead(part) then B.check(v, part) end -- a protection kit pays a hit to 0% first
     if not B.usable(part) then return C.stop(o, v, "pack") end -- pack gone or at 0% condition
     local iso = o:getIsoObject()
     if not iso then return C.schedule(o, now + C.RETRY_H) end

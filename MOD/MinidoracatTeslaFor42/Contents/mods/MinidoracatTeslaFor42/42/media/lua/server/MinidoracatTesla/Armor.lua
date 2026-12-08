@@ -244,16 +244,17 @@ end
 -- install / uninstall complete run on the server in MP (NetTimedAction.java:132-134) and locally in SP. Refused: the
 -- part and the item stay as they are; complete returns false (the client gets the action rejected, ActionManager.java:
 -- 74-97), its mechanics window flashes red, and the part is sent again. A snapshot error never breaks the action.
-local function safely(fn, v)
-    local ok, err = pcall(fn, v)
+local function safely(fn, v, ...)
+    local ok, err = pcall(fn, v, ...)
     if not ok then T.log("armor snapshot error " .. tostring(err)) end
 end
 
--- fn changes conditions on purpose: what the kit owes is given back first (no refit), fn's own change is kept (new
--- snapshot)
-function A.around(v, fn)
+-- fn changes conditions on purpose: what the kit owes is given back first, fn's own change is kept (new snapshot).
+-- refit (optional, through ...): settle as the minute does, a pane or light knocked out put back first; the player
+-- actions leave it out (an install into that very slot)
+function A.around(v, fn, ...)
     if not v then return fn() end
-    safely(A.settle, v)
+    safely(A.settle, v, ...)
     local r = fn()
     safely(A.resnap, v)
     return r
@@ -291,6 +292,11 @@ ISInstallVehiclePart.complete = function(self)
     if isServer() and v and part and chr and A.GUARDED[part:getId()] then
         local bad, deny = installRefusal(self)
         if bad then return refuse(v, part, chr, "install", bad, deny) end
+    end
+    -- a 0% pack is dead: the client's list leaves it out (VehicleUtils.getItems), the server refuses it too
+    if isServer() and v and part and chr and self.item and part:getId() == "GasTank" and T.isTesla(v)
+        and self.item:getCondition() <= 0 then
+        return refuse(v, part, chr, "install", "dead pack", "PACK_DEAD")
     end
     return A.around(v, function() return install(self) end)
 end

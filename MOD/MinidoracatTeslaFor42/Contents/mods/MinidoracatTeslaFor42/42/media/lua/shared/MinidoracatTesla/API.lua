@@ -10,7 +10,8 @@ API.apiVersion = 1
 
 function API.isTesla(vehicle) return T.isTesla(vehicle) end
 
--- pct 0-100, kwh, capacity kWh; nil when the car is not a Tesla or the pack is removed
+-- pct 0-100, kwh, effective capacity kWh (the pack's condition and BatteryCapacityLoss shrink it; 0 at 0% condition);
+-- nil when the car is not a Tesla or the pack is removed
 function API.battery(vehicle)
     local part = T.Battery.part(vehicle)
     if not part or not part:getInventoryItem() then return nil end

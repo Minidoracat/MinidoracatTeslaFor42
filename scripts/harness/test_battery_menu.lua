@@ -172,7 +172,7 @@ fgas:setCondition(37)
 local s37 = info(fgas)
 check(s37:find("IGUI_MinidoracatTesla_PackInfo_Intro", 1, true) ~= nil
     and s37:find("IGUI_MinidoracatTesla_PackInfo_Now(37,563,822)", 1, true) ~= nil
-    and s37:find("IGUI_MinidoracatTesla_PackInfo_Cap(75,50)", 1, true) ~= nil
+    and s37:find("IGUI_MinidoracatTesla_PackInfo_Cap(75,50)", 1, true) ~= nil -- 1%: 1 - 0.99 x 0.5 = 50.5%, down
     and s37:find("IGUI_MinidoracatTesla_PackInfo_Wear<LINE>", 1, true) ~= nil
     and s37:find("IGUI_MinidoracatTesla_PackInfo_Damage", 1, true) ~= nil
     and s37:find("IGUI_MinidoracatTesla_PackInfo_Dead", 1, true) ~= nil

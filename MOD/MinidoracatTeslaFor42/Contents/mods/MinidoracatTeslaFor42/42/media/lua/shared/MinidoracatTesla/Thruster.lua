@@ -197,7 +197,9 @@ function H.can(player, vehicle, act, ...)
         if not vehicle:isDriver(player) then return false, "NOT_DRIVER" end
         -- a soft landing needs no motor: a car off in the air (its driver's own key, or a flight off since a reload)
         -- would else fall with none
-        if act ~= "land" and not vehicle:isEngineRunning() then return false, "THRUST_ENGINE" end
+        if act ~= "land" and not vehicle:isEngineRunning() then
+            return false, T.Battery.lowWhy(T.Battery.part(vehicle), "THRUST_ENGINE") -- a dead pack: why it is off
+        end
     end
     if vehicle:getVehicleTowedBy() or vehicle:getVehicleTowing() then return false, "TOWED" end
     local part = T.Battery.part(vehicle)
