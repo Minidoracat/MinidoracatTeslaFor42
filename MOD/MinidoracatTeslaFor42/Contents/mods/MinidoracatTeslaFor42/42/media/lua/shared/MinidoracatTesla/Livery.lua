@@ -6,7 +6,7 @@
 -- Public format (MinidoracatTeslaAPI.LIVERY_API = 1; fields are only ever added, unknown ones ignored):
 --   MinidoracatTeslaLiveries = MinidoracatTeslaLiveries or {}
 --   MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = { api = 1, id = "MyPack_Cybertruck_Camo",
---       base = "MinidoracatTesla_Cybertruck", uv = 1, name = "Urban Camo", colors = { { h =, s =, v =, name?, weight? } },
+--       base = "MinidoracatTesla_Cybertruck", uv = 2, name = "Urban Camo", colors = { { h =, s =, v =, name?, weight? } },
 --       picture? = "media/textures/MyPack/app_Cybertruck_Camo.png" }
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
 --   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.

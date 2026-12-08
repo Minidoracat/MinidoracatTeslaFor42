@@ -86,7 +86,7 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
     api = 1,
     id = "MyPack_Cybertruck_Camo",          -- the vehicle id, without "Base."
     base = "MinidoracatTesla_Cybertruck",   -- the factory car
-    uv = 1,                                 -- the texture layout the tool baked for
+    uv = 2,                                 -- the texture layout the tool baked for
     name = "Urban Camo",                    -- shown in the phone app
     colors = { { h = 0.25, s = 0.5, v = 0.3 } },  -- one per skin, in order: the colour of scratches and worn paint
     -- picture = "media/textures/MyPack/app_Cybertruck_Camo.png",  -- optional 480 x 240 car picture for the phone app

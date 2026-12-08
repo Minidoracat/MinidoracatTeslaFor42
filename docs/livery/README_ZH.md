@@ -68,7 +68,7 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
     api = 1,
     id = "MyPack_Cybertruck_Camo",          -- 車輛 ID，不含 "Base."
     base = "MinidoracatTesla_Cybertruck",   -- 原廠車
-    uv = 1,                                 -- 工具烘貼圖時的貼圖版面版次
+    uv = 2,                                 -- 工具烘貼圖時的貼圖版面版次
     name = "Urban Camo",                    -- 手機 App 顯示的名稱
     colors = { { h = 0.25, s = 0.5, v = 0.3 } },  -- 每個 skin 一筆、照順序：刮痕與掉漆的顏色
     -- picture = "media/textures/MyPack/app_Cybertruck_Camo.png",  -- 選填：手機 App 的車圖，480 × 240
