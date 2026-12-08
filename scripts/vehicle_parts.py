@@ -113,6 +113,7 @@ class Script:
         self.scalars, self.sound, self.parts, self.passengers, self.areas, self.wheels = {}, {}, {}, {}, {}, {}
         self.physics, self.skins, self.models, self.attachments, self.other = [], [], {}, {}, []
         self.lightbar = {}
+        self.dup = []   # a TeslaLivery* part a second template line replaced (VehicleScript.java:1288-1293: in place)
 
     # ---- VehicleScript.Load
     def load(self, block):
@@ -122,7 +123,7 @@ class Script:
                 if k == "template":
                     self.load_template(v)
                 elif k == "template!":
-                    self.load(self.reg[v])
+                    self.load(self.reg.block(v))
                 else:
                     self.scalars[k] = v
                 continue
@@ -188,6 +189,8 @@ class Script:
             return
         kind = {"part": "parts", "area": "areas", "passenger": "passengers", "wheel": "wheels"}.get(ss[1])
         if kind:
+            if kind == "parts" and ss[2].startswith("TeslaLivery") and ss[2] in self.parts:
+                self.dup.append(f"{ss[2]} ({v})")
             getattr(self, kind)[ss[2]] = copy.deepcopy(getattr(src, kind)[ss[2]])
         elif ss[1] == "physics":
             self.physics = copy.deepcopy(src.physics)
@@ -198,27 +201,38 @@ class Script:
         return dict(parts=[[k, v] for k, v in self.parts.items()], passengers=self.passengers, areas=self.areas,
                     scalars=self.scalars, sound=self.sound, wheels=self.wheels, physics=self.physics,
                     models=self.models, attachments=self.attachments, skins=self.skins, other=self.other,
-                    lightbar=self.lightbar)
+                    lightbar=self.lightbar, dup=self.dup)
 
 
 class Registry(dict):
-    """template vehicle name -> its parsed block; script(name) = VehicleTemplate.getScript (loaded once)"""
+    """template vehicle name -> its parsed block; script(name) = VehicleTemplate.getScript (loaded once). A template
+    outside module Base is kept as Module.Name: a name without a module is looked up in Base only
+    (ScriptBucketCollection.java:72-87), so the game does not find it by its bare name"""
     def __init__(self, texts):
         super().__init__()
         self.cache = {}
         for text in texts:   # the header "template vehicle NAME" (ScriptManager reads it by tokens)
             s = strip_comments(text)
+            mods = [(m.start(), m[1]) for m in re.finditer(r"\bmodule\s+(\w+)\s*\{", s)]
             for m in re.finditer(r"template\s+vehicle\s+(\w+)\s*\{", s):
                 b = dict(type=None, id=None, values=[], children=[], elements=[])
                 read_block(s, m.end(), b)
-                self[m[1]] = b
+                mod = next((n for p, n in reversed(mods) if p < m.start()), "Base")
+                self[m[1] if mod == "Base" else f"{mod}.{m[1]}"] = b
+
+    def block(self, name):
+        key = name.removeprefix("Base.")
+        if key not in self:
+            raise SystemExit(f"template {name}: not found in module Base (a name without a module is looked up there)")
+        return self[key]
 
     def script(self, name):
-        if name not in self.cache:
+        key = name.removeprefix("Base.")
+        if key not in self.cache:
             s = Script(self)
-            s.load(self[name])
-            self.cache[name] = s
-        return self.cache[name]
+            s.load(self.block(key))
+            self.cache[key] = s
+        return self.cache[key]
 
 
 def car_blocks(text):
@@ -308,11 +322,15 @@ def main(argv):
                         and all(p.startswith("TeslaLivery") for p in own) and len(set(own)) == len(own))
                 rest = [k for k in ("passengers", "areas", "wheels", "physics", "attachments")
                         if base in b and json.dumps(r[k], sort_keys=True) != json.dumps(b[base][k], sort_keys=True)]
+                # a pack's part id twice (the second replaces the first in place); a part index past 127 reaches MP
+                # clients as a negative byte (VehiclePartModels.java:28-36,55-60)
+                why = (["own part id twice: " + ", ".join(r["dup"])] if r["dup"] else []) + (
+                    [f"{len(ids)} parts: MP sends a part's index as a signed byte, 128 parts at most"] if len(ids) > 128 else [])
                 print(f"  extra {car}: {len(ids)} parts (base {base}: {len(bids) if bids else '-'}), lightbar index "
                       f"{lb}, lightbar {r['lightbar'] or '-'}, part order "
                       f"{'base + ' + ' + '.join(tail) if same and tail else 'same' if same else 'DIFFERENT'}"
-                      f"{', DIFF ' + ','.join(rest) if rest else ''}")
-                bad += (not same) or bool(rest)
+                      f"{', DIFF ' + ','.join(rest) if rest else ''}{''.join(', ' + w for w in why)}")
+                bad += (not same) or bool(rest) or bool(why)
     print("vehicle_parts:", "FAIL" if bad else "OK")
     return 1 if bad else 0
 

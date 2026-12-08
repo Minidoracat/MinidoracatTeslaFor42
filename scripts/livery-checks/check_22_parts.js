@@ -166,3 +166,58 @@ fs.writeFileSync(path.join(scripts3, "vehicles", "P23.txt"), cli3.replace("     
 out = parts([]);
 assert(/extra P23_Model3_Fire: .*part order DIFFERENT/.test(out), out);
 console.log("(f) PASS: CLI colour and parts in order, bad ones stop early, vehicle_parts.py --extra passes own parts and refuses a replaced part");
+
+// (g) a rebake keeps the vehicle's parts in order and may only add after them (--replace-parts lets one never
+// published drop them); vehicle_parts.py --extra fails a pack's part id twice, a template outside module Base, and a
+// car with more than 128 parts (MP's signed byte part index)
+const modDir4 = path.join(work, "mod4");
+const base4 = ["--car", "model_3", "--pack", packOf("model_3"), "--mod", modDir4, "--mod-id", "P24", "--id", "Fire", "--name", "Fire"];
+const veh4 = path.join(modDir4, "42", "media", "scripts", "vehicles", "P24.txt");
+r = bake([...base4, "--lightbar", "red", "--part", "P24_Aero_Model3/part/TeslaLiveryAero", "--part", "P24_Dummy_Model3/part/TeslaLiveryDummy"]);
+assert.equal(r.status, 0, r.stderr || r.stdout);
+const first4 = fs.readFileSync(veh4, "utf8");
+for (const bad of [["--part", "P24_Dummy_Model3/part/TeslaLiveryDummy"], // Aero dropped, Dummy moved up
+  ["--part", "P24_Aero_Model3/part/TeslaLiveryAero", "--part", "P24_Dummy_Model3/part/TeslaLiveryDummy"], // the bar dropped
+  ["--lightbar", "red", "--part", "P24_Dummy_Model3/part/TeslaLiveryDummy", "--part", "P24_Aero_Model3/part/TeslaLiveryAero"]]) {
+  r = bake([...base4, ...bad]);
+  assert(r.status !== 0 && /already has the parts lightbar, TeslaLiveryAero, TeslaLiveryDummy/.test(r.stderr + r.stdout), bad.join(" "));
+  assert.equal(fs.readFileSync(veh4, "utf8"), first4, "a refused rebake writes nothing");
+}
+r = bake([...base4, "--lightbar", "blue", "--part", "P24_Aero_Model3/part/TeslaLiveryAero", "--part", "P24_Dummy_Model3/part/TeslaLiveryDummy",
+  "--part", "P24_Fin_Model3/part/TeslaLiveryFin"]);
+assert.equal(r.status, 0, "another lens colour and a part added at the end: " + (r.stderr || r.stdout));
+assert(fs.readFileSync(veh4, "utf8").includes("template = P24_Fin_Model3/part/TeslaLiveryFin,"));
+r = bake([...base4, "--replace-parts"]);
+assert.equal(r.status, 0, r.stderr || r.stdout);
+assert(!fs.readFileSync(veh4, "utf8").includes("TeslaLivery"), "--replace-parts: the parts gone");
+// vehicle_parts.py --extra on hand-written scripts
+const scripts4 = path.join(work, "extra4");
+fs.mkdirSync(path.join(scripts4, "vehicles"), { recursive: true });
+const tpl4 = (name, part) => `    template vehicle P24_${name}_Model3\n    {\n        part TeslaLivery${part}\n        {\n`
+  + `            category = nodisplay,\n            setAllModelsVisible = false,\n        }\n    }\n`;
+const car4 = (lines) => `module Base\n{\n    vehicle P24_Model3_Fire\n    {\n        template! = MinidoracatTesla_Body_Model3,\n`
+  + `        carModelName = MinidoracatTesla_Model3,\n${lines.map((l) => `        template = ${l},\n`).join("")}`
+  + `        skin\n        {\n            texture = Vehicles/MinidoracatTesla_Model3_StealthGrey,\n        }\n    }\n}\n`;
+const check4 = (parts4, car) => {
+  fs.writeFileSync(path.join(scripts4, "vehicles", "P24_parts.txt"), parts4);
+  fs.writeFileSync(path.join(scripts4, "vehicles", "P24.txt"), car);
+  const p = spawnSync("python", [path.join(root, "scripts", "vehicle_parts.py"), "--extra", scripts4], { cwd: root, encoding: "utf8" });
+  return { status: p.status, out: p.stdout + p.stderr };
+};
+let g = check4(`module Base\n{\n${tpl4("Aero", "Aero")}${tpl4("Twin", "Twin")}}\n`,
+  car4(["P24_Aero_Model3/part/TeslaLiveryAero", "P24_Twin_Model3/part/TeslaLiveryTwin"]));
+assert(g.status === 0 && /extra P24_Model3_Fire: .*base \+ TeslaLiveryAero \+ TeslaLiveryTwin\r?$/m.test(g.out), g.out);
+g = check4(`module Base\n{\n${tpl4("Aero", "Aero")}${tpl4("Twin", "Aero")}}\n`,
+  car4(["P24_Aero_Model3/part/TeslaLiveryAero", "P24_Twin_Model3/part/TeslaLiveryAero"]));
+assert(g.status !== 0 && /own part id twice: TeslaLiveryAero \(P24_Twin_Model3\/part\/TeslaLiveryAero\)/.test(g.out), g.out);
+g = check4(`module P24\n{\n${tpl4("Aero", "Aero")}}\n`, car4(["P24_Aero_Model3/part/TeslaLiveryAero"]));
+assert(g.status !== 0 && /template P24_Aero_Model3: not found in module Base/.test(g.out), g.out);
+// the Model 3 body has 46 parts: 82 more is 128 (indices 0-127, the last a signed byte holds), 83 more is 129
+const many = (k) => Array.from({ length: k }, (_, i) => `P${i}`);
+const manyCheck = (k) => check4(`module Base\n{\n${many(k).map((n) => tpl4(n, n)).join("")}}\n`,
+  car4(many(k).map((n) => `P24_${n}_Model3/part/TeslaLivery${n}`)));
+g = manyCheck(82);
+assert(g.status === 0 && /extra P24_Model3_Fire: 128 parts/.test(g.out), g.out);
+g = manyCheck(83);
+assert(g.status !== 0 && /129 parts: MP sends a part's index as a signed byte/.test(g.out), g.out);
+console.log("(g) PASS: a rebake keeps the parts' order (only adds), --replace-parts drops them; --extra fails a part id twice, a template outside Base, 129 parts (128 pass)");

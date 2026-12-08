@@ -37,9 +37,14 @@ function API.liveryOf(vehicle) return T.Livery.of(vehicle) end
 function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
 -- A livery pack's own part (architecture.md 13): after its init or later code shows a part model on this machine, put
 -- the car's window glass back last so it is drawn after that model (Liftgate.lua L.glassLast has why). Only this
--- machine: a server call reaches no client. No-op on a car without glass. Present since the pack's own parts were
--- allowed: test `if MinidoracatTeslaAPI.glassLast then`.
+-- machine, and nothing on a dedicated server: it draws nothing, and a change to its model list goes to every client
+-- near in the next vehicle update, hiding the models a client shows on its own (VehiclePartModels.java:23-46,
+-- ViewpointCabin.lua). No-op on a car without glass. Present since the pack's own parts were allowed: test
+-- `if MinidoracatTeslaAPI.glassLast then`.
 -- (T.Liftgate looked up at the call: every shared file has loaded by then; Upgrades.lua requires it)
-function API.glassLast(vehicle) T.Liftgate.glassLast(vehicle) end
+function API.glassLast(vehicle)
+    if isServer() then return end
+    T.Liftgate.glassLast(vehicle)
+end
 
 return API

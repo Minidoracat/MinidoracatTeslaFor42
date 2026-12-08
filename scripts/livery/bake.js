@@ -8,7 +8,7 @@ const core = require("./core.js");
 const packgen = require("./packgen.js");
 
 const VIEW_NAMES = ["left", "right", "top", "front", "rear"];
-const BOOL_FLAGS = new Set(["json", "help", "pushbar", "taxi-sign", "no-overwrite"]);
+const BOOL_FLAGS = new Set(["json", "help", "pushbar", "taxi-sign", "no-overwrite", "replace-parts"]);
 const VALUE_FLAGS = new Set([
   "car", "pack", "left", "right", "top", "front", "rear",
   "base", "finish", "blend", "out",
@@ -128,7 +128,7 @@ function printUsage() {
       "    bun scripts/livery/bake.js --car cybertruck [--left ...] [--base ...] [--finish ...] " +
       "--mod <outDir> --mod-id <ModId> [--mod-name <Name>] [--mod-desc <Desc>] " +
       "--id <Suffix> --name <LiveryName> [--lightbar [red|blue]] [--pushbar] [--taxi-sign] " +
-      "[--part <ModId>_<Name>/part/TeslaLivery<Name> ...] [--no-overwrite]"
+      "[--part <ModId>_<Name>/part/TeslaLivery<Name> ...] [--replace-parts] [--no-overwrite]"
   );
 }
 
@@ -218,6 +218,19 @@ async function main() {
         }
         if (args["no-overwrite"]) {
           throw new Error(`Duplicate vehicle ID "${vehicleId}" in existing mod pack`);
+        }
+        // a published vehicle keeps its parts in the same order (docs/livery/README.md section 3): a rebake may only
+        // add parts after them; --replace-parts for one never published
+        const tail = (e) => [e.lightbar && "lightbar", e.pushbar && "TeslaPushBar", e.taxiSign && "TeslaTaxiSign",
+          ...(e.parts || []).map((p) => p.split("/part/")[1])].filter(Boolean);
+        const was = tail(ciMatch);
+        const now = tail({ lightbar, pushbar: args.pushbar, taxiSign: args["taxi-sign"], parts });
+        if (!args["replace-parts"] && was.some((id, i) => now[i] !== id)) {
+          throw new Error(
+            `"${vehicleId}" already has the parts ${was.join(", ")}: a published vehicle keeps them in this order, so ` +
+              "pass the same --lightbar / --pushbar / --taxi-sign / --part again (new parts go after them), or " +
+              "--replace-parts if it was never published"
+          );
         }
       }
     }

@@ -137,8 +137,10 @@ The first three are parts the main MOD draws: tick them in the tool, or pass `--
 exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 
 The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars
-and `MinidoracatTeslaAPI.glassLast` need `42.22.2-0.18.0` or later. On an older one the car still loads, without the
-part, and `console.txt` has a line `template "..." not found`.
+and `MinidoracatTeslaAPI.glassLast` need `42.22.2-0.18.0` or later. On an older one the car still loads and
+`console.txt` has a line `template "..." not found`: the car has no push bar, taxi sign or part of your own, and a
+red-only or blue-only light bar has no bar on the roof while its lights and siren still work (the game makes them from
+the `lightbar` block).
 
 ### Light bar
 
@@ -206,7 +208,10 @@ want); the web tool keeps these lines when you drop the pack's zip back in. The 
   name are merged into one.
 - The part's id starts with `TeslaLivery`, once per vehicle. Tesla Collection never uses that prefix, so your part
   never replaces one of the car's. A part with the id of one of the car's parts would replace it in every save.
-- Only add parts at the end, like skins: a published vehicle keeps the parts it has, in the same order.
+- Only add parts at the end, like skins: a published vehicle keeps the parts it has, in the same order. `bake.js`
+  refuses a rebake that drops or moves one (`--replace-parts` for a vehicle you have not published).
+- Write the template in `module Base`: the game looks a template name without a module up in `Base` only.
+- A car has at most 128 parts, yours included: multiplayer sends a part's number in one signed byte.
 
 Write the template like the main MOD's push bar: no item, so the part has no condition, is not in the mechanics
 window and cannot be taken off; the model shows from the part's `init`, which the game runs on the server and every
@@ -244,9 +249,9 @@ end
 
 The game draws a car's models in the order they were shown, and the car's windows are see-through: a model shown
 after them is hidden behind the glass from some angles. `MinidoracatTeslaAPI.glassLast(vehicle)` moves the glass back
-to the end. Call it each time you show a model of your part; it only changes the machine that calls it, so call it
-where you show the model (the `init` runs on every machine). Test that it exists: older Tesla Collection versions do
-not have it.
+to the end. Call it each time you show a model of your part; it only changes the machine that calls it (on a dedicated
+server it does nothing), so call it where you show the model (the `init` runs on every machine). Test that it exists:
+older Tesla Collection versions do not have it.
 
 To check a pack's vehicle scripts, run `python scripts/vehicle_parts.py --extra <your pack>/42/media/scripts` in
 Tesla Collection's repository (edit `PZ` at the top of the script to your game's `media/scripts` folder): every

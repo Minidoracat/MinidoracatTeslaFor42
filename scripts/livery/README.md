@@ -90,6 +90,7 @@ Options:
 - `--taxi-sign`: Attach the main MOD's `MinidoracatTesla_TaxiSign_<Car>/part/TeslaTaxiSign` template (a roof `TAXI` sign lit with the headlights). Cars: `TAXISIGN_CARS` in `packgen.js`. Refused together with `--lightbar` (same roof mount).
 - `--part <Template>/part/<PartId>`: Attach a part of the pack's own (repeatable, written in the order given, after the main MOD's parts and before the skins). The template must start with `<ModId>_` and the part id with `TeslaLivery` (once per vehicle); the pack writes the template itself (`docs/livery/README.md` section 3). Check the pack with `python scripts/vehicle_parts.py --extra <mod>/42/media/scripts`.
 - `--no-overwrite`: Fail if `<ModId>_<Car>_<Suffix>` already exists in `--mod` instead of overwriting it.
+- `--replace-parts`: Let a rebake of an existing vehicle drop or reorder its parts. Without it, a rebake must keep the vehicle's parts (light bar, push bar, taxi sign, `--part`) in the same order and may only add parts after them: a published vehicle's parts are part of every save that has it. Use it only for a vehicle you have not published.
 
 ## Build Multi-Car Web Tool (`temp/livery-tool/site/`)
 

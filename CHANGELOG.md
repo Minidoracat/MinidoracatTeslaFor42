@@ -20,7 +20,7 @@
 - **外觀包網頁工具加燈罩顏色選單**：勾了警示燈之後可以選紅藍、全紅或全藍，3D 預覽跟著換色。
 - **外觀包可以在車上加自己的零件**：例如尾翼、燈條，由外觀包自己做模型；車窗玻璃不會擋住它們。
 
-> 技術要點：全紅、全藍的範本是 `MinidoracatTesla_LightbarRed_<車>`、`MinidoracatTesla_LightbarBlue_<車>`（零件 id 仍是 `lightbar`），`leftCol`／`rightCol` 寫 `1;0;0` 或 `0;0;1`。外觀包自帶零件寫成 `template = <ModId>_<名稱>/part/TeslaLivery<名稱>,`，接在主 MOD 的配件之後；新增 `MinidoracatTeslaAPI.glassLast(vehicle)`（只影響呼叫的那台機器）。`api` 維持 1；更舊的 Tesla Collection 找不到範本時，車照樣載入、只是沒有那個零件。作者說明在 GitHub 的 `docs/livery/` 第 3 節。
+> 技術要點：全紅、全藍的範本是 `MinidoracatTesla_LightbarRed_<車>`、`MinidoracatTesla_LightbarBlue_<車>`（零件 id 仍是 `lightbar`），`leftCol`／`rightCol` 寫 `1;0;0` 或 `0;0;1`。外觀包自帶零件寫成 `template = <ModId>_<名稱>/part/TeslaLivery<名稱>,`（範本寫在 `module Base`），接在主 MOD 的配件之後；新增 `MinidoracatTeslaAPI.glassLast(vehicle)`（只影響呼叫的那台機器，專用伺服器上不做事）。`bake.js` 重烘已有的車時要保留它原本的零件與順序，只能往後加（沒發布過的車加 `--replace-parts`）。`api` 維持 1；更舊的 Tesla Collection 找不到範本時，車照樣載入：沒有推桿、計程車頂燈或自帶零件；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常。作者說明在 GitHub 的 `docs/livery/` 第 3 節。
 
 ## [42.22.2-0.17.0] - 2026-12-07
 
