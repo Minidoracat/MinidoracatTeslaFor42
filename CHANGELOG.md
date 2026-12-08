@@ -19,6 +19,7 @@
 - **Plysken Solar Revolution 的太陽能電池組替特斯拉充電時沒有扣電**：用電池組的電充電，電池組的電量不會減少，等於免費充電。現在充電和插著線時車上的用電都從電池組扣，每度電約 83 Ah，不耗油；同一個電網的電池組一起分攤。
   - 插著線的車會把電池組用到沒電，入夜後房子會跟著斷電；要留電給房子，先調低目標電量或拔線。
   - 電池組沒電時充電暫停，再有電後自動繼續；充電卡的電源改寫「太陽能電池組」（之前寫發電機）。
+  - 同時裝了 LG Extended Electricity 時，電池組之前不替充電設備供電；現在照 LG 給電池組的供電範圍和 PSR 覆蓋的整棟房子供電，一樣扣電池組的電。
 
 > 技術要點：有載入 PSR（mod id `PSR`）時，伺服器依 tile `solarmod_tileset_01_0` 認電池組，扣 Ah＝kWh × 1000/12 × PSR `consumptionMultiplier`/100 × `ChargeFuelMultiplier`，只扣已載入的網路成員並寫回電池物品；PSR 介面對不上時只當沒電並在 log 記一行，不退回扣油。沒裝 PSR 時行為不變（同一個 tile 的 Immersive Solar Arrays 電池組照舊當發電機）。
 

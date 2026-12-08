@@ -140,9 +140,10 @@ end
 
 -- Does LG light the charger square (ctx.sq) from running generator g at (x, y, z): its own circle (GeneratorRange,
 -- vertical GeneratorVerticalRange; LG draws it round every running machine it knows, a tripped one too,
--- LGEEGrid.lua:5925-5970), or the structure the charger is in when g is wired into it and its breaker is not tripped
--- (lgWired; ctx.around gathered on the first such ask). Cords are not followed: a charger lit only through one finds
--- no generator (nopower).
+-- LGEEGrid.lua:5925-5970, and round a solar bank that is on, LGEEGrid.lua:5974-6045 in LG 1.11.5), or the structure
+-- the charger is in when g is wired into it and its breaker is not tripped (lgWired; ctx.around gathered on the first
+-- such ask; never a bank: LG's isExtended is false for one). Cords are not followed: a charger lit only through one
+-- finds no generator (nopower).
 local function lgPowers(L, g, x, y, z, ctx)
     local sq, r = ctx.sq, L.generatorRange()
     if L.reaches(x, y, z, sq:getX(), sq:getY(), sq:getZ(), r * r, L.generatorVertical()) then return true end
@@ -155,9 +156,10 @@ local function lgPowers(L, g, x, y, z, ctx)
 end
 
 -- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
--- the nearest running one that lights the charger (lgPowers). Another mod's solar bank never pays (T.generatorAt), nor
--- a PSR bank from here: PSR lights its own cover, found by the range scan or S.find, not by LG's circle; nor a
--- generator whose chunk is not loaded (no object to take fuel from): then nopower, as before.
+-- the nearest running one that lights the charger (lgPowers), a PSR bank too (LG keeps banks in that registry and
+-- gives one back the circle its range takeover took, LGEEGrid.lua:5974-6045; e2e psr-lg-charge-sp). Another mod's
+-- solar bank never pays (T.generatorAt), nor a generator whose chunk is not loaded (no object to take fuel from): then
+-- nopower, as before.
 -- shortcut: of the ones that light it, the nearest when found; it keeps paying while it lights the charger, as vanilla
 -- keeps the first it found (findGenerator's cache), not the one LG's circuit bills (LG keeps that internal)
 local function lgGenerator(L, o, ctx, skip)
@@ -167,7 +169,7 @@ local function lgGenerator(L, o, ctx, skip)
         local d = dx * dx + dy * dy + dz * dz
         if bd and d >= bd then return end
         local g = T.generatorAt(p.x, p.y, p.z, skip)
-        if g and not T.solarBank(g) and lgPowers(L, g, p.x, p.y, p.z, ctx) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
+        if g and lgPowers(L, g, p.x, p.y, p.z, ctx) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
     end)
     if best then o.gx, o.gy, o.gz = bx, by, bz end
     return best
@@ -190,13 +192,14 @@ function C.findGenerator(o, sq, skip)
         local r = T.Chargers[o.kind].genTiles
         local direct = r and o.gz == o.z and math.abs(o.gx - o.x) <= r and math.abs(o.gy - o.y) <= r
         local g = (wired or direct) and T.generatorAt(o.gx, o.gy, o.gz, skip)
-        -- a generator found there now powers the charger only inside the generator range, with LG on where LG lights it,
-        -- a PSR bank also through its cover (S.find): something else standing on that tile later does not
+        -- a generator found there now powers the charger only inside the generator range, with LG on where LG lights it
+        -- (a PSR bank in range, or where LG lights it), a PSR bank also through its cover (S.find): something else standing
+        -- on that tile later does not
         local gr, gvr = SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3
         local inRange = math.abs(o.gz - o.z) <= gvr and (o.gx - o.x) ^ 2 + (o.gy - o.y) ^ 2 <= gr * gr
         local bank = g and T.solarBank(g)
-        if g and (direct or (bank and (inRange or T.Solar.covers(o.gx, o.gy, o.gz, o.x, o.y, o.z)))
-            or (not bank and (L and lgPowers(L, g, o.gx, o.gy, o.gz, ctx) or not L and inRange))) then
+        if g and (direct or (bank and T.Solar.covers(o.gx, o.gy, o.gz, o.x, o.y, o.z))
+            or (L and lgPowers(L, g, o.gx, o.gy, o.gz, ctx)) or ((bank or not L) and inRange)) then
             return g
         end
         o.gx, o.gy, o.gz = nil, nil, nil

@@ -746,8 +746,9 @@ gain(lo4, v4, 1)
 check(c4.paused == "nopower", "outside the cover: nopower")
 C.unplug(p4, v4)
 
--- LG on (its range takeover, GeneratorTileRange 1): a PSR bank 5 tiles off in LG's registry, its cover another house,
--- never pays for a charger LG lights from a petrol generator wired into its house 45 tiles off
+-- LG on (its range takeover, GeneratorTileRange 1): LG gives a PSR bank back the circle the takeover took
+-- (LGEEGrid.lua:5974-6045), so a bank 5 tiles off, its cover another house, pays in charge for a charger in that circle,
+-- nearer than the petrol generator wired into the charger's house 45 tiles off; out of the circle it never does
 local lb = bank(3805, 3000, 4800, 4800)
 lb.PSR_coverRect = { x1 = 3803, x2 = 3815, y1 = 2995, y2 = 3005, z1 = 0, z2 = 16 }
 local wsq = square(3845, 3000, 0)
@@ -768,8 +769,13 @@ LGEE = {
     buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
 }
 gain(lo6, v6, 1)
-check(c6.src == "generator" and lb.charge == 4800 and near(10 - wsq.gen.fuel, 11.5 * T.fuelPerKwh(), 1e-9),
-    "LG and PSR: the petrol generator wired in pays, not the nearer bank in LG's registry whose cover is elsewhere")
+check(c6.src == "solar" and near(4800 - lb.charge, 11.5 * AH, 1e-6) and wsq.gen.fuel == 10,
+    "LG and PSR: the bank 5 tiles off pays in charge (LG lights its circle), not the petrol generator wired in 45 off")
+LGEE.generatorRange = function() return 4 end
+local lbAh = lb.charge
+gain(lo6, v6, 1)
+check(c6.src == "generator" and lb.charge == lbAh and near(10 - wsq.gen.fuel, 11.5 * T.fuelPerKwh(), 1e-9),
+    "LG and PSR: the bank's circle short of the charger (its cover elsewhere): the petrol generator wired in pays")
 LGEE = nil
 C.unplug(p6, v6)
 SandboxVars.GeneratorTileRange = range0
