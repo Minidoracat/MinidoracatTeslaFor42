@@ -79,12 +79,12 @@
   {
     "car": "roadster",
     "vehicle": "MinidoracatTesla_Roadster",
-    "uv": 1,
-    "uvhash": "f258ef0d7cfa1e52",
+    "uv": 2,
+    "uvhash": "e5645469b07a1028",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster.fbx": "373071607e1c4c8bff6ce228616cc195713deff19a2639ce43ef628bd9a80f64",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster_Doors.fbx": "edcf336bab95a89a8af1625eff5bbc3dbd1a7f91533a903ee6df587f6f450b97",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Roadster_VeryOrange.png": "ad90f8e73306628b6d5a070e1d4b62f7d3d919b913b014d05b9ff0fd446eae01"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster.fbx": "47381b7d275cce83bd9874bbe7d3d3a70109c24c6b9dce048e02449ea9f75ab3",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Roadster_Doors.fbx": "234e15ccf523067d8620950c5df442e64f7b162ba4e9f077f74a7bbd034de8a2",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Roadster_VeryOrange.png": "ab79e4689097d975d4f211672a48ce0468bbbda548750fd360c67ca2ad881ff3"
     }
   },
   {
