@@ -715,7 +715,8 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]What they are[/b]: separate mods that add special looks to these cars (police, taxi, camouflage, a company fleet). Each livery is its own car: it drives, charges, locks and shows in the Tesla app like the factory car, and the app shows the livery's name.
 [*] [b]Light bar[/b]: a livery can carry a light bar on the roof (every car but the two Roadsters), red and blue, all red or all blue; its lights and siren work from the V radial menu like a vanilla police car's.
 [*] [b]Push bar and taxi sign[/b]: a Cybertruck, Model 3, Model Y or Model X livery can carry a police push bar on the front (looks only; the Bull Bar Kit replaces it while fitted), and a Model 3 livery a yellow TAXI sign on the roof that lights with the headlights, instead of the light bar.
-[*] [b]The pack's own parts[/b]: a pack can also bring parts it made itself (a rear wing, a roof LED bar); lamp faces on them light up with the headlights.
+[*] [b]The pack's own parts[/b]: a pack can also bring parts it made itself (a rear wing, a roof LED bar); lamp faces on them light up with the headlights. If the pack supports it, parts that overlap the Bull Bar Kit hide themselves while the kit is fitted.
+[*] [b]Semi and trailer liveries[/b]: a pack's Semi and 53 ft trailer liveries park in long parking lots alongside the factory ones, at the share the pack sets.
 [*] [b]Do not remove a pack from a running save[/b]: the game turns that pack's cars into other random cars and what was in the front trunk is lost; putting the pack back does not bring them back.
 [*] [b]Make your own[/b]: draw five flat pictures of the car and the web tool builds the mod. Guide: https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README.md
 [/list]

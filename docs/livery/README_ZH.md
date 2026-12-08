@@ -109,7 +109,7 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈、你自己的零件，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
 會換掉車子的碰撞形狀。
 
-推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上；`MinidoracatTeslaAPI.outerKit`（以及防護件變動時自動重跑自帶零件 `init`）要下一版以上。
+推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上；`MinidoracatTeslaAPI.outerKit`（以及防護件變動時自動重跑自帶零件 `init`）要 `42.22.2-0.19.0` 以上。
 在更舊的版本，車照樣載入；找不到的範本，`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）。你自己的零件照常顯示（範本在你的外觀包裡），只是沒有 `glassLast`；照下方守衛寫的燈面不會顯示，守衛了 `outerKit` 的零件會維持一直顯示。
 
 ### 警示燈
@@ -292,7 +292,7 @@ end
 
 #### 讓位給防撞桿套件
 
-如果你自己的零件裝在會和主 MOD 防撞桿套件（外側防護件，`Base.MinidoracatTesla_ArmorOuter`）重疊的位置——例如前保桿、護桿或車頂架——可以在零件的 `init` 檢查 `MinidoracatTeslaAPI.outerKit(vehicle)`（需要下一版以上的 Tesla Collection）：
+如果你自己的零件裝在會和主 MOD 防撞桿套件（外側防護件，`Base.MinidoracatTesla_ArmorOuter`）重疊的位置——例如前保桿、護桿或車頂架——可以在零件的 `init` 檢查 `MinidoracatTeslaAPI.outerKit(vehicle)`（需要 Tesla Collection `42.22.2-0.19.0` 以上）：
 
 ```lua
 MyPack = MyPack or {}
@@ -330,7 +330,7 @@ end
 
 ### Semi 與拖車
 
-Tesla Semi 與 53 呎半拖車不走 `VehicleZoneDistribution`（原版車位太短），所以不要把它們加進那張表；Tesla Collection 會自己在夠長的停車場放置，放車時從 `MinidoracatTeslaAPI.semiSpawns` 抽選要生成的腳本（需要下一版以上的 Tesla Collection）：
+Tesla Semi 與 53 呎半拖車不走 `VehicleZoneDistribution`（原版車位太短），所以不要把它們加進那張表；Tesla Collection 會自己在夠長的停車場放置，放車時從 `MinidoracatTeslaAPI.semiSpawns` 抽選要生成的腳本（需要 Tesla Collection `42.22.2-0.19.0` 以上）：
 
 ```lua
 require "MinidoracatTesla/API"

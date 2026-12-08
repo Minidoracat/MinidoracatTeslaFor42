@@ -139,7 +139,7 @@ exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars,
 `MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
 `42.22.2-0.18.0` or later; `MinidoracatTeslaAPI.outerKit` (and automatic re-runs of your parts' `init` on kit changes)
-needs the next release or later. On an older one the car still loads, and each template it cannot find leaves a line
+needs `42.22.2-0.19.0` or later. On an older one the car still loads, and each template it cannot find leaves a line
 `template "..." not found` in `console.txt`: the car has no push bar or taxi sign, and a red-only or blue-only light bar
 has no bar on the roof while its lights and siren still work (the game makes them from the `lightbar` block). Your own
 parts still show (their templates are in your pack), without `glassLast`; a lamp face guarded as shown below stays
@@ -362,7 +362,7 @@ of reading an undefined palette cell.
 
 If your own part sits where the main MOD's Outer protection kit (Bull Bar Kit, `Base.MinidoracatTesla_ArmorOuter`) goes
 — such as a front bumper, bull bar or roof rack — check `MinidoracatTeslaAPI.outerKit(vehicle)` in your part's `init`
-(needs the next release of Tesla Collection or later):
+(needs Tesla Collection `42.22.2-0.19.0` or later):
 
 ```lua
 MyPack = MyPack or {}
@@ -414,7 +414,7 @@ rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
 The Tesla Semi and its 53 ft trailer do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them),
 so do not add them there.
 Instead, Tesla Collection places them itself in long parking lots and draws which script to spawn from
-`MinidoracatTeslaAPI.semiSpawns` (needs the next release of Tesla Collection or later):
+`MinidoracatTeslaAPI.semiSpawns` (needs Tesla Collection `42.22.2-0.19.0` or later):
 
 ```lua
 require "MinidoracatTesla/API"
