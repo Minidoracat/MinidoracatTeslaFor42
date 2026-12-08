@@ -65,7 +65,7 @@ end
 
 -- A hit a protection kit still owes the pack, paid back now (Armor.lua A.pay): read before it, the charge is cut to
 -- the smaller pack for good. Callers that read the capacity for a whole settle call it first (Charging.lua C.settle,
--- Thruster.lua H.applyRefill). True when the kit paid.
+-- Thruster.lua H.applyRefill, Sentry.lua S.settle). True when the kit paid.
 function B.repay(vehicle, part)
     local A = T.Armor
     return A and A.pay and A.pay(vehicle, part) or false
