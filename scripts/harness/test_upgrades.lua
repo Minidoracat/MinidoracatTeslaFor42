@@ -46,13 +46,13 @@ end
 
 H.section("Upgrades: armor")
 local shielded = { part("DoorFrontLeft", { cat = "door" }), part("EngineDoor", { cat = "bodywork" }),
-    part("WindowFrontLeft", { window = {} }), part("HeadlightLeft", { light = {} }), part("Engine"), part("GasTank") }
+    part("WindowFrontLeft", { window = {} }), part("HeadlightLeft", { light = {} }), part("Engine") }
 local bare = { part("TireFrontLeft", { cat = "tire" }), part("BrakeFrontLeft", { cat = "brakes" }),
-    part("SeatFrontLeft", { cat = "seat" }), part("TeslaArmor", { cat = "upgrade" }) }
+    part("SeatFrontLeft", { cat = "seat" }), part("TeslaArmor", { cat = "upgrade" }), part("GasTank") }
 local okIn, okOut = true, true
 for _, p in ipairs(shielded) do okIn = okIn and A.covers(p) end
 for _, p in ipairs(bare) do okOut = okOut and not A.covers(p) end
-check(okIn and okOut, "covers: door / bodywork, windows, lights, Engine, GasTank; not tyres, brakes, seats or itself")
+check(okIn and okOut, "covers: door / bodywork, windows, lights, Engine; not tyres, brakes, seats, the battery or itself")
 
 local glass, armor = part("CabinGlass"), part("TeslaArmor")
 local v = car({ glass, armor })

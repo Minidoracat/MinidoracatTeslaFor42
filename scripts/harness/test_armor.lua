@@ -168,10 +168,10 @@ check(cond(v, "DoorFrontLeft") == 100 and kitc(v) == 69, "a second hit counts fr
 
 local o = car("Outer")
 A.track(o) -- OnSpawnVehicleEnd
-hit(o, "EngineDoor", 60); hit(o, "HeadlightLeft", 20); hit(o, "GasTank", 92)
+hit(o, "EngineDoor", 60); hit(o, "HeadlightLeft", 12); hit(o, "GasTank", 92)
 A.settle(o)
-check(cond(o, "EngineDoor") == 100 and cond(o, "HeadlightLeft") == 100 and cond(o, "GasTank") == 100,
-    "Outer: hood 60, light 20, battery 92 all back to 100")
+check(cond(o, "EngineDoor") == 100 and cond(o, "HeadlightLeft") == 100 and cond(o, "GasTank") == 92,
+    "Outer: hood 60 and light 12 back to 100; the battery (its condition does nothing) left at 92")
 check(kitc(o) == 89, "...128 points off a 1200 kit: 10.7, rounded up at roll 0.5 (100 -> 89)")
 do
     local bed, gas, door_ = o.parts.TruckBed, o.parts.GasTank, o.parts.EngineDoor
@@ -180,7 +180,7 @@ do
     A.settle(o)
     check(cond(o, "TruckBed") == 100 and bed.stats == 1 and bed.statsArgs[1] == bed.item and bed.statsArgs[2] == 2
         and o.itemTx == tx + 1, "a bed given back (60 -> 100): its box sized again from the item (doInventoryItemStats), the item sent")
-    check(not gas.stats and not door_.stats, "the battery (its content is the charge) and a door (no container): not resized")
+    check(not gas.stats and not door_.stats, "the battery (not covered) and a door (no container): not resized")
 end
 o.byIndex = 0
 hit(o, "DoorFrontLeft", 90)

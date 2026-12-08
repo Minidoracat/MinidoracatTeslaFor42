@@ -118,6 +118,8 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Batterie haute tension",
     "IGUI_MinidoracatTesla_Part_Engine": "Unité d'entraînement",
     "IGUI_MinidoracatTesla_Part_Battery": "Batterie basse tension",
+    "IGUI_MinidoracatTesla_CondInfoGasTank": "Stocke la charge du véhicule. <LINE> Le premier pourcentage de la liste est la charge restante ; celui entre parenthèses est l'état de la pièce. L'état ne change ni la capacité, ni l'autonomie, ni la recharge, ni le démarrage, et une batterie à 0 %% fonctionne toujours et peut être retirée puis réinstallée. Elle ne peut pas être réparée.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Rechargée par la batterie haute tension tant qu'il lui reste au moins 5 %%, ou quand le véhicule est branché à un chargeur alimenté. Alimente les feux, la radio, la sirène et l'alarme.",
     "IGUI_MinidoracatTesla_Part_Heater": "Pompe à chaleur",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Capot",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Coffre arrière",

@@ -25,13 +25,13 @@ A.SOAK = {
 }
 
 -- the parts a kit shields, picked the way the engine picks what zombies and melee hit (door / bodywork,
--- BaseVehicle.java:9596-9599) plus windows, lights, the drive unit and the battery: a new car is covered as is.
--- Not tyres, brakes, suspension or seats (tyres wear every minute; covering them would double their life).
+-- BaseVehicle.java:9596-9599) plus windows, lights and the drive unit: a new car is covered as is.
+-- Not tyres, brakes, suspension or seats (tyres wear every minute; covering them would double their life), nor the
+-- high voltage battery (its condition does nothing; a kit only lost points on it).
 function A.covers(part)
     local id, c = part:getId(), part:getCategory()
     if id == "TeslaArmor" then return false end
-    return c == "door" or c == "bodywork" or part:getWindow() ~= nil or part:getLight() ~= nil
-        or id == "Engine" or id == "GasTank"
+    return c == "door" or c == "bodywork" or part:getWindow() ~= nil or part:getLight() ~= nil or id == "Engine"
 end
 
 -- the points the fitted kit can still soak up, its part and its full size; nil with no kit or a spent one (0 %)

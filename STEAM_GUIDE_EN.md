@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]EV parts[/b]: the mechanics window uses Tesla's part names: High Voltage Battery, Drive Unit, Low Voltage Battery, Hood, Front Trunk, Rear Trunk. Doors, the hood, liftgate, seats and windows take vanilla parts, and Standard, Heavy-Duty and Sports ones all fit.
 [*] [b]Front Trunk[/b]: open the hood first to reach what is inside. With the hood open, press E at the front of the car to close it.
-[*] [b]High Voltage Battery[/b]: comes out without draining it first; the charge stays in the battery, and the Capacity shown on a removed battery is that charge in kWh, not wear. It cannot be repaired or crafted: its condition does not affect range, charging or starting, and you can only get one by taking it out of a Tesla; it fits only the same model.
+[*] [b]High Voltage Battery[/b]: comes out without draining it first; the charge stays in the battery, and the Capacity shown on a removed battery is that charge in kWh, not wear. The number in brackets after it in the mechanics window is its condition: it does not affect range, charging or starting, and a battery at 0% still comes out and goes back in as usual. It cannot be repaired or crafted: you can only get one by taking it out of a Tesla, and it fits only the same model. Right-click it and choose Part Info to see this in game.
 [*] [b]Brakes[/b]: regenerative braking halves brake wear compared with a normal car.
 [/list]
 === 🧰 Model S and Model X (Plaid)
@@ -636,7 +636,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]One of two[/b]: the Protection slot takes either a Reinforcement Kit or a Bull Bar Kit; to change, take the fitted one off first.
 [*] [b]Reinforcement Kit[/b]: nothing shows on the outside; it soaks up about 600 points of damage (about 6 crashes into a wall at 40 km/h). Weight 10.
 [*] [b]Bull Bar Kit[/b]: a tubular steel bull bar shows on the car; it soaks up about 1200 points (about 11 such crashes). Weight 20, which is heavy.
-[*] [b]What it protects[/b]: doors, the hood and liftgate, windows and windshields, lights, the Drive Unit and the High Voltage Battery. Tires, brakes, suspension and seats are not covered.
+[*] [b]What it protects[/b]: doors, the hood and liftgate, windows and windshields, lights and the Drive Unit. Tires, brakes, suspension, seats and the High Voltage Battery are not covered.
 [*] [b]Zombies[/b]: the kit takes the damage zombies do too; a window they break is put back within a game minute if the kit can pay for the whole pane. The windows stay, so Sentry keeps sending knocking notices until the kit runs out.
 [*] [b]How it works[/b]: damage lands as usual and the kit gives it all back (usually at once in a crash, else within a game minute), losing 1% for every 6 points on the Reinforcement Kit, every 12 on the Bull Bar Kit. A broken window or light is put back as the kit last left it, only if the kit can pay for all of it; not one you break with the Smash action or take off yourself (one broken with a weapon is). When the kit runs short, the last part is only partly restored; at 0% it stops protecting but stays on the car.
 [*] [b]Repair[/b]: the kit's condition, under Upgrades in Vehicle Mechanics, is what it has left. To repair it, take it off and right-click it in the inventory: the Reinforcement Kit takes a Welding Torch and Steel Sheets (Welding 3), the Bull Bar Kit a Welding Torch and Iron Pipes (Welding 5). As in vanilla, each repair gives back less than the last.

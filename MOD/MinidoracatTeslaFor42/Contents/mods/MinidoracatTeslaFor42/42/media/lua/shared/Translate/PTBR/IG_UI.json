@@ -118,6 +118,8 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Bateria de alta tensão",
     "IGUI_MinidoracatTesla_Part_Engine": "Unidade motriz",
     "IGUI_MinidoracatTesla_Part_Battery": "Bateria de baixa tensão",
+    "IGUI_MinidoracatTesla_CondInfoGasTank": "Armazena a carga do veículo. <LINE> A primeira porcentagem da lista é a carga restante; a que está entre parênteses é o estado da peça. O estado não altera a capacidade, a autonomia, o carregamento nem a partida, e uma bateria com 0%% continua funcionando e pode ser removida e instalada de novo. Não pode ser consertada.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "É recarregada pela bateria de alta tensão enquanto ela tiver 5%% ou mais, ou enquanto o veículo estiver conectado a um carregador com energia. Alimenta as luzes, o rádio, a sirene e o alarme.",
     "IGUI_MinidoracatTesla_Part_Heater": "Bomba de calor",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Tampa do porta-malas dianteiro",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Porta-malas",

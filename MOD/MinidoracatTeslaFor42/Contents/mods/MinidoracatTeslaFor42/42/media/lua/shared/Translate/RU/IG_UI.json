@@ -118,6 +118,8 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Высоковольтная батарея",
     "IGUI_MinidoracatTesla_Part_Engine": "Блок привода",
     "IGUI_MinidoracatTesla_Part_Battery": "Низковольтная батарея",
+    "IGUI_MinidoracatTesla_CondInfoGasTank": "Хранит заряд автомобиля. <LINE> Первый процент в списке — оставшийся заряд, число в скобках — состояние детали. Состояние не влияет на ёмкость, запас хода, зарядку и запуск; батарея с состоянием 0%% продолжает работать, её можно снять и установить обратно. Её нельзя отремонтировать.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Подзаряжается от высоковольтной батареи, пока в ней остаётся не меньше 5%%, или пока автомобиль подключён к зарядному устройству с питанием. Питает фары, радио, сирену и сигнализацию.",
     "IGUI_MinidoracatTesla_Part_Heater": "Тепловой насос",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Крышка переднего багажника",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Багажник",

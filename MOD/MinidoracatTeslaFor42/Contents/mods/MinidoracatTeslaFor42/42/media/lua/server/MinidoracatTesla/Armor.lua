@@ -88,8 +88,7 @@ local function pass(v, e, ...)
             if p:getWindow() then v:transmitPartWindow(p); T.Sentry.mended(v, p) end
             v:transmitPartCondition(p)
             -- a box sized by its condition (the bed) follows it back, as vanilla's own crash does (BaseVehicle.
-            -- java:4901-4908), and its item goes to the clients with it; not the drive pack (GasTank's
-            -- content is the charge: doInventoryItemStats would set it to the item's)
+            -- java:4901-4908), and its item goes to the clients with it
             if it and p:getItemContainer() then
                 p:doInventoryItemStats(it, p:getMechanicSkillInstaller())
                 v:transmitPartItem(p)

@@ -118,6 +118,8 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "高電圧バッテリー",
     "IGUI_MinidoracatTesla_Part_Engine": "ドライブユニット",
     "IGUI_MinidoracatTesla_Part_Battery": "低電圧バッテリー",
+    "IGUI_MinidoracatTesla_CondInfoGasTank": "車の電力を蓄えます。<LINE> リストの最初のパーセントは残りの電力、カッコ内は部品の状態です。状態は容量・航続距離・充電・始動に影響せず、0%%になっても使用でき、取り外して再び取り付けられます。修理はできません。",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "高電圧バッテリーの残量が5%%以上のとき、または車が電源のある充電設備につながっているときに、高電圧バッテリーから自動で充電されます。ライト、ラジオ、サイレン、警報に電力を供給します。",
     "IGUI_MinidoracatTesla_Part_Heater": "ヒートポンプ",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "フード",
     "IGUI_MinidoracatTesla_Part_TruckBed": "リアトランク",
