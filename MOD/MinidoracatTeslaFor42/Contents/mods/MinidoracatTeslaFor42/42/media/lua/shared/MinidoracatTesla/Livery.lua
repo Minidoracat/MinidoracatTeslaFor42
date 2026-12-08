@@ -30,7 +30,7 @@ L.API = 1
 -- The revision goes up when a body's UV layout changes: a texture baked for the old one no longer fits.
 L.UV = {
     ["Base.MinidoracatTesla_ModelY"] = 2, ["Base.MinidoracatTesla_ModelYL"] = 2, ["Base.MinidoracatTesla_Model3"] = 2,
-    ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 1, ["Base.MinidoracatTesla_Cybertruck"] = 1,
+    ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 2, ["Base.MinidoracatTesla_Cybertruck"] = 1,
     ["Base.MinidoracatTesla_Roadster"] = 2, ["Base.MinidoracatTesla_Cybercab"] = 1, ["Base.MinidoracatTesla_Semi"] = 2,
     ["Base.MinidoracatTesla_Roadster2"] = 1, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
 }

@@ -204,14 +204,14 @@ T.Specs = {
         -- Model X Plaid paints: the last US design studio's six (Lexicon 2026-03-06) and China's pre-refresh Solid
         -- Black and Deep Blue (2025-03). Same order and append-only rules as above; h/s/v by convert.py build.
         colors = {
-            { name = "StealthGrey", code = "PN01", h = 0.768, s = 0.527, v = 0.293 },
-            { name = "LunarSilver", code = "PN02", h = 0.667, s = 0.515, v = 0.589 },
-            { name = "PearlWhite", code = "PPSW", h = 0.645, s = 0.514, v = 0.904 },
-            { name = "UltraRed", code = "PR01", h = 0.988, s = 1.0, v = 0.495 },
-            { name = "DiamondBlack", code = "PX02", h = 0.953, s = 0.537, v = 0.227 },
-            { name = "FrostBlue", code = "PB00", h = 0.586, s = 0.894, v = 0.487 },
-            { name = "SolidBlack", code = "PBSB", h = 0.925, s = 0.52, v = 0.24 },
-            { name = "DeepBlue", code = "PPSB", h = 0.589, s = 1.0, v = 0.49 },
+            { name = "StealthGrey", code = "PN01", h = 0.768, s = 0.528, v = 0.296 },
+            { name = "LunarSilver", code = "PN02", h = 0.667, s = 0.515, v = 0.599 },
+            { name = "PearlWhite", code = "PPSW", h = 0.645, s = 0.513, v = 0.91 },
+            { name = "UltraRed", code = "PR01", h = 0.988, s = 1.0, v = 0.498 },
+            { name = "DiamondBlack", code = "PX02", h = 0.953, s = 0.536, v = 0.232 },
+            { name = "FrostBlue", code = "PB00", h = 0.586, s = 0.887, v = 0.494 },
+            { name = "SolidBlack", code = "PBSB", h = 0.925, s = 0.519, v = 0.244 },
+            { name = "DeepBlue", code = "PPSB", h = 0.587, s = 1.0, v = 0.492 },
         },
     },
     ["Base.MinidoracatTesla_ModelYL"] = {

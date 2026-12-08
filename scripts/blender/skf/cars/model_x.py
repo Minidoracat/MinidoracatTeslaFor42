@@ -59,6 +59,29 @@ CAR = dict(
     # values (1,419 triangles sampled the skin's black, 656 of them on the front end; the game's 1 px dark points)
     UV_FILL=True,
     UV_FILL_TONE=True,                     # (convert.py textures) the filled texels out of the paint's blur and quantiles
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the 2,711
+    # smart_project slivers (91.8% empty UV square, 0.896 px/cm visible paint). Weights:
+    # - vis_dark=0.75 / hid_dark=0.45 / glass=0.45 shrink dark trim (1.576 px/cm, 1.77x uv=1), unseen underbody/backing
+    #   and shader-drawn glass so exterior paint reaches 2.075 px/cm (2.32x uv=1; doors/hood/trunk within 1.6% of body);
+    #   stop=6.0 replaces STOP_UV_SCALE=12.0 (skipped when UV_REPACK is set, convert.py) so StopR/StopL cover ~682
+    #   texels @512 (uv=1: 439/484) and headlights/taillights cover 4.1x-7.9x uv=1.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones (17 px measured non-wrapping); corner_cells=7 keeps
+    #   non-cabin UVs >=37.3 px off corners.
+    # - inner_margin_uv=0.0045 (~8.7 px @2048) clears Band_Black micro-slivers out of the [11, 16] px Cycles bake.margin
+    #   fringe where cov=1 bypassed fill_slivers yet 512 bilinear still touched the black background (0 black-sampling
+    #   triangles at 0.0045 vs 2 at 0.0030 and 1 at 0.0042 / 0.0048).
+    # The new layout gives the paint's tone quantiles other texel shares, so the spread is pinned to uv=1's
+    # (PAINT_ANCHORS, convert.py, from a uv=1 rebuild): 3D-visible paint within 2 levels of uv=1 in all 8 colours
+    # (max [1, 0, 1, 1, 1, 1, 2] across p5..p95).
+    PAINT_ANCHORS=(0.07954, 0.1507, 0.20151, 0.26659, 0.36959, 0.481, 0.55186, 0.61488),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0045,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.75, hid_dark=0.45, glass=0.45,
+            light=1.0, stop=6.0,
+        ),
+    ),
     PAINT_ALPHA_DEFAULT=254,
     # tex = a * official-ramp colour / GAIN (model_y.py CAL), b 0: per-channel gains only, a = official FRONT34 p50 over
     # the game's at a = 1 (perf/paint_sheet.py on modelx-sp paint-<i>-<name>-fl-max, tesla-mx-1101b; Ultra Red and Deep
