@@ -17,7 +17,7 @@
     "Sandbox_MinidoracatTesla_ChargeSpeedMultiplier": "충전 속도 배율",
     "Sandbox_MinidoracatTesla_ChargeSpeedMultiplier_tooltip": "1.0 = 공식 충전 출력(월 커넥터 11.5 kW, 모바일 커넥터 7.6 kW, 수퍼차저 최대 250 kW, Cybertruck 325 kW, Semi 1200 kW)\n2.0 = 두 배 빠름.",
     "Sandbox_MinidoracatTesla_ChargeFuelMultiplier": "충전 연료 소비 배율",
-    "Sandbox_MinidoracatTesla_ChargeFuelMultiplier_tooltip": "Tesla가 발전기 전기로 쓰는 연료: 충전과, 플러그를 꽂은 동안 차의 에어컨과 캠핑 모드. 전력망 전기는 무료입니다.\n1.0 = 기본 「발전기 연료 소비량」에서 Model Y를 빈 상태에서 완충까지 약 한 통, 0.5 = 절반, 0 = 연료를 쓰지 않음.\n「발전기 연료 소비량」에도 비례합니다.",
+    "Sandbox_MinidoracatTesla_ChargeFuelMultiplier_tooltip": "Tesla가 발전기 전기로 쓰는 연료: 충전과, 플러그를 꽂은 동안 차의 에어컨과 캠핑 모드. 전력망 전기는 무료입니다.\n1.0 = 기본 「발전기 연료 소비량」에서 Model Y를 빈 상태에서 완충까지 약 한 통, 0.5 = 절반, 0 = 연료를 쓰지 않음.\n「발전기 연료 소비량」에도 비례합니다.\nPlysken Solar Revolution의 태양광 배터리 뱅크는 연료 대신 저장된 전기를 씁니다: 1.0에서 kWh당 83 Ah, 여기에 PSR 자체 소비 배율을 곱합니다. 「발전기 연료 소비량」은 영향을 주지 않습니다.",
     "Sandbox_MinidoracatTesla_CampMinBattery": "캠핑 모드 배터리 하한",
     "Sandbox_MinidoracatTesla_CampMinBattery_tooltip": "배터리가 이 값보다 낮으면 캠핑 모드를 켤 수 없고, 캠핑 중 이 아래로 떨어지면 자동으로 꺼집니다.\n실제 차량의 저전력 모드처럼 10~20%%, 기본값 20.",
     "Sandbox_MinidoracatTesla_BluetoothRange": "정전 시 앱 블루투스 거리(칸)",

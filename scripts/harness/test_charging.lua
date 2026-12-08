@@ -425,6 +425,406 @@ SandboxVars.GeneratorTileRange = range0
 getWorld = world0
 end
 
+H.section("Plysken Solar Revolution battery bank (issue #13)")
+do -- its bank is an IsoGenerator whose fuel PSR rewrites from its charge: it pays in Ah (Solar.lua), never in fuel
+local SOLAR = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/server/MinidoracatTesla/Solar.lua"
+SandboxVars.MinidoracatTesla = SandboxVars.MinidoracatTesla or {}
+local TS = SandboxVars.MinidoracatTesla
+local mul0, gfc0, range0 = TS.ChargeFuelMultiplier, SandboxVars.GeneratorFuelConsumption, SandboxVars.GeneratorTileRange
+TS.ChargeFuelMultiplier = 1
+SandboxVars.PSR = { consumptionMultiplier = 100 }
+H.mods.PSR = true
+local AH = 1000 / 12 -- Ah per kWh at the defaults (user 2026-12-09: a 12 V bank)
+-- PSR's server system as far as Solar.lua reads it; getNetworkStats and distributeCharge as PSR's
+-- (PowerBankSystem_Shared.lua:437-454)
+local list, psr = {}, {}
+function psr:getLuaObjectAt(x, y, z)
+    for _, p in ipairs(list) do if p.x == x and p.y == y and p.z == z then return p end end
+end
+function psr:getLuaObjectCount() return #list end
+function psr:getLuaObjectByIndex(i) return list[i + 1] end -- PSR's server index starts at 0
+function psr:getNetwork(p)
+    local net = { p }
+    for _, l in ipairs(p.links or {}) do net[#net + 1] = l end
+    return net
+end
+function psr:getNetworkStats(net)
+    local c, m = 0, 0
+    for _, p in ipairs(net) do c, m = c + (p.charge or 0), m + (p.maxcapacity or 0) end
+    return c, m
+end
+function psr:distributeCharge(net, n, m)
+    for _, p in ipairs(net) do p.charge = m > 0 and n * ((p.maxcapacity or 0) / m) or 0 end
+end
+H.gosByName = { psr_powerbank = psr }
+-- a bank: its tile's IsoGenerator (fuel 5: a fuel nobody may bill), its PSR record and its battery items (one at
+-- first, its whole capacity; PSR's counting, PowerBankObject_Server.lua:1720-1741, at full condition)
+local function battery(cap, uses)
+    return { cap = cap, uses = uses, getCurrentUsesFloat = function(s) return s.uses end,
+        setCurrentUsesFloat = function(s, u) s.uses = u end, getModData = function() return { PSR_maxCapacity = cap } end }
+end
+local function bank(x, y, cap, charge)
+    local s = square(x, y, 0, { room = {} })
+    local g = generator(5, true)
+    function g:getSprite() return { getName = function() return "solarmod_tileset_01_0" end } end
+    function g:getX() return x end
+    function g:getY() return y end
+    function g:getZ() return 0 end
+    s.gen = g
+    local p = { x = x, y = y, z = 0, on = true, charge = charge, maxcapacity = cap, batteries = 1, conGenerator = false,
+        live = true, box = { items = { battery(cap, cap > 0 and charge / cap or 0) } }, saves = 0, regens = 0, dCharge = 0 }
+    function p.box:getItems()
+        local t = self.items
+        return { size = function() return #t end, get = function(_, i) return t[i + 1] end }
+    end
+    function p:getIsoObject()
+        local box = self.box
+        return self.live and { getContainer = function() return box end } or nil
+    end
+    function p:updateBatteries(c, r)
+        c.ratio = r
+        for _, it in ipairs(c.items) do it.uses = r end
+    end
+    function p:calculateBatteryStats(c)
+        local n, m, ch = 0, 0, 0
+        for _, it in ipairs(c.items) do if it.cap then n, m, ch = n + 1, m + it.cap, ch + it.cap * it.uses end end
+        self.batteries, self.maxcapacity, self.charge = n, m, ch
+    end
+    -- PowerBankObject_Server.lua:1842-1875: on while its charge, or the sun over its load (dCharge), lasts a pass
+    function p:updateGenerator()
+        self.regens = self.regens + 1
+        g.on = self.on and self.charge + self.dCharge > 0
+    end
+    function p:saveData(t) if t then self.saves = self.saves + 1 end end
+    list[#list + 1] = p
+    return p, g
+end
+local function plugAt(x, y, kwh, o, sprite, px, py)
+    local lo_, iso_ = charger(x, y, o, sprite)
+    local v_ = car(kwh, px or x + 2.5, py or y + 3.5)
+    local p_ = H.player({ name = "own", keys = { [77] = true }, x = x + 1, y = y + 2 })
+    C.plug(p_, v_, iso_)
+    return lo_, v_, B.part(v_):getModData().chg, p_
+end
+local function gain(lo_, v_, h)
+    local k = B.kwh(B.part(v_))
+    H.setHours(H.hours() + h)
+    C.settle(lo_, H.hours())
+    return B.kwh(B.part(v_)) - k
+end
+local HOUSE = { room = {}, elec = true }
+
+H.setHours(3000) -- the grid long gone
+local pb, bg = bank(3005, 3000, 4800, 4800)
+local lo1, v1, c1, p1 = plugAt(3000, 3000, 10, HOUSE)
+check(c1.power == "solar" and c1.src == "solar", "a PSR bank in range, the grid gone: the Wall Connector runs on it (solar)")
+local dk = gain(lo1, v1, 1)
+check(near(dk, 11.5, 1e-6) and near(4800 - pb.charge, 11.5 * AH, 1e-6) and bg.fuel == 5,
+    string.format("1 h: the car +%.2f kWh, the bank -%.2f Ah (12 V), its fuel never billed", dk, 4800 - pb.charge))
+check(near(pb.box.ratio, pb.charge / 4800, 1e-12) and pb.saves >= 1 and pb.regens == 0,
+    "written as PSR's pass writes it: battery items at the new charge, saved and sent; the cover not rescanned")
+SandboxVars.PSR.consumptionMultiplier = 200
+local a = pb.charge
+gain(lo1, v1, 1)
+check(near(a - pb.charge, 2 * 11.5 * AH, 1e-6), "PSR's consumptionMultiplier 200: twice the Ah")
+SandboxVars.PSR.consumptionMultiplier = 100
+TS.ChargeFuelMultiplier, SandboxVars.GeneratorFuelConsumption = 0.5, 0.3
+a = pb.charge
+gain(lo1, v1, 1)
+check(near(a - pb.charge, 0.5 * 11.5 * AH, 1e-6), "ChargeFuelMultiplier 0.5: half; GeneratorFuelConsumption plays no part")
+TS.ChargeFuelMultiplier = 0
+a = pb.charge
+B.part(v1):setContainerContentAmount(10)
+dk = gain(lo1, v1, 1)
+check(near(dk, 11.5, 1e-6) and pb.charge == a, "ChargeFuelMultiplier 0: charging is free, the bank untouched")
+TS.ChargeFuelMultiplier, SandboxVars.GeneratorFuelConsumption = 1, gfc0
+
+-- the car's own loads while plugged in (chg.fed): the bank pays them
+C.setStopped(v1, true)
+c1.fed = 2
+a = pb.charge
+dk = gain(lo1, v1, 1)
+check(dk == 0 and near(a - pb.charge, 2 * AH, 1e-6) and c1.fed == nil,
+    "stopped, 2 kWh of the car's own loads: the bank pays 166.67 Ah, not the pack")
+C.setStopped(v1, false)
+-- the loads past what the bank holds: the pack pays the rest, and the dry bank powers nothing from then on
+C.setStopped(v1, true)
+pb.charge, c1.fed = AH, 2
+dk = gain(lo1, v1, 1)
+check(near(dk, -1, 1e-6) and pb.charge == 0 and c1.fed == nil and c1.power == nil,
+    string.format("2 kWh of loads, 1 kWh in the bank: the bank 0, the pack %.2f kWh, no power from then", dk))
+C.setStopped(v1, false)
+pb.regens, pb.on, bg.on = 0, true, true
+
+-- run dry at night: the car gets what the bank had, PSR's own rule switches the bank off
+B.part(v1):setContainerContentAmount(10)
+pb.charge = 100
+dk = gain(lo1, v1, 1)
+check(near(dk, 100 / AH, 1e-6) and pb.charge == 0 and pb.regens == 1 and not bg.on and c1.paused == "nopower"
+    and bg.fuel == 5, string.format("a 100 Ah bank: the car +%.2f kWh, the bank 0 and off (updateGenerator once), nopower", dk))
+pb.charge, bg.on = 50, true
+dk = gain(lo1, v1, 1)
+check(near(dk, 50 / AH, 1e-6) and pb.charge == 0, "50 Ah back: the next settle books what it gives, no more")
+-- run dry by the charge with the car's own loads in the same hours: they ran on the bank too, so it pays what it can
+-- and the pack the rest, never the next source
+pb.charge, bg.on, c1.fed = 100, true, 2
+B.part(v1):setContainerContentAmount(10)
+dk = gain(lo1, v1, 1)
+check(near(dk, 100 / AH - 2, 1e-6) and pb.charge == 0 and c1.fed == nil and c1.power == nil,
+    string.format("charging empties a 100 Ah bank, 2 kWh of loads too: the car %+.2f kWh, the pack pays the loads", dk))
+pb.dCharge, bg.on = 5, true -- by day PSR keeps an empty bank on while the sun covers its load
+check(T.generatorAt(3005, 3000, 0) == nil, "an empty bank PSR keeps on by day: not a source")
+pb.dCharge = 0
+
+-- next settle when the bank runs out while charging, not an hour later
+pb.charge = 500
+local due, sched0 = nil, C.schedule
+C.schedule = function(o, d) if o == lo1 then due = d end return sched0(o, d) end
+local k1 = B.kwh(B.part(v1))
+C.settle(lo1, H.hours())
+C.schedule = sched0
+check(c1.src == "solar" and due and near(due - H.hours(), B.chargeHours(c1, B.capacity(B.part(v1)), k1, k1 + 500 / AH), 1e-9),
+    string.format("500 Ah left: next settle in %.3f h, when it runs dry", (due or 0) - H.hours()))
+
+-- PSR's own bank switch (PSR_ActivatePowerBank, wrapped like ISActivateGenerator): settled under the old state first
+local switch = { complete = function(self)
+    local p = psr:getLuaObjectAt(self.pbX, self.pbY, self.pbZ)
+    p.on = self.activate
+    p:updateGenerator()
+    return true
+end }
+C.aroundGenerator(switch, "PSR_ActivatePowerBank")
+pb.charge = 4800
+B.part(v1):setContainerContentAmount(10)
+C.settle(lo1, H.hours())
+H.setHours(H.hours() + 0.5)
+switch.complete({ pbX = 3005, pbY = 3000, pbZ = 0, activate = false })
+check(near(B.kwh(B.part(v1)), 10 + 5.75, 1e-6) and near(4800 - pb.charge, 5.75 * AH, 1e-6) and c1.paused == "nopower",
+    "switched off by PSR's action 30 min in: those 30 min paid by the bank, nopower from then")
+C.unplug(p1, v1)
+pb.on, bg.on = true, true
+
+-- a network: the loaded banks share the cost by capacity; an unloaded one is never written
+local na = bank(3105, 3000, 2000, 2000)
+local nb = bank(3200, 3200, 6000, 6000)
+na.links = { nb }
+local lo2, v2, c2, p2 = plugAt(3100, 3000, 10, HOUSE)
+gain(lo2, v2, 1)
+check(near(2000 - na.charge, 11.5 * AH / 4, 1e-6) and near(6000 - nb.charge, 11.5 * AH * 3 / 4, 1e-6),
+    "two linked banks 1:3: the cost split by capacity")
+nb.live = false
+local a1, a2 = na.charge, nb.charge
+gain(lo2, v2, 1)
+check(near(a1 - na.charge, 11.5 * AH, 1e-6) and nb.charge == a2, "the other bank not loaded: only the loaded one pays")
+nb.live = true
+-- a battery put in whose move PSR missed (its next pass counts the container): counted before paying, never
+-- overwritten with the stale record's level
+na.charge, nb.charge = 2000, 6000
+na:updateBatteries(na.box, 1)
+na.box.items[2] = battery(1000, 1)
+gain(lo2, v2, 1)
+check(near(na.maxcapacity, 3000, 1e-9) and near(3000 - na.charge, 11.5 * AH / 3, 1e-6)
+    and near(na.box.items[2].uses * 1000 + na.box.items[1].uses * 2000, na.charge, 1e-6),
+    string.format("a 1000 Ah battery PSR has not counted yet: counted first, the bank %.1f/3000 Ah, its items agree",
+        na.charge))
+na.box.items[2] = nil
+na:calculateBatteryStats(na.box)
+-- a stale record near empty with such a battery in: what the bank can give counts the container too, so the charge
+-- is not cut to the record's 1 Ah
+local k2 = B.kwh(B.part(v2))
+B.part(v2):setContainerContentAmount(10)
+na.charge, nb.charge = 1, 0
+na:updateBatteries(na.box, 1 / 2000)
+nb:updateBatteries(nb.box, 0)
+na.box.items[2] = battery(1000, 1)
+dk = gain(lo2, v2, 1)
+check(near(dk, 11.5, 1e-6) and near(na.maxcapacity, 3000, 1e-9),
+    string.format("1 Ah on record, a full 1000 Ah battery PSR has not counted: the car +%.2f kWh, not 1 Ah's worth", dk))
+na.box.items[2] = nil
+na:calculateBatteryStats(na.box)
+-- a swap for a battery of the same capacity PSR missed (in MP a move never reaches its hook): the record stands, the
+-- batteries are written from what they hold, so PSR's next pass (which rereads them) finds them less the take
+na.charge, nb.charge = 1000, 3000
+na:updateBatteries(na.box, 0.5)
+nb:updateBatteries(nb.box, 0.5)
+na.box.items[1] = battery(2000, 0.3)
+dk = gain(lo2, v2, 1)
+check(near(dk, 11.5, 1e-6) and near(na.charge + nb.charge, 4000 - 11.5 * AH, 1e-6)
+    and near(na.box.items[1].uses * 2000 + nb.box.items[1].uses * 6000, 600 + 3000 - 11.5 * AH, 1e-6),
+    string.format("a half-full battery swapped for a 30%% one unseen: the batteries %.1f Ah, theirs less the take",
+        na.box.items[1].uses * 2000 + nb.box.items[1].uses * 6000))
+B.part(v2):setContainerContentAmount(k2)
+-- a write failing on the second bank: the first's record and battery items put back, the car gets nothing
+local logs, log0 = {}, T.log
+T.log = function(m) logs[#logs + 1] = m end
+local sv = nb.saveData
+nb.saveData = function(self, t) if self.charge < 6000 then error("broken save") end return sv(self, t) end
+nb.charge, nb.box.items[1].uses = 6000, 1
+a1 = na.charge
+local u1, r1 = na.box.items[1].uses, na.regens
+-- an item in the bank that is no PSR battery (PSR's count skips it, PowerBankObject_Server.lua:1729-1739)
+local junk = { uses = 1, getCurrentUsesFloat = function() return 1 end, getModData = function() return {} end,
+    setCurrentUsesFloat = function(s) s.set = true end }
+na.box.items[2] = junk
+dk = gain(lo2, v2, 1)
+check(dk == 0 and na.charge == a1 and na.box.items[1].uses == u1 and nb.charge == 6000 and nb.box.items[1].uses == 1
+    and #logs == 1, "the second bank's save failing: both records and batteries put back, the car +0, one log line")
+check(na.regens == r1 and not junk.set,
+    "that rollback of a write that ran nothing dry: no updateGenerator, the item that is no battery never written")
+na.box.items[2] = nil
+nb.saveData, T.log = sv, log0
+assert(loadfile(SOLAR))()
+-- its backup generator running: PSR does not drain the bank (PowerBankObject_Server.lua:134), a petrol one pays
+na.conGenerator = { ison = true }
+local pet = square(3110, 3000, 0)
+pet.gen = generator(10, true)
+a1 = na.charge
+gain(lo2, v2, 1)
+check(c2.src == "generator" and na.charge == a1 and near(10 - pet.gen.fuel, 11.5 * T.fuelPerKwh(), 1e-9),
+    "the bank's backup generator running: the bank is no source, the petrol generator in range pays")
+na.conGenerator, pet.gen = false, nil
+C.unplug(p2, v2)
+
+-- a Mobile Connector outdoors plugged straight into a bank 2 tiles off (decisions.md 2026-10-28)
+local mb = bank(3402, 3002, 4800, 4800)
+local lo3, v3, c3, p3 = plugAt(3400, 3000, 5, {}, "minidoracat_tesla_01_9", 3402.5, 3000.5)
+gain(lo3, v3, 1)
+check(c3.src == "solar" and near(4800 - mb.charge, 7.6 * AH, 1e-6), "Mobile Connector 2 tiles from a bank: 7.6 kWh paid in Ah")
+C.unplug(p3, v3)
+
+-- PSR lights a whole building (its bounds + 2, PowerBankObject_Server.lua:373-388), past GeneratorTileRange
+SandboxVars.GeneratorTileRange = 1
+local cb, cbg = bank(3510, 3000, 4800, 4800)
+cb.PSR_coverRect = { x1 = 3490, x2 = 3520, y1 = 2990, y2 = 3010, z1 = 0, z2 = 16 }
+local lo4, v4, c4, p4 = plugAt(3500, 3000, 10, { room = {}, elec = true })
+gain(lo4, v4, 1)
+check(c4.src == "solar" and near(4800 - cb.charge, 11.5 * AH, 1e-6), "10 tiles off, GeneratorTileRange 1, inside the bank's cover: it pays")
+-- switched off: a charger in its cover, past the generator range, settles first
+cb.charge = 4800
+B.part(v4):setContainerContentAmount(10)
+C.settle(lo4, H.hours())
+H.setHours(H.hours() + 0.5)
+switch.complete({ pbX = 3510, pbY = 3000, pbZ = 0, activate = false })
+check(near(B.kwh(B.part(v4)), 10 + 5.75, 1e-6) and near(4800 - cb.charge, 5.75 * AH, 1e-6) and c4.paused == "nopower",
+    "switched off 30 min in, the charger 10 tiles off in its cover: those 30 min paid by the bank, nopower from then")
+cb.on, cbg.on = true, true
+gain(lo4, v4, 0)
+-- the bank taken away and a petrol generator put on its tile: past the generator range it powers nothing here
+local sq4 = getCell():getGridSquare(3510, 3000, 0)
+sq4.gen = generator(10, true)
+gain(lo4, v4, 1)
+check(c4.paused == "nopower" and sq4.gen.fuel == 10, "a petrol generator where the bank stood, 10 tiles off: never billed")
+sq4.gen = cbg
+gain(lo4, v4, 0)
+-- the square still lit by something else: past its cover the cached bank no longer pays, nor one whose cover starts a
+-- floor up; another bank whose cover takes the charger in does
+local a4 = cb.charge
+cb.PSR_coverRect = { x1 = 3505, x2 = 3520, y1 = 2990, y2 = 3010, z1 = 0, z2 = 16 }
+gain(lo4, v4, 1)
+check(c4.paused == "nopower" and cb.charge == a4, "its cover shrunk past the charger, the square still lit: the cached bank no longer pays")
+cb.PSR_coverRect = { x1 = 3490, x2 = 3520, y1 = 2990, y2 = 3010, z1 = 1, z2 = 16 }
+gain(lo4, v4, 1)
+check(c4.paused == "nopower" and cb.charge == a4, "a cover from the floor above: no bank")
+local cb2 = bank(3530, 3000, 4800, 4800)
+cb2.PSR_coverRect = { x1 = 3495, x2 = 3540, y1 = 2995, y2 = 3005, z1 = 0, z2 = 16 }
+gain(lo4, v4, 1)
+check(c4.src == "solar" and cb.charge == a4 and near(4800 - cb2.charge, 11.5 * AH, 1e-6),
+    "two banks with covers: the one whose cover takes the charger in pays, the other untouched")
+cb2.PSR_coverRect = nil
+cb.PSR_coverRect = { x1 = 3505, x2 = 3520, y1 = 2990, y2 = 3010, z1 = 0, z2 = 16 }
+getCell():getGridSquare(3500, 3000, 0).elec = false -- out of its cover the square goes dark
+gain(lo4, v4, 1)
+check(c4.paused == "nopower", "outside the cover: nopower")
+C.unplug(p4, v4)
+
+-- LG on (its range takeover, GeneratorTileRange 1): a PSR bank 5 tiles off in LG's registry, its cover another house,
+-- never pays for a charger LG lights from a petrol generator wired into its house 45 tiles off
+local lb = bank(3805, 3000, 4800, 4800)
+lb.PSR_coverRect = { x1 = 3803, x2 = 3815, y1 = 2995, y2 = 3005, z1 = 0, z2 = 16 }
+local wsq = square(3845, 3000, 0)
+wsq.gen = generator(10, true)
+wsq.gen.extended = true
+local lo6, v6, c6, p6 = plugAt(3800, 3000, 10, { room = {}, elec = true })
+getCell():getGridSquare(3800, 3000, 0).building = { getDef = function() return { reachedFrom = { [3845] = true } } end }
+LGEE = {
+    getOption = function(name) return name == "Enabled" end,
+    isForeignGenerator = function(g) return T.solarBank(g) end,
+    eachKnownGenerator = function(visit)
+        for _, x in ipairs({ 3805, 3845 }) do visit(x, { x = x, y = 3000, z = 0 }) end
+    end,
+    generatorRange = function() return 20 end,
+    generatorVertical = function() return 1 end,
+    reaches = function(px, py, pz, x, y, z, r2, v) return math.abs(z - pz) <= v and (x - px) ^ 2 + (y - py) ^ 2 <= r2 end,
+    isExtended = function(g) return g.extended == true end,
+    buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
+}
+gain(lo6, v6, 1)
+check(c6.src == "generator" and lb.charge == 4800 and near(10 - wsq.gen.fuel, 11.5 * T.fuelPerKwh(), 1e-9),
+    "LG and PSR: the petrol generator wired in pays, not the nearer bank in LG's registry whose cover is elsewhere")
+LGEE = nil
+C.unplug(p6, v6)
+SandboxVars.GeneratorTileRange = range0
+
+-- a bank tile with no container (PSR skips one, PowerBankObject_Server.lua:1667,1721): no source, no lock-out
+local nc = bank(3700, 3000, 4800, 4800)
+nc.box = nil
+check(T.generatorAt(3700, 3000, 0) == nil and T.generatorAt(3005, 3000, 0) ~= nil,
+    "a bank with no container: it powers nothing, the other banks still do")
+
+LGEE = { isForeignGenerator = function() return true end } -- LG lists every solar bank as foreign
+check(T.generatorAt(3510, 3000, 0) ~= nil, "LG marking the PSR bank foreign: it still powers and pays in charge")
+LGEE = nil
+bank(3600, 3000, 100, 100)
+list[#list] = nil -- a bank tile PSR has no record of
+check(T.generatorAt(3600, 3000, 0) == nil and T.generatorAt(3510, 3000, 0) ~= nil,
+    "a bank tile PSR has not registered: no source, and no lock-out of the banks it knows")
+
+-- fail closed: a PSR whose names do not match pays nothing and powers nothing, logged once; the bank is never left
+-- debited for charge the car did not get
+logs, log0 = {}, T.log
+T.log = function(m) logs[#logs + 1] = m end
+local lo5, v5, c5, p5 = plugAt(3000, 3000, 10, HOUSE)
+local function closed(label)
+    local before = pb.charge
+    logs = {}
+    dk = gain(lo5, v5, 1)
+    check(dk == 0 and c5.paused == "nopower" and pb.charge == before and bg.fuel == 5 and #logs == 1
+        and logs[1]:find("PSR battery bank", 1, true), label .. ": no charge, nopower, the bank untouched, one log line")
+    assert(loadfile(SOLAR))() -- a fresh session for the next case
+end
+pb.charge = 4800
+H.gosByName = {}
+closed("PSR's system not found")
+H.gosByName = { psr_powerbank = setmetatable({ distributeCharge = false }, { __index = psr }) }
+closed("its distributeCharge gone")
+H.gosByName = { psr_powerbank = psr }
+local ub = pb.updateBatteries
+pb.updateBatteries = function() error("renamed field") end
+closed("updateBatteries throwing mid-write")
+pb.updateBatteries = ub
+H.gosByName = { psr_powerbank = setmetatable({ getNetworkStats = function() return {}, 0 end }, { __index = psr }) }
+local err0, raised = error, 0
+error = function(...) raised = raised + 1 return err0(...) end
+closed("getNetworkStats returning no numbers")
+error = err0
+check(raised == 0, "no numbers: locked without error(), as a caught one still lands in the engine's error list")
+H.gosByName = { psr_powerbank = setmetatable({ getLuaObjectCount = false }, { __index = psr }) }
+logs = {}
+check(T.Solar.find(3500, 3000, 0) == nil and #logs == 1 and logs[1]:find("PSR battery bank", 1, true),
+    "its object index gone: the cover search finds nothing and says so once")
+assert(loadfile(SOLAR))()
+H.gosByName = { psr_powerbank = psr }
+-- Immersive Solar Arrays, which PSR forks, without PSR: the same tile is a plain generator as before issue #13
+H.mods.PSR = nil
+logs, pb.charge, bg.fuel = {}, 4800, 5
+dk = gain(lo5, v5, 1)
+check(dk > 0 and c5.src == "generator" and bg.fuel < 5 and pb.charge == 4800 and #logs == 0,
+    "the bank tile without PSR loaded (ISA): a generator billed in fuel, nothing locked or logged")
+H.mods.PSR, bg.fuel = true, 5
+C.unplug(p5, v5)
+T.log, H.gosByName, SandboxVars.PSR, TS.ChargeFuelMultiplier, H.mods.PSR = log0, nil, nil, mul0, nil
+end
+
 H.section("cable length")
 v3.x, v3.y = 400.5 + 7, 400.5
 H.setHours(126)

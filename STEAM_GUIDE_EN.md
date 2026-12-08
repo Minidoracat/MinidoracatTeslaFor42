@@ -393,7 +393,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]The charge card[/h3]
 [list]
 [*] [b]Open it[/b]: in the car press V and choose Charging Status, or right-click the charger and choose the same.
-[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, a generator, Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
+[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, a generator, a solar battery bank (Plysken Solar Revolution), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
 [*] [b]Target[/b]: − / + move it 10% at a time, 50–100%; Daily is 50–90%, Trip 90–100%.
 [*] [b]Buttons[/b]: stop / start charging, unplug, close; a controller works too. Without the right (car locked, no key) the target and these buttons are grey and the hover help says why.
 [/list]
@@ -709,6 +709,14 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]Nothing changes without it[/b]: players without Project Viewpoint see the same picture and get the same performance as before.
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one in-game minute.
 [*] [b]No charge cable[/b]: Project Viewpoint's 3D view does not draw the charge cable; switch back to the vanilla view to see it.
+[/list]
+[h3]Plysken Solar Revolution (solar)[/h3]
+[list]
+[*] [b]A battery bank works like a generator[/b]: a bank that is on and still has charge powers Wall Connectors and Superchargers in its range; a Mobile Connector or Supercharger within 2 tiles of the bank, on the same floor, counts as plugged straight into it.
+[*] [b]It takes the bank's charge, not fuel[/b]: charging and the car's own loads while plugged in come out of the bank, about 83 Ah per kWh, scaled by PSR's consumption multiplier and this mod's Charging fuel multiplier (0 = free); banks on one network share the cost.
+[*] [b]A plugged-in car can drain the bank[/b]: charging keeps nothing back for the house; until the car reaches its target it draws the bank down to empty, and the house goes dark at night. To keep power for the house, lower the target or unplug.
+[*] [b]Bank empty[/b]: charging pauses and the charging card says there is no power; once the bank has charge again it resumes by itself (up to one in-game hour later).
+[*] [b]While its backup generator runs[/b]: that bank powers no charger (PSR does not count its loads either); chargers within range of a running generator run on its fuel instead, and ones farther away have no power, even with the house lit. A charger powered by another bank on the same network still shares the cost across the whole network.
 [/list]
 [h3]Livery packs[/h3]
 [list]

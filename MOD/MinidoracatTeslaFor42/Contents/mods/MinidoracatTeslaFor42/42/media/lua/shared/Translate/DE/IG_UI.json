@@ -428,6 +428,7 @@
     "IGUI_MinidoracatTesla_HUD_OutletSub": "Klappe unten: Strom am Heck",
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Strom: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Strom: Cybertruck-Steckdose",
+    "IGUI_MinidoracatTesla_Card_SrcSolar": "Strom: Solar-Batteriebank",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare gestoppt: Ladung an der Entladegrenze %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare kann nicht versorgen: kein freier Platz im Freien nahe dem Truck",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "Dieses Auto hat kein Powershare",

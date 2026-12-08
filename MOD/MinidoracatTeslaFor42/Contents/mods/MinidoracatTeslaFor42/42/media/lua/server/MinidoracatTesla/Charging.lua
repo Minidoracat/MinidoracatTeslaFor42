@@ -7,6 +7,7 @@ if isClient() then return end
 require "MinidoracatTesla/Chargers"
 require "MinidoracatTesla/Battery"
 require "MinidoracatTesla/ChargerSystem"
+require "MinidoracatTesla/Solar"
 require "TimedActions/ISActivateGenerator" -- wrapped below (aroundGenerator), as Powershare.lua requires its own
 
 local T = MinidoracatTesla
@@ -154,8 +155,9 @@ local function lgPowers(L, g, x, y, z, ctx)
 end
 
 -- LG's registry of generator squares (LGEE.eachKnownGenerator, LGEEGrid.lua:742-746, server side; unloaded ones too):
--- the nearest running one that lights the charger (lgPowers). A solar bank never pays (T.generatorAt), nor a generator
--- whose chunk is not loaded (no object to take fuel from): then nopower, as before.
+-- the nearest running one that lights the charger (lgPowers). Another mod's solar bank never pays (T.generatorAt), nor
+-- a PSR bank from here: PSR lights its own cover, found by the range scan or S.find, not by LG's circle; nor a
+-- generator whose chunk is not loaded (no object to take fuel from): then nopower, as before.
 -- shortcut: of the ones that light it, the nearest when found; it keeps paying while it lights the charger, as vanilla
 -- keeps the first it found (findGenerator's cache), not the one LG's circuit bills (LG keeps that internal)
 local function lgGenerator(L, o, ctx, skip)
@@ -165,7 +167,7 @@ local function lgGenerator(L, o, ctx, skip)
         local d = dx * dx + dy * dy + dz * dz
         if bd and d >= bd then return end
         local g = T.generatorAt(p.x, p.y, p.z, skip)
-        if g and lgPowers(L, g, p.x, p.y, p.z, ctx) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
+        if g and not T.solarBank(g) and lgPowers(L, g, p.x, p.y, p.z, ctx) then best, bx, by, bz, bd = g, p.x, p.y, p.z, d end
     end)
     if best then o.gx, o.gy, o.gz = bx, by, bz end
     return best
@@ -176,8 +178,9 @@ end
 -- with LG on its registry (lgGenerator), so the fuel comes from a generator that is powering it; otherwise only one
 -- plugged straight in: a running generator within genTiles of a Mobile Connector or a Supercharger (T.directGenerator,
 -- decisions.md 2026-10-28; sc-contract). A cached generator outside genTiles only counts while the square is on wired
--- power, and with LG on while LG lights it from there. skip: the plugged car's own Powershare record (Chargers.lua
--- T.generatorAt): so its own truck never counts as other power for Powershare (C.settle -> PS.update).
+-- power and in the generator range, with LG on where LG lights it, a PSR bank also inside its cover (below). skip: the
+-- plugged car's own Powershare record (Chargers.lua T.generatorAt): so its own truck never counts as other power for
+-- Powershare (C.settle -> PS.update).
 -- ponytail: square scan (41x41x7 at defaults) only when the cache misses; keep a generator index if it shows up in profiles
 function C.findGenerator(o, sq, skip)
     local wired = T.wiredPower(o.kind, sq)
@@ -187,7 +190,15 @@ function C.findGenerator(o, sq, skip)
         local r = T.Chargers[o.kind].genTiles
         local direct = r and o.gz == o.z and math.abs(o.gx - o.x) <= r and math.abs(o.gy - o.y) <= r
         local g = (wired or direct) and T.generatorAt(o.gx, o.gy, o.gz, skip)
-        if g and (direct or not L or lgPowers(L, g, o.gx, o.gy, o.gz, ctx)) then return g end
+        -- a generator found there now powers the charger only inside the generator range, with LG on where LG lights it,
+        -- a PSR bank also through its cover (S.find): something else standing on that tile later does not
+        local gr, gvr = SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3
+        local inRange = math.abs(o.gz - o.z) <= gvr and (o.gx - o.x) ^ 2 + (o.gy - o.y) ^ 2 <= gr * gr
+        local bank = g and T.solarBank(g)
+        if g and (direct or (bank and (inRange or T.Solar.covers(o.gx, o.gy, o.gz, o.x, o.y, o.z)))
+            or (not bank and (L and lgPowers(L, g, o.gx, o.gy, o.gz, ctx) or not L and inRange))) then
+            return g
+        end
         o.gx, o.gy, o.gz = nil, nil, nil
     end
     if wired then
@@ -204,23 +215,28 @@ function C.findGenerator(o, sq, skip)
         end
         local g = L and lgGenerator(L, o, ctx, skip)
         if g then return g end
+        -- a PSR bank lighting the whole building past the generator range (Solar.lua S.find)
+        local bx, by, bz
+        g, bx, by, bz = T.Solar.find(o.x, o.y, o.z)
+        if g then o.gx, o.gy, o.gz = bx, by, bz; return g end
     end
     local g, x, y = T.directGenerator(o.kind, o.x, o.y, o.z, skip)
     if g then o.gx, o.gy, o.gz = x, y, o.z end
     return g
 end
 
--- What powers charger o for car v once the grid is off, or nil: "generator", g; "powershare", the Cybertruck whose
--- hidden generator powers the house (Powershare.lua; user 2026-10-30 "幫別台特斯拉充電"); "outlet", the Cybertruck
--- whose bed outlet it sits by (Chargers.lua T.bedOutlet). v's own Powershare never counts (plan 4.1: it never charges
--- itself), nor one whose car is not loaded or is at its discharge limit (nobody pays).
+-- What powers charger o for car v once the grid is off, or nil: "generator", g; "solar", a PSR battery bank g, paid in
+-- charge (Solar.lua); "powershare", the Cybertruck whose hidden generator powers the house (Powershare.lua; user
+-- 2026-10-30 "幫別台特斯拉充電"); "outlet", the Cybertruck whose bed outlet it sits by (Chargers.lua T.bedOutlet). v's
+-- own Powershare never counts (plan 4.1: it never charges itself), nor one whose car is not loaded or is at its
+-- discharge limit (nobody pays).
 function C.source(o, sq, v)
     local part = B.part(v)
     local ps = part and part:getModData().ps
     local g = C.findGenerator(o, sq, ps and ps.gx and ps or nil)
     local PS = T.Powershare
     if g then
-        if not T.isPowershare(g) then return "generator", g end
+        if not T.isPowershare(g) then return T.solarBank(g) and "solar" or "generator", g end
         local sup = PS and PS.carOf(g)
         if sup and PS.avail(sup) > 0 then return "powershare", sup end
     end
@@ -539,6 +555,7 @@ function C.settle(o, now, ...)
     local limit = cap * chg.target / 100
     local gUntil = gridUntil(o.kind, sq)
     local fuel = T.fuelPerKwh() -- litres per kWh: a full charge costs the same at any charging speed or curve
+    local ahK = T.Solar.ahPerKwh() -- a PSR bank's Ah per kWh, the same way
     -- The stretch since the last settle ran on what chg.power says. Run on a Cybertruck (chg.sup = its keyId, chg.power
     -- powershare / outlet): that truck pays it, at the share it had (draws; after an unload or a restart chg.kw, never
     -- more than its supply has left now); never retroactively for a stretch with no power, the grid or a generator.
@@ -607,12 +624,20 @@ function C.settle(o, now, ...)
                     gen:setFuel(burnt >= f - 1e-9 and 0 or f - burnt) -- syncs from the server (IsoGenerator.java:509-518)
                 end
                 gotK = gotK + k
+            elseif src == "solar" then
+                -- the bank's charge as the kWh it buys; the car gets what the bank gave
+                local to = ahK > 0 and math.min(limit, kwh0 + gotK + T.Solar.avail(gen) / ahK) or limit
+                local k = B.chargeGain(own, cap, kwh0 + gotK, rest, to)
+                gotK = gotK + (ahK > 0 and T.Solar.take(gen, k * ahK) / ahK or k)
             end
         end
     end
     if gotK > 0 then chg.added = (chg.added or 0) + B.add(v, gotK, chg.target) end
-    -- that ran it dry (a generator's fuel, a Cybertruck's limit): whatever else powers it from now on
-    if (src == "generator" and gen:getFuel() <= 0) or (fromCar(src) and T.Powershare.avail(gen) <= 0) then
+    -- that ran it dry (a generator's fuel, a bank's charge, a Cybertruck's limit): whatever else powers it from now on.
+    -- The bank that powered these hours pays their loads below (chg.fed), dry or not
+    local fedBank = src == "solar" and gen
+    if (src == "generator" and gen:getFuel() <= 0) or (src == "solar" and T.Solar.avail(gen) <= 0)
+        or (fromCar(src) and T.Powershare.avail(gen) <= 0) then
         src, gen, kwS = pick()
     end
     -- state from now on. power: the charger has a source, whether or not it charges (full / stopped / no share); the
@@ -631,11 +656,22 @@ function C.settle(o, now, ...)
     settleSentry(v, now, freeUntil)
     -- the car's own loads off the grid since the last settle (Battery.lua B.draw, Sentry.lua settle add them up): the
     -- Cybertruck that ran it (C.payFed: capped, its hour's part; the rest, and what it cannot pay, the car itself),
-    -- or the generator's fuel. ponytail: a generator gone by now (dry, switched off, taken away) is not billed.
+    -- the generator's fuel or the bank's charge. ponytail: a source gone by now (dry, switched off, taken away) is not
+    -- billed.
     if chg.fed then
         if wasCar then
             local h = now - t0
             C.payFed(v, part, chg, prevSup, wasSrc, capped and h > C.MAX_STEP_H and C.MAX_STEP_H / h or 1)
+        elseif fedBank then
+            -- what the bank cannot pay, the pack does (as C.payFed); a bank that ran dry on it powers nothing from now
+            local fed = chg.fed
+            chg.fed = nil
+            local paid = ahK > 0 and T.Solar.take(fedBank, fed * ahK) / ahK or fed
+            if fed - paid > 1e-9 then B.set(v, part, math.max(0, B.kwh(part) - (fed - paid))) end
+            if src == "solar" and T.Solar.avail(gen) <= 0 then
+                src, gen, kwS = pick()
+                power = now < gUntil and "grid" or src
+            end
         elseif src == "generator" then
             if fuel > 0 then gen:setFuel(gen:getFuel() - chg.fed * fuel) end
             chg.fed = nil
@@ -675,6 +711,9 @@ function C.settle(o, now, ...)
     if charging == "generator" and fuel > 0 then -- its fuel runs out while charging; not charging, the car's own
         -- loads burn it through chg.fed at each settle (hourly), never a step off the charging power
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + gen:getFuel() / fuel)))
+    end
+    if charging == "solar" and ahK > 0 then -- its charge runs out while charging, as a generator's fuel above
+        step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Solar.avail(gen) / ahK)))
     end
     if fromCar(power) and chg.kw > 0 then -- its limit
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Powershare.avail(gen))))
@@ -900,9 +939,10 @@ end
 -- A generator switched on or off (ISActivateGenerator) by hand: the chargers in its reach settle up to now under the
 -- old state (its fuel billed), then again from now under the new one (rescheduled). Without this a Supercharger that
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
--- review 2026-11-09). Reach: C.reach(true). ISPlugGenerator is not wrapped: connected only
--- sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare, haveElectricity)
--- never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
+-- review 2026-11-09). Reach: C.reach(true); a PSR bank's switch (no generator, its square) every plugged-in charger, as
+-- PSR clears the bank's cover while it is off (PowerBankObject_Server.lua:1953). ISPlugGenerator is not wrapped:
+-- connected only sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare,
+-- haveElectricity) never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
 -- (NetTimedAction.java:132-134); Powershare.lua refuses it on its own generator on top of this. A hook error never
 -- breaks the vanilla action.
 function C.aroundGenerator(cls, name)
@@ -914,12 +954,17 @@ function C.aroundGenerator(cls, name)
     cls.complete = function(self)
         local function settle()
             local ok, err = pcall(function()
+                -- PSR's bank switch carries its square instead (PSR_ActivatePowerBank, ActivatePowerbank.lua:29-38)
                 local g = self.generator
-                if not g then return end
+                local x, y, z = self.pbX, self.pbY, self.pbZ
+                if g then x, y, z = g:getX(), g:getY(), g:getZ() end
+                if not x then return end
                 C.lgSwitched()
                 if activeCount == 0 then return end
-                local r, vr = C.reach(true)
-                C.settleAround(g:getX(), g:getY(), g:getZ(), r, vr)
+                -- a PSR bank lights its whole building past any range (Solar.lua S.find): every plugged-in charger
+                local r, vr = HUGE, HUGE
+                if g then r, vr = C.reach(true) end
+                C.settleAround(x, y, z, r, vr)
             end)
             if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
         end
@@ -930,6 +975,8 @@ function C.aroundGenerator(cls, name)
     end
 end
 C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
+-- PSR's battery bank switch (shared Lua, loaded before this server file); a bank switched off stops paying from then
+if PSR_ActivatePowerBank then C.aroundGenerator(PSR_ActivatePowerBank, "PSR_ActivatePowerBank") end
 
 -- LG's own switches change what chargers run on: wiring a generator into its buildings, a cord, a breaker reset (its
 -- timed actions and command handler call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:153-181,

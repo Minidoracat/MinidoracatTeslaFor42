@@ -77,6 +77,8 @@ function getGameTime() return gameTime end
 
 SandboxVars = { MinidoracatTesla = { RangeMultiplier = 1.0, ChargeSpeedMultiplier = 1.0 },
     VehicleEasyUse = false, ZombieAttractionMultiplier = 1.0, GeneratorFuelConsumption = 0.1 }
+H.mods = {} -- getActivatedMods: ids set true are loaded
+function getActivatedMods() return { contains = function(_, id) return H.mods[id] == true end } end
 
 local rand = 0.5 -- ZombRandFloat returns min + rand*(max-min)
 function H.setRand(r) rand = r end
@@ -335,7 +337,8 @@ VehicleUtils = { createPartInventoryItem = function(part) return part:getInvento
 VehicleZoneDistribution = { parkingstall = { vehicles = {} }, good = { vehicles = {} }, delivery = { vehicles = {} } }
 
 -- Global ModData (ModData.java) and the server's GOS systems (SGlobalObjects.java:31-39): one in-memory copy for the
--- whole run, H.moddata[tag] / H.gos[name] = { md, keys, registers } for the tests to look into
+-- whole run, H.moddata[tag] / H.gos[name] = { md, keys, registers } for the tests to look into. Another mod's system
+-- (SGlobalObjects.getSystemByName, :60-69): its Lua object in H.gosByName[name], none by default.
 H.moddata, H.gos = {}, {}
 ModData = {
     getOrCreate = function(k) H.moddata[k] = H.moddata[k] or {}; return H.moddata[k] end,
@@ -348,6 +351,9 @@ SGlobalObjects = { registerSystem = function(name)
     sys.registers = sys.registers + 1
     return { setModDataKeys = function(_, keys) sys.keys = keys end, setObjectModDataKeys = function() end,
         setObjectSyncKeys = function() end, getModData = function() return sys.md end }
+end, getSystemByName = function(name)
+    local md = H.gosByName and H.gosByName[name]
+    return md and { getModData = function() return md end } or nil
 end }
 -- vanilla door and lock actions the MOD wraps at load (Liftgate.lua, Sentry.lua): complete() like vanilla's
 -- (shared/Vehicles/TimedActions/*.lua); tests may replace them before loading the module that wraps them

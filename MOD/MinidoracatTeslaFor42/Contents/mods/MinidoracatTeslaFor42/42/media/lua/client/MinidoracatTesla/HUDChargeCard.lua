@@ -19,8 +19,9 @@ local W, PAD, GAP = 420, 16, 10
 local DAILY_LO, DAILY_HI, TRIP_HI = 50, 90, 100
 local MIN_T, MAX_T, STEP_T = 50, 100, 10
 local FAR = 12 -- tiles: walking away closes the card
--- chg.src (Charging.lua) -> IGUI_MinidoracatTesla_Card_Src<…>: powershare / outlet are a Cybertruck's (Powershare.lua)
-local SRC = { grid = "Grid", generator = "Generator", powershare = "Powershare", outlet = "Outlet" }
+-- chg.src (Charging.lua) -> IGUI_MinidoracatTesla_Card_Src<…>: powershare / outlet are a Cybertruck's (Powershare.lua),
+-- solar a PSR battery bank (Solar.lua)
+local SRC = { grid = "Grid", generator = "Generator", solar = "Solar", powershare = "Powershare", outlet = "Outlet" }
 local TITLES = {
     none = "IGUI_MinidoracatTesla_Card_NotPlugged", charging = "IGUI_MinidoracatTesla_Card_Charging",
     full = "IGUI_MinidoracatTesla_Card_Full", nopower = "IGUI_MinidoracatTesla_Card_NoPower",

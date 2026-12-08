@@ -428,6 +428,7 @@
     "IGUI_MinidoracatTesla_HUD_OutletSub": "Kapak açıkken kasada elektrik",
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Güç: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Güç: Cybertruck kasa prizi",
+    "IGUI_MinidoracatTesla_Card_SrcSolar": "Güç: güneş enerjili şarj bankası",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare durdu: şarj %1%% boşaltma sınırında",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare güç veremiyor: aracın yakınında boş bir dış alan yok",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "Bu araçta Powershare yok",

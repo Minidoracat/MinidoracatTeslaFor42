@@ -103,13 +103,27 @@ end
 
 -- a running generator with fuel on that square, else nil. skip: a Cybertruck's `ps` record (gx, gy, gz), whose own
 -- Powershare generator never counts for it (it never charges itself, Charging.lua C.source). A solar mod's battery bank
--- is an IsoGenerator too; with LG Extended Electricity loaded its list of them says which (LGEE.isForeignGenerator,
--- LGEECore.lua:2021-2056), and it never pays: its fuel is not petrol (issue #4)
+-- is an IsoGenerator too. Plysken Solar Revolution's (T.solarBank) pays in charge, not fuel: its fuel is its charge %
+-- rewritten on every PSR pass (PowerBankObject_Server.lua:1872-1875), so on the server it counts while its network has
+-- charge (server Solar.lua; issue #13), on a client while it runs. Others, with LG Extended Electricity loaded, by its
+-- list of them (LGEE.isForeignGenerator, LGEECore.lua:2021-2056): they never pay, their fuel is not petrol (issue #4)
+T.PSR_BANK_SPRITE = "solarmod_tileset_01_0" -- PSR's bank tile (its WorldUtilities.lua:11-12); saves hold the name
+-- Immersive Solar Arrays, which PSR forks (PSR's mod.info: incompatible=ISA_42), has the same tile: without PSR loaded
+-- that bank stays a generator as before issue #13. The list holds mod.info ids (ZomboidFileSystem.java:819-848)
+function T.solarBank(g)
+    local s = g and g:getSprite()
+    return s ~= nil and s:getName() == T.PSR_BANK_SPRITE and getActivatedMods():contains("PSR")
+end
 function T.generatorAt(x, y, z, skip)
     if skip and skip.gx == x and skip.gy == y and skip.gz == z then return nil end
     local sq = getCell():getGridSquare(x, y, z)
     local g = sq and sq:getGenerator() -- IsoGridSquare.java:9713
-    if not (g and g:isActivated() and g:getFuel() > 0) then return nil end -- IsoGenerator.java:497-520
+    if not (g and g:isActivated()) then return nil end -- IsoGenerator.java:497-520
+    if T.solarBank(g) then
+        local S = T.Solar
+        return (not S or S.avail(g) > 0) and g or nil
+    end
+    if g:getFuel() <= 0 then return nil end
     local L = LGEE
     if L and L.isForeignGenerator and L.isForeignGenerator(g) then return nil end
     return g

@@ -77,7 +77,8 @@ local function fakeSq(x, y, f)
 end
 local function hintRow(f, genNext, sprite, vid)
     local here = fakeSq(40, 5, f)
-    local running = { isActivated = function() return true end, getFuel = function() return 5 end }
+    local running = { isActivated = function() return true end, getFuel = function() return 5 end,
+        getSprite = function() return { getName = function() return "appliances_misc_01_0" end } end }
     local gsq = genNext and fakeSq(41, 6, { gen = running })
     local savedCell, savedPlayer = getCell, getSpecificPlayer
     getCell = function() return { getGridSquare = function(_, x, y)

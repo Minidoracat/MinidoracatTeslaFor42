@@ -582,7 +582,8 @@ end
 -- the drive and summon draw (idle included) as a multiple of the calibration (Battery.lua); 0 = driving is free
 function T.driveMul() return T.gasMul() / T.rangeMul() end
 function T.chargeMul() return math.max(0.1, math.min(10, sandbox("ChargeSpeedMultiplier", 1))) end
--- generator fuel per kWh as a multiple of the default (sandbox ChargeFuelMultiplier, user 2026-10-29; Chargers.lua T.fuelPerKwh)
+-- generator fuel per kWh as a multiple of the default (sandbox ChargeFuelMultiplier, user 2026-10-29; Chargers.lua
+-- T.fuelPerKwh); a PSR battery bank's Ah per kWh too (server Solar.lua S.ahPerKwh)
 function T.chargeFuelMul() return math.max(0, math.min(10, sandbox("ChargeFuelMultiplier", 1))) end
 -- % of the long parking lots that get a Semi, and again a trailer at twice it (sandbox SemiSpawnChance, SemiSpawn.lua); 0 = none
 function T.semiSpawnPct() return math.max(0, math.min(100, sandbox("SemiSpawnChance", 1.5))) end

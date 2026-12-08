@@ -428,6 +428,7 @@
     "IGUI_MinidoracatTesla_HUD_OutletSub": "尾門放下時車斗有電",
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "電源：Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "電源：Cybertruck 車斗插座",
+    "IGUI_MinidoracatTesla_Card_SrcSolar": "電源：太陽能電池組",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare 已停止供電：電量到了放電下限 %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare 無法供電：車子附近沒有可用的室外空地",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "這台車沒有 Powershare",

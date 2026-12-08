@@ -52,7 +52,7 @@ function B.draw(vehicle, part, kwh)
     if kwh <= 0 then return 0 end
     if B.onCharger(part) then
         local chg = part:getModData().chg
-        if chg.power ~= "grid" then chg.fed = (chg.fed or 0) + kwh end -- a generator or a Cybertruck pays (Charging.lua)
+        if chg.power ~= "grid" then chg.fed = (chg.fed or 0) + kwh end -- a generator, a PSR bank or a Cybertruck pays (Charging.lua)
         return 0
     end
     local now = B.kwh(part)
