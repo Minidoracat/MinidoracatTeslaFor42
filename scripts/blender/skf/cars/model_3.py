@@ -177,6 +177,25 @@ CAR = dict(
     # the filled and grown texels stay out of the paint's blur and quantiles: with UV_FILL alone 20-32 % of the
     # baked texels moved (PearlWhite p75 +2..3, Model Y Quicksilver p50 +7; tonechk.sh 2026-11-13), with it none
     UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the 3,060
+    # smart_project slivers (94.8% empty UV square, 0.714 px/cm visible paint). Weights:
+    # - vis_dark=0.75 / hid_dark=0.45 / glass=0.45 shrink dark trim (still 1.6 px/cm, 2x uv=1), 13.5 m^2 unseen
+    #   underbody/backing and shader-drawn glass so exterior paint reaches 2.09 px/cm, the hood as the doors;
+    #   stop=1.60 enlarges the 162 cm^2 brake lamps for the 512 lights/mask textures.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones; corner_cells=7 keeps non-cabin UVs >=37 px off corners.
+    # The new layout gives the paint's tone quantiles other texel shares, so the spread is pinned to uv=1's
+    # (PAINT_ANCHORS, convert.py, from a uv=1 rebuild): 3D-visible paint within 2 levels of uv=1 in all 8 colours
+    # (oracle ReviewM3 2026-12-08, temp/m3uv2/review/vis3d.py). Weighting the hidden paint instead (hid_paint=3.5)
+    # matched them through the frozen layout and cost 14% of the visible paint's density.
+    PAINT_ANCHORS=(0.0814, 0.12738, 0.15517, 0.21028, 0.31333, 0.46081, 0.51951, 0.6121),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.75, hid_dark=0.45, glass=0.45,
+            light=1.0, stop=1.60,
+        ),
+    ),
     # the panel gaps shaded in the skin (convert.py seam_shade, model_y.py): a dotted line at the closest zoom
     SEAM_SHADE=dict(reach=0.02, width=0.010, k=0.35, steep=0.5,
                     parts=("DoorFrontLeft", "DoorFrontRight", "DoorRearLeft", "DoorRearRight", "EngineDoor"),

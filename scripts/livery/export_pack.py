@@ -447,7 +447,8 @@ def _compute_shade(car, data, paint_base, keep_mask, pos, nrm, ao, hgt, gink=Non
     ends = cv.C.get("PAINT_ENDS", cv.PAINT_ENDS)
     qk = qb[keep_mask]
     qp = qb[paint_base]
-    q_interp = np.interp(qp, [qk.min(), *np.percentile(qk, pc), qk.max()], [ends[0], *tg, ends[1]])
+    anc = cv.C.get("PAINT_ANCHORS") or [qk.min(), *np.percentile(qk, pc), qk.max()]  # as convert.py's paint spread
+    q_interp = np.interp(qp, anc, [ends[0], *tg, ends[1]])
     if "rail" in data:
         q_interp += (dict(cv.C.get("PAINT_TARGET", cv.PAINT_TARGET))[50] - q_interp) * data["rail"][paint_base]
     if "tone" in data:

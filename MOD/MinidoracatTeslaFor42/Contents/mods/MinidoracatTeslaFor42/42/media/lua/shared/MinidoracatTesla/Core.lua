@@ -108,14 +108,14 @@ T.Specs = {
         doorClip = { TrunkDoor = 3.0, EngineDoor = 1.0 }, -- cars/model_3.py DOORS
         -- official Model 3 Performance paints (US, DE, TW design studios; references/models.md): same rules as above
         colors = {
-            { name = "StealthGrey", code = "PN01", h = 0.71, s = 0.546, v = 0.305 },
-            { name = "PearlWhite", code = "PPSW", h = 0.532, s = 0.491, v = 0.81 },
-            { name = "DiamondBlack", code = "PX02", h = 0.923, s = 0.557, v = 0.211 },
-            { name = "Quicksilver", code = "PN00", h = 0.808, s = 0.484, v = 0.456 },
-            { name = "UltraRed", code = "PR01", h = 0.997, s = 1.0, v = 0.463 },
-            { name = "DeepBlue", code = "PPSB", h = 0.602, s = 1.0, v = 0.393 },
-            { name = "MarineBlue", code = "PB02", h = 0.584, s = 0.756, v = 0.281 },
-            { name = "FrostBlue", code = "PB00", h = 0.6, s = 0.769, v = 0.477 },
+            { name = "StealthGrey", code = "PN01", h = 0.691, s = 0.54, v = 0.308 },
+            { name = "PearlWhite", code = "PPSW", h = 0.546, s = 0.494, v = 0.822 },
+            { name = "DiamondBlack", code = "PX02", h = 0.923, s = 0.555, v = 0.215 },
+            { name = "Quicksilver", code = "PN00", h = 0.808, s = 0.484, v = 0.459 },
+            { name = "UltraRed", code = "PR01", h = 0.996, s = 1.0, v = 0.474 },
+            { name = "DeepBlue", code = "PPSB", h = 0.6, s = 1.0, v = 0.4 },
+            { name = "MarineBlue", code = "PB02", h = 0.583, s = 0.761, v = 0.286 },
+            { name = "FrostBlue", code = "PB00", h = 0.599, s = 0.77, v = 0.485 },
         },
     },
     ["Base.MinidoracatTesla_Cybertruck"] = {
