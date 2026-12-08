@@ -108,6 +108,7 @@
       "pack.badgeBlue": "LIGHTBAR (BLUE)",
       "pack.badgePushbar": "PUSH BAR",
       "pack.badgeTaxiSign": "TAXI SIGN",
+      "pack.badgeOldUv": "OLD LAYOUT (uv {old}, now {now}): BAKE AGAIN",
 
       "step.s1Title": "Vehicle & Finish",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -302,6 +303,7 @@
       "pack.badgeBlue": "警示燈（藍）",
       "pack.badgePushbar": "推桿",
       "pack.badgeTaxiSign": "計程車頂燈",
+      "pack.badgeOldUv": "舊版貼圖排列（uv {old}，現在 {now}）：要重烘",
 
       "step.s1Title": "選車與外觀",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -496,6 +498,7 @@
       "pack.badgeBlue": "警灯（蓝）",
       "pack.badgePushbar": "推杆",
       "pack.badgeTaxiSign": "出租车顶灯",
+      "pack.badgeOldUv": "旧版贴图排列（uv {old}，现在 {now}）：需要重新烘焙",
 
       "step.s1Title": "选车与外观",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -690,6 +693,7 @@
       "pack.badgeBlue": "警光灯（青）",
       "pack.badgePushbar": "プッシュバー",
       "pack.badgeTaxiSign": "タクシー行灯",
+      "pack.badgeOldUv": "旧レイアウト（uv {old}、現在 {now}）：再ベイクが必要",
 
       "step.s1Title": "車種と外観",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -884,6 +888,7 @@
       "pack.badgeBlue": "경광등(파랑)",
       "pack.badgePushbar": "푸시 바",
       "pack.badgeTaxiSign": "택시 표시등",
+      "pack.badgeOldUv": "이전 배치(uv {old}, 현재 {now}): 다시 베이크 필요",
 
       "step.s1Title": "차량과 외관",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -1078,6 +1083,7 @@
       "pack.badgeBlue": "МАЯЧКИ (СИНИЕ)",
       "pack.badgePushbar": "ТАРАН",
       "pack.badgeTaxiSign": "ТАКСИ",
+      "pack.badgeOldUv": "СТАРАЯ РАЗВЁРТКА (uv {old}, сейчас {now}): ЗАПЕКИТЕ ЗАНОВО",
 
       "step.s1Title": "Машина и покрытие",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -1272,6 +1278,7 @@
       "pack.badgeBlue": "EMERGENCIA (AZUL)",
       "pack.badgePushbar": "EMPUJE",
       "pack.badgeTaxiSign": "TAXI",
+      "pack.badgeOldUv": "DISPOSICIÓN ANTIGUA (uv {old}, ahora {now}): VUELVE A HORNEAR",
 
       "step.s1Title": "Vehículo y acabado",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -1466,6 +1473,7 @@
       "pack.badgeBlue": "GIROFLEX (AZUL)",
       "pack.badgePushbar": "PARA-CHOQUE",
       "pack.badgeTaxiSign": "TÁXI",
+      "pack.badgeOldUv": "LAYOUT ANTIGO (uv {old}, agora {now}): FAÇA O BAKE DE NOVO",
 
       "step.s1Title": "Veículo e acabamento",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -1660,6 +1668,7 @@
       "pack.badgeBlue": "TEPE LÂMBASI (MAVİ)",
       "pack.badgePushbar": "İTME TAMPONU",
       "pack.badgeTaxiSign": "TAKSİ",
+      "pack.badgeOldUv": "ESKİ YERLEŞİM (uv {old}, şimdi {now}): YENİDEN BAKE EDİN",
 
       "step.s1Title": "Araç ve Boya Yüzeyi",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -1854,6 +1863,7 @@
       "pack.badgeBlue": "GYROPHARES (BLEUS)",
       "pack.badgePushbar": "BARRE DE POUSSÉE",
       "pack.badgeTaxiSign": "TAXI",
+      "pack.badgeOldUv": "ANCIENNE DISPOSITION (uv {old}, maintenant {now}) : REFAIRE LE BAKE",
 
       "step.s1Title": "Véhicule et finition",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -2048,6 +2058,7 @@
       "pack.badgeBlue": "BELKA (NIEBIESKA)",
       "pack.badgePushbar": "TARAN",
       "pack.badgeTaxiSign": "TAXI",
+      "pack.badgeOldUv": "STARY UKŁAD (uv {old}, teraz {now}): WYPAL PONOWNIE",
 
       "step.s1Title": "Pojazd i wykończenie",
       "step.s1Summary": "{car} · {base} · {finish}",
@@ -2242,6 +2253,7 @@
       "pack.badgeBlue": "POLIZEILICHT (BLAU)",
       "pack.badgePushbar": "RAMMBÜGEL",
       "pack.badgeTaxiSign": "TAXI",
+      "pack.badgeOldUv": "ALTES LAYOUT (uv {old}, jetzt {now}): NEU BACKEN",
 
       "step.s1Title": "Fahrzeug & Lack",
       "step.s1Summary": "{car} · {base} · {finish}",

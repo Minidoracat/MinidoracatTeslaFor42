@@ -122,7 +122,7 @@ assert(block2("P22_ModelX_Ems").includes("template = MinidoracatTesla_LightbarBl
   && block2("P22_ModelX_Ems").includes("leftCol = 0;0;1,\n            rightCol = 0;0;1,"), block2("P22_ModelX_Ems"));
 assert(block2("P22_Cybertruck_Cop").includes("template = MinidoracatTesla_Lightbar_Cybertruck/part/lightbar,")
   && block2("P22_Cybertruck_Cop").includes("leftCol = 1;0;0,\n            rightCol = 0;0;1,"), "true: the red / blue bar as before");
-assert(/P22_Model3_Fire .*, lightbar \(red\), push bar\)/.test(text2("README.txt"))
+assert(/P22_Model3_Fire .*, lightbar \(red\), push bar, own part TeslaLiveryAero, own part TeslaLiveryDummy\)/.test(text2("README.txt"))
   && /P22_Cybertruck_Cop .*, lightbar\)/.test(text2("README.txt")), "README names the colour");
 const parsed2 = packgen.parseExistingPackTexts(text2("42/mod.info"), lua2, script2);
 assert.deepEqual(parsed2.entries.map((e) => [e.lightbar, e.parts]), [["red", ["P22_Aero_Model3/part/TeslaLiveryAero",

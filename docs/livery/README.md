@@ -291,7 +291,9 @@ rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
   in upper and lower case are refused.
 - **`uv`**: when Tesla Collection changes a car's texture layout, the log says
   `made for UV 1 of its car, now 2 (its texture needs baking again)`. Bake your five pictures again with the current
-  tool and publish an update; the ids stay the same.
+  tool and publish an update; the ids stay the same. The web tool marks such a livery when you drop the pack's zip
+  back in, but it cannot replace a livery already in the pack: bake it again with `bake.js` and the same `--id` (and
+  the same `--lightbar`, `--pushbar`, `--taxi-sign` and `--part` as before).
 - Multiplayer: the server and every player need the same version of your pack.
 
 ## 6. Licence

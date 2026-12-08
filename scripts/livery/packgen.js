@@ -825,9 +825,15 @@
       "Custom livery pack for Project Zomboid Build 42 (requires Minidoracat Tesla Collection: MinidoracatTeslaFor42).",
       "",
       "Included Liveries:",
-      ...validatedEntries.map(
-        (e) => `- Base.${e.vehicleId} — ${e.name} (${e.info.displayName}, uv=${e.uv}${e.lightbar ? (e.lightbar === "red" || e.lightbar === "blue" ? `, lightbar (${e.lightbar})` : ", lightbar") : ""}${e.pushbar ? ", push bar" : ""}${e.taxiSign ? ", taxi sign" : ""})`
-      ),
+      ...validatedEntries.map((e) => {
+        const extras = [
+          e.lightbar && (e.lightbar === "red" || e.lightbar === "blue" ? `lightbar (${e.lightbar})` : "lightbar"),
+          e.pushbar && "push bar",
+          e.taxiSign && "taxi sign",
+          ...e.parts.map((p) => `own part ${p.split("/part/")[1]}`),
+        ].filter(Boolean);
+        return `- Base.${e.vehicleId} — ${e.name} (${[e.info.displayName, `uv=${e.uv}`, ...extras].join(", ")})`;
+      }),
       "",
       "Installation",
       "------------",

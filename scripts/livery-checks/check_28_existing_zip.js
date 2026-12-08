@@ -193,6 +193,30 @@ function makeFakeModelB64(car) {
   const ownOut = await zipLib.readZip(p4.api.downloadPackZip());
   assert.equal(blockOf(scriptText(ownOut, "OwnParts28"), "OwnParts28_Cybertruck_Aero"), ownAero,
     "own parts and a blue / blue bar read back and written again unchanged");
+  // an entry baked for an older UV layout of its car (the index's uv, packs.json) gets a "bake again" badge
+  const bootUv = (uv) => bootPage({
+    indexList: [{ car: "cybertruck", displayName: "Cybertruck", uv, file: "packs/cybertruck.js", model: null }],
+    onScriptAppended(scriptEl, sandbox) {
+      const m = String(scriptEl.src).match(/^packs\/([A-Za-z0-9_]+)\.js$/);
+      if (!m) return;
+      setTimeout(() => {
+        const raw = loadRawPack(m[1]);
+        sandbox.TESLA_LIVERY_PACKS = sandbox.TESLA_LIVERY_PACKS || {};
+        sandbox.TESLA_LIVERY_PACKS[m[1]] = raw;
+        sandbox.__teslaLiveryOnPackLoaded(m[1], raw);
+        if (scriptEl.onload) scriptEl.onload();
+      }, 2);
+    },
+  });
+  const oldUvBadges = async (uv) => {
+    const p = await bootUv(uv);
+    await new Promise((r) => setTimeout(r, 20));
+    await p.api.loadExistingZip(ownZip, "OwnParts28.zip");
+    return collectNodes(p.get("pack-list")).filter((n) => n.dataset && n.dataset.i18n === "pack.badgeOldUv");
+  };
+  const stale = await oldUvBadges(2);
+  assert(stale.length === 1 && /uv 1\b.*\b2\b/.test(stale[0].textContent), "uv 1 entry, car now uv 2: one badge naming both");
+  assert.equal((await oldUvBadges(1)).length, 0, "an entry at the car's uv: no badge");
   console.log("PASS (A): 2-car -> reload -> 3-car merge, byte preservation, Mod ID lock/unlock, packNotEmpty, and Step 2 zip routing");
 
   // =========================================================================

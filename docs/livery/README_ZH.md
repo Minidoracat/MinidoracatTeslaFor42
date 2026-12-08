@@ -235,7 +235,7 @@ end
 - **手改過的外觀包之後都要手改。** 指令工具和網頁工具（把外觀包的 zip 拖回去時）只在外觀包的車輛腳本和 `Liveries.lua` 跟它自己寫出的完全一樣時才追加；不一樣就停下、什麼都不改，所以不會弄丟你改的內容或 ID。
   你改過的 `mod.info`、`README.txt` 會原樣保留。只差大小寫的兩個 ID 會被拒絕。
 - **`uv`**：Tesla Collection 改了某台車的貼圖版面時，log 會寫
-  `made for UV 1 of its car, now 2 (its texture needs baking again)`。用當時的工具把五張圖重烘一次、發布更新；ID 不變。
+  `made for UV 1 of its car, now 2 (its texture needs baking again)`。用最新的工具把五張圖重烘一次、發布更新；ID 不變。網頁工具在你拖回外觀包 zip 時會標出這樣的外觀，但不能取代包裡已有的外觀：用 `bake.js` 和同一個 `--id` 重烘（`--lightbar`、`--pushbar`、`--taxi-sign`、`--part` 照原本的再給一次）。
 - 多人：伺服器和每位玩家的外觀包版本要相同。
 
 ## 6. 授權

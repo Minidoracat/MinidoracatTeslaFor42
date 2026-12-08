@@ -2609,6 +2609,9 @@
             else if (entry.lightbar) setText(badge(), "pack.badge");
             if (entry.pushbar) setText(badge(), "pack.badgePushbar");
             if (entry.taxiSign) setText(badge(), "pack.badgeTaxiSign");
+            // baked for an older layout of this car's UV (packs.json uv): the game shows it misaligned
+            const nowUv = indexMap.get(entry.car)?.uv;
+            if (nowUv !== undefined && entry.uv !== nowUv) setText(badge(), "pack.badgeOldUv", { old: entry.uv, now: nowUv });
 
             const meta = document.createElement("div");
             meta.className = "pack-item-meta";
