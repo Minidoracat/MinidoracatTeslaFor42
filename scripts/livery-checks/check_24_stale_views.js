@@ -26,11 +26,11 @@ const { bootPage, metaOf, pngFile } = require("./_page.js");
   assert.equal(api.getLastResult().width, 2048, "Cybertruck bakes at 2048x2048");
 
   // 1) Paint changes immediately drop lastResult and flushBake produces the updated pixels
-  const origSum = api.getLastResult().rgba.slice(0, 4096).reduce((a, b) => a + b, 0);
+  const origRgba = Buffer.from(api.getLastResult().rgba);
   fire("select-base", "change", get("select-base").options.find((o) => o.value === "red").value);
   checkInvalidated("base paint changed");
   const redRes = api.flushBake();
-  assert(redRes && redRes.rgba.slice(0, 4096).reduce((a, b) => a + b, 0) !== origSum, "flushBake updated pixels for red");
+  assert(redRes && !Buffer.from(redRes.rgba).equals(origRgba), "flushBake updated pixels for red");
 
   fire("select-finish", "change", "matte");
   checkInvalidated("finish changed");

@@ -1810,7 +1810,9 @@ def bake(car, layers, ao=True):
         print("BAKE", name, "done")
     if "cov" in res:
         baked = res["cov"].copy()                   # UV_FILL_TONE: the texels the bake itself wrote
-        fill_slivers(me, res, layers)
+        # UV_FILL_REACH (default 0.75): optional search radius (px @2048); 4.0 (= 1 texel @512) catches thin dark tips
+        # sitting inside the outer edge of Cycles's 16 px margin so 512 bilinear never blends black (omitted = unchanged)
+        fill_slivers(me, res, layers, reach=float(C.get("UV_FILL_REACH", 0.75)))
         res["baked"] = baked
     me.materials.clear()
     for m in saved:
@@ -2137,8 +2139,11 @@ def textures(car, c, shift=0.0):
     # with no baked paint near keeps its own tone
     keep = paint & (b["baked"][..., 0] > 0.5) if C.get("UV_FILL_TONE") and "baked" in b else paint
     pm = keep.astype(np.float32)
-    den = np.maximum(pv.box_blur(pv.box_blur(pm, 3), 3), 1e-6)
-    qb = pv.box_blur(pv.box_blur(q * pm, 3), 3) / den
+    # PAINT_BLUR (default 3 -> +-6 px @2048): optional box_blur radius so a uv=2 repack at ~2x texel density keeps
+    # uv=1's physical AO-denoising radius on narrow panels next to dark seams (cars that omit it stay bit-identical)
+    br = int(C.get("PAINT_BLUR", 3))
+    den = np.maximum(pv.box_blur(pv.box_blur(pm, br), br), 1e-6)
+    qb = pv.box_blur(pv.box_blur(q * pm, br), br) / den
     if keep is not paint:
         qb = np.where(keep | (den > 0.05), qb, q)
     q, qk = qb[paint], qb[keep]
