@@ -653,6 +653,15 @@ check(near(dk, 11.5, 1e-6) and near(na.charge + nb.charge, 4000 - 11.5 * AH, 1e-
     and near(na.box.items[1].uses * 2000 + nb.box.items[1].uses * 6000, 600 + 3000 - 11.5 * AH, 1e-6),
     string.format("a half-full battery swapped for a 30%% one unseen: the batteries %.1f Ah, theirs less the take",
         na.box.items[1].uses * 2000 + nb.box.items[1].uses * 6000))
+-- swapped for one emptier than its share of the take: written empty, never below (the car is paid from the record)
+na.charge, nb.charge = 1000, 3000
+na:updateBatteries(na.box, 0.5)
+nb:updateBatteries(nb.box, 0.5)
+na.box.items[1] = battery(2000, 0.05)
+dk = gain(lo2, v2, 1)
+check(near(dk, 11.5, 1e-6) and na.box.items[1].uses == 0,
+    string.format("a 5%% battery swapped in unseen, its share 240 Ah: written %.4f, not below empty, the car +%.2f kWh",
+        na.box.items[1].uses, dk))
 B.part(v2):setContainerContentAmount(k2)
 -- a write failing on the second bank: the first's record and battery items put back, the car gets nothing
 local logs, log0 = {}, T.log

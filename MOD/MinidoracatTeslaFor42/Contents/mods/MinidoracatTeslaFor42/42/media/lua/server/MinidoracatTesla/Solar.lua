@@ -101,10 +101,11 @@ end
 -- Take up to ah from g's network, shared by capacity (PSR's own distributeCharge); returns the Ah taken. Written as
 -- PSR's pass writes it (PowerBankSystem_Server.lua:907-912) minus updateGenerator, which rescans the building's cover
 -- on every call (PowerBankObject_Server.lua:1886-1894): only when the bank runs dry, PSR's rule for an empty bank.
--- The batteries get what they hold minus what the record lost, not the record: after a swap PSR missed, its next pass
--- rereads them (:831-843); a bank just back keeps its record on that pass and PSR rewrites them from it.
--- shortcut: clamped to empty and full, so a swapped-in battery emptier than the take gives the car that difference
--- once, before PSR's next pass; bill the car from the batteries if a mod swaps them often.
+-- The batteries get what they hold minus what the record lost, not the record: after a swap PSR missed (any swap for
+-- the same capacity in MP, see recount), its next pass rereads them (:831-843); a bank just back keeps its record on
+-- that pass and PSR rewrites them from it. shortcut: clamped to empty and full, so batteries swapped for emptier ones
+-- before PSR's next pass give the car up to the charge swapped out, each time a player does it; telling a bank that
+-- stayed loaded from one just back (PSR's psrWasReachable is local to its file) would let such a bank pay from them.
 -- A write that fails partway is put back (restore): the car got nothing, so the bank pays nothing.
 function S.take(g, ah)
     if ah <= 0 then return 0 end
