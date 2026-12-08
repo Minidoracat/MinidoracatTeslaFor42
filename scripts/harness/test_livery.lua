@@ -175,8 +175,8 @@ check(nUV == nSpecs + 1 and L.UV[L.TRAILER] == 1, "the UV table: every Tesla and
 H.section("livery: a UV revision other than the car's is a warning, the livery still registers")
 local nU = #H.logLines
 check(API.addLivery(def("TestLiv_OldUv", { base = "MinidoracatTesla_ModelY", uv = 0 })) == true
-    and T.Specs["Base.TestLiv_OldUv"].model == "ModelY" and logs(nU, "made for UV 0 of its car, now 1") == 1
-    and #H.logLines == nU + 2, "uv 0 on a car at 1: registered (a Model Y), one warning besides its line")
+    and T.Specs["Base.TestLiv_OldUv"].model == "ModelY" and logs(nU, "made for UV 0 of its car, now 2") == 1
+    and #H.logLines == nU + 2, "uv 0 on a car at 2: registered (a Model Y), one warning besides its line")
 mine[#mine + 1] = "Base.TestLiv_OldUv"
 nU = #H.logLines
 check(API.addLivery(def("TestLiv_NoUv", { uv = false })) == true and logs(nU, "made for UV false") == 1, "no uv: the warning too")

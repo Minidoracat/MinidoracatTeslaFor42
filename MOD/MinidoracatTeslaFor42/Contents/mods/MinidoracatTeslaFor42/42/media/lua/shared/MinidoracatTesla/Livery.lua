@@ -29,7 +29,7 @@ L.API = 1
 -- anything else would inherit nothing (VehicleScript.java:289-291 logs "template not found", the car has no parts).
 -- The revision goes up when a body's UV layout changes: a texture baked for the old one no longer fits.
 L.UV = {
-    ["Base.MinidoracatTesla_ModelY"] = 1, ["Base.MinidoracatTesla_ModelYL"] = 1, ["Base.MinidoracatTesla_Model3"] = 2,
+    ["Base.MinidoracatTesla_ModelY"] = 2, ["Base.MinidoracatTesla_ModelYL"] = 1, ["Base.MinidoracatTesla_Model3"] = 2,
     ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 1, ["Base.MinidoracatTesla_Cybertruck"] = 1,
     ["Base.MinidoracatTesla_Roadster"] = 1, ["Base.MinidoracatTesla_Cybercab"] = 1, ["Base.MinidoracatTesla_Semi"] = 1,
     ["Base.MinidoracatTesla_Roadster2"] = 1, ["Base.MinidoracatTesla_SemiTrailer"] = 1,

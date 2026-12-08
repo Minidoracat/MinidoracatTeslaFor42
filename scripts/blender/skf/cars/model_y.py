@@ -57,6 +57,24 @@ CAR = dict(
     # the filled and grown texels stay out of the paint's blur and quantiles: with UV_FILL alone 20-32 % of the
     # baked texels moved (PearlWhite p75 +2..3, Model Y Quicksilver p50 +7; tonechk.sh 2026-11-13), with it none
     UV_FILL_TONE=True,
+    # uv=2: normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the 1,692
+    # smart_project slivers (90.0% empty UV square, 1.003 px/cm visible paint, 8.9% 512 mask misread). Weights:
+    # - vis_dark=0.55 / hid_dark=0.35 shrink dark trim (still 1.34 px/cm, 1.34x uv=1) and 12.5 m^2 unseen
+    #   underbody/backing so exterior paint reaches 2.212 px/cm (2.21x uv=1), identical across body, doors, frunk
+    #   and liftgate; glass=0.48 keeps the large double-sided glass (16.4 m^2, incl. roof LightBarL) above uv=1
+    #   (1.062 vs 1.011 px/cm); stop=1.60 enlarges the small corner brake lamps for the 512 lights/mask textures.
+    # - gap_cells=3 @384 keeps >=15 px @2048 between mask zones; corner_cells=7 keeps non-cabin UVs >=37 px off corners.
+    # The new layout gives the paint's tone quantiles other texel shares, so the spread is pinned to uv=1's
+    # (PAINT_ANCHORS, convert.py, from a uv=1 rebuild): 3D-visible paint within 1 level of uv=1 in all 8 colours.
+    PAINT_ANCHORS=(0.07718, 0.15199, 0.22659, 0.31655, 0.45066, 0.51222, 0.56993, 0.61481),
+    UV_REPACK=dict(
+        weld_tol=1e-5, cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=3, corner_cells=7, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.0, vis_dark=0.55, hid_dark=0.35, glass=0.48,
+            light=1.0, stop=1.60,
+        ),
+    ),
     # official Model Y paints (decisions.md "車款外觀"): skin order = vehicle script skin index = Core.lua colors order;
     # saved games store the index (BaseVehicle.java:2635/2741), so after release only append
     PAINTS=[("StealthGrey", "PN01"), ("PearlWhite", "PPSW"), ("DiamondBlack", "PX02"), ("Quicksilver", "PN00"),
