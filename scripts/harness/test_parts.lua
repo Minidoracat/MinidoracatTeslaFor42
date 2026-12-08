@@ -158,14 +158,26 @@ do -- PartNames also rewrites the denominator of getTextOrNull("IGUI_Vehicle_Con
     end }
     T.withPartNames(fakeWin, "draw", function(self) return self.vehicle end)
     local a, b = fakeWin:draw()
-    check(a == "IGUI_Vehicle_ContainerCapacity_Electricity:400 / 563"
+    check(a == "IGUI_Vehicle_ContainerCapacity_Electricity:400 / 563.07"
         and b == "IGUI_Vehicle_ContainerCapacity_Other:10 / 20"
-        and getTextOrNull == customNull and got[1][2] == "400 / 563" and got[2][2] == "10 / 20",
-        "PartNames: Electricity capacity denominator replaced by effective capacity (563), other keys untouched")
+        and getTextOrNull == customNull and got[1][2] == "400 / 563.07" and got[2][2] == "10 / 20",
+        "PartNames: Electricity capacity denominator replaced by effective capacity (563.07), other keys untouched")
     check(getTextOrNull("IGUI_Vehicle_ContainerCapacity_Electricity", "400 / 822") == "IGUI_Vehicle_ContainerCapacity_Electricity:400 / 822",
         "PartNames: getTextOrNull restored after wrapped call")
+    -- Cybercab at 1% with the full capacity loss: 0.476 kWh, never shown as 0; raw charge above it reads full
+    local sb = SandboxVars.MinidoracatTesla
+    local loss0 = sb.BatteryCapacityLoss
+    sb.BatteryCapacityLoss = 1
+    local cc = H.vehicle({ script = "Base.MinidoracatTesla_Cybercab", kwh = 10 })
+    cc.parts.GasTank:setCondition(1)
+    local ccWin = { vehicle = cc, draw = function() return getTextOrNull("IGUI_Vehicle_ContainerCapacity_Electricity", "10 / 48") end }
+    T.withPartNames(ccWin, "draw", function(self) return self.vehicle end)
+    check(ccWin:draw() == "IGUI_Vehicle_ContainerCapacity_Electricity:0.476 / 0.476",
+        "PartNames: Cybercab 1% at full loss reads 0.476 / 0.476 (charge above the worn pack reads full)")
+    sb.BatteryCapacityLoss = loss0
     getTextOrNull = savedNull
     H.removeVehicle(capCar)
+    H.removeVehicle(cc)
 end
 local vw = { vehicle = H.vehicle({ script = "Base.CarNormal" }) }
 ISVehicleMechanics.initParts(vw)

@@ -67,6 +67,9 @@ end
 local smashed
 local function beingSmashed(v, p) return p == smashed or T.Sentry.smashing(v, p) end
 
+-- A.around's fn running: the conditions it changes are on purpose (A.pay leaves them be)
+local depth = 0
+
 -- One pass over the listed parts: with a budget, give back what they lost since the snapshot while it lasts (and with
 -- refit, a new pane or light for one knocked out), then take the new snapshot. Returns the points used. budget and
 -- refit are optional: taken through ... (Kahlua leaves a parameter left out unset, family pitfalls.md).
@@ -144,6 +147,16 @@ function A.resnap(v)
     if e then pass(v, e) end
 end
 
+-- the kit loses the points it gave back * 100 / its size, randomly rounded (a small loss often rounds to 0: nothing to
+-- send)
+local function bill(v, kit, cap, used)
+    local n = used > 0 and share(used, 100 / cap) or 0
+    if n > 0 then
+        kit:setCondition(kit:getCondition() - n)
+        v:transmitPartCondition(kit)
+    end
+end
+
 -- the points the kit paid, or false for a car not tracked or with its kit spent; refit optional (A.around leaves it out)
 function A.settle(v, ...)
     local refit = ...
@@ -151,12 +164,29 @@ function A.settle(v, ...)
     local pool, kit, cap = A.pool(v)
     if not (e and pool) then return false end
     local used = pass(v, e, pool, refit)
-    local n = used > 0 and share(used, 100 / cap) or 0
-    if n > 0 then -- a small loss often rounds to 0: nothing to send
-        kit:setCondition(kit:getCondition() - n)
-        v:transmitPartCondition(kit)
-    end
+    bill(v, kit, cap, used)
     return used
+end
+
+-- The drive pack's charge is read against its condition (Core.lua B.capacity): a hit the kit still owes the pack cuts
+-- what it holds for good once a charge is written against the smaller pack (Battery.lua B.set). So the pack's writers
+-- have the kit pay that part back first, that part alone: the rest waits for the minute (the sentry scan still sees
+-- its losses). Not inside A.around (its fn changes conditions on purpose). True when the kit paid.
+function A.pay(v, part)
+    local e = depth == 0 and entry(v)
+    if not e or v:getPartCount() ~= e.n then return false end
+    for i = 1, #e.parts do
+        if e.parts[i] == part then
+            local pool, kit, cap = A.pool(v)
+            if not (pool and e.c[i] and part:getCondition() < e.c[i]) then return false end
+            local one = { n = e.n, parts = { part }, glass = { e.glass[i] }, c = { e.c[i] }, id = { e.id[i] }, ft = { e.ft[i] } }
+            local used = pass(v, one, pool)
+            e.c[i], e.id[i], e.ft[i] = one.c[1], one.id[1], one.ft[1]
+            bill(v, kit, cap, used)
+            return used > 0
+        end
+    end
+    return false
 end
 
 -- a car gone, given its id to another car, without its kit or with a spent one leaves the list
@@ -255,8 +285,11 @@ end
 function A.around(v, fn, ...)
     if not v then return fn() end
     safely(A.settle, v, ...)
-    local r = fn()
+    depth = depth + 1
+    local ok, r = pcall(fn)
+    depth = depth - 1
     safely(A.resnap, v)
+    if not ok then error(r, 0) end
     return r
 end
 

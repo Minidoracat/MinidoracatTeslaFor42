@@ -428,9 +428,11 @@ local function summon(player, v, on, args)
     if part and part:getModData().chg then return "CABLE_PLUGGED" end
     if v:getVehicleTowing() or v:getVehicleTowedBy() then return "TOWED" end
     if v:getBatteryCharge() <= 0 then return "NO_12V" end
-    if not v:isEngineRunning() and not v:isEngineWorking() then -- empty pack, broken motor
-        return T.Battery.lowWhy(part, "CANT_START")
-    end
+    -- a dead pack even with the motor still on (it stops within the second, VehicleEngine.java:197-201,236-238); a kit
+    -- may still owe it the hit (Battery.lua B.check)
+    if T.Battery.dead(part) then T.Battery.check(v, part) end
+    if T.Battery.dead(part) then return "PACK_DEAD" end
+    if not v:isEngineRunning() and not v:isEngineWorking() then return "CANT_START" end -- empty pack, broken motor
     local ok, why = api.startSummon(player, v, opts)
     if not ok then return type(why) == "string" and why or "CANT_START" end
     local info = api.summonInfo(v)

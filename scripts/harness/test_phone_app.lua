@@ -1037,6 +1037,17 @@ v.charge12 = 1
 v.working = false
 check(summon(owner, true).why == "CANT_START" and #AD.calls == 0, "motor can't run (empty pack): CANT_START")
 v.working = nil
+do -- the motor still on (it stops within the second) and the pack at 0%: PACK_DEAD before AutoDrive is asked
+    local gp = v.parts.GasTank
+    local c0, k0, run0 = gp:getCondition(), gp:getContainerContentAmount(), v.running
+    gp:getModData().dur = 1
+    gp:setCondition(0)
+    v.running = true
+    check(summon(owner, true).why == "PACK_DEAD" and #AD.calls == 0, "motor still on, pack at 0%: PACK_DEAD, AutoDrive not asked")
+    gp:setCondition(c0)
+    gp:setContainerContentAmount(k0)
+    v.running = run0
+end
 check(summon(owner, true, { mode = "fly" }).why == "NO_TARGET", "unknown mode: NO_TARGET")
 check(summon(owner, true, { mode = "target", x = 0 / 0, y = 5 }).why == "NO_TARGET", "target with NaN: NO_TARGET")
 check(summon(owner, true, { mode = "dumb", dir = 2 }).why == "NO_TARGET" and #AD.calls == 0, "dumb with dir 2: NO_TARGET")

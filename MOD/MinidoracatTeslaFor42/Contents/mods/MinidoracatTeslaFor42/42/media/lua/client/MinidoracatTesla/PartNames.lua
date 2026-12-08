@@ -21,16 +21,19 @@ local currentVehicle -- that Tesla
 local function teslaGetText(key, ...)
     return vanillaGetText(T.partNameKey(script, key) or key, ...)
 end
+-- the effective capacity at the charge's own precision (vanilla rounds it to 3 places, ISVehicleMechanics.lua:1127),
+-- so the charge never reads above it and a worn small pack (Cybercab at 1%: 0.476 kWh) never reads as 0
+local function capText(kwh) return tostring(math.floor(kwh * 1000 + 0.5) / 1000) end
 local function teslaGetTextOrNull(key, ...)
     local a1 = ...
     if key == "IGUI_Vehicle_ContainerCapacity_Electricity" and type(a1) == "string" and currentVehicle then
         local part = T.Battery.part(currentVehicle)
         if part and part:getInventoryItem() then
             local kwh = T.Battery.capacity(part)
-            local cap = math.floor(kwh + 0.5)
-            local eff = a1:gsub(" / %d+$", " / " .. tostring(cap))
-            -- raw content above a pack a hit wore smaller (the next Battery.set trims it)
-            if part:getContainerContentAmount() > kwh then eff = tostring(math.floor(kwh * 1000 + 0.5) / 1000) .. " / " .. cap end
+            local cap = capText(kwh)
+            local eff = a1:gsub(" / %d+$", " / " .. cap)
+            -- raw content above a pack a hit wore smaller (the next Battery.set trims it): reads full
+            if part:getContainerContentAmount() > kwh then eff = cap .. " / " .. cap end
             return vanillaGetTextOrNull(key, eff)
         end
     end
@@ -67,8 +70,10 @@ function ISVehicleMechanics:render(...)
     local v = self.vehicle
     local part = v and T.isTesla(v) and T.Battery.part(v)
     if not (part and part:getInventoryItem()) then return renderNames(self, ...) end
+    -- vanilla's out-of-charge line only (round(charge, 3) <= 0.1); every other line goes through getTextOrNull above
+    if part:getContainerContentAmount() > 0.11 then return renderNames(self, ...) end
     local from = " (0 / " .. part:getContainerCapacity() .. ")"
-    local to = " (0 / " .. math.floor(T.Battery.capacity(part) + 0.5) .. ")"
+    local to = " (0 / " .. capText(T.Battery.capacity(part)) .. ")"
     if from == to then return renderNames(self, ...) end -- full size (or capacity loss off): nothing to swap
     local function fix(s)
         if type(s) == "string" and s:sub(-#from) == from then return s:sub(1, -#from - 1) .. to end

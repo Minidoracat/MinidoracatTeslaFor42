@@ -162,16 +162,27 @@ do
         and near(p:getInventoryItem():getModData().wear, 0.1, 1e-6),
         "fractional wear accumulates silently until >= 1, then drops 1, transmits once, keeps 0.1 remainder")
 
-    -- Clamping (B.set to B.kwh) and charging (B.add) and onCharger (B.draw) do not wear
+    -- Clamping (B.set to B.kwh) and charging (B.add) and onCharger (B.draw) do not wear, nor a thruster refill a
+    -- charging charger pays back (H.applyRefill's free); a refill while charging is stopped is the pack's own
     local wBefore = p:getInventoryItem():getModData().wear
     B.set(v, p, B.kwh(p))
     B.add(v, 50, 100)
     p:getModData().chg = { x = 1, y = 1, z = 0, power = "grid" }
     B.draw(v, p, 50)
-    B.set(v, p, B.kwh(p) - 30) -- the thruster refill takes from the pack plugged in; the charger pays it back
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 30, gas = 1, now = 0 })
+    local wFree = p:getInventoryItem():getModData().wear
+    p:getModData().chg.paused = "stopped"
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 30, gas = 1, now = 0 })
+    local wStopped = p:getInventoryItem():getModData().wear
+    -- plugged in, any other draw off the pack (a source that ran short, an unplug's generator bill) wears
+    p:getModData().chg.paused = nil
+    B.set(v, p, B.kwh(p) - 30)
     p:getModData().chg = nil
-    check(near(p:getInventoryItem():getModData().wear, wBefore, 1e-9) and p:getCondition() == 99,
-        "charging, clamping, powered-charger B.draw and a pack draw while on a powered charger cause zero wear")
+    local step = 30 / B.nominal(p)
+    check(near(wFree, wBefore, 1e-9) and near(wStopped, wBefore + step, 1e-6)
+        and near(p:getInventoryItem():getModData().wear, wBefore + 2 * step, 1e-6) and p:getCondition() == 99,
+        "charging, clamping, powered-charger B.draw and a refill the charger pays back cause zero wear; a refill while "
+            .. "charging is stopped and a plain pack draw while plugged in wear")
 
     -- 1% floor: electrical wear never reaches 0%
     p:setCondition(2)
@@ -317,6 +328,46 @@ do
         "pack hit to 0% before the kit settled: B.check settles first, condition back to 97, charge kept, kit paid")
     T.Armor.minute()
     check(armorPart:getCondition() == kitPaid and gas:getCondition() == 97, "the next A.minute does not charge the kit twice")
+
+    -- A hit the kit still owes, then a drain writes the charge before the kit's minute: B.set has the kit pay the pack
+    -- back first, the charge is not cut to the smaller pack (round 2 Codex)
+    B.set(v, gas, 95) -- nominal 100, 97% -> 98.5 kWh
+    local kitPre = armorPart:getCondition()
+    gas:setCondition(40) -- 70 kWh while the kit owes it
+    B.set(v, gas, B.kwh(gas) - 1)
+    local kitHit = armorPart:getCondition()
+    check(gas:getCondition() == 97 and near(B.kwh(gas), 94, 1e-6) and kitHit < kitPre,
+        "a drain right after a hit the kit owes: the kit pays the pack back first, 95 - 1 = 94 kWh kept, kit paid")
+    -- the same at 0% through B.draw (a summon's last leg) and B.add: the charge survives, the draw is counted
+    gas:setCondition(0)
+    local took = B.draw(v, gas, 2)
+    check(gas:getCondition() == 97 and near(took, 2, 1e-6) and near(B.kwh(gas), 92, 1e-6),
+        "B.draw on a pack hit to 0% the kit owes: kit pays first, 2 kWh taken off the 94 kept")
+    gas:setCondition(50)
+    local added = B.add(v, 3, 100)
+    check(gas:getCondition() == 97 and near(added, 3, 1e-6) and near(B.kwh(gas), 95, 1e-6),
+        "B.add on a pack hit the kit owes: kit pays first, 3 kWh added on the 92 kept")
+    T.Armor.minute()
+    local kitNow = armorPart:getCondition()
+    T.Armor.minute()
+    check(armorPart:getCondition() == kitNow and gas:getCondition() == 97, "after A.pay the minute does not pay twice")
+
+    -- A repair finishing on a hit the kit pays back to full: nothing left to repair, no fixItem
+    gas:setCondition(100)
+    T.Armor.resnap(v)
+    gas:setCondition(90)
+    local chr = H.player({ name = "kitmech" })
+    local bag = {}
+    for _ = 1, 3 do bag[#bag + 1] = H.newItem("Base.ElectronicsScrap", 0) end
+    local items = { size = function() return #bag end, get = function(_, i) return bag[i + 1] end }
+    chr.getInventory = function() return { getItems = function() return items end } end
+    local fixer = { getNumberOfUse = function() return 3 end, getFixerName = function() return "Base.ElectronicsScrap" end }
+    local calls = 0
+    FixingManager.onFix = function() calls = calls + 1 end
+    local rep = ISFixVehiclePartAction.complete({ character = chr, vehiclePart = gas, item = gas:getInventoryItem(), fixer = fixer })
+    FixingManager.onFix = nil
+    check(rep == false and calls == 0 and gas:getCondition() == 100,
+        "in-car repair on a hit the kit pays back to full: refused after the kit settles, fixItem not called")
 
     T.Armor.cars[v:getId()] = nil
     H.removeVehicle(v)

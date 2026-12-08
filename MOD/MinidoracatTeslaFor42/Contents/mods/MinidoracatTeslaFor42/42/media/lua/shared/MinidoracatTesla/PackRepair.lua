@@ -15,9 +15,11 @@ require "MinidoracatTesla/Core"
 
 local T = MinidoracatTesla
 
+-- refit: a pane or light knocked out is put back first, as the kit's minute would (the new snapshot would else keep it
+-- lost); only an install into that very slot leaves it out (Armor.lua A.around)
 local function kept(v, fn)
     local A = T.Armor
-    if A and A.around then return A.around(v, fn) end
+    if A and A.around then return A.around(v, fn, true) end
     return fn()
 end
 
@@ -47,7 +49,10 @@ function ISFixVehiclePartAction:complete()
     if not item or item ~= self.item or item:getCondition() >= item:getConditionMax()
         or not enough(self.character, self.fixer, item) then return false end
     local ok = kept(vehicle, function()
-        if part:getCondition() <= 0 or item:getCondition() <= 0 then return false end
+        -- the kit may just have paid a hit back, to full
+        if part:getCondition() <= 0 or item:getCondition() <= 0 or item:getCondition() >= item:getConditionMax() then
+            return false
+        end
         FixingManager.fixItem(item, self.character, self.fixing, self.fixer)
         local c = math.max(1, item:getCondition())
         if item:getCondition() ~= c then item:setCondition(c, false) end

@@ -126,7 +126,11 @@ function H.applyRefill(v, part, r)
         return thr, true
     end
     if r.running then return r.thr, false end
-    if r.pack > 0 then B.set(v, part, B.kwh(part) - r.pack) end
+    if r.pack > 0 then
+        -- plugged into a charger with power that is charging, the refill is a loan its charge pays back: no wear
+        local chg = part:getModData().chg
+        B.set(v, part, B.kwh(part) - r.pack, B.onCharger(part) and not (chg and chg.paused == "stopped"))
+    end
     r.thr.gas, r.thr.at = r.gas, r.now
     return r.thr, r.cut
 end
