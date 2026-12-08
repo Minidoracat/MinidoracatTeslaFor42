@@ -177,12 +177,23 @@ do
     -- plugged in, any other draw off the pack (a source that ran short, an unplug's generator bill) wears
     p:getModData().chg.paused = nil
     B.set(v, p, B.kwh(p) - 30)
+    local wPlain = p:getInventoryItem():getModData().wear
+    -- a Cybertruck share at 0 (paused nopower, power kept) or a target below the charge charges nothing back: wears
+    -- (round 3 Codex); a target the refill drops below is charged back up to it only
+    B.set(v, p, B.capacity(p) * 0.9) -- the draws above left it near empty: a charge, no wear
+    p:getModData().chg.paused = "nopower"
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
+    local wNoPower = p:getInventoryItem():getModData().wear
+    p:getModData().chg.paused = nil
+    p:getModData().chg.target = (B.kwh(p) - 5) / B.capacity(p) * 100 -- 5 kWh of the next 10 come back
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
+    local wTarget = p:getInventoryItem():getModData().wear
     p:getModData().chg = nil
-    local step = 30 / B.nominal(p)
-    check(near(wFree, wBefore, 1e-9) and near(wStopped, wBefore + step, 1e-6)
-        and near(p:getInventoryItem():getModData().wear, wBefore + 2 * step, 1e-6) and p:getCondition() == 99,
-        "charging, clamping, powered-charger B.draw and a refill the charger pays back cause zero wear; a refill while "
-            .. "charging is stopped and a plain pack draw while plugged in wear")
+    local step, nom = 30 / B.nominal(p), B.nominal(p)
+    check(near(wFree, wBefore, 1e-9) and near(wStopped, wBefore + step, 1e-6) and near(wPlain, wBefore + 2 * step, 1e-6)
+        and near(wNoPower, wPlain + 10 / nom, 1e-6) and near(wTarget, wNoPower + 5 / nom, 1e-6) and p:getCondition() == 99,
+        "charging, clamping, powered-charger B.draw and a refill the charger charges back cause zero wear; a refill while "
+            .. "stopped or shut out (nopower), the part above the target, and a plain pack draw while plugged in wear")
 
     -- 1% floor: electrical wear never reaches 0%
     p:setCondition(2)
@@ -351,6 +362,21 @@ do
     local kitNow = armorPart:getCondition()
     T.Armor.minute()
     check(armorPart:getCondition() == kitNow and gas:getCondition() == 97, "after A.pay the minute does not pay twice")
+
+    -- another car's A.around (a trailer's part coming off) does not stop this pack being paid; this car's own does:
+    -- its fn changes the condition on purpose (round 3 Codex)
+    local other = H.vehicle({ script = "Base.MinidoracatTesla_ModelS" })
+    gas:setCondition(40)
+    T.Armor.around(other, function() B.set(v, gas, B.kwh(gas) - 1) end)
+    check(gas:getCondition() == 97 and near(B.kwh(gas), 94, 1e-6), "a drain inside another car's A.around: the kit pays first, 94 kept")
+    T.Armor.around(v, function() gas:setCondition(60); B.set(v, gas, B.kwh(gas)) end)
+    check(gas:getCondition() == 60 and near(B.kwh(gas), 80, 1e-6), "inside this car's own A.around: its change stands, nothing paid")
+    H.removeVehicle(other)
+    -- an error in fn: the snapshot is still taken, the guard let go, the error passed on
+    local okE = pcall(T.Armor.around, v, function() gas:setCondition(70); error("boom") end)
+    gas:setCondition(50)
+    B.set(v, gas, B.kwh(gas))
+    check(not okE and gas:getCondition() == 70, "fn errors: error passed on, snapshot taken (70), the next drain pays back to it")
 
     -- A repair finishing on a hit the kit pays back to full: nothing left to repair, no fixItem
     gas:setCondition(100)
@@ -564,7 +590,34 @@ do
     p:setCondition(0)
     local okStop, whyStop = C.setStopped(v, true)
     check(not okStop and whyStop == "PACK_DEAD" and p:getModData().chg == nil,
-        "C.setStopped on a pack that dropped to 0%: unplugs cleanly and returns false, PACK_DEAD")
+        "C.setStopped on a pack that dropped to 0%: unplugs cleanly and returns false, PACK_DEAD cleanly")
+
+    -- A protection kit paying a hit back (B.repay stood in for) is paid before the settle reads the capacity: the
+    -- charge goes up to the target on the whole pack, not to the target on the smaller one (round 3 Codex)
+    local repay0 = B.repay
+    B.repay = function(_, q) if q == p and q:getCondition() < 100 then q:setCondition(100); return true end return false end
+    local gr0, go0 = T.gridReaches, C.gridOffHour -- the grid on for the stretch (its shut-off far off)
+    T.gridReaches, C.gridOffHour = function() return true end, function() return 1e9 end
+    p:setCondition(100)
+    local nom = B.nominal(p)
+    B.set(v, p, nom * 0.6)
+    C.plug(owner, v, iso)
+    p:getModData().chg.target = 90
+    p:setCondition(40)
+    H.setHours(1212)
+    C.settle(lo, H.hours())
+    check(p:getCondition() == 100 and near(B.kwh(p), nom * 0.9, 1e-3) and p:getModData().chg.paused == "full",
+        "C.settle on a pack the kit owes: paid first, charged to 90% of the whole pack, then full")
+    -- the car's loads a source could not pay come off a pack the kit owes (here a hit to 0%: it reads 0 kWh) with the
+    -- debt below 0 kept for B.set to move (C.payFed unclamped)
+    p:getModData().chg = nil
+    B.set(v, p, 10)
+    p:setCondition(0)
+    local chgF = { fed = 2 }
+    C.payFed(v, p, chgF, nil, nil, 1)
+    check(p:getCondition() == 100 and near(B.kwh(p), 8, 1e-6) and chgF.fed == nil,
+        "C.payFed on a pack hit to 0% the kit owes: paid first, 10 - 2 = 8 kept (not 10)")
+    B.repay, T.gridReaches, C.gridOffHour = repay0, gr0, go0
 
     T.Solar.find, T.Solar.take = origSolar, origSolarTake
     SYS.objs[k3(810, 810, 0)] = nil

@@ -248,6 +248,15 @@ check(#mended == 1 and mended[1] == "WindowFrontLeft", "the pane put back moves 
 check(v.partsUpdate == true, "a light put back asks for the parts update (lit again on a parked car)")
 H.fire("EveryOneMinute")
 check(pane.refits == 1 and kitc(v) == 67, "...once: the new pane is the snapshot from then on")
+-- an early settle (A.around: an action, here with refit) lets the sentry look first: it must see the pane out before
+-- the kit puts it back (its minute scan runs before A.minute)
+v, pane = knockable("Inner")
+knock(pane)
+local seen
+T.Sentry.look = function(car_) if car_ == v then seen = pane.item == nil end end
+A.around(v, function() end, true)
+T.Sentry.look = nil
+check(seen == true and pane.refits == 1, "A.around with refit: the sentry looks before the kit puts the pane back")
 
 v, pane = knockable("Inner")
 knock(pane)

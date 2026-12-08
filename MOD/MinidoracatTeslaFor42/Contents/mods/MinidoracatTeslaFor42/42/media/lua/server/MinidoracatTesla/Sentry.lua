@@ -407,6 +407,12 @@ local function lastHitter(id, t)
     end
 end
 
+-- one car's look out of turn: a protection kit about to put its windows back before the minute's scan (Armor.lua
+-- A.settle); blamed as the scan would
+function S.look(vehicle)
+    if armedState(vehicle) then S.checkWindows(vehicle, lastHitter(vehicle:getId(), now())) end
+end
+
 function S.scan()
     local t, gone = now(), nil
     for id in pairs(S.armed) do

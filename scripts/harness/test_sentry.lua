@@ -297,6 +297,25 @@ local bare = F.track(F.vehicle({ pct = 80 }))
 bare.parts.Windshield.cond = 10
 F.fire("EveryOneMinute")
 check(bare.alarmTriggered == 0 and S.armed[bare:getId()] == nil, "scan: an unarmed car is not on the list, no alarm")
+-- a protection kit about to put windows back before the minute's scan looks first (S.look, from Armor.lua A.settle):
+-- the loss is reported once, the scan after it does not count it again
+do
+    local lc = F.track(F.vehicle({ pct = 80 }))
+    local lOwner = F.player("lowner", { keys = { [lc.keyId] = true } })
+    local online0 = F.online
+    F.online = { lOwner }
+    cmds.sentryArm(lOwner, { vid = lc:getId() })
+    F.sent = {}
+    lc.parts.WindowFrontLeft.cond = 0
+    S.look(lc)
+    F.fire("EveryOneMinute")
+    check(lc.alarmTriggered == 1 and alertsTo("lowner") == 1 and F.lastSent("alert").args.what == "window",
+        "S.look before a kit's early settle: the knocked-out window is reported once, the next scan stays quiet")
+    S.look(bare)
+    check(bare.alarmTriggered == 0, "S.look on a car that is not armed: nothing")
+    S.disarm(lc, "lowner")
+    F.online = online0
+end
 -- Vanilla's damageWindow handler runs between the two listeners: the shared snapshot (ParkModes.lua, before vanilla),
 -- then vanilla (VehicleCommands.lua:169-185), then Sentry. Here F.vanillaCond is the condition vanilla leaves the window
 -- at; hit() sends one packet that way.

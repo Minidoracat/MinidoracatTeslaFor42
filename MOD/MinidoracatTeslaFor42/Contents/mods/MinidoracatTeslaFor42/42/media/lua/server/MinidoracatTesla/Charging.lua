@@ -474,7 +474,8 @@ function C.payFed(v, part, chg, sup, src, share)
     if not fed then return end
     chg.fed = nil
     local paid = sup and C.takeFrom(sup, src, fed * share) or 0
-    if fed - paid > 1e-9 then B.set(v, part, math.max(0, B.kwh(part) - (fed - paid))) end
+    -- unclamped: a kit paying the pack back in B.set moves this by what it gives back, the debt below 0 included
+    if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end
 end
 
 -- The Roadster Rocket's air tank refilled up to now (server Thruster.lua H.settle): the pack pays it, plugged in or
@@ -542,7 +543,10 @@ function C.settle(o, now, ...)
     local part = B.part(v)
     local md = part:getModData()
     local chg = md.chg
-    if B.dead(part) then B.check(v, part) end -- a protection kit pays a hit to 0% first
+    -- a protection kit pays a hit back first: the whole settle reads one capacity (B.set would else move the charge
+    -- under a target worked out on the smaller pack); one to 0% is cleared if it stays there
+    B.repay(v, part)
+    if B.dead(part) then B.check(v, part) end
     if not B.usable(part) then return C.stop(o, v, "pack") end -- pack gone or at 0% condition
     local iso = o:getIsoObject()
     if not iso then return C.schedule(o, now + C.RETRY_H) end
@@ -671,7 +675,7 @@ function C.settle(o, now, ...)
             local fed = chg.fed
             chg.fed = nil
             local paid = ahK > 0 and T.Solar.take(fedBank, fed * ahK) / ahK or fed
-            if fed - paid > 1e-9 then B.set(v, part, math.max(0, B.kwh(part) - (fed - paid))) end
+            if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end -- unclamped, as C.payFed
             if src == "solar" and T.Solar.avail(gen) <= 0 then
                 src, gen, kwS = pick()
                 power = now < gUntil and "grid" or src

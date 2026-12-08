@@ -127,9 +127,15 @@ function H.applyRefill(v, part, r)
     end
     if r.running then return r.thr, false end
     if r.pack > 0 then
-        -- plugged into a charger with power that is charging, the refill is a loan its charge pays back: no wear
-        local chg = part:getModData().chg
-        B.set(v, part, B.kwh(part) - r.pack, B.onCharger(part) and not (chg and chg.paused == "stopped"))
+        -- the part of the refill a charger charges back (plugged into one with power that is not stopped or shut out,
+        -- up to its target) is a loan: no wear for that part (Charging.lua C.settle charges below chg.target)
+        B.repay(v, part)
+        local chg, now = part:getModData().chg, B.kwh(part)
+        local back = 0
+        if B.onCharger(part) and chg.paused ~= "stopped" and chg.paused ~= "nopower" then
+            back = math.max(0, math.min(r.pack, B.capacity(part) * (chg.target or 100) / 100 - (now - r.pack)))
+        end
+        B.set(v, part, now - r.pack, back)
     end
     r.thr.gas, r.thr.at = r.gas, r.now
     return r.thr, r.cut

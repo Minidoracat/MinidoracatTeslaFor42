@@ -67,8 +67,9 @@ end
 local smashed
 local function beingSmashed(v, p) return p == smashed or T.Sentry.smashing(v, p) end
 
--- A.around's fn running: the conditions it changes are on purpose (A.pay leaves them be)
-local depth = 0
+-- car id -> A.around fns running on that car: the conditions they change on it are on purpose (A.pay leaves them be);
+-- another car's (a trailer's part, a tow) still pays
+local inside = {}
 
 -- One pass over the listed parts: with a budget, give back what they lost since the snapshot while it lasts (and with
 -- refit, a new pane or light for one knocked out), then take the new snapshot. Returns the points used. budget and
@@ -161,8 +162,13 @@ end
 function A.settle(v, ...)
     local refit = ...
     local e = entry(v)
+    if not e then return false end
+    -- an armed sentry looks at the windows first: its minute scan runs before A.minute, an earlier settle (an action,
+    -- a crash) would put the loss back unseen; nothing new for it after this minute's scan (Sentry.lua S.look)
+    local S = T.Sentry
+    if S and S.look then S.look(v) end
     local pool, kit, cap = A.pool(v)
-    if not (e and pool) then return false end
+    if not pool then return false end
     local used = pass(v, e, pool, refit)
     bill(v, kit, cap, used)
     return used
@@ -173,7 +179,7 @@ end
 -- have the kit pay that part back first, that part alone: the rest waits for the minute (the sentry scan still sees
 -- its losses). Not inside A.around (its fn changes conditions on purpose). True when the kit paid.
 function A.pay(v, part)
-    local e = depth == 0 and entry(v)
+    local e = not inside[v:getId()] and entry(v)
     if not e or v:getPartCount() ~= e.n then return false end
     for i = 1, #e.parts do
         if e.parts[i] == part then
@@ -285,11 +291,12 @@ end
 function A.around(v, fn, ...)
     if not v then return fn() end
     safely(A.settle, v, ...)
-    depth = depth + 1
-    local ok, r = pcall(fn)
-    depth = depth - 1
+    local id = v:getId()
+    inside[id] = (inside[id] or 0) + 1
+    local ok, r, trace = pcall(fn) -- Kahlua: false, message, stack trace (KahluaThread.java:1456-1463)
+    inside[id] = inside[id] > 1 and inside[id] - 1 or nil
     safely(A.resnap, v)
-    if not ok then error(r, 0) end
+    if not ok then error(r, trace or 0) end -- Kahlua's second argument is the trace (BaseLib.java:248-257)
     return r
 end
 

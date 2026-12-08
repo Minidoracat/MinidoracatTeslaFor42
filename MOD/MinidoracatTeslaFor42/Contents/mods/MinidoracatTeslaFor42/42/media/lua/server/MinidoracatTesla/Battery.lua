@@ -64,21 +64,22 @@ function B.wear(vehicle, part, points)
 end
 
 -- A hit a protection kit still owes the pack, paid back now (Armor.lua A.pay): read before it, the charge is cut to
--- the smaller pack for good. True when the kit paid.
-local function owed(vehicle, part)
+-- the smaller pack for good. Callers that read the capacity for a whole settle call it first (Charging.lua C.settle,
+-- Thruster.lua H.applyRefill). True when the kit paid.
+function B.repay(vehicle, part)
     local A = T.Armor
     return A and A.pay and A.pay(vehicle, part) or false
 end
 
 -- Clamp, store, transmit on >= 1% move (or empty / full, or once when cap == 0), and book electrical wear on discharge.
--- free (optional, through ...): no wear for it (a thruster refill a charger pays back, Thruster.lua H.applyRefill).
--- A kit's debt paid here moves kwh by what it gave back: the caller read the charge against the smaller pack, the
--- change it meant is what is kept.
+-- free (optional, through ...): kWh of this draw that cause no wear (the part of a thruster refill a charger charges
+-- back, Thruster.lua H.applyRefill). A kit's debt paid here moves kwh by what it gave back: the caller read the charge
+-- against the smaller pack, the change it meant is what is kept (an unclamped kwh keeps a debt below 0, Charging.lua).
 function B.set(vehicle, part, kwh, ...)
     local free = ...
     if type(kwh) ~= "number" or kwh ~= kwh then kwh = 0 end
     local seen = B.kwh(part)
-    if owed(vehicle, part) then kwh = kwh + B.kwh(part) - seen end
+    if B.repay(vehicle, part) then kwh = kwh + B.kwh(part) - seen end
     local cap = B.capacity(part)
     local before = B.kwh(part)
     kwh = math.max(0, math.min(kwh, cap))
@@ -96,8 +97,8 @@ function B.set(vehicle, part, kwh, ...)
     if item then
         local imd = item:getModData()
         if cap > 0 and kwh >= cap * 0.1 - 1e-6 then imd.deep = nil end
-        local used = before - kwh
-        if used > 0 and cap > 0 and not free then
+        local used = before - kwh - (type(free) == "number" and free or 0)
+        if used > 0 and cap > 0 then
             local mul, nom = T.wearMul(), B.nominal(part)
             if mul > 0 and nom > 0 then
                 local pts = used / nom * B.WEAR_PER_PACK * mul
@@ -139,7 +140,7 @@ end
 function B.add(vehicle, kwh, targetPct)
     local part = B.part(vehicle)
     if not part or not part:getInventoryItem() or kwh <= 0 then return 0 end
-    owed(vehicle, part)
+    B.repay(vehicle, part)
     local cap = B.capacity(part)
     local limit = cap * math.max(0, math.min(100, targetPct or 100)) / 100
     local now = B.kwh(part)
@@ -153,7 +154,7 @@ end
 -- up in chg.fed until the next charge settle burns them (Charging.lua). Returns the kWh taken from the pack.
 function B.draw(vehicle, part, kwh)
     if kwh <= 0 then return 0 end
-    owed(vehicle, part) -- before onCharger: a 0% the kit owes is no usable pack
+    B.repay(vehicle, part) -- before onCharger: a 0% the kit owes is no usable pack
     if B.onCharger(part) then
         local chg = part:getModData().chg
         if chg.power ~= "grid" then chg.fed = (chg.fed or 0) + kwh end -- a generator, a PSR bank or a Cybertruck pays (Charging.lua)
