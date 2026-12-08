@@ -7,6 +7,18 @@ packs=${1:-temp/livery-packs}
 out=temp/livery-tool/pages
 rm -rf "$out"
 mkdir -p "$out"
+# every pack must be the export of the current packs.json: a stale folder hands authors the old layout and uv
+python - "$packs" <<'EOF'
+import json, os, sys
+d = sys.argv[1]
+bad = []
+for p in json.load(open("scripts/livery/packs.json", encoding="utf-8")):
+    m = json.load(open(os.path.join(d, p["car"], "meta.json"), encoding="utf-8"))
+    if (m.get("uv"), m.get("uvhash")) != (p["uv"], p["uvhash"]):
+        bad.append(f"{p['car']}: pack uv {m.get('uv')} {m.get('uvhash')}, packs.json uv {p['uv']} {p['uvhash']}")
+if bad:
+    sys.exit("stale livery packs (re-run export_pack.py for these cars):\n  " + "\n  ".join(bad))
+EOF
 bun scripts/livery/bundle_html.js --packs "$packs" --out "$out/livery" --require-models
 touch "$out/.nojekyll"
 printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=livery/"><a href="livery/">Tesla Collection livery tool</a>' > "$out/index.html"

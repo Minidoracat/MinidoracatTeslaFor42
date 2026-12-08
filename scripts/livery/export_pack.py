@@ -1233,7 +1233,8 @@ def main():
     p.add_argument("--rebuild-whole", action="store_true")
     p.add_argument("--no-update-packs", action="store_true")
     p.add_argument("--reset-uvhash", action="store_true",
-                   help="Allow overwriting uvhash at the current uv revision (pre-release fixes only)")
+                   help="Overwrite uvhash without raising uv: pre-release fixes, or a resolution-only change "
+                        "whose UV coordinates stay the same (the hash covers the rasterised mask, so it moves)")
     args = p.parse_args(_ARGV)
 
     car_id = _canonical_car(args.car)
