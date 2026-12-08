@@ -119,7 +119,7 @@
     "IGUI_MinidoracatTesla_Part_Engine": "Tahrik Ünitesi",
     "IGUI_MinidoracatTesla_Part_Battery": "Düşük Voltajlı Batarya",
     "IGUI_MinidoracatTesla_CondInfoGasTank": "Aracın şarjını depolar. <LINE> Listedeki ilk yüzde kalan şarjdır; parantez içindeki ise parçanın durumudur. Durum kapasiteyi, menzili, şarjı veya çalıştırmayı etkilemez; durumu %%0 olan batarya da çalışmaya devam eder, sökülüp yeniden takılabilir. Tamir edilemez.",
-    "IGUI_MinidoracatTesla_CondInfoBattery": "Yüksek voltajlı bataryada %%5 veya daha fazla şarj kaldığında ya da araç elektriği olan bir şarj cihazına takılıyken ondan otomatik olarak şarj edilir. Farlara, radyoya, sirene ve alarma güç verir.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Araç elektriği olan bir şarj cihazına takılıyken şarj cihazından, değilse yüksek voltajlı bataryada %%5 veya daha fazla şarj kaldığında ondan otomatik olarak şarj edilir. <LINE> Farlara, radyoya, sirene ve alarma güç verir. Her çalıştırma biraz harcar ve %%10 veya altında araç çalışmaz. Korna ve Çağır da ona ihtiyaç duyar.",
     "IGUI_MinidoracatTesla_Part_Heater": "Isı Pompası",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Kaput",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Arka Bagaj",

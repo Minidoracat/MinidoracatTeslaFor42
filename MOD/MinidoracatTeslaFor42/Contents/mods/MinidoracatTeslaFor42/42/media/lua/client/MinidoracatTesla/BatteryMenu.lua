@@ -3,7 +3,8 @@
 -- repaired and its condition does nothing (the charge is the part's content, CheckEngine.Battery reads only that), so
 -- a pack worn to 0 would never go back in. An empty pack slot's Install submenu also lists this car's packs at 0
 -- around the player, queued like vanilla's (ISVehiclePartMenu.onInstallPart); the install test (Vehicles.lua:894-918)
--- and the server (it takes the item by id, NetTimedAction.java:118-120) never look at its condition.
+-- and the server (no Lua isValid there, NetTimedAction.java:118-120; the item by id, PZNetKahluaTableImpl.java:516-521)
+-- never look at its condition.
 -- Part Info: vanilla shows the gas tank's and car battery's texts (IGUI_Vehicle_CondInfo<id>, ISVehicleMechanics.lua:
 -- 314-321: less capacity, leaks; charged by the engine); ours instead.
 require "Vehicles/ISUI/ISVehicleMechanics"

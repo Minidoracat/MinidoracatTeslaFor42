@@ -119,7 +119,7 @@
     "IGUI_MinidoracatTesla_Part_Engine": "Antriebseinheit",
     "IGUI_MinidoracatTesla_Part_Battery": "Niederspannungsbatterie",
     "IGUI_MinidoracatTesla_CondInfoGasTank": "Speichert die Ladung des Fahrzeugs. <LINE> Der erste Prozentwert in der Liste ist die verbleibende Ladung, der Wert in Klammern ist der Zustand des Teils. Der Zustand ändert weder Kapazität noch Reichweite, Laden oder Starten; auch bei 0 %% funktioniert die Batterie weiter und lässt sich aus- und wieder einbauen. Sie kann nicht repariert werden.",
-    "IGUI_MinidoracatTesla_CondInfoBattery": "Wird von der Hochvoltbatterie nachgeladen, solange diese mindestens 5 %% hat oder das Fahrzeug an einem Ladegerät mit Strom hängt. Versorgt Licht, Radio, Sirene und Alarmanlage.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Hängt das Fahrzeug an einem Ladegerät mit Strom, lädt das Ladegerät sie nach; sonst die Hochvoltbatterie, solange diese mindestens 5 %% hat. <LINE> Versorgt Licht, Radio, Sirene und Alarmanlage. Jeder Start verbraucht etwas davon, bei 10 %% oder weniger springt das Fahrzeug nicht an. Hupe und Herbeirufen brauchen sie ebenfalls.",
     "IGUI_MinidoracatTesla_Part_Heater": "Wärmepumpe",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Haube",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Hinterer Kofferraum",

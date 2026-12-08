@@ -3,11 +3,10 @@
 local T = MinidoracatTesla
 local check = H.check
 
+local faked = { "ISVehicleMechanics", "ISContextMenu", "ISVehiclePartMenu", "VehicleUtils", "getItemName",
+    "getItemDisplayName", "getSpecificPlayer" }
 local saved = {}
-for _, k in ipairs({ "ISVehicleMechanics", "ISContextMenu", "ISVehiclePartMenu", "VehicleUtils", "getItemName",
-    "getItemDisplayName", "getSpecificPlayer" }) do
-    saved[k] = rawget(_G, k)
-end
+for _, k in ipairs(faked) do saved[k] = rawget(_G, k) end
 
 -- ---- fakes: vanilla's context menu (ISContextMenu.lua: addOption :873, getOptionFromName :889, addSubMenu :1075,
 -- getNew :1199, getSubMenu :1226), item lists, and the part menu vanilla builds (ISVehicleMechanics.lua:241-271, 314-321)
@@ -41,18 +40,21 @@ local function pack(ft, cond)
     return { getFullType = function() return ft end, getCondition = function() return cond end,
         getDisplayName = function() return "pack" end }
 end
-local floor = {} -- what VehicleUtils.getContainers finds around the player
+local floor, bag = {}, {} -- what VehicleUtils.getContainers finds around the player: the floor and a bag
+local function each(fn) for _, c in ipairs({ floor, bag }) do for _, it in ipairs(c) do fn(it) end end end
 VehicleUtils = {
-    getContainers = function() return { { getItems = function() return list(floor) end } } end,
+    getContainers = function()
+        return { { getItems = function() return list(floor) end }, { getItems = function() return list(bag) end } }
+    end,
     getItems = function() -- Vehicles.lua:1026-1053: above 0 only
         local byType = {}
-        for _, it in ipairs(floor) do
+        each(function(it)
             if it:getCondition() > 0 then
                 local ft = it:getFullType()
                 byType[ft] = byType[ft] or {}
                 table.insert(byType[ft], it)
             end
-        end
+        end)
         return byType
     end,
 }
@@ -137,12 +139,19 @@ check(found(row) and found(p[1]), "...the row and the pack's tooltips show the p
 local good = pack(SEMI, 40)
 floor = { good, worn }
 p = picks(installRow(open(gas)))
-check(#p == 2 and p[1].param2 == good and p[2].param2 == worn and p[2].name == "pack (0%)",
+check(#p == 2 and p[1].param2 == good and p[2].param2 == worn and p[2].name == "pack (0%)" and p[2].onSelect ==
+    ISVehiclePartMenu.onInstallPart and p[2].itemForTexture == worn and found(p[2]),
     "a 40% and a 0% pack: vanilla's 40% first, the 0% added once after it")
 
 floor = { pack("Base.MinidoracatTesla_ModelYBattery", 0), pack(SEMI, 3) }
 p = picks(installRow(open(gas)))
 check(#p == 1 and p[1].name == "pack (3%)", "another car's pack at 0 and a pack above 0: neither added")
+
+local worn2 = pack(SEMI, 0)
+floor, bag = { worn }, { worn2 }
+p = picks(installRow(open(gas)))
+check(#p == 2 and p[1].param2 == worn and p[2].param2 == worn2, "a 0% pack on the floor and one in a bag: both listed")
+bag = {}
 
 floor = { worn }
 canInstall = false
@@ -161,12 +170,13 @@ check(row and row.notAvailable == true and row.subOption == nil, "not a Tesla: a
 
 H.section("BatteryMenu: Part Info")
 local function info(part) return open(part).context:getOptionFromName("ContextMenu_PartInfo").toolTip.description end
+check(info(gas) == "IGUI_MinidoracatTesla_CondInfoGasTank", "empty pack slot: our text")
 gas.item = good
 check(info(gas) == "IGUI_MinidoracatTesla_CondInfoGasTank", "pack fitted: our text")
 check(open(gas).context:getOptionFromName("IGUI_Install") == nil, "...and no Install row added")
 check(info(semi.parts.Battery) == "IGUI_MinidoracatTesla_CondInfoBattery", "12V: our text")
 check(info(cn.parts.GasTank) == "vanilla" and info(cn.parts.Battery) == "vanilla", "not a Tesla: vanilla's texts")
 
-for k, val in pairs(saved) do rawset(_G, k, val) end
+for _, k in ipairs(faked) do rawset(_G, k, saved[k]) end -- a global that was nil goes back to nil
 H.removeVehicle(semi)
 H.removeVehicle(cn)

@@ -119,7 +119,7 @@
     "IGUI_MinidoracatTesla_Part_Engine": "Drive Unit",
     "IGUI_MinidoracatTesla_Part_Battery": "Low Voltage Battery",
     "IGUI_MinidoracatTesla_CondInfoGasTank": "Stores the car's charge. <LINE> The first percentage in the list is the charge left; the one in brackets is the part's condition. Condition does not change capacity, range, charging or starting, and a battery at 0%% still works and can be taken out and put back. It cannot be repaired.",
-    "IGUI_MinidoracatTesla_CondInfoBattery": "Topped up by the High Voltage Battery while it has 5%% or more left, or while the car is plugged into a powered charger. Powers the lights, radio, siren and alarm.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "While the car is plugged into a powered charger, the charger tops it up; otherwise the High Voltage Battery does, while it has 5%% or more left. <LINE> Powers the lights, radio, siren and alarm. Each start uses a little of it, and the car won't start at 10%% or less. The horn and Summon need it too.",
     "IGUI_MinidoracatTesla_Part_Heater": "Heat Pump",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Hood",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Rear Trunk",

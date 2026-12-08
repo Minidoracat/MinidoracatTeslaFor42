@@ -119,7 +119,7 @@
     "IGUI_MinidoracatTesla_Part_Engine": "구동 장치",
     "IGUI_MinidoracatTesla_Part_Battery": "저전압 배터리",
     "IGUI_MinidoracatTesla_CondInfoGasTank": "차량의 전력을 저장합니다. <LINE> 목록의 첫 번째 퍼센트는 남은 전력이고, 괄호 안은 부품 상태입니다. 상태는 용량, 주행 거리, 충전, 시동에 영향을 주지 않으며, 0%%가 되어도 정상적으로 작동하고 분리했다가 다시 장착할 수 있습니다. 수리할 수 없습니다.",
-    "IGUI_MinidoracatTesla_CondInfoBattery": "고전압 배터리가 5%% 이상 남아 있거나 차량이 전원이 있는 충전기에 연결되어 있으면 고전압 배터리로부터 자동 충전됩니다. 조명, 라디오, 사이렌, 경보 장치에 전력을 공급합니다.",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "전원이 있는 충전기에 연결되어 있으면 충전기에서, 그렇지 않으면 고전압 배터리가 5%% 이상 남아 있을 때 고전압 배터리에서 자동 충전됩니다. <LINE> 조명, 라디오, 사이렌, 경보 장치에 전력을 공급합니다. 시동할 때마다 조금씩 줄어들며, 10%% 이하에서는 시동이 걸리지 않습니다. 경적과 호출에도 필요합니다.",
     "IGUI_MinidoracatTesla_Part_Heater": "히트 펌프",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "후드",
     "IGUI_MinidoracatTesla_Part_TruckBed": "후면 트렁크",
