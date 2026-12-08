@@ -299,12 +299,6 @@ CAR = dict(
                (0, 0, 1), "arch_liner") for sx in (-1, 1)),
             *((f"SillCrack{'L' if sx < 0 else 'R'}", tuple((sx * x, y, 0.1641) for x, y in
                                                          ((0.7387, 0.62), (0.7035, 0.62), (0.7035, 0.8), (0.7387, 0.8))),
-               (0, 0, 1), "arch_liner") for sx in (-1, 1)),
-            # r6: four doors open, NW: the ground between the open rear door's front edge and the sill's outer face
-            # at the front door opening (sightlines 2-3 mm outside the sill, 9 px); a 7 mm shelf off the sill under
-            # them. r8: folded into the sill after the bake (UV_HOLD_MOVE below _moved_positions)
-            *((f"SillSlit{'L' if sx < 0 else 'R'}", tuple((sx * x, y, 0.1708) for x, y in
-                                                        ((0.7665, 0.345), (0.7540, 0.345), (0.7540, 0.435), (0.7665, 0.435))),
                (0, 0, 1), "arch_liner") for sx in (-1, 1))),
     SEAL_CLIP=True,
     # the gaps as the official's continuous dark line (convert.py seam_lines): half on each side of every gap between
@@ -322,6 +316,23 @@ CAR = dict(
     SEAL_COVER_EDGE=True,                  # (convert.py seals) its far corners too, none down past a bottom edge
     UV_FILL=True,                          # (convert.py fill_slivers) texels the bake left black under sliver UVs
     UV_FILL_TONE=True,                     # (convert.py textures) the filled texels stay out of the paint's quantiles
+    # r9 (uv=2): normal-cone chart unwrapping + exact-shape two-level packing (uv_repack.py) to eliminate the ~3,800
+    # smart_project slivers (95.2% empty UV square, 0.65 px/cm visible paint) while keeping every 512 mask zone >= uv=1
+    UV_REPACK=dict(
+        cone_deg=75.0, edge_deg=70.0, min_chart_cm2=40.0, absorb_cone_deg=85.0,
+        standalone_cm2=300.0, hollow_bbox=0.20, grid_res=384, gap_cells=2, corner_cells=6, inner_margin_uv=0.0030,
+        weights=dict(
+            vis_paint=1.0, hid_paint=1.08, vis_dark=0.95, hid_dark=0.55, glass=1.0,
+            Boot=1.18,
+            DoorLH=1.40, DoorLT=1.73, DoorRH=1.28, DoorRT=1.67,
+            GuardLH=1.56, GuardLT=1.39, GuardRH=1.50, GuardRT=1.30,
+            Head=1.57, Hood=0.80, Tail=1.13,
+            LightLH=2.13, LightLT=2.41, LightRH=2.04, LightRT=2.18,
+            StopL=2.40, StopR=2.24,
+            Roof=0.24, Roof_paint=0.80,
+            WinH=0.53, WinLH=0.68, WinLT=0.58, WinRH=0.67, WinRT=0.57, WinT=0.54, LightBarL=0.59,
+        ),
+    ),
     SEAL_TRIM=True,                        # (convert.py seals) reach cut back to inside the game cameras' outline
     # (convert.py seals) but round the liftgate, both sides of its gap: open, they close its gap to the C-pillar (the
     # body's side went with SEAL_COVER and the short reach: the ground showed there)
@@ -571,9 +582,3 @@ def _cabin_down(c):
 
 _moved_positions(CAR)
 _cabin_down(CAR)
-# r8: the SillSlit shelves stood 7 mm out under the shut front doors (a 1 x 17 px black line in game NE / SW) and
-# r7's decimation closed the slit they were for (four doors open NW 105 px with or without them): each folded to a
-# 0.1 mm speck inside the sill after the bake (|x| 0.744, the sill's face 0.749 there); dropping them would repack the
-# skin. shortcut: drop them from PLATES at the next whole-skin change
-CAR["UV_HOLD_MOVE"]["pts"] += tuple((q, (0.7440 + 0.0001 * (q[0] > 0.76), 0.39 + 0.0001 * (q[1] > 0.4), q[2]))
-                                    for n, poly, _, _ in CAR["PLATES"] if n == "SillSlitR" for q in poly)

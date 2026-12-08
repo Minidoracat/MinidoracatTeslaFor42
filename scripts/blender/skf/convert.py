@@ -1681,12 +1681,17 @@ def hold_move(car, shift):
     print(f"UV_HOLD_MOVE {int((hit > 0).sum())} vertices moved, {int(moved.sum())} faces ({n} flat re-normalled)")
 
 
-def unwrap(car, obj, big=None):
+def unwrap(car, obj, big=None, c=None):
     """UV0: smart projection of every face, packed; UV1 starts as a copy (damage_uv1 rewrites it). Badge faces (obj
     in SWATCH) all map onto one small triangle per badge in a strip kept free at the right edge: their strokes are
     narrower than a texel (5 mm; ~1 cm at 2048, 4 cm at 512), so on own islands they took the neighbours' colours.
     big (STOP_UV_SCALE, Model X): the islands made only of these faces that many times larger before the packing
-    (the brake zones' few texels at 512 were mostly the bake's margin round them: 125-616 per side, build to build)."""
+    (the brake zones' few texels at 512 were mostly the bake's margin round them: 125-616 per side, build to build).
+    UV_REPACK (optional dict, Model S uv=2): normal-cone chart unwrapping + exact-shape two-level packing."""
+    if C.get("UV_REPACK"):
+        import uv_repack
+        uv_repack.unwrap_repack(car, c, C["UV_REPACK"], pv, ZN, SWATCH, SWATCH_U, SKIN, LAMPS, C.get("WORDMARK"))
+        return
     me = car.data
     for nm in [u.name for u in me.uv_layers]:
         me.uv_layers.remove(me.uv_layers[nm])
@@ -2274,7 +2279,8 @@ def stage_build():
     zmid = float(ctr[2])
     shift = np.array([0.0, ctr[1], zmid])
     pv.set_co(car, co - shift)
-    unwrap(car, c["obj"], np.isin(c["zone"], [ZN.index("StopL"), ZN.index("StopR")]) if C.get("STOP_UV_SCALE") else None)
+    unwrap(car, c["obj"], np.isin(c["zone"], [ZN.index("StopL"), ZN.index("StopR")]) if C.get("STOP_UV_SCALE") else None,
+           c=c)
     if LAMPS.get("head_cut"):              # (Model Y L) after the packing: new faces, so classified anew
         head_cut(car)
         c = zones(car, names, sizes, shift)

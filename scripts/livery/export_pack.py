@@ -160,6 +160,7 @@ def _rebuild_whole_blend():
         car,
         c["obj"],
         np.isin(c["zone"], [cv.ZN.index("StopL"), cv.ZN.index("StopR")]) if cv.C.get("STOP_UV_SCALE") else None,
+        c=c,
     )
     if cv.LAMPS.get("head_cut"):
         cv.head_cut(car)

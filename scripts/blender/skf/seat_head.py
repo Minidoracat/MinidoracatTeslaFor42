@@ -4,7 +4,7 @@ depth (the passenger referenced apart from the car, module comment at SAG) hides
 
     B="C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
     "$B" -b --factory-startup --python scripts/blender/skf/seat_head.py -- [car ...] [--json out.json] [--sweep]
-        [--vanilla-pose] [--tall-lua MOD/.../shared/MinidoracatTesla/TallHats.lua]
+        [--vanilla-pose] [--tall-lua MOD/.../shared/MinidoracatTesla/TallHats.lua] [--holes]
     cars: ModelY Model3 ModelS ModelX Cybertruck ModelYL Roadster Cybercab Semi Roadster2 (default: all); vanilla CarNormal
     ModernCar SportsCar always (baseline).
     --sweep: for a red seat, how many mm lower it has to go for the head set (and the legs there).
@@ -14,7 +14,14 @@ depth (the passenger referenced apart from the car, module comment at SAG) hides
         shell by more than TALL_MM (either body), read by server/MinidoracatTesla/HatHide.lua (the hat is hidden while
         its wearer sits there). It writes the whole table: refused with a car list, --vanilla-pose or SHIFT. Its header
         hashes each car's inputs (scripts/tall_hats.py); verify_local fails once any of them changes without a rerun.
+    --holes: for every seat (including the vanilla baselines), cast rays from every body vertex not occluded by the
+        body itself toward the camera across two elevations (26.57 and 30 deg) x every 15 deg azimuth (0..345). Any
+        vertex whose ray reaches the camera without hitting a front-facing shell, door, cabin or glass face is a leak
+        (seen through culled back-faces, or outside the car; seen through glass is not a leak). Reports leaked / total
+        vertices, worst camera direction, body-part breakdown, and spatially clustered "last crossed back-face"
+        positions and normals; written into --json under each seat's "holes" key.
     SHIFT="Model3/Rear:dy:dz ..." (env): what-if, those passengers moved (grid) before a rebuild; DIAG: see the code.
+    FBX_DIR="path/to/fbx" (env): optional override for Tesla vehicle FBX directory (default MOD/.../models_X/vehicles).
 Exit 1 when a Tesla seat shows the head, a cap or helmet in COMMON, or a hairstyle that clears vanilla ModernCar's
 driver (ModernCar does not fit mohawks, liberty spikes or the tall hats in TALL either; those may clip), or when sit /
 back / feet / knees leave FIT, or the game would hide more of the torso and upper arms than OCC (depth()), or a front
@@ -34,7 +41,8 @@ For every vertex P of a set: clearance = (where the ray from Bip01_Spine1 throug
 negative = P is outside the shell = drawn over the roof / pillar / glass. Printed in mm (k 0.826 grid per metre).
 legs: calf and foot vertices the same way. sit / back / feet / knees: fit() (the cabin's closed parts by UV1 cell).
 """
-import bpy, glob, json, os, re, sys
+import bpy, glob, json, math, os, re, sys
+from collections import Counter
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -164,8 +172,8 @@ def character(clip):
         sets[f"feet:{b}"] = P[np.isin(main, ("Bip01_L_Foot", "Bip01_R_Foot"))]
         for s in "LR":                                  # fit grip
             sets[f"hand{s}:{b}"] = P[np.array([m.startswith((f"Bip01_{s}_Hand", f"Bip01_{s}_Finger")) for m in main])]
-        # whole posed body with its faces: depth()
-        bodies[b] = dict(P=P, F=x_faces(path, len(V)), torso=np.isin(main, TORSO), head=np.isin(main, HEAD))
+        # whole posed body with its faces: depth() and --holes
+        bodies[b] = dict(P=P, F=x_faces(path, len(V)), torso=np.isin(main, TORSO), head=np.isin(main, HEAD), main=main)
     neck = G["Bip01_Neck"][3, 1]                     # hair and hats: what is above the neck (suits and long hair hang lower)
     for p in sorted(glob.glob(f"{PZ}/models_X/Skinned/Hair/*.x")):
         V, sw, _ = read_x(p)
@@ -229,13 +237,14 @@ def script_seats(path):
 def shell_tesla(car):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     name = f"MinidoracatTesla_{car}"
+    vdir = os.environ.get("FBX_DIR") or f"{M}/models_X/vehicles"
     for f in (name, name + "_Doors", name + "_Glass"):
-        bpy.ops.import_scene.fbx(filepath=f"{M}/models_X/vehicles/{f}.fbx")
+        bpy.ops.import_scene.fbx(filepath=f"{vdir}/{f}.fbx")
     for o in bpy.data.objects:
         if o.type == "ARMATURE":
             o.data.pose_position = "REST"
     dg, at = bpy.context.evaluated_depsgraph_get(), cell_map(car)
-    tris, cab, seat, floor, draw, cells = [], [], [], [], [], []
+    tris, cab, seat, floor, draw, cells, occ, occ_kind = [], [], [], [], [], [], [], []
     for o in bpy.data.objects:
         if o.type != "MESH":
             continue
@@ -254,17 +263,21 @@ def shell_tesla(car):
         cell = np.where(keep, -1, np.round(CABIN_UV1_U - u).astype(int))   # cabin.py: UV1 u = CABIN_UV1_U - cell
         # what the game draws opaque (glass blends, UV1 u >= 1.5): each face's cabin cell (-1: not cabin)
         opaque = u < 1.5
-        draw.append(co[lv[lt[opaque]]])
+        all_t = co[lv[lt]]
+        occ.append(all_t)
+        occ_kind.append(np.where(u >= 1.5, "glass", np.where(keep, "shell", "cabin")))
+        draw.append(all_t[opaque])
         cells.append(cell[opaque])
-        tris.append(co[lv[lt[keep]]])
-        cab.append(co[lv[lt[~keep]]])
+        tris.append(all_t[keep])
+        cab.append(all_t[~keep])
         for c in PARTS:                                       # closed parts the legs may run into (by the palette cell
             idx = lv[lt[~keep & (cell == at[c])]]             # the car draws each in: cell_map)
             if len(idx):
                 seat.extend((c, p) for p in components(co, idx))
         floor.append(co[lv[lt[~keep & (cell == at["floor"])]]])
     return (np.concatenate(tris), np.concatenate(cab), *script_seats(f"{M}/scripts/vehicles/{name}.txt"),
-            dict(parts=seat, floor=np.concatenate(floor), draw=np.concatenate(draw), cell=np.concatenate(cells)))
+            dict(parts=seat, floor=np.concatenate(floor), draw=np.concatenate(draw), cell=np.concatenate(cells),
+                 occ=np.concatenate(occ), occ_kind=np.concatenate(occ_kind)))
 
 
 def components(co, idx):
@@ -479,6 +492,225 @@ def depth(fx, bodies, seat, scale, Hp):
     return out
 
 
+HOLE_ELEVS = (26.57, 30.0)
+HOLE_AZS = tuple(range(0, 360, 15))
+HOLE_CLUSTER_R = 0.25   # grid (~30 cm): merge nearby back-face crossings into one hole cluster
+HOLE_PART_ORDER = ("foot", "calf", "thigh", "torso", "arm", "head")
+
+
+def _body_part(bone):
+    if bone.startswith(("Bip01_L_Foot", "Bip01_R_Foot", "Bip01_L_Toe", "Bip01_R_Toe")):
+        return "foot"
+    if bone.startswith(("Bip01_L_Calf", "Bip01_R_Calf")):
+        return "calf"
+    if bone.startswith(("Bip01_L_Thigh", "Bip01_R_Thigh")):
+        return "thigh"
+    if bone in UPPER:
+        return "head"
+    if bone.startswith(("Bip01_L_UpperArm", "Bip01_R_UpperArm", "Bip01_L_Forearm", "Bip01_R_Forearm",
+                        "Bip01_L_Hand", "Bip01_R_Hand", "Bip01_L_Finger", "Bip01_R_Finger")):
+        return "arm"
+    return "torso"
+
+
+def _hole_region(pos):
+    x, y, z = pos
+    sx = "left" if x < -0.15 else "right" if x > 0.15 else "center"
+    sy = "front" if y > 0.25 else "rear" if y < -0.25 else "mid"
+    return f"{sx}-{sy}"
+
+
+def _cluster_holes(hits):
+    """Single-linkage cluster leak rays by their last crossed back-face position (or vertex position if outside).
+    Separate 'outside' (no back-face crossed) from back-face leaks so exposed limbs never merge with arch holes."""
+    if not hits:
+        return []
+    # Quantise anchors to 2 cm voxels first so clustering stays fast even on hundreds/thousands of rays.
+    vox_id, vox_pts, vox_out, hit_vox = {}, [], [], []
+    for h in hits:
+        out = h["back_pos"] is None
+        pt = h["vert_pos"] if out else h["back_pos"]
+        key = (out, round(pt[0] / 0.02), round(pt[1] / 0.02), round(pt[2] / 0.02))
+        vid = vox_id.get(key)
+        if vid is None:
+            vid = len(vox_pts)
+            vox_id[key] = vid
+            vox_pts.append(pt)
+            vox_out.append(out)
+        hit_vox.append(vid)
+    pts = np.array(vox_pts, float)
+    n = len(pts)
+    parent = list(range(n))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    r2 = HOLE_CLUSTER_R * HOLE_CLUSTER_R
+    for i in range(n):
+        d2 = np.sum((pts[i + 1:] - pts[i]) ** 2, axis=1)
+        for off in np.nonzero(d2 <= r2)[0]:
+            j = i + 1 + int(off)
+            if vox_out[i] == vox_out[j]:
+                parent[find(j)] = find(i)
+    groups = {}
+    for h, vid in zip(hits, hit_vox):
+        groups.setdefault(find(vid), []).append(h)
+    clusters = []
+    for gh in groups.values():
+        outside = gh[0]["back_pos"] is None
+        kinds = Counter(h["back_kind"] for h in gh)
+        pos = np.array([h["vert_pos"] if outside else h["back_pos"] for h in gh], float)
+        vpos = np.array([h["vert_pos"] for h in gh], float)
+        if outside:
+            nmean = None
+        else:
+            ns = np.array([h["back_norm"] for h in gh], float)
+            nm = ns.mean(0)
+            nl = float(np.linalg.norm(nm))
+            nmean = [round(float(c), 3) for c in (nm / nl if nl > 1e-6 else nm)]
+        vset = {b: set() for b in ("MaleBody", "FemaleBody")}
+        pset = {b: {} for b in ("MaleBody", "FemaleBody")}
+        dir_v = {}
+        for h in gh:
+            b, vi, prt = h["body"], h["vert"], h["part"]
+            vset[b].add(vi)
+            pset[b].setdefault(prt, set()).add(vi)
+            dir_v.setdefault((h["az"], h["el"]), {"MaleBody": set(), "FemaleBody": set()})[b].add(vi)
+        worst_k, worst_sets = max(dir_v.items(), key=lambda kv: (len(kv[1]["MaleBody"]) + len(kv[1]["FemaleBody"]),
+                                                                  max(len(kv[1]["MaleBody"]), len(kv[1]["FemaleBody"])),
+                                                                  -kv[0][1], -kv[0][0]))
+        parts_union = {p: len(pset["MaleBody"].get(p, ())) + len(pset["FemaleBody"].get(p, ()))
+                       for p in HOLE_PART_ORDER if p in pset["MaleBody"] or p in pset["FemaleBody"]}
+        parts_by_body = {b: {p: len(pset[b][p]) for p in HOLE_PART_ORDER if p in pset[b]}
+                         for b in ("MaleBody", "FemaleBody")}
+        pmean = pos.mean(0)
+        clusters.append(dict(
+            region=_hole_region(pmean),
+            kind=kinds.most_common(1)[0][0],
+            kinds=dict(kinds),
+            rays=len(gh),
+            verts={b: len(vset[b]) for b in ("MaleBody", "FemaleBody")},
+            parts=parts_by_body,
+            parts_total=parts_union,
+            worst_dir=dict(az=worst_k[0], el=worst_k[1],
+                           MaleBody=len(worst_sets["MaleBody"]), FemaleBody=len(worst_sets["FemaleBody"])),
+            az_list=sorted({h["az"] for h in gh}),
+            elev_list=sorted({h["el"] for h in gh}),
+            pos_mean=[round(float(c), 3) for c in pmean],
+            pos_min=[round(float(c), 3) for c in pos.min(0)],
+            pos_max=[round(float(c), 3) for c in pos.max(0)],
+            norm_mean=nmean,
+            vert_min=[round(float(c), 3) for c in vpos.min(0)],
+            vert_max=[round(float(c), 3) for c in vpos.max(0)],
+        ))
+    clusters.sort(key=lambda c: (-max(c["verts"].values()), -c["rays"]))
+    return clusters
+
+
+def _make_hole_cache(tris, kinds):
+    """Precompute per-triangle unit normals and cache per-direction front-facing / back-facing BVHs for a car."""
+    e1, e2 = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    nrm = np.cross(e1, e2)
+    ln = np.linalg.norm(nrm, axis=1)
+    valid = ln > 1e-12
+    tris = tris[valid]
+    kinds = kinds[valid]
+    nrm = nrm[valid] / ln[valid, None]
+    dirs = []
+    for el in HOLE_ELEVS:
+        er = math.radians(el)
+        ce, se = math.cos(er), math.sin(er)
+        for az in HOLE_AZS:
+            ar = math.radians(az)
+            vn = np.array([ce * math.cos(ar), ce * math.sin(ar), se], float)
+            dirs.append((az, el, Vector(vn), vn))
+    return dict(tris=tris, kinds=kinds, nrm=nrm, dirs=dirs, front={}, back={})
+
+
+def _dir_bvh(cache, key, vn, is_front):
+    bucket = cache["front"] if is_front else cache["back"]
+    got = bucket.get(key)
+    if got is not None:
+        return got
+    dots = cache["nrm"] @ vn
+    idx = np.nonzero(dots > 0 if is_front else dots <= 0)[0]
+    if len(idx) == 0:
+        res = (None, idx)
+    else:
+        res = (bvh(cache["tris"][idx]), idx)
+    bucket[key] = res
+    return res
+
+
+def holes(hcache, bodies, seat, scale):
+    """Test every body vertex across HOLE_ELEVS x HOLE_AZS for rays reaching the camera without hitting any
+    front-facing car face (shell, door, cabin or glass), skipping vertices occluded by the body itself.
+    Front-facing and back-facing faces are cast against separate BVHs per view direction so coplanar reversed
+    liner copies never mask a front-facing outer shell face."""
+    total, leaked_v, part_v, elev_v, dir_v, hits = {}, {}, {}, {}, {}, []
+    kinds = hcache["kinds"]
+    nrm = hcache["nrm"]
+    for b, m in bodies.items():
+        P = place(m["P"], seat, scale)
+        total[b] = len(P)
+        leaked_v[b] = set()
+        part_v[b] = {}
+        elev_v[b] = {el: set() for el in HOLE_ELEVS}
+        parts = [_body_part(bn) for bn in m["main"]]
+        body_bvh = BVHTree.FromPolygons([Vector(p) for p in P], m["F"].tolist())
+        pvecs = [Vector(p) for p in P]
+        for az, el, v, vn in hcache["dirs"]:
+            dkey = (az, el)
+            dv = dir_v.setdefault(dkey, {"MaleBody": set(), "FemaleBody": set()})[b]
+            ftree, _ = _dir_bvh(hcache, dkey, vn, True)
+            btree, bidx = None, None
+            for k, pv in enumerate(pvecs):
+                if body_bvh.ray_cast(pv + v * 1e-4, v, 4.0)[0] is not None:   # occluded by own body
+                    continue
+                if ftree is not None and ftree.ray_cast(pv + v * 1e-4, v, 10.0)[0] is not None:
+                    continue
+                if btree is None and bidx is None:
+                    btree, bidx = _dir_bvh(hcache, dkey, vn, False)
+                bhit = btree.ray_cast(pv + v * 1e-4, v, 10.0) if btree is not None else (None, None, None, None)
+                if bhit[0] is not None:
+                    orig = int(bidx[bhit[2]])
+                    bn = nrm[orig]
+                    back_pos = (float(bhit[0].x), float(bhit[0].y), float(bhit[0].z))
+                    back_norm = (float(bn[0]), float(bn[1]), float(bn[2]))
+                    back_kind = str(kinds[orig])
+                else:
+                    back_pos, back_norm, back_kind = None, None, "outside"
+                leaked_v[b].add(k)
+                part_v[b].setdefault(parts[k], set()).add(k)
+                elev_v[b][el].add(k)
+                dv.add(k)
+                hits.append(dict(
+                    body=b, vert=k, part=parts[k], az=az, el=el,
+                    vert_pos=(float(pv.x), float(pv.y), float(pv.z)),
+                    back_pos=back_pos, back_norm=back_norm, back_kind=back_kind,
+                ))
+    ranked_dirs = sorted(
+        ((az, el, len(s["MaleBody"]), len(s["FemaleBody"])) for (az, el), s in dir_v.items()
+         if s["MaleBody"] or s["FemaleBody"]),
+        key=lambda t: (-(t[2] + t[3]), -max(t[2], t[3]), t[1], t[0]),
+    )
+    worst = None if not ranked_dirs else dict(az=ranked_dirs[0][0], el=ranked_dirs[0][1],
+                                              MaleBody=ranked_dirs[0][2], FemaleBody=ranked_dirs[0][3])
+    top_dirs = [dict(az=az, el=el, MaleBody=nm, FemaleBody=nf) for az, el, nm, nf in ranked_dirs[:8]]
+    return dict(
+        total=total,
+        leaked={b: len(leaked_v[b]) for b in ("MaleBody", "FemaleBody")},
+        by_elev={str(el): {b: len(elev_v[b][el]) for b in ("MaleBody", "FemaleBody")} for el in HOLE_ELEVS},
+        parts={b: {p: len(part_v[b][p]) for p in HOLE_PART_ORDER if p in part_v[b]} for b in ("MaleBody", "FemaleBody")},
+        worst_dir=worst,
+        top_dirs=top_dirs,
+        clusters=_cluster_holes(hits),
+    )
+
+
 def seat_report(car, nm, tree, seat, scale, sets, spine, drop=0.0, keys=None):
     A = place(spine, seat, scale, drop)[0]
     dg = os.environ.get("DIAG", "")
@@ -494,6 +726,7 @@ def main():
     # seat its PFRONT, the rear rows PREAR (seat_anim.idle_clips; no wheel: FRONT / REAR); --vanilla-pose:
     # Bob_IdleDriving everywhere
     van = "--vanilla-pose" in argv
+    do_holes = "--holes" in argv
     if "--tall-lua" in argv and (van or set(cars) != set(TESLA) or os.environ.get("SHIFT")):
         sys.exit("--tall-lua writes the whole table: every Tesla in the MOD pose (no car list, --vanilla-pose, SHIFT)")
     print("POSE tesla seats:", "vanilla Bob_IdleDriving" if van else f"{FRONT} {seat_anim.CLIPS[FRONT]} / {REAR} "
@@ -505,6 +738,12 @@ def main():
     for car in list(VANILLA) + cars:
         tris, cabt, seats, scale, fx = shell_vanilla(car) if car in VANILLA else shell_tesla(car)
         tree = bvh(tris)
+        occ_cache = None
+        if do_holes:
+            if fx:
+                occ_cache = _make_hole_cache(fx["occ"], fx["occ_kind"])
+            else:
+                occ_cache = _make_hole_cache(tris, np.full(len(tris), "vanilla", object))
         if fx:
             fx = dict(parts=[(c, bvh(t), t.reshape(-1, 3).mean(0)) for c, t in fx["parts"]], floor=bvh(fx["floor"]),
                       draw=fx["draw"], cell=fx["cell"])
@@ -543,6 +782,29 @@ def main():
                   f"{sum(c[k] < 0 for k in hr)}/{len(hr)} | must-fit <0: {len(ok_red)} {' '.join(ok_red[:3])} | ModernCar-ok hats <0: "
                   f"{sum(c[k] < 0 for k in base_ok if k.startswith('hat:'))} | {tall}")
             res[f"{car}/{nm}"] = dict(clear={k: round(float(v), 1) for k, v in c.items()}, fit=f)
+            if do_holes:
+                hl = holes(occ_cache, bodies, seat, scale)
+                res[f"{car}/{nm}"]["holes"] = hl
+                lm, lf = hl["leaked"]["MaleBody"], hl["leaked"]["FemaleBody"]
+                tm, tf = hl["total"]["MaleBody"], hl["total"]["FemaleBody"]
+                if lm == 0 and lf == 0:
+                    print(f"HOLES {car:10s} {nm:12s} leak M 0/{tm} F 0/{tf} (none)")
+                else:
+                    w = hl["worst_dir"]
+                    pm = ",".join(f"{k}:{v}" for k, v in hl["parts"]["MaleBody"].items())
+                    pf = ",".join(f"{k}:{v}" for k, v in hl["parts"]["FemaleBody"].items())
+                    print(f"HOLES {car:10s} {nm:12s} leak M {lm}/{tm} F {lf}/{tf} | "
+                          f"worst az={w['az']} el={w['el']} (M {w['MaleBody']} F {w['FemaleBody']}) | "
+                          f"parts M{{{pm}}} F{{{pf}}} | clusters {len(hl['clusters'])}")
+                    for ci, cl in enumerate(hl["clusters"], 1):
+                        pmin, pmax = cl["pos_min"], cl["pos_max"]
+                        ns = "outside" if cl["norm_mean"] is None else f"({cl['norm_mean'][0]:+.2f},{cl['norm_mean'][1]:+.2f},{cl['norm_mean'][2]:+.2f})"
+                        cw = cl["worst_dir"]
+                        cp = ",".join(f"{k}:{v}" for k, v in cl["parts_total"].items())
+                        print(f"      #{ci} {cl['kind']:7s} {cl['region']:12s} verts M {cl['verts']['MaleBody']:3d} F {cl['verts']['FemaleBody']:3d} "
+                              f"(rays {cl['rays']:4d}) worst az={cw['az']:3d} el={cw['el']} | "
+                              f"pos x[{pmin[0]:+.3f}..{pmax[0]:+.3f}] y[{pmin[1]:+.3f}..{pmax[1]:+.3f}] z[{pmin[2]:+.3f}..{pmax[2]:+.3f}] "
+                              f"norm {ns} | parts {cp}")
             if fx:
                 Hp = passenger_height(f"{M}/scripts/vehicles/MinidoracatTesla_{car}.txt", seat, scale)
                 oc = depth(fx, bodies, seat, scale, Hp)

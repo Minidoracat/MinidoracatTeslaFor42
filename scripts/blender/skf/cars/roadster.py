@@ -197,6 +197,12 @@ CAR = dict(
     DROP_COMPS=(),
     ARCH_LINER=None,
     PLATES=(),
+    # the front arches' rear wall: the footwell's outer face (y 0.598-0.617, |x| 0.45-0.55) faces the cabin only, so
+    # from the arch the front passengers' calves showed through it (seat_head.py --holes: 6 leg vertices per front seat,
+    # az 135-165 / 30-45); a palette-cell plate just in front of it, behind the tyre at full lock (23.5 mm clear),
+    # so the skin's UV layout stays (convert.py cell_prisms)
+    CELL_PRISMS=(dict(cell="base", x=(0.40, 0.635),
+                      yz=((0.6102, 0.1503), (0.6302, 0.1503), (0.6302, 0.4803), (0.6102, 0.4803))),),
     SEAL_CLIP=True,
     RAIL=None,
     # collapse targets (tris; the build prints the components' new sizes, COMPS): specific names before "Paint"
