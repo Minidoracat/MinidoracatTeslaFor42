@@ -138,10 +138,11 @@ exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 
 The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars,
 `MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
-`42.22.2-0.18.0` or later. On an older one the car still loads and `console.txt` has a line `template "..." not found`:
-the car has no push bar, taxi sign or part of your own, a red-only or blue-only light bar has no bar on the roof while
-its lights and siren still work (the game makes them from the `lightbar` block), and a lamp face guarded as shown below
-stays hidden.
+`42.22.2-0.18.0` or later. On an older one the car still loads, and each template it cannot find leaves a line
+`template "..." not found` in `console.txt`: the car has no push bar or taxi sign, and a red-only or blue-only light bar
+has no bar on the roof while its lights and siren still work (the game makes them from the `lightbar` block). Your own
+parts still show (their templates are in your pack), without `glassLast`; a lamp face guarded as shown below stays
+hidden.
 
 ### Light bar
 
@@ -267,7 +268,8 @@ later; `api` stays `1` and skins do not need rebaking). One part can show severa
 id and template name.
 
 In the lamp model script, omit `texture` (a vehicle shader always takes the car's textures, not the model's own), keep
-`static`, `invertX` and `scale` the same as the housing model, and omit `offset`:
+`static`, `invertX` and `scale` the same as the housing model, and omit `offset` (the position goes in the part
+template, below):
 
 ```
 module Base
@@ -285,19 +287,55 @@ module Base
 
 The lamp mesh needs two UV layers and outward normals: `UV0` is not read but must exist, and every vertex of `UV1` must
 be `(-81.5, 0.5)` (cell 17). **Always set `v` to `0.5` (other `v` values are reserved), and use cell 17 only (other
-cells are internal to the main MOD).** Do not clamp UVs to 0-1 on FBX export (see `make_object()` in the main MOD's
-`scripts/blender/skf/lightbar.py` and `export_fbx()` in `scripts/blender/common/pzveh.py`):
+cells are internal to the main MOD).** The mesh must have exactly these two layers: the game reads the first two in
+order, and faces split off the housing usually keep its layer, so remove it first; otherwise the second layer the game
+reads is not cell 17 and the lamp shows the body texture without lighting. Do not clamp UVs to 0-1 on FBX export (see
+`make_object()` in the main MOD's `scripts/blender/skf/lightbar.py` and `export_fbx()` in
+`scripts/blender/common/pzveh.py`):
 
 ```python
 me = bpy.context.object.data            # lamp faces only, normals outward
+while me.uv_layers:                     # exactly the two layers below
+    me.uv_layers.remove(me.uv_layers[0])
 uv0, uv1 = me.uv_layers.new(name="UV0"), me.uv_layers.new(name="UV1")
 for l in me.loops:
     uv0.data[l.index].uv = (0.5, 0.5)   # unread, but the first layer must exist
     uv1.data[l.index].uv = (-81.5, 0.5) # cell 17
 ```
 
-Add a second `model Lamp { file = MyPack_LedBar_Lamp, }` after `model Default` (the housing) in your part template, and
-guard showing it in `init` with `MinidoracatTeslaAPI.SHADER_API`:
+Keep a housing face behind the lamp and let the lamp stand a few millimetres proud of it: where the lamp stays hidden
+on an older version, the housing shows instead of a hole, and two faces in one plane flicker.
+
+Add a second `model Lamp` after `model Default` (the housing) in your part template. If `model Default` has an `offset`
+or `rotate`, give `model Lamp` the same; if the housing has none, neither does the lamp:
+
+```
+module Base
+{
+    template vehicle MyPack_LedBar_Cybertruck
+    {
+        part TeslaLiveryLedBar
+        {
+            category = nodisplay,
+            setAllModelsVisible = false,
+            model Default
+            {
+                file = MyPack_LedBar,
+            }
+            model Lamp
+            {
+                file = MyPack_LedBar_Lamp,
+            }
+            lua
+            {
+                init = MyPack.InitLedBar,
+            }
+        }
+    }
+}
+```
+
+Guard showing it in `init` with `MinidoracatTeslaAPI.SHADER_API`:
 
 ```lua
 MyPack = MyPack or {}
@@ -309,7 +347,7 @@ function MyPack.InitLedBar(vehicle, part)
 end
 ```
 
-On an older Tesla Collection without `SHADER_API`, the lamp model stays hidden (showing the housing underneath) instead
+On an older Tesla Collection without `SHADER_API`, the lamp model stays hidden (showing the housing behind it) instead
 of reading an undefined palette cell.
 
 - **When it lights**: same as the headlights and taxi sign — headlights on, 12 V battery charged, and at least one
