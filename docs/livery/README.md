@@ -375,10 +375,14 @@ end
 ```
 
 - `outerKit(vehicle)` returns `true` while the Outer protection kit is fitted (even at 0% condition, because the bull bar
-  still shows) and `false` for the interior protection kit or no kit.
+  still shows) and `false` for the Reinforcement Kit (the inner protection kit) or no kit.
 - Whenever a protection kit is fitted, taken off, or refitted by an admin repair, Tesla Collection automatically re-runs
   the `init` of every `TeslaLivery*` part on the vehicle (on the server / single player, each under `pcall`; when a kit
   is taken off, the car's window glass is also moved back last on every client).
+- Only the server (or single player) re-runs it. In multiplayer the clients see the result through the model visibility
+  the server sends, so do everything that depends on the kit with `setModelVisible`.
+- If your `init` throws, the kit is still fitted or taken off as usual; the server's `console.txt` gets
+  `livery part <part id>: init <function> failed: <message>` (`not found` when the function cannot be found).
 - **Make your `init` safe to run more than once**: it runs at every vehicle load and again on every kit change or admin
   repair, so do not register duplicate event handlers or increment counters unconditionally.
 - Guard the call with `api and api.outerKit`: on older Tesla Collection versions without `outerKit`, `show` stays `true`
@@ -407,7 +411,8 @@ rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
 
 ### Semi and trailer
 
-The Tesla Semi and its 53 ft trailer do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them).
+The Tesla Semi and its 53 ft trailer do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them),
+so do not add them there.
 Instead, Tesla Collection places them itself in long parking lots and draws which script to spawn from
 `MinidoracatTeslaAPI.semiSpawns` (needs the next release of Tesla Collection or later):
 
@@ -432,6 +437,8 @@ end
   spawns.
 - Guard with `API.semiSpawns` and `API.baseOf(...)` so older Tesla Collection versions simply skip the Semi and trailer
   rows while your other vehicles still spawn.
+- When the server puts down one of your liveries, its log line `semi spawn: placed at ...` ends with `as <script>`
+  (factory cars have no `as`). Each row that does not count logs `semi spawn: row <key> skipped: ...` once.
 - **Existing saves**: the server keeps a done mark per parking lot for the Semi and for the trailer separately. A lot
   already done for one of them is not re-rolled for it; only lots not processed yet for that car draw from the new rows.
 
