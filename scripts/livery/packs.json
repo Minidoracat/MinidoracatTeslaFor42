@@ -24,12 +24,12 @@
   {
     "car": "model_3",
     "vehicle": "MinidoracatTesla_Model3",
-    "uv": 1,
-    "uvhash": "7ed32bedcea34183",
+    "uv": 2,
+    "uvhash": "b40f67d872262d42",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3.fbx": "cbabd884a34b43ab5f6edd11b05bfbe684bb10655c97af86e955d5ffd729d005",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3_Doors.fbx": "c1755ff6511b5b726e8528411f6867d5f6dc86661d9c5bbc1c44ff92a092c932",
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Model3_StealthGrey.png": "4344609e9252ae8185f74c6398efc911fe1af5c54d4987c7f4d0be02e1656d95"
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3.fbx": "bf591a1e0308be0adf091d5c39437a72ede5403bdbd9fc1929516a91db295b78",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_Model3_Doors.fbx": "2ad5146927cf360b6f1566736a2af0c5280b1264b9568c466ab212f0ac3a9472",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_Model3_StealthGrey.png": "2e1644a569ebd06c5eb06d5519ac30f966883b267153b6140ab787eecdb98915"
     }
   },
   {

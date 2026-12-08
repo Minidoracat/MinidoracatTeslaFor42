@@ -2146,7 +2146,11 @@ def textures(car, c, shift=0.0):
     # (a car may set its own: stainless reads dark on its flanks and bright on top in the official renders)
     pc, tg = zip(*C.get("PAINT_TARGET", PAINT_TARGET))
     ends = C.get("PAINT_ENDS", PAINT_ENDS)
-    q = np.interp(q, [qk.min(), *np.percentile(qk, pc), qk.max()], [ends[0], *tg, ends[1]])
+    # the q values mapped onto them follow the UV layout (each texel weighs the same): a car whose UVs were re-laid
+    # (uv 2) pins the old layout's in PAINT_ANCHORS so its tones stay; the build prints this layout's for that
+    auto = [float(qk.min()), *map(float, np.percentile(qk, pc)), float(qk.max())]
+    print("PAINT_ANCHORS (this layout)", tuple(round(v, 5) for v in auto))
+    q = np.interp(q, C.get("PAINT_ANCHORS") or auto, [ends[0], *tg, ends[1]])
     if "rail" in b:                        # RAIL: the median tone
         q += (dict(PAINT_TARGET)[50] - q) * b["rail"][..., 0][paint]
     if "tone" in b:                        # PAINT_OVER tone: that quantile of the paint's tones

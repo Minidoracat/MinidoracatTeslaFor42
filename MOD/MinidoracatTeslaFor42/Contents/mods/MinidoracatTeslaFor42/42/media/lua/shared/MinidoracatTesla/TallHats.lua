@@ -3,7 +3,7 @@
 -- The inputs it was measured on (scripts/tall_hats.py; verify_local fails when one changes):
 -- input tool 1287c031f797abbe
 -- input ModelY dc0242b23599e049
--- input Model3 09f08c6386259521
+-- input Model3 7ca606e89b9ec956
 -- input ModelS c5c8cdbe9a787f8f
 -- input ModelX a892f48e2584721b
 -- input Cybertruck cee95f1c135add44

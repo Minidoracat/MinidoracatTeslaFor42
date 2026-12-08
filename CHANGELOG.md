@@ -19,7 +19,11 @@
 - **外觀包的 Semi 與半拖車可以自然出現在世界裡**：外觀包登記的 Semi 和 53 呎半拖車外觀，會依外觀包設定的比重和原廠車一起出現在夠長的停車場。舊存檔裡的停車場，生成器已經處理過 Semi 或半拖車的，就不會再為那種車放車。
 - **外觀包自帶的零件可以配合防撞桿套件自動讓開**：裝上、拆下防撞桿套件，或由管理員修車補上套件時，支援這項功能的外觀包零件會自動隱藏或恢復顯示，不會和防撞桿互穿。
 
-> 技術要點：新增 `MinidoracatTeslaAPI.semiSpawns`（`semi`、`trailer` 各含 `vehicles` 表，原廠列預設 `spawnChance = 100`，支援浮點權重至 `1000000`、`<= 0` 安靜停用，放車當下依比例抽選且驗證 `baseOf`），伺服器放置外觀車時 log 行尾附加 `as <腳本>`；新增 `MinidoracatTeslaAPI.outerKit(vehicle)`（防撞桿套件裝著即回 true，含 0% 耐久），安裝、拆卸防護件與管理員 `repair`/`repairPart` 指令後對車上所有 `TeslaLivery*` 零件以 `pcall` 重跑 `init`，拆卸時一併重排車窗玻璃。`LIVERY_API` 維持 1，寫法見 GitHub 的 `docs/livery/` 第 3、4 節。
+### 變更
+
+- **Model 3 車身貼圖更清晰**：重新排列 Model 3 的車身貼圖，車漆的細節約清楚三倍，車燈和飾條也更清楚，八種原廠顏色看起來和以前一樣。**舊的 Model 3 外觀包外觀會錯位**，要等外觀包作者用新工具重烘；其他車的外觀不受影響。
+
+> 技術要點：新增 `MinidoracatTeslaAPI.semiSpawns`（`semi`、`trailer` 各含 `vehicles` 表，原廠列預設 `spawnChance = 100`，支援浮點權重至 `1000000`、`<= 0` 安靜停用，放車當下依比例抽選且驗證 `baseOf`），伺服器放置外觀車時 log 行尾附加 `as <腳本>`；新增 `MinidoracatTeslaAPI.outerKit(vehicle)`（防撞桿套件裝著即回 true，含 0% 耐久），安裝、拆卸防護件與管理員 `repair`/`repairPart` 指令後對車上所有 `TeslaLivery*` 零件以 `pcall` 重跑 `init`，拆卸時一併重排車窗玻璃。`LIVERY_API` 維持 1，寫法見 GitHub 的 `docs/livery/` 第 3、4 節。Model 3 的貼圖版次（外觀包的 `uv`）從 1 升到 2：舊外觀照樣載入，log 寫 `made for UV 1 of its car, now 2`；外觀包重烘時用 `bake.js` 和同一個 `--id`（網頁工具不能取代包裡已有的外觀）。
 
 ## [42.22.2-0.18.0] - 2026-12-08
 
