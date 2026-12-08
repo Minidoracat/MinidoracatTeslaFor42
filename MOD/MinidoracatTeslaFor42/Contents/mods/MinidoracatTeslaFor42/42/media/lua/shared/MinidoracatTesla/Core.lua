@@ -343,7 +343,7 @@ T.Specs = {
         -- built in white only. h/s/v: the skin's own, written by convert.py build. Same order and append-only rules as
         -- above.
         colors = {
-            { name = "White", h = 0.603, s = 0.496, v = 0.938 },
+            { name = "White", h = 0.603, s = 0.496, v = 0.941 },
         },
     },
     -- Roadster Rocket (2026, the next-gen Roadster's top trim: one seat, cold-gas thrusters, it flies;
