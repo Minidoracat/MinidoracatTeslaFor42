@@ -689,6 +689,41 @@ LG.onVehicleCommand("vehicle", "remove", driver, { vehicle = v:getId() })
 repair(gas:getId())
 check(#v.glass == 0 and #H.sent == n, "another vehicle command, another make's repair: nothing")
 driver._admin = nil
+-- R6: admin repair re-runs a livery pack's own parts' init (TeslaLivery*); non-admin, a role without the mechanics
+-- cheat that checkPermissions still passes (a dropped connection), and non-Tesla do not
+do
+    local packCalls = {}
+    TestLG_PackInit = function(veh, part) packCalls[#packCalls + 1] = { veh, part } end
+    local function packPart()
+        return { id = "TeslaLiveryRepair", getId = function(self) return self.id end, getInventoryItem = function() return nil end,
+            getLuaFunction = function(_, fn) return fn == "init" and "TestLG_PackInit" or nil end,
+            getScriptPart = function() return { getModelCount = function() return 0 end } end }
+    end
+    local rv, rgas = car({}), car({ script = "Base.CarNormal" })
+    local lp = packPart()
+    rv.order[#rv.order + 1] = lp
+    rgas.order[#rgas.order + 1] = packPart()
+    repair(rv:getId())
+    local nonAdmin = #packCalls
+    driver._admin = true -- checkPermissions passes, the role says no
+    local keepRole = driver.getRole
+    driver.getRole = function() return { hasCapability = function() return false end } end
+    repair(rv:getId())
+    driver.getRole = keepRole
+    local roleless = #packCalls - nonAdmin
+    driver._admin = true
+    repair(rv:getId())
+    local adminRepair = #packCalls
+    local argOk = packCalls[1] and packCalls[1][1] == rv and packCalls[1][2] == lp
+    repair(rgas:getId())
+    local nonTesla = #packCalls - adminRepair
+    driver._admin = nil
+    TestLG_PackInit = nil
+    H.removeVehicle(rv)
+    H.removeVehicle(rgas)
+    check(nonAdmin == 0 and roleless == 0 and adminRepair == 1 and argOk and nonTesla == 0,
+        "R6 admin repair: pack init runs once with (vehicle, part) for admin on Tesla; 0 for non-admin, a role without the cheat, or non-Tesla")
+end
 v.glass, n = {}, #H.sent
 LG.glassAfter(v, { { getId = function() return "TeslaArmor" end, getInventoryItem = function() return nil end } })
 gl = H.sent[n + 1]

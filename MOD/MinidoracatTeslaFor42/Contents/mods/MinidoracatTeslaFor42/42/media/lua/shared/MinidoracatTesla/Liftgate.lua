@@ -535,7 +535,13 @@ if not isClient() then
     function L.onVehicleCommand(module, command, player, args)
         if module ~= "vehicle" or (command ~= "repair" and command ~= "repairPart") then return end
         local v = type(args) == "table" and getVehicleById(args.vehicle)
-        if not (v and T.isTesla(v)) or isServer() and not checkPermissions(player, Capability.UseMechanicsCheat) then return end
+        if not (v and T.isTesla(v)) then return end
+        if isServer() then -- the role too, as Armor.lua A.onVehicleCommand: a dropped connection reads true in checkPermissions
+            local role = player:getRole()
+            if not (role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat)) then return end
+        end
+        local A = T.Armor -- the repair may have fitted a kit: a pack's own parts follow it (Upgrades.lua A.packInits)
+        if A and A.packInits then A.packInits(v) end
         local parts = {}
         for i = 0, v:getPartCount() - 1 do
             local part = v:getPartByIndex(i)

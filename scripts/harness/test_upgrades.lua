@@ -35,9 +35,11 @@ local function item(full)
     return it
 end
 local function car(parts)
-    local v = { parts = {}, tx = 0 }
+    local v = { parts = {}, list = parts, tx = 0 }
     for _, p in ipairs(parts) do v.parts[p.id] = p end
     function v:getPartById(id) return self.parts[id] end
+    function v:getPartCount() return #self.list end
+    function v:getPartByIndex(i) return self.list[i + 1] end
     function v:transmitPartModData() self.tx = self.tx + 1 end
     return v
 end
@@ -207,3 +209,166 @@ rglass.log = {}
 T.Init.RoofRack(rv, rk)
 check(rk.content == 0 and #rglass.log == 0 and not rk.shown.RoofRack and not rk.shown.RoofRackDeck,
     "no rack on load: nothing shown, glass untouched")
+
+H.section("Upgrades: outerKit and livery pack own parts (R6)")
+H.require("MinidoracatTesla/API")
+local API = MinidoracatTeslaAPI
+-- 1: A.outer and API.outerKit across no part, empty, Inner, Outer, Outer 0%, nil
+do
+    local pSpent = part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") })
+    pSpent.cond = 0
+    local cases = {
+        { car({}), false },
+        { car({ part("TeslaArmor") }), false },
+        { car({ part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorInner") }) }), false },
+        { car({ part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") }) }), true },
+        { car({ pSpent }), true },
+        { nil, false },
+    }
+    local ok = true
+    for _, c in ipairs(cases) do
+        ok = ok and A.outer(c[1]) == c[2] and API.outerKit(c[1]) == c[2]
+    end
+    check(ok and A.pool(cases[5][1]) == nil,
+        "A.outer and API.outerKit: no part / empty / Inner / Outer / Outer 0% / nil -> false, false, false, true, true, false")
+end
+-- 2-4, 9: TeslaLiveryBumper (init as the pack draft) on Outer fit/remove, Inner fit/remove, and T.Init.Armor
+local r6Calls, r6Good, r6Watch = {}, 0, 0
+TestUpgR6 = {
+    InitBumper = function(veh, p, ...)
+        r6Calls[#r6Calls + 1] = { veh, p, select("#", ...) } -- the engine passes exactly (vehicle, part)
+        local api = MinidoracatTeslaAPI
+        local show = not (api and api.outerKit and api.outerKit(veh))
+        p:setModelVisible("Default", show)
+        if show and api and api.glassLast then api.glassLast(veh) end
+    end,
+    InitBad = function() error("pack init boom") end,
+    -- an error value whose tostring fails: logging it must not throw out of UninstallComplete
+    InitBadObj = function() error(setmetatable({}, { __tostring = function() error("format failed") end })) end,
+    InitGood = function(veh, p)
+        r6Good = r6Good + 1
+        p:setModelVisible("Default", not MinidoracatTeslaAPI.outerKit(veh))
+    end,
+    InitWatch = function() r6Watch = r6Watch + 1 end,
+}
+local r6Glass, r6Armor, r6Bumper = part("CabinGlass"), part("TeslaArmor"), part("TeslaLiveryBumper", { init = "TestUpgR6.InitBumper" })
+local r6v = car({ r6Glass, r6Armor, r6Bumper })
+r6Armor.item = item("Base.MinidoracatTesla_ArmorOuter")
+T.InstallComplete.Armor(r6v, r6Armor)
+check(#r6Calls == 1 and r6Calls[1][1] == r6v and r6Calls[1][2] == r6Bumper and r6Calls[1][3] == 0
+    and r6Bumper.shown.Default == false,
+    "Outer fitted with TeslaLiveryBumper: init runs once with exactly (vehicle, part), Default hidden")
+local r6After = {}
+T.Liftgate.glassAfter = function(veh, parts) r6After[#r6After + 1] = { veh, parts } end
+r6Armor.item = nil
+T.UninstallComplete.Armor(r6v, r6Armor)
+check(#r6Calls == 2 and r6Calls[2][1] == r6v and r6Calls[2][2] == r6Bumper and r6Bumper.shown.Default == true
+    and #r6After == 1 and r6After[1][1] == r6v and #r6After[1][2] == 1 and r6After[1][2][1] == r6Armor,
+    "Outer removed with TeslaLiveryBumper: init runs again, Default shown, glassAfter once with the kit's part")
+r6Armor.item = item("Base.MinidoracatTesla_ArmorInner")
+T.InstallComplete.Armor(r6v, r6Armor)
+local innerFitOk = #r6Calls == 3 and r6Bumper.shown.Default == true
+r6Armor.item = nil
+T.UninstallComplete.Armor(r6v, r6Armor)
+check(innerFitOk and #r6Calls == 4 and r6Bumper.shown.Default == true,
+    "Inner fitted and removed: pack init runs both times, Default stays shown")
+-- 5: car with only TeslaLivery* (none of the main MOD's three livery parts) still calls glassAfter on remove
+r6After = {}
+local onlyArmor, onlyPack = part("TeslaArmor"), part("TeslaLiveryBumper", { init = "TestUpgR6.InitBumper" })
+local onlyv = car({ part("CabinGlass"), onlyArmor, onlyPack })
+onlyArmor.item = nil
+T.UninstallComplete.Armor(onlyv, onlyArmor)
+check(#r6After == 1 and r6After[1][1] == onlyv and r6After[1][2][1] == onlyArmor,
+    "car with only TeslaLivery* (no main MOD livery part): uninstall still calls glassAfter once")
+-- 6: erroring inits (a message, an error object whose tostring fails) before a working one: neither install nor
+-- uninstall throws, track/untrack & second init & glassAfter run, each logged
+do
+    local ea, eb, eo, eg = part("TeslaArmor"), part("TeslaLiveryBroken", { init = "TestUpgR6.InitBad" }),
+        part("TeslaLiveryBrokenObj", { init = "TestUpgR6.InitBadObj" }), part("TeslaLiveryGood", { init = "TestUpgR6.InitGood" })
+    local ev = car({ part("CabinGlass"), ea, eb, eo, eg })
+    local tr, untr = 0, 0
+    A.track, A.untrack = function() tr = tr + 1 end, function() untr = untr + 1 end
+    local function failLogs(from)
+        local c = 0
+        for i = from + 1, #H.logLines do
+            local ln = H.logLines[i]
+            if ln:find("livery part TeslaLiveryBroken: init TestUpgR6.InitBad failed:", 1, true)
+                and ln:find("pack init boom", 1, true)
+                or ln:find("livery part TeslaLiveryBrokenObj: init TestUpgR6.InitBadObj failed: table", 1, true) then
+                c = c + 1
+            end
+        end
+        return c
+    end
+    ea.item = item("Base.MinidoracatTesla_ArmorOuter")
+    local log0 = #H.logLines
+    local okIn = pcall(T.InstallComplete.Armor, ev, ea)
+    local inOk = okIn and tr == 1 and r6Good == 1 and eg.shown.Default == false and failLogs(log0) == 2
+    r6After = {}
+    ea.item = nil
+    local log1 = #H.logLines
+    local okOut = pcall(T.UninstallComplete.Armor, ev, ea)
+    A.track, A.untrack = nil, nil
+    check(inOk and okOut and untr == 1 and r6Good == 2 and eg.shown.Default == true and #r6After == 1 and failLogs(log1) == 2,
+        "erroring pack inits (message, unprintable error object) before a good one: install and uninstall do not throw, track/untrack + second init + glassAfter run, each logged")
+end
+-- 7: missing init function name and part with no init: neither throws; part without init still counts as a pack part
+do
+    local ma, mp = part("TeslaArmor"), part("TeslaLiveryMissing", { init = "TestUpgR6.NoSuchFn" })
+    local mv = car({ ma, mp })
+    local log0 = #H.logLines
+    local okM, hasM = pcall(A.packInits, mv)
+    local loggedM = #H.logLines == log0 + 1 and H.logLines[#H.logLines]:find("livery part TeslaLiveryMissing: init TestUpgR6.NoSuchFn failed: not found", 1, true) ~= nil
+    local na, np = part("TeslaArmor"), part("TeslaLiveryNoInit", { init = false })
+    local nv = car({ na, np })
+    local log1 = #H.logLines
+    local okN, hasN = pcall(A.packInits, nv)
+    r6After = {}
+    T.UninstallComplete.Armor(nv, na)
+    check(okM and hasM == true and loggedM and okN and hasN == true and #H.logLines == log1 and #r6After == 1,
+        "missing init function and part without init: no error, both count as pack parts (glassAfter runs), missing function logged")
+end
+-- 7b: the init's namespace has an __index that throws on unknown keys: found as the engine finds it (rawget), so the
+-- lookup runs none of the pack's code; and the lookup itself throwing (Kahlua's rawget walks metatables and can
+-- overflow on a loop, KahluaTableImpl.java:83-101) stays inside the pcall. Either way removing the kit does not throw
+-- and the good part after it still runs
+do
+    TestUpgR6Strict = setmetatable({}, { __index = function(_, k) error("no member " .. tostring(k)) end })
+    local function remove(name)
+        local sa, sp, sg = part("TeslaArmor"), part("TeslaLiveryStrict", { init = name }),
+            part("TeslaLiveryGood", { init = "TestUpgR6.InitGood" })
+        local sv = car({ part("CabinGlass"), sa, sp, sg })
+        local good0, log0 = r6Good, #H.logLines
+        r6After = {}
+        local okOut = pcall(T.UninstallComplete.Armor, sv, sa)
+        local ln = #H.logLines == log0 + 1 and H.logLines[#H.logLines] or ""
+        return okOut and r6Good == good0 + 1 and #r6After == 1, ln
+    end
+    local okIdx, lnIdx = remove("TestUpgR6Strict.InitMissing")
+    local keepRawget = rawget
+    rawget = function(t, k)
+        if t == TestUpgR6Strict then error("stack overflow") end
+        return keepRawget(t, k)
+    end
+    local okRaw, lnRaw = remove("TestUpgR6Strict.InitMissing")
+    rawget = keepRawget
+    TestUpgR6Strict = nil
+    check(okIdx and lnIdx:find("livery part TeslaLiveryStrict: init TestUpgR6Strict.InitMissing failed: not found", 1, true)
+        and okRaw and lnRaw:find("failed:", 1, true) and lnRaw:find("stack overflow", 1, true),
+        "init namespace whose __index throws, or whose lookup throws: kit removal does not throw, logged once, the next pack part's init runs")
+end
+-- 8: XTeslaLiveryY and TeslaPushBar are not called by packInits
+do
+    local ov = car({ part("XTeslaLiveryY", { init = "TestUpgR6.InitWatch" }), part("TeslaPushBar", { init = "TestUpgR6.InitWatch" }) })
+    local has = A.packInits(ov)
+    check(has == false and r6Watch == 0, "XTeslaLiveryY and TeslaPushBar are not called by packInits")
+end
+-- 9: T.Init.Armor does not run pack inits
+do
+    local before = #r6Calls
+    r6Armor.item = item("Base.MinidoracatTesla_ArmorOuter")
+    T.Init.Armor(r6v, r6Armor)
+    check(#r6Calls == before, "T.Init.Armor does not run pack inits (engine runs each part's own init on load)")
+end
+T.Liftgate.glassAfter = savedAfter
+TestUpgR6 = nil

@@ -138,11 +138,12 @@ exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 
 The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars,
 `MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
-`42.22.2-0.18.0` or later. On an older one the car still loads, and each template it cannot find leaves a line
+`42.22.2-0.18.0` or later; `MinidoracatTeslaAPI.outerKit` (and automatic re-runs of your parts' `init` on kit changes)
+needs the next release or later. On an older one the car still loads, and each template it cannot find leaves a line
 `template "..." not found` in `console.txt`: the car has no push bar or taxi sign, and a red-only or blue-only light bar
 has no bar on the roof while its lights and siren still work (the game makes them from the `lightbar` block). Your own
 parts still show (their templates are in your pack), without `glassLast`; a lamp face guarded as shown below stays
-hidden.
+hidden, and a part guarded with `outerKit` stays shown.
 
 ### Light bar
 
@@ -357,6 +358,33 @@ of reading an undefined palette cell.
 - **No ground light**: only the lamp face itself lights up; it does not cast a beam on the ground.
 - **Sentry Mode**: flashes together with the headlights when Sentry Mode flashes the lights.
 
+#### Giving way to the Bull Bar Kit
+
+If your own part sits where the main MOD's Outer protection kit (Bull Bar Kit, `Base.MinidoracatTesla_ArmorOuter`) goes
+— such as a front bumper, bull bar or roof rack — check `MinidoracatTeslaAPI.outerKit(vehicle)` in your part's `init`
+(needs the next release of Tesla Collection or later):
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitBumper(vehicle, part)
+    local api = MinidoracatTeslaAPI
+    local show = not (api and api.outerKit and api.outerKit(vehicle))
+    part:setModelVisible("Default", show)
+    if show and api and api.glassLast then api.glassLast(vehicle) end
+end
+```
+
+- `outerKit(vehicle)` returns `true` while the Outer protection kit is fitted (even at 0% condition, because the bull bar
+  still shows) and `false` for the interior protection kit or no kit.
+- Whenever a protection kit is fitted, taken off, or refitted by an admin repair, Tesla Collection automatically re-runs
+  the `init` of every `TeslaLivery*` part on the vehicle (on the server / single player, each under `pcall`; when a kit
+  is taken off, the car's window glass is also moved back last on every client).
+- **Make your `init` safe to run more than once**: it runs at every vehicle load and again on every kit change or admin
+  repair, so do not register duplicate event handlers or increment counters unconditionally.
+- Guard the call with `api and api.outerKit`: on older Tesla Collection versions without `outerKit`, `show` stays `true`
+  and your part stays shown as before. If the same part also has a headlight-linked `Lamp` model, gate `Lamp` on `show`
+  too so it hides with the housing.
+
 ## 4. Putting the cars in the world
 
 Add your vehicles to the game's spawn tables in a file under `media/lua/shared/`, at the top level of the file (not
@@ -376,6 +404,36 @@ livery's `api`) or does not have that car: it would spawn as an empty shell, or 
 names are in the game's `media/lua/shared/VehicleZoneDefinition.lua` (`parkingstall`, `good`, `police`, `fire`,
 `ambulance`, `spiffo`, `fossoil`...). Use zones whose name is all lower case: the game looks zones up in lower case, so
 rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
+
+### Semi and trailer
+
+The Tesla Semi and its 53 ft trailer do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them).
+Instead, Tesla Collection places them itself in long parking lots and draws which script to spawn from
+`MinidoracatTeslaAPI.semiSpawns` (needs the next release of Tesla Collection or later):
+
+```lua
+require "MinidoracatTesla/API"
+local API = MinidoracatTeslaAPI
+if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
+    if API.baseOf("MinidoracatTesla_Semi") then
+        API.semiSpawns.semi.vehicles["Base.MyPack_Semi_Fleet"] = { spawnChance = 10 }
+    end
+    if API.baseOf("MinidoracatTesla_SemiTrailer") then
+        API.semiSpawns.trailer.vehicles["Base.MyPack_SemiTrailer_Fleet"] = { spawnChance = 10 }
+    end
+end
+```
+
+- The factory Semi and trailer each start at `spawnChance = 100`. The server reads `API.semiSpawns.<semi|trailer>.vehicles`
+  each time it puts a vehicle down (so adding rows at file top level or scaling weights in `OnInitGlobalModData` both
+  work) and picks in proportion to `spawnChance` (floating-point weights up to `1000000` are supported; `0` or less turns
+  a row off silently).
+- Only rows whose script is that factory car or a registered livery of it count; if no valid row remains, the factory car
+  spawns.
+- Guard with `API.semiSpawns` and `API.baseOf(...)` so older Tesla Collection versions simply skip the Semi and trailer
+  rows while your other vehicles still spawn.
+- **Existing saves**: the server keeps a done mark per parking lot for the Semi and for the trailer separately. A lot
+  already done for one of them is not re-rolled for it; only lots not processed yet for that car draw from the new rows.
 
 ## 5. Rules that keep saves safe
 

@@ -434,6 +434,242 @@ check(not semiToo and #placed == 10 and last.script == TRAILER.script and last.x
 SandboxVars.MinidoracatTesla.SemiSpawnChance = nil
 check(T.semiSpawnPct() == 1.5, "unset: 1.5%")
 
+H.section("semi spawn: livery table (MinidoracatTeslaAPI.semiSpawns, R5)")
+local API = MinidoracatTeslaAPI
+local savedSpawns = API.semiSpawns
+local function skipLogs(from, text)
+    local c = 0
+    for i = from + 1, #H.logLines do
+        local ln = H.logLines[i]
+        if ln:find("[MinidoracatTeslaFor42] semi spawn: row ", 1, true) == 1
+            and (not text or ln:find(text, 1, true)) then c = c + 1 end
+    end
+    return c
+end
+-- 10: every S.CARS key exists in API.semiSpawns with its own factory script row
+do
+    local okAll = type(API.semiSpawns) == "table"
+    for _, car in ipairs(S.CARS) do
+        local e = okAll and API.semiSpawns[car.key]
+        local r = type(e) == "table" and type(e.vehicles) == "table" and e.vehicles[car.script]
+        okAll = okAll and type(r) == "table" and type(r.spawnChance) == "number" and r.spawnChance > 0
+    end
+    check(okAll, "every S.CARS key is in API.semiSpawns with its own factory script row")
+end
+-- 1: factory row only -> always the factory script across rand 0, 0.5, 0.999
+do
+    local ok = true
+    for _, r in ipairs({ 0, 0.5, 0.999 }) do
+        H.setRand(r)
+        ok = ok and S.pick(SEMI) == SEMI.script and S.pick(TRAILER) == TRAILER.script
+    end
+    H.setRand(0.5)
+    check(ok, "factory row only: rand 0 / 0.5 / 0.999 all pick the factory Semi and trailer")
+end
+-- register two Semi liveries and one trailer livery for cases 2-9
+local LFOOD = "Base.TestLivSpawn_Semi_Food"
+local LRED = "Base.TestLivSpawn_Semi_Red"
+local LTRAILER = "Base.TestLivSpawn_SemiTrailer_Food"
+check(H.livery({ api = 1, id = "TestLivSpawn_Semi_Food", base = "MinidoracatTesla_Semi", uv = 1,
+        colors = { { h = 0.05, s = 0.7, v = 0.7 } } })
+    and H.livery({ api = 1, id = "TestLivSpawn_Semi_Red", base = "MinidoracatTesla_Semi", uv = 1,
+        colors = { { h = 0.0, s = 0.8, v = 0.6 } } })
+    and H.livery({ api = 1, id = "TestLivSpawn_SemiTrailer_Food", base = "MinidoracatTesla_SemiTrailer", uv = 1 }),
+    "fixture: two Semi liveries and one trailer livery registered")
+local semiRows = API.semiSpawns.semi.vehicles
+local trailerRows = API.semiSpawns.trailer.vehicles
+-- 2: two registered Semi liveries at 10 each beside factory 100 -> 100 / 10 / 10 over 120 uniform draws
+semiRows[LFOOD] = { spawnChance = 10 }
+semiRows[LRED] = { spawnChance = 10 }
+do
+    local cnt = {}
+    for k = 0, 119 do
+        H.setRand((k + 0.5) / 120)
+        local sc = S.pick(SEMI)
+        cnt[sc] = (cnt[sc] or 0) + 1
+    end
+    H.setRand(0.5)
+    check(cnt[SEMI.script] == 100 and cnt[LFOOD] == 10 and cnt[LRED] == 10,
+        "two Semi liveries at 10 each beside factory 100: 100 / 10 / 10 over 120 draws (got "
+        .. tostring(cnt[SEMI.script]) .. "/" .. tostring(cnt[LFOOD]) .. "/" .. tostring(cnt[LRED]) .. ")")
+end
+-- 3: unregistered ID at weight 1000 -> never picked, logged once across two picks
+do
+    local UNREG = "Base.TestLivSpawn_Semi_Unreg"
+    semiRows[UNREG] = { spawnChance = 1000 }
+    local log0, hitUnreg = #H.logLines, 0
+    for _, r in ipairs({ 0, 0.5, 0.999 }) do
+        H.setRand(r)
+        if S.pick(SEMI) == UNREG then hitUnreg = hitUnreg + 1 end
+    end
+    S.pick(SEMI)
+    H.setRand(0.5)
+    semiRows[UNREG] = nil
+    check(hitUnreg == 0 and skipLogs(log0, UNREG) == 1,
+        "unregistered ID with weight 1000: 0 picks, skipped logged once across repeated picks")
+end
+-- 4: Model Y and trailer livery under semi -> 0 picks; same trailer livery under trailer -> picked
+do
+    local MY = "Base.MinidoracatTesla_ModelY"
+    semiRows[MY] = { spawnChance = 500 }
+    semiRows[LTRAILER] = { spawnChance = 500 }
+    local log0, badHits = #H.logLines, 0
+    for k = 0, 19 do
+        H.setRand((k + 0.5) / 20)
+        local sc = S.pick(SEMI)
+        if sc == MY or sc == LTRAILER then badHits = badHits + 1 end
+    end
+    semiRows[MY], semiRows[LTRAILER] = nil, nil
+    trailerRows[LTRAILER] = { spawnChance = 100 }
+    local trHits = 0
+    for k = 0, 19 do
+        H.setRand((k + 0.5) / 20)
+        if S.pick(TRAILER) == LTRAILER then trHits = trHits + 1 end
+    end
+    trailerRows[LTRAILER] = nil
+    H.setRand(0.5)
+    check(badHits == 0 and skipLogs(log0, MY) == 1 and skipLogs(log0, LTRAILER) == 1 and trHits == 10,
+        "Model Y and trailer livery in semi: 0 picks (logged); same trailer livery in trailer: picked (" .. trHits .. "/20)")
+end
+-- 5: bad rows and weights: 0, -5, "10", NaN, row=true, numeric key, a table key whose tostring fails -> none picked,
+-- no error; 0 and -5 not logged
+do
+    semiRows[LFOOD], semiRows[LRED] = nil, nil
+    local ZERO, NEG = "Base.TestLivSpawn_Semi_Zero", "Base.TestLivSpawn_Semi_Neg"
+    semiRows[ZERO] = { spawnChance = 0 }
+    semiRows[NEG] = { spawnChance = -5 }
+    local log0 = #H.logLines
+    local pZero = S.pick(SEMI)
+    local silentOff = skipLogs(log0) == 0 and pZero == SEMI.script
+    semiRows[ZERO], semiRows[NEG] = nil, nil
+    local badKey = setmetatable({}, { __tostring = function() error("format failed") end })
+    local badKeys = { "Base.TestLivSpawn_Str", "Base.TestLivSpawn_NaN", badKey, "Base.TestLivSpawn_Bool", 42 }
+    semiRows[badKeys[1]] = { spawnChance = "10" }
+    semiRows[badKeys[2]] = { spawnChance = 0 / 0 }
+    semiRows[badKeys[3]] = { spawnChance = 10 }
+    semiRows[badKeys[4]] = true
+    semiRows[badKeys[5]] = { spawnChance = 10 }
+    local log1, allOk, badPick = #H.logLines, true, 0
+    for _, r in ipairs({ 0, 0.5, 0.999 }) do
+        H.setRand(r)
+        local ok, sc = pcall(S.pick, SEMI)
+        if not ok then allOk = false elseif sc ~= SEMI.script then badPick = badPick + 1 end
+    end
+    H.setRand(0.5)
+    for _, k in ipairs(badKeys) do semiRows[k] = nil end
+    check(silentOff and allOk and badPick == 0 and skipLogs(log1) == 5 and skipLogs(log1, "row table skipped") == 1,
+        "bad weights (0, -5, '10', NaN, row=true, numeric key, unprintable table key): no error, none picked, 0/-5 silent, 5 bad rows logged")
+end
+-- 5b: the weight's top on a registered Semi livery: 1e9 is never picked (logged once), 1000000 itself is
+do
+    semiRows[SEMI.script].spawnChance = 0
+    semiRows[LFOOD] = { spawnChance = 1e9 }
+    local log0, hits = #H.logLines, 0
+    for _, r in ipairs({ 0, 0.5, 0.999 }) do
+        H.setRand(r)
+        if S.pick(SEMI) == LFOOD then hits = hits + 1 end
+    end
+    local overOk = hits == 0 and skipLogs(log0, LFOOD) == 1
+    semiRows[LFOOD] = { spawnChance = 1000000 }
+    H.setRand(0.5)
+    local topOk = S.pick(SEMI) == LFOOD
+    semiRows[LFOOD], S.skipped[LFOOD], semiRows[SEMI.script].spawnChance = nil, nil, 100
+    check(overOk and topOk, "registered Semi livery: weight 1e9 never picked and logged once, weight 1000000 picked")
+end
+-- 5c: same 1:1 ratio at a tiny and a normal scale (factory off): both halves picked either way. ZombRandFloat takes
+-- and returns Java floats (LuaManager.java ZombRandFloat(float, float)); here it narrows as the engine does, so a
+-- total of 2e-50 drawn as ZombRandFloat(0, total) would round to 0 and always give the first row
+do
+    local keepRand = ZombRandFloat
+    local function f32(x) return (string.unpack("f", string.pack("f", x))) end
+    ZombRandFloat = function(a, b) return f32(keepRand(f32(a), f32(b))) end
+    semiRows[SEMI.script].spawnChance = 0
+    local ok = true
+    for _, w in ipairs({ 1e-50, 1 }) do
+        semiRows[LFOOD], semiRows[LRED] = { spawnChance = w }, { spawnChance = w }
+        local got = {}
+        for _, r in ipairs({ 0.25, 0.75 }) do
+            H.setRand(r)
+            got[S.pick(SEMI)] = true
+        end
+        ok = ok and got[LFOOD] and got[LRED]
+    end
+    H.setRand(0.5)
+    ZombRandFloat = keepRand
+    semiRows[LFOOD], semiRows[LRED], semiRows[SEMI.script].spawnChance = nil, nil, 100
+    check(ok, "two Semi liveries at 1:1, weights 1e-50 and 1: each picked at rand 0.25 / 0.75")
+end
+-- 6: empty vehicles, semiSpawns.semi = nil, semiSpawns = nil -> fallback to car.script
+do
+    local keepSemi = API.semiSpawns.semi
+    local keepVeh = keepSemi.vehicles
+    keepSemi.vehicles = {}
+    local r1 = S.pick(SEMI)
+    API.semiSpawns.semi = nil
+    local r2 = S.pick(SEMI)
+    API.semiSpawns = nil
+    local r3, r4 = S.pick(SEMI), S.pick(TRAILER)
+    API.semiSpawns = savedSpawns
+    API.semiSpawns.semi = keepSemi
+    keepSemi.vehicles = keepVeh
+    check(r1 == SEMI.script and r2 == SEMI.script and r3 == SEMI.script and r4 == TRAILER.script,
+        "empty vehicles, missing car entry, or nil semiSpawns: falls back to car.script")
+end
+-- 7: factory 0, livery 10 -> always livery
+local keepFactory = semiRows[SEMI.script].spawnChance
+semiRows[SEMI.script].spawnChance = 0
+semiRows[LFOOD] = { spawnChance = 10 }
+do
+    local ok = true
+    for _, r in ipairs({ 0, 0.5, 0.999 }) do
+        H.setRand(r)
+        ok = ok and S.pick(SEMI) == LFOOD
+    end
+    H.setRand(0.5)
+    check(ok, "factory weight 0, livery 10: always picks the livery")
+end
+-- 8: integration LoadChunk -> settleTick places the livery, naturalizes it, logs `... as <script>` keeping log prefix
+do
+    SandboxVars.MinidoracatTesla.SemiSpawnChance = 100
+    S.recent = {}
+    local log0, nBefore = #H.logLines, #placed
+    H.fire("LoadChunk", chunkAt(1600, 96)) -- zt = S.zones[14]: trailer done earlier, Semi still undone
+    settleTick()
+    local lp = placed[#placed]
+    local foundLine, pKey, px, py, hasAs = nil, nil, nil, nil, false
+    for i = log0 + 1, #H.logLines do
+        local msg = H.logLines[i]:match("^%[MinidoracatTeslaFor42%] (.+)$")
+        if msg then
+            local k, x, y = msg:match("^semi spawn: (%a+) at (%d+),(%d+)")
+            if k then
+                foundLine, pKey, px, py = msg, k, x, y
+                hasAs = msg:sub(-#(" as " .. LFOOD)) == " as " .. LFOOD
+            end
+        end
+    end
+    check(#placed == nBefore + 1 and lp.script == LFOOD and lp.v.zone == "parkingstall"
+        and foundLine ~= nil and pKey == "semi" and px ~= nil and py ~= nil and hasAs,
+        "integration: livery Semi placed via LoadChunk->settleTick, parkingstall zone, log keeps prefix and ends with 'as <script>'")
+    -- 9: clear done and stand that livery car in the lot -> "there", not placed again
+    local k16 = S.lotKey(zt, SEMI)
+    done()[k16] = nil
+    S.recent = {}
+    others = { otherCar(lp.x, lp.y, lp.x - 1, lp.y - 1, lp.x + 1, lp.y + 1, LFOOD) }
+    local res = S.place(zt, SEMI, getTimestampMs())
+    H.fire("LoadChunk", chunkAt(1600, 96))
+    settleTick()
+    check(res == "there" and #placed == nBefore + 1 and done()[k16] == S.RULES,
+        "done cleared with the livery Semi standing in the lot: 'there', no second car placed")
+    others = {}
+end
+-- restore semiSpawns and clean up livery fixtures
+semiRows[SEMI.script].spawnChance = keepFactory
+semiRows[LFOOD], semiRows[LRED], trailerRows[LTRAILER] = nil, nil, nil
+S.skipped = {}
+for _, k in ipairs({ LFOOD, LRED, LTRAILER }) do
+    T.Specs[k], T.CarPartNames[k], T.Livery.byId[k], H.vehicleScripts[k] = nil, nil, nil, nil
+end
+
 setMods({})
 getCell, SafeHouse, ScriptManager, addVehicleDebug, IsoDirections, __classmetatables, IsoWorld, WorldGenParams =
     saved.getCell, saved.SafeHouse, saved.ScriptManager, saved.addVehicleDebug, saved.IsoDirections, saved.cm, saved.IsoWorld,

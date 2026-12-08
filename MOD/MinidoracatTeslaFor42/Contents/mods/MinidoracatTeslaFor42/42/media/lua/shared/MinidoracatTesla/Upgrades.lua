@@ -51,6 +51,12 @@ end
 -- (VehiclePart.java:148-162); a car without the model ignores the call (:467-472). On the server it reaches every
 -- client (PartModels, VehiclePartModels.java:23-60).
 local OUTER = "Base.MinidoracatTesla_ArmorOuter"
+-- is the Outer kit (bull bar, roof basket) fitted? MinidoracatTeslaAPI.outerKit; a spent kit still shows
+function A.outer(vehicle)
+    local p = vehicle and vehicle:getPartById("TeslaArmor")
+    local it = p and p:getInventoryItem()
+    return it ~= nil and it:getFullType() == OUTER
+end
 local LIVERY_PARTS = { TeslaPushBar = "PushBar", lightbar = "Default", TeslaTaxiSign = "Default" } -- part id -> its model
 local function place(part, outer)
     local raised = part:getScriptPart():getModelById("Raised") ~= nil
@@ -81,6 +87,45 @@ function A.sync(vehicle, part)
     return show
 end
 
+-- A livery pack's own parts (ids TeslaLivery*, architecture.md 13): their init again, so one that gives way to the
+-- Outer kit (MinidoracatTeslaAPI.outerKit) follows it; what it shows or hides on the server reaches every client
+-- (PartModels). The function is found by its dotted name with rawget, as the engine finds a part's init
+-- (LuaManager.java:1418-1437: no __index runs), and called with the engine's two arguments (VehicleParts.java:446;
+-- vanilla's VehicleUtils.callLua passes four). Both under one pcall per part (Kahlua's rawget still walks the
+-- metatables, KahluaTableImpl.java:83-101): UninstallComplete runs before the kit's item is handed over
+-- (ISUninstallVehiclePart.lua:66-71), an error here would lose it, so the log line formats no error value but a
+-- string (tostring may run the pack's code). -> whether the car has such a part
+local PACK = "TeslaLivery"
+local function runInit(name, vehicle, part) -- -> false: no such function
+    local f = _G
+    for key in string.gmatch(name, "[^%.]+") do
+        if type(f) ~= "table" then return false end
+        f = rawget(f, key)
+    end
+    if type(f) ~= "function" then return false end
+    f(vehicle, part)
+    return true
+end
+function A.packInits(vehicle)
+    local any = false
+    for i = 0, vehicle:getPartCount() - 1 do
+        local part = vehicle:getPartByIndex(i)
+        local id = part:getId()
+        if type(id) == "string" and string.sub(id, 1, #PACK) == PACK then
+            any = true
+            local init = part:getLuaFunction("init")
+            if init then
+                local ok, res = pcall(runInit, init, vehicle, part)
+                if not (ok and res) then
+                    T.log("livery part " .. id .. ": init " .. init .. " failed: "
+                        .. (ok and "not found" or type(res) == "string" and res or type(res)))
+                end
+            end
+        end
+    end
+    return any
+end
+
 -- every load (both sides) and an admin repair (VehiclePart.java:955-972). CabinGlass inits earlier in the part order
 -- and the window glass must draw last (Liftgate.lua Init.CabinGlass), so it goes behind the bar again.
 function T.Init.Armor(vehicle, part)
@@ -94,9 +139,7 @@ end
 -- (Liftgate.lua glassLast: a translucent pane drawn before the part would hide it). The bar's lights, siren, sync and
 -- save are vanilla's (BaseVehicle.java:3503-3538, 5936-5958); its and the sign's glow are the shader's.
 local function initLivery(vehicle, part)
-    local armor = vehicle:getPartById("TeslaArmor")
-    local it = armor and armor:getInventoryItem()
-    place(part, it ~= nil and it:getFullType() == OUTER)
+    place(part, A.outer(vehicle))
     T.Liftgate.glassLast(vehicle)
 end
 T.Init.PushBar, T.Init.TaxiSign, T.Init.Lightbar = initLivery, initLivery, initLivery
@@ -104,6 +147,7 @@ T.Init.PushBar, T.Init.TaxiSign, T.Init.Lightbar = initLivery, initLivery, initL
 -- fitted: Liftgate.lua's install wrapper moves the glass behind the bar after this (glassAfter)
 function T.InstallComplete.Armor(vehicle, part)
     A.sync(vehicle, part)
+    A.packInits(vehicle)
     if A.track then A.track(vehicle) end
 end
 
@@ -112,7 +156,8 @@ end
 -- glassAfter is on the server side only (Liftgate.lua), where this runs.
 function T.UninstallComplete.Armor(vehicle, part)
     A.sync(vehicle, part)
-    if hasLiveryPart(vehicle) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
+    local pack = A.packInits(vehicle)
+    if (pack or hasLiveryPart(vehicle)) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
     if A.untrack then A.untrack(vehicle) end
 end
 

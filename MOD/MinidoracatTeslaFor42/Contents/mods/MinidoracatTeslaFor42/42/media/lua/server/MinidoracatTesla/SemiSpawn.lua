@@ -22,7 +22,7 @@
 --   494-525: the wait VehicleSpawnControl measured, MVSC_Respawn.lua:5-7,565); in single player none (a driver is
 --   there within 15 s and would see it appear). It looks for a free stretch along the lot's long axis, middle first,
 --   facing a random way along it, and puts the car there (addVehicleDebug, as VehicleSpawnControl does), turned
---   square to the lot. Placed, no room, or the same car already
+--   square to the lot; the script is drawn by S.pick (MinidoracatTeslaAPI.semiSpawns). Placed, no room, or the same car already
 --   standing in the lot, the lot is done for good: ModData keeps only the lots that rolled a hit (at most every
 --   candidate lot, ~2,900 on the vanilla map).
 -- shortcut: the done mark is in global ModData and the car in vehicles.db, saved apart; after a crash between the two
@@ -30,6 +30,7 @@
 -- and the lot gets a second car next session.
 if isClient() then return end
 require "MinidoracatTesla/Core"
+require "MinidoracatTesla/API"
 
 local T = MinidoracatTesla
 local S = {}
@@ -305,6 +306,39 @@ local function carsNear(z, car)
     return out
 end
 
+S.skipped = {} -- [row key] = true: its "skipped" line was logged
+function S.pick(car)
+    local api = MinidoracatTeslaAPI
+    local t = api and type(api.semiSpawns) == "table" and api.semiSpawns[car.key]
+    local rows = type(t) == "table" and t.vehicles
+    local names, weights, total = {}, {}, 0
+    if type(rows) == "table" then
+        for name, row in pairs(rows) do
+            local w = type(row) == "table" and row.spawnChance
+            -- NaN fails both comparisons; the top keeps infinity out (Remote.lua coord: no math.huge)
+            if type(name) == "string" and type(w) == "number" and w > 0 and w <= 1000000
+                and T.Livery.baseOf(name) == car.script then
+                local n = #names + 1
+                names[n], weights[n] = name, w
+                total = total + w
+            elseif not (type(w) == "number" and w <= 0) and not S.skipped[name] then -- 0 or less: switched off, no line
+                S.skipped[name] = true
+                -- a table key's tostring may run the pack's code (__tostring): only its type
+                local label = (type(name) == "string" or type(name) == "number") and tostring(name) or type(name)
+                T.log("semi spawn: row " .. label .. " skipped: not the " .. car.key .. " or a registered livery of it, or a bad weight")
+            end
+        end
+    end
+    if #names == 0 then return car.script end
+    -- drawn in [0, 1) and scaled here: ZombRandFloat takes Java floats, a tiny total would round to 0
+    local r = ZombRandFloat(0, 1) * total
+    for i = 1, #names do
+        r = r - weights[i]
+        if r < 0 then return names[i] end
+    end
+    return names[#names] -- r reached total by float rounding
+end
+
 -- one lot whose squares are loaded: "placed", "there" (its car stands in it already) or "noroom". Facing a random way
 -- along the lot; the other way would add no room: its footprints are the same windows of the lot, shifted (S.footprint,
 -- the same length both ways for both cars). Nothing here asks the car just put down: isIntersectingSquare is false for
@@ -344,7 +378,8 @@ function S.place(z, car, now)
                 if not alongX then cx, cy = mid, p end
                 local x0, y0, x1, y1 = S.footprint(cx, cy, dir, car)
                 if fits(x0, y0, x1, y1) then
-                    local v = addVehicleDebug(car.script, IsoDirections[dir], nil, cell:getGridSquare(cx, cy, 0))
+                    local script = S.pick(car)
+                    local v = addVehicleDebug(script, IsoDirections[dir], nil, cell:getGridSquare(cx, cy, 0))
                     -- a car it could not put down still comes back, never in the world: sqlId -1 (MVSC_Respawn.lua:316)
                     if not v or v:getSqlId() == -1 then return "noroom" end
                     -- addVehicleDebug turns it up to 0.2 rad off the heading (LuaManager.java addVehicleDebug): squared
@@ -356,7 +391,7 @@ function S.place(z, car, now)
                     S.naturalize(v)
                     S.recent[#S.recent + 1] = { x0, y0, x1, y1, now }
                     T.log("semi spawn: " .. car.key .. " at " .. cx .. "," .. cy .. " facing " .. dir .. " in the lot "
-                        .. S.lotKey(z, car))
+                        .. S.lotKey(z, car) .. (script ~= car.script and " as " .. script or ""))
                     return "placed"
                 end
             end

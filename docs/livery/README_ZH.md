@@ -109,8 +109,8 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈、你自己的零件，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
 會換掉車子的碰撞形狀。
 
-推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上。
-在更舊的版本，車照樣載入；找不到的範本，`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）。你自己的零件照常顯示（範本在你的外觀包裡），只是沒有 `glassLast`；照下方守衛寫的燈面不會顯示。
+推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上；`MinidoracatTeslaAPI.outerKit`（以及防護件變動時自動重跑自帶零件 `init`）要下一版以上。
+在更舊的版本，車照樣載入；找不到的範本，`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）。你自己的零件照常顯示（範本在你的外觀包裡），只是沒有 `glassLast`；照下方守衛寫的燈面不會顯示，守衛了 `outerKit` 的零件會維持一直顯示。
 
 ### 警示燈
 
@@ -290,6 +290,25 @@ end
 - **只亮燈面，不照亮地面**：不會額外產生照在地上的燈光光錐。
 - **哨兵模式**：哨兵警報閃燈時，燈面會跟著大燈一起閃。
 
+#### 讓位給外側防護件
+
+如果你自己的零件裝在會和主 MOD 防撞桿套件（外側防護件，`Base.MinidoracatTesla_ArmorOuter`）重疊的位置——例如前保桿、護桿或車頂架——可以在零件的 `init` 檢查 `MinidoracatTeslaAPI.outerKit(vehicle)`（需要下一版以上的 Tesla Collection）：
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitBumper(vehicle, part)
+    local api = MinidoracatTeslaAPI
+    local show = not (api and api.outerKit and api.outerKit(vehicle))
+    part:setModelVisible("Default", show)
+    if show and api and api.glassLast then api.glassLast(vehicle) end
+end
+```
+
+- 裝著外側防護件時 `outerKit(vehicle)` 回 `true`（耐久歸 0 但未拆下時仍為 `true`，因為防撞桿照常顯示）；裝內側防護件或沒裝時回 `false`。
+- 每當防護件裝上、拆下，或由管理員修車裝上時，Tesla Collection 會自動在伺服器（或單人）重新執行車上每個 `TeslaLivery*` 零件的 `init`（每個呼叫皆包在 `pcall` 裡；拆下防護件時也會替每位客戶端把車窗玻璃排回最後）。
+- **`init` 要能重複執行**：同一台車在每次載入、每次裝卸防護件與管理員修理時都會再跑一次 `init`，所以不要在裡面重複註冊事件監聽器或無條件累加計數器。
+- 呼叫前先以 `api and api.outerKit` 守衛：在沒有 `outerKit` 的舊版 Tesla Collection 上，`show` 會維持 `true`，零件照舊一直顯示。如果同一個零件也有跟大燈亮的 `Lamp` model，把 `Lamp` 也一併受 `show` 控制，才不會外殼藏起而燈面還留著。
+
 ## 4. 把車放進世界
 
 在 `media/lua/shared/` 底下的檔案、寫在檔案最外層（不要包在事件裡），把車加進遊戲的生成表：
@@ -306,6 +325,28 @@ end
 這個檢查是為了：玩家的 Tesla Collection 比你的外觀包需要的舊（`1` 是你的外觀的 `api`）或沒有那台車時，車不會生成（否則會生出沒有零件的空殼，或不是特斯拉的車）。區域名稱在遊戲的
 `media/lua/shared/VehicleZoneDefinition.lua`（`parkingstall`、`good`、`police`、`fire`、`ambulance`、`spiffo`、`fossoil`…）。只用名稱全小寫的區域：
 遊戲查表前會把區域名稱轉成小寫，寫進名稱含大寫的區域（`luxuryDealership`、`middleClass`）的車不會生成。
+
+### Semi 與拖車
+
+Tesla Semi 與 53 呎半拖車不走 `VehicleZoneDistribution`（原版車位太短），而是由 Tesla Collection 自己在夠長的停車場放置，放車時從 `MinidoracatTeslaAPI.semiSpawns` 抽選要生成的腳本（需要下一版以上的 Tesla Collection）：
+
+```lua
+require "MinidoracatTesla/API"
+local API = MinidoracatTeslaAPI
+if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
+    if API.baseOf("MinidoracatTesla_Semi") then
+        API.semiSpawns.semi.vehicles["Base.MyPack_Semi_Fleet"] = { spawnChance = 10 }
+    end
+    if API.baseOf("MinidoracatTesla_SemiTrailer") then
+        API.semiSpawns.trailer.vehicles["Base.MyPack_SemiTrailer_Fleet"] = { spawnChance = 10 }
+    end
+end
+```
+
+- 原廠 Semi 與拖車預設各是 `spawnChance = 100`。伺服器在每次放車當下才讀 `API.semiSpawns.<semi|trailer>.vehicles`（寫在檔案最外層或在 `OnInitGlobalModData` 調整權重都可以），並依 `spawnChance` 的比例抽選（支援浮點權重、上限 `1000000`；設為 `0` 以下會安靜停用該列）。
+- 只有腳本是該原廠車或其已登記的外觀才算合格；如果沒有合格列，會退回原廠車。
+- 寫之前先以 `API.semiSpawns` 與 `API.baseOf(...)` 守衛：在沒有 `semiSpawns` 的舊版 Tesla Collection 上會安全略過 Semi 與拖車列，不影響其他車款生成。
+- **舊存檔**：伺服器替每個停車場的 Semi 與拖車各記一個「已處理」。某個停車場已經處理過哪一種車，就不會為那種車重新放；只有那種車還沒處理過的停車場才會抽到新的列。
 
 ## 5. 保護存檔的規則
 

@@ -38,6 +38,16 @@ function API.addLivery(def) return T.Livery.add(def) end
 function API.liveryOf(vehicle) return T.Livery.of(vehicle) end
 -- "Base.MinidoracatTesla_<Car>" for a Tesla or one of its liveries (vehicle or script name); nil otherwise
 function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
+-- The Semi's and the trailer's world spawn (server SemiSpawn.lua; not in VehicleZoneDistribution): the scripts a lot's
+-- car is drawn from, by spawnChance in proportion like a zone table's `vehicles`. A livery pack adds rows after
+-- `require "MinidoracatTesla/API"`, at file top level or later: the server reads the table at each put-down. A row
+-- counts when its weight is above 0 and its script is that car or a registered livery of it; none left: the factory
+-- car. Keys are SemiSpawn.lua S.CARS' (never renamed). `or`: a reload of this file keeps the packs' rows.
+-- Test `if MinidoracatTeslaAPI.semiSpawns then`.
+API.semiSpawns = API.semiSpawns or {
+    semi = { vehicles = { ["Base.MinidoracatTesla_Semi"] = { spawnChance = 100 } } },
+    trailer = { vehicles = { ["Base.MinidoracatTesla_SemiTrailer"] = { spawnChance = 100 } } },
+}
 -- A livery pack's own part (architecture.md 13): after its init or later code shows a part model on this machine, put
 -- the car's window glass back last so it is drawn after that model (Liftgate.lua L.glassLast has why). Only this
 -- machine, and nothing on a dedicated server: it draws nothing, and a change to its model list goes to every client
@@ -49,5 +59,8 @@ function API.glassLast(vehicle)
     if isServer() then return end
     T.Liftgate.glassLast(vehicle)
 end
+-- true while the Outer protection kit is fitted. A pack's own part that gives way to it reads this in its init, which
+-- runs again when a kit is fitted, taken off or refitted by an admin repair. Test `if MinidoracatTeslaAPI.outerKit then`.
+function API.outerKit(vehicle) return T.Armor.outer(vehicle) end
 
 return API

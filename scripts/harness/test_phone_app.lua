@@ -119,6 +119,7 @@ local function player(name, inv, x, y)
     function p:getX() return self.x end
     function p:getY() return self.y end
     function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
+    function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end -- as H.player
     return p
 end
 local function last(cmd) local m = F.lastSent(cmd); return m and m.args end
