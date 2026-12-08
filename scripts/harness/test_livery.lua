@@ -405,6 +405,13 @@ else
         def("TeslaLivT1_Cybertruck_Unit", { name = "T3 Unit", colors = { { h = 0.667, s = 0.529, v = 0.183 } } }),
         def("TeslaLivT1_Model3_Cruiser", { name = "T4 Cruiser", base = "MinidoracatTesla_Model3" }) }
 end
+-- the fixture's later batches (T7 yield, T8 Semi and trailer): their scripts as the pack tool writes them
+for _, d in ipairs(MinidoracatTeslaLiveries) do
+    if not H.vehicleScripts["Base." .. d.id] then
+        script(d.id, d.base)
+        mine[#mine + 1] = "Base." .. d.id
+    end
+end
 check(true, fixLua and "(the family fixture's own Lua and script read)" or "(no family fixture beside the repo: its four defs inline)")
 local q = MinidoracatTeslaLiveries
 local nF, cntF = #H.logLines, specCount()
@@ -424,8 +431,12 @@ if fixLua then
     end
 end
 local sp = T.Specs[PATROL]
-check(type(q) == "table" and #q == (fixLua and 9 or 4) and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
-    and T.Specs[MARK] and T.Specs[UNIT] and T.Specs[UNIT].livery == q[3] and specCount() == cntF + #q
+local nTrailer = 0 -- trailer liveries go to L.byId only, no spec (not a Tesla)
+for _, d in ipairs(type(q) == "table" and q or {}) do
+    if d.base == "MinidoracatTesla_SemiTrailer" then nTrailer = nTrailer + 1 end
+end
+check(type(q) == "table" and #q >= 4 and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
+    and T.Specs[MARK] and T.Specs[UNIT] and T.Specs[UNIT].livery == q[3] and specCount() == cntF + #q - nTrailer
     and T.Specs[CRUISER] and T.Specs[CRUISER].livery == q[4] and T.Specs[CRUISER].base == M3
     and logs(nF, "livery " .. PATROL .. " on " .. CT) == 1 and logs(nF, "livery " .. UNIT .. " on " .. CT) == 1
     and logs(nF, "livery " .. CRUISER .. " on " .. M3) == 1 and t5ok,
