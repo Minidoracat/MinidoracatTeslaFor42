@@ -1548,6 +1548,19 @@ function carA:isHotwired() return false end
 multi.vehicle = carA
 ISStartVehicleEngine.complete({ character = multi })
 check(startsA[1] == true, "start A with the loose phone key carrying B's keyId: tryStartEngine(true)")
+do -- dead pack (0% condition): ISStartVehicleEngine:complete calls B.check and zeroes leftover raw content before starting
+    local deadCar = H.vehicle({ kwh = 30 })
+    local dp = T.Battery.part(deadCar)
+    dp:setCondition(0)
+    dp:setContainerContentAmount(30)
+    function deadCar:tryStartEngine() end
+    local drv = player("deaddrv", container(), deadCar.x, deadCar.y)
+    drv.vehicle, deadCar.driver = deadCar, drv
+    ISStartVehicleEngine.complete({ character = drv })
+    check(dp:getContainerContentAmount() == 0 and not deadCar:hasEnoughGasToRun(),
+        "ISStartVehicleEngine:complete zeroes a marked 0% pack before starting")
+    H.removeVehicle(deadCar)
+end
 multi.vehicle = nil
 multi.x = carA.x - K.LOCK_DIST
 check(K.canAutoLock(multi, carA) == true, "walk away from A: auto-lock")

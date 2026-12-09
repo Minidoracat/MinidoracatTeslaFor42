@@ -67,6 +67,10 @@ end
 local smashed
 local function beingSmashed(v, p) return p == smashed or T.Sentry.smashing(v, p) end
 
+-- car id -> A.around fns running on that car: the conditions they change on it are on purpose (A.pay leaves them be);
+-- another car's (a trailer's part, a tow) still pays
+local inside = {}
+
 -- One pass over the listed parts: with a budget, give back what they lost since the snapshot while it lasts (and with
 -- refit, a new pane or light for one knocked out), then take the new snapshot. Returns the points used. budget and
 -- refit are optional: taken through ... (Kahlua leaves a parameter left out unset, family pitfalls.md).
@@ -144,19 +148,53 @@ function A.resnap(v)
     if e then pass(v, e) end
 end
 
+-- the kit loses the points it gave back * 100 / its size, randomly rounded (a small loss often rounds to 0: nothing to
+-- send)
+local function bill(v, kit, cap, used)
+    local n = used > 0 and share(used, 100 / cap) or 0
+    if n > 0 then
+        kit:setCondition(kit:getCondition() - n)
+        v:transmitPartCondition(kit)
+    end
+end
+
 -- the points the kit paid, or false for a car not tracked or with its kit spent; refit optional (A.around leaves it out)
 function A.settle(v, ...)
     local refit = ...
     local e = entry(v)
+    if not e then return false end
+    -- an armed sentry looks at the windows first: its minute scan runs before A.minute, an earlier settle (an action,
+    -- a crash) would put the loss back unseen; nothing new for it after this minute's scan (Sentry.lua S.look). SP:
+    -- the pane a smash is completing (broken by Java before complete) is the smash hook's to report; MP breaks it
+    -- inside, after this look, so a loss on it before then is reported here
+    local S = T.Sentry
+    if S and S.look then S.look(v, not isServer() and smashed or nil) end
     local pool, kit, cap = A.pool(v)
-    if not (e and pool) then return false end
+    if not pool then return false end
     local used = pass(v, e, pool, refit)
-    local n = used > 0 and share(used, 100 / cap) or 0
-    if n > 0 then -- a small loss often rounds to 0: nothing to send
-        kit:setCondition(kit:getCondition() - n)
-        v:transmitPartCondition(kit)
-    end
+    bill(v, kit, cap, used)
     return used
+end
+
+-- The drive pack's charge is read against its condition (Core.lua B.capacity): a hit the kit still owes the pack cuts
+-- what it holds for good once a charge is written against the smaller pack (Battery.lua B.set). So the pack's writers
+-- have the kit pay that part back first, that part alone: the rest waits for the minute (the sentry scan still sees
+-- its losses). Not inside A.around (its fn changes conditions on purpose). True when the kit paid.
+function A.pay(v, part)
+    local e = not inside[v:getId()] and entry(v)
+    if not e or v:getPartCount() ~= e.n then return false end
+    for i = 1, #e.parts do
+        if e.parts[i] == part then
+            local pool, kit, cap = A.pool(v)
+            if not (pool and e.c[i] and part:getCondition() < e.c[i]) then return false end
+            local one = { n = e.n, parts = { part }, glass = { e.glass[i] }, c = { e.c[i] }, id = { e.id[i] }, ft = { e.ft[i] } }
+            local used = pass(v, one, pool)
+            e.c[i], e.id[i], e.ft[i] = one.c[1], one.id[1], one.ft[1]
+            bill(v, kit, cap, used)
+            return used > 0
+        end
+    end
+    return false
 end
 
 -- a car gone, given its id to another car, without its kit or with a spent one leaves the list
@@ -244,18 +282,23 @@ end
 -- install / uninstall complete run on the server in MP (NetTimedAction.java:132-134) and locally in SP. Refused: the
 -- part and the item stay as they are; complete returns false (the client gets the action rejected, ActionManager.java:
 -- 74-97), its mechanics window flashes red, and the part is sent again. A snapshot error never breaks the action.
-local function safely(fn, v)
-    local ok, err = pcall(fn, v)
+local function safely(fn, v, ...)
+    local ok, err = pcall(fn, v, ...)
     if not ok then T.log("armor snapshot error " .. tostring(err)) end
 end
 
--- fn changes conditions on purpose: what the kit owes is given back first (no refit), fn's own change is kept (new
--- snapshot)
-function A.around(v, fn)
+-- fn changes conditions on purpose: what the kit owes is given back first, fn's own change is kept (new snapshot).
+-- refit (optional, through ...): settle as the minute does, a pane or light knocked out put back first; the player
+-- actions leave it out (an install into that very slot)
+function A.around(v, fn, ...)
     if not v then return fn() end
-    safely(A.settle, v)
-    local r = fn()
+    safely(A.settle, v, ...)
+    local id = v:getId()
+    inside[id] = (inside[id] or 0) + 1
+    local ok, r, trace = pcall(fn) -- Kahlua: false, message, stack trace (KahluaThread.java:1456-1463)
+    inside[id] = inside[id] > 1 and inside[id] - 1 or nil
     safely(A.resnap, v)
+    if not ok then error(r, trace or 0) end -- Kahlua's second argument is the trace (BaseLib.java:248-257)
     return r
 end
 
@@ -291,6 +334,11 @@ ISInstallVehiclePart.complete = function(self)
     if isServer() and v and part and chr and A.GUARDED[part:getId()] then
         local bad, deny = installRefusal(self)
         if bad then return refuse(v, part, chr, "install", bad, deny) end
+    end
+    -- a 0% pack is dead: the client's list leaves it out (VehicleUtils.getItems), the server refuses it too
+    if isServer() and v and part and chr and self.item and part:getId() == "GasTank" and T.isTesla(v)
+        and self.item:getCondition() <= 0 then
+        return refuse(v, part, chr, "install", "dead pack", "PACK_DEAD")
     end
     return A.around(v, function() return install(self) end)
 end

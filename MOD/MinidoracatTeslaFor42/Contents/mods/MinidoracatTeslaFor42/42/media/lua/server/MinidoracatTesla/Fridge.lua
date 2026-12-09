@@ -51,21 +51,26 @@ function F.settle(v, ...)
     local at = tonumber(s.at) or t
     local dt = math.max(0, t - at)
     local md = bp:getModData()
-    if freeUntil == nil then
-        local f = T.Charge and T.Charge.powerUntil
-        if f then freeUntil = f(md.chg, t) elseif B.onCharger(bp) then freeUntil = t end
+    if B.dead(bp) then B.check(v, bp) end -- a protection kit pays a hit to 0% first
+    local usable = B.usable(bp)
+    local free, paid = 0, 0
+    if usable then
+        if freeUntil == nil then
+            local f = T.Charge and T.Charge.powerUntil
+            if f then freeUntil = f(md.chg, t) elseif B.onCharger(bp) then freeUntil = t end
+        end
+        free = math.max(0, math.min(dt, (freeUntil or at) - at))
+        if free > 0 and md.chg and md.chg.power ~= "grid" then md.chg.fed = (md.chg.fed or 0) + free * F.KW end
+        local cur = B.kwh(bp)
+        paid = math.min(dt - free, math.max(0, (cur - B.capacity(bp) * S.MIN_PCT / 100) / (F.KW + (besideKw or 0))))
+        if paid > 0 then B.set(v, bp, cur - paid * F.KW) end
     end
-    local free = math.max(0, math.min(dt, (freeUntil or at) - at))
-    if free > 0 and md.chg and md.chg.power ~= "grid" then md.chg.fed = (md.chg.fed or 0) + free * F.KW end
-    local cur = B.kwh(bp)
-    local paid = math.min(dt - free, math.max(0, (cur - B.capacity(bp) * S.MIN_PCT / 100) / (F.KW + (besideKw or 0))))
-    if paid > 0 then B.set(v, bp, cur - paid * F.KW) end
     local on = free + paid -- hours it ran; the rest of dt it had no power
-    local dead = on < dt - 1e-9
+    local dead = not usable or on < dt - 1e-9
     -- an egg dies once it is freezing (Food.isFreezing: can freeze, in a powered freezer; Food.java:837-838, 2188-2190)
     -- and stays dead thawed: freeze mode with power in this stretch (dt 0 is a switch-on or switch-to-freeze settle,
     -- powered), or freezing time already. A stretch with no power at all freezes nothing.
-    local freezing = s.mode == "freeze" and (on > 0 or dt == 0)
+    local freezing = usable and s.mode == "freeze" and (on > 0 or dt == 0)
     local old, new, n, full = s.items or {}, {}, 0, false
     local items = part:getItemContainer():getItems()
     for i = 0, items:size() - 1 do

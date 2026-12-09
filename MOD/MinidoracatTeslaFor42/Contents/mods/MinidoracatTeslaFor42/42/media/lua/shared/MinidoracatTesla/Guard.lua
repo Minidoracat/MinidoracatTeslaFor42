@@ -18,7 +18,15 @@ local function neutralize(args)
 end
 
 function T.guardCommand(module, command, player, args)
-    if module ~= "vehicle" or command ~= "setContainerContentAmount" or type(args) ~= "table" then return false end
+    if module ~= "vehicle" then return false end
+    -- MP W-key start (CarController.java:329-333 -> VehicleCommands.lua:10-16, no args.vehicle): zero a 0% pack before
+    -- vanilla tryStartEngine checks hasEnoughGasToRun(), without neutralizing the command.
+    if command == "startEngine" then
+        local v = player and player:getVehicle()
+        if v and T.isTesla(v) and T.Battery.check then T.Battery.check(v) end
+        return false
+    end
+    if command ~= "setContainerContentAmount" or type(args) ~= "table" then return false end
     if args.part ~= T.BATTERY_PART or type(args.vehicle) ~= "number" then return false end
     local v = getVehicleById(args.vehicle)
     if not v or not T.isTesla(v) or T.isAdmin(player) then return false end
@@ -32,3 +40,22 @@ if isServer() and not T.guardRegistered then
     T.guardRegistered = true
     Events.OnClientCommand.Add(function(module, command, player, args) T.guardCommand(module, command, player, args) end)
 end
+
+-- SP has no startEngine command: the car controller starts the engine itself on a drive key (CarController.java:
+-- 329-337, 938-941), past the guard above and ISStartVehicleEngine. A 0% pack's charge is cleared on that key, before
+-- the start finds fuel (VehicleEngine.java:311-316): it fails as an empty pack's does (card #214 E2E bw214-sp-*).
+-- shortcut: keyboard only; a controller's trigger waits for the next part update (a game minute), as before.
+function T.onDriveKey(key)
+    local core = getCore()
+    -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl
+    -- drives on a Ctrl+W binding, while this event sees only the key just pressed. Either key of a binding counts.
+    if key ~= core:getKey("Forward") and key ~= core:getAltKey("Forward") and key ~= core:getKey("Backward")
+        and key ~= core:getAltKey("Backward") then return end
+    for pn = 0, getNumActivePlayers() - 1 do
+        local p = getSpecificPlayer(pn)
+        local v = p and p:getVehicle()
+        local part = v and v:getDriver() == p and T.isTesla(v) and T.Battery.part(v)
+        if part and T.Battery.dead(part) and T.Battery.check then T.Battery.check(v, part) end
+    end
+end
+if not isClient() and not isServer() then Events.OnKeyStartPressed.Add(T.onDriveKey) end

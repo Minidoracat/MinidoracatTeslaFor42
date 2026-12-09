@@ -134,16 +134,23 @@ local function part(id, opts)
     function p:getWindow() return self.window and {} or nil end -- VehicleWindow: its health is the part condition
     function p:getDoor() return nil end
     function p:getCondition() return self.cond end
+    function p:setCondition(v)
+        self.cond = math.max(0, math.min(100, math.floor(v)))
+        if self.item and self.item.setCondition then self.item:setCondition(self.cond, false) end
+    end
     -- the part script: no models (the fakes' parts are glass, batteries, containers; Liftgate's install wrap asks)
     function p:getScriptPart() return { getModelCount = function() return 0 end } end
     return p
 end
 
 local function drainable(full, uses)
-    local it = { full = full, uses = uses or 1 }
+    local it = { full = full, uses = uses or 1, cond = 100, md = {} }
     function it:getFullType() return self.full end
     function it:getCurrentUsesFloat() return self.uses end
     function it:setUsedDelta(v) self.uses = v end
+    function it:getCondition() return self.cond end
+    function it:setCondition(v) self.cond = math.max(0, math.min(100, math.floor(v))) end
+    function it:getModData() return self.md end
     return it
 end
 
@@ -247,6 +254,7 @@ function F.vehicle(o)
     function v:getLightByIndex(i) return self.lights[i + 1] end
     function v:setNeedPartsUpdate(b) self.needParts = b end
     function v:transmitPartModData() self.transmits = self.transmits + 1 end
+    function v:transmitPartCondition() self.condTx = (self.condTx or 0) + 1 end
     function v:transmitPartUsedDelta() end
     return v
 end

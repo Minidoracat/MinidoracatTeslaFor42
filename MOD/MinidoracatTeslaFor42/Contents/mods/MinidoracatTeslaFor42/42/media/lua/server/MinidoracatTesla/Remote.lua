@@ -81,7 +81,8 @@ function R.remember(v, ...)
         local added -- unused here
         kwh, added, left, cap = T.Battery.chargeEstimate(part, chg, T.hours())
     end -- same as the HUD between settlements
-    r.pct = math.floor(math.min(100, kwh * 100 / math.max(1, cap)) + 0.5)
+    r.pct = cap > 0 and math.floor(math.min(100, kwh * 100 / cap) + 0.5) or 0 -- a worn pack can hold under 1 kWh
+    r.soh = part and part:getInventoryItem() and part:getCondition() or nil
     local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0), the app shows "--"; an empty pack is 0
     r.km = kmk and math.floor(kwh * kmk + 0.5) or (kwh <= 0 and 0 or nil)
     r.locked = T.lockState(v)
@@ -427,6 +428,10 @@ local function summon(player, v, on, args)
     if part and part:getModData().chg then return "CABLE_PLUGGED" end
     if v:getVehicleTowing() or v:getVehicleTowedBy() then return "TOWED" end
     if v:getBatteryCharge() <= 0 then return "NO_12V" end
+    -- a dead pack even with the motor still on (it stops within the second, VehicleEngine.java:197-201,236-238); a kit
+    -- may still owe it the hit (Battery.lua B.check)
+    if T.Battery.dead(part) then T.Battery.check(v, part) end
+    if T.Battery.dead(part) then return "PACK_DEAD" end
     if not v:isEngineRunning() and not v:isEngineWorking() then return "CANT_START" end -- empty pack, broken motor
     local ok, why = api.startSummon(player, v, opts)
     if not ok then return type(why) == "string" and why or "CANT_START" end

@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Yüksek Voltajlı Batarya",
     "IGUI_MinidoracatTesla_Part_Engine": "Tahrik Ünitesi",
     "IGUI_MinidoracatTesla_Part_Battery": "Düşük Voltajlı Batarya",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Araç elektriği olan bir şarj cihazına takılıyken şarj cihazından, değilse yüksek voltajlı bataryada %%5 veya daha fazla şarj kaldığında ondan otomatik olarak şarj edilir. <LINE> Farlara, radyoya, sirene ve alarma güç verir. Her çalıştırma biraz harcar ve %%10 veya altında araç çalışmaz. Korna ve Çağır da ona ihtiyaç duyar.",
     "IGUI_MinidoracatTesla_Part_Heater": "Isı Pompası",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Kaput",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Arka Bagaj",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Buzdolabı kapandı: batarya %%20'nin altında",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Takılı buzdolabı yok",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Kasa prizlerini kapat",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: kilit bozuk ve kilitlenmeyecek"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: kilit bozuk ve kilitlenmeyecek",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Elektrik enerjisi depolar. Listedeki yüzde yeni batarya kapasitesine göre kalan şarjı, parantez içindeki sayı ise durumu gösterir.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "Bu batarya: durum %%%1, kullanılabilir kapasite %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Durum düştükçe daha az şarj tutar: %%50 durumda %%%1 kapasite, %%1 durumda yaklaşık %%%2 kalır.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "Bu sunucuda durum kapasiteyi etkilemez, ancak %%0 durumdaki batarya yine de kullanılamaz.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "Sürüşte veya park halinde enerji kullanımı bataryayı aşındırır: her tam şarj tüketiminde yaklaşık %%1 durum düşer, 0'a kadar boşaltılırsa bir tam şarjlık aşınma daha eklenir. Elektrik aşınması %%1'de durur.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "Sürüşte veya park halinde enerji kullanımı bataryayı aşındırır: yaklaşık her %1 tam şarj tüketiminde %%1 durum düşer, 0'a kadar boşaltılırsa bir tam şarjlık aşınma daha eklenir. Elektrik aşınması %%1'de durur.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "Bu sunucuda elektrik aşınması kapalı.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Çarpışmalar, silah hasarı ve başarısız sökme/takma da durumu düşürür. Gövde Güçlendirme Seti veya Ön Koruma Demiri Seti önce çarpışma ve silah hasarını emer, elektrik aşınmasını değil.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "%%0 durumdaki batarya çalıştırılamaz, şarj edilemez, güç veremez ve onarılamaz; değiştirilmelidir.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "%%1 ve üzeri durumda burada sağ tıklayıp Onar diyebilirsiniz; her onarım bir öncekinden daha az kazandırır.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "Yüksek voltajlı batarya hasarlı",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "%%0 durum: çalıştırma, şarj ve güç yok",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Yüksek voltajlı batarya hasarlı (%%0 durum)"
 }

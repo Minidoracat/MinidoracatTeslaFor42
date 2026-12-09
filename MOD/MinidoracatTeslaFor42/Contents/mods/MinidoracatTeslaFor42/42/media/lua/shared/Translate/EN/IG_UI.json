@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "High Voltage Battery",
     "IGUI_MinidoracatTesla_Part_Engine": "Drive Unit",
     "IGUI_MinidoracatTesla_Part_Battery": "Low Voltage Battery",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "While the car is plugged into a powered charger, the charger tops it up; otherwise the High Voltage Battery does, while it has 5%% or more left. <LINE> Powers the lights, radio, siren and alarm. Each start uses a little of it, and the car won't start at 10%% or less. The horn and Summon need it too.",
     "IGUI_MinidoracatTesla_Part_Heater": "Heat Pump",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Hood",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Rear Trunk",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Fridge off: battery below 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "No fridge is installed",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Turn off bed outlets",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: the lock is broken and will not lock",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Stores electric energy. The percentage in the list is remaining charge as a share of a new pack's capacity; the number in parentheses is condition.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "This pack: %1%% condition, %2 / %3 kWh usable capacity.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Lower condition holds less charge: 50%% condition keeps %1%% capacity, 1%% keeps about %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "This server has condition capacity loss off, but a pack at 0%% condition still cannot be used.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "Energy use while driving or parked wears the pack: about 1%% condition lost per full charge used, plus one extra full charge of wear when drained to 0. Electrical wear stops at 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "Energy use while driving or parked wears the pack: 1%% condition lost per about %1 full charges used, plus one extra full charge of wear when drained to 0. Electrical wear stops at 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "Electrical wear is turned off on this server.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Crashes, gunfire and failed removal/installation also reduce condition. A Reinforcement Kit or Bull Bar Kit absorbs crash and gunfire damage first, but not electrical wear.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "A pack at 0%% condition cannot start, charge or supply power, and cannot be repaired; it must be replaced.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "At 1%% condition or above you can right-click Repair here; each repair restores less than the last.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "High voltage battery damaged",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "0%% condition: cannot start, charge or power",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "High voltage battery is damaged (0%% condition)"
 }

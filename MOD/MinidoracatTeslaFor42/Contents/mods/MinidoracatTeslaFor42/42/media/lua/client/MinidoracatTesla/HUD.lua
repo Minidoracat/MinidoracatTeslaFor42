@@ -456,7 +456,8 @@ function HUD:readSlow()
         else
             cs = 1
             local k2, add, hrs = T.Battery.chargeEstimate(part, chg, T.hours())
-            st.pct = math.min(100, math.floor(T.Battery.pct(part) + (k2 - kwh) * 100 / math.max(1, T.Battery.capacity(part)) + 0.5))
+            local cap = T.Battery.capacity(part) -- a worn pack can hold under 1 kWh
+            st.pct = cap > 0 and math.min(100, math.floor(T.Battery.pct(part) + (k2 - kwh) * 100 / cap + 0.5)) or 0
             st.range = kpk and math.floor(k2 * kpk + 0.5) or (k2 <= 0 and 0 or nil)
             added = kpk and math.floor(add * kpk + 0.5)
             mins = math.floor(hrs * 60 + 0.5)
@@ -464,13 +465,14 @@ function HUD:readSlow()
         st.target = chg.target or 100
     end
     st.chg = cs
-    -- message: priority flying > door > no power > low battery > charging > charged > camp > sentry. Flying (this
-    -- player at the wheel, Thruster.lua H.flight) first: its seconds decide when the car comes down; the rest is back
-    -- once it has landed. A car without thrusters never asks (st.air nil).
+    -- message: priority flying > pack dead > door > no power > low battery > charging > charged > camp > sentry. Flying
+    -- (this player at the wheel, Thruster.lua H.flight) first: its seconds decide when the car comes down; the rest is
+    -- back once it has landed. A car without thrusters never asks (st.air nil).
     local fl = st.air and T.Thruster.flight and T.Thruster.flight(self.character, v)
     local id, a1, a2 = 0, 0, 0
     if fl == "land" then id = 9
     elseif fl then id, a1, a2 = 8, fl, self.character:getJoypadBind() ~= -1
+    elseif T.Battery.dead(part) then id = 10
     elseif warn > 0 then id, a1 = 1, warn
     elseif cs == 3 then id = 2
     elseif st.pct < LOW_PCT and cs == 0 then id, a1 = 3, st.range
@@ -529,6 +531,9 @@ function HUD:setMessage()
         if not free and a1 <= 3 then icon, color = "i_warn", C.warn else icon, color = "i_wing", C.accent end
     elseif id == 9 then
         title, icon, color = getText("IGUI_MinidoracatTesla_HUD_FlyLanding"), "i_chevdown", C.accent
+    elseif id == 10 then
+        title, sub, icon, color = getText("IGUI_MinidoracatTesla_HUD_PackDead"),
+            getText("IGUI_MinidoracatTesla_HUD_PackDeadSub"), "i_warn", C.warn
     end
     self.msgTitle, self.msgSub, self.msgIcon, self.msgColor = title, sub, icon, color
     self:measureMessage()

@@ -159,7 +159,7 @@ function Card:read()
     if part then pct = math.floor(T.Battery.pct(part) + 0.5) end
     if chg then
         local kwh, added, hours, cap = T.Battery.chargeEstimate(part, chg, T.hours())
-        pct = math.min(100, math.floor(kwh * 100 / math.max(1, cap) + 0.5)) -- int container cap can exceed the pack's kWh
+        pct = cap > 0 and math.min(100, math.floor(kwh * 100 / cap + 0.5)) or 0 -- a worn pack can hold under 1 kWh
         local kmk = T.kmPerKwh(v) -- nil: no range limit (Gas Consumption 0): "+-- km", the game fonts have no ∞
         addKm = kmk and U.len(math.floor(added * kmk + 0.5)) or "--"
         addKwh = math.floor(added * 10 + 0.5)

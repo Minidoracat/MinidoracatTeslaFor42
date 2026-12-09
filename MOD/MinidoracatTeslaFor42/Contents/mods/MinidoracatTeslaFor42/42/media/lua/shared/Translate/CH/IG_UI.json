@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "高電壓電池",
     "IGUI_MinidoracatTesla_Part_Engine": "驅動單元",
     "IGUI_MinidoracatTesla_Part_Battery": "低電壓電池",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "插著有電的充電設備時，由充電設備補電；<LINE> 其他時候，高電壓電池剩5%%以上就會替它補電。<LINE> 車燈、收音機、警笛和警報都用它的電。<LINE> 每次發動都會用掉一點，剩10%%以下就發不動。<LINE> 喇叭和召喚也需要它。",
     "IGUI_MinidoracatTesla_Part_Heater": "加熱幫浦",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "前蓋",
     "IGUI_MinidoracatTesla_Part_TruckBed": "後行李廂",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "車用冰箱已關閉：電量低於 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "沒有裝車用冰箱",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "關閉車斗插座",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1的鎖壞了，鎖不上"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1的鎖壞了，鎖不上",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "儲存電能。清單上的百分比是剩餘電量，以全新電池的容量計算；括號裡是耐久。",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "這顆電池：耐久%1%%，可用容量%2 / %3 kWh。",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "耐久越低，能存的電越少：耐久50%%時剩%1%%容量，1%%時剩約%2%%。",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "這個伺服器設定耐久不影響容量，但耐久0%%時不能用。",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "開車和停車時用電都會磨損：大約每用掉一次滿電的電量，耐久少1%%；把電用到0，會多算一次滿電的磨損。用電磨損最低停在1%%。",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "開車和停車時用電都會磨損：每用掉約%1次滿電的電量，耐久少1%%；把電用到0，會多算一次滿電的磨損。用電磨損最低停在1%%。",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "這個伺服器關掉了用電磨損。",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "撞擊、槍擊、拆裝失敗也會扣耐久；裝了車身補強套件或防撞桿套件時，撞擊和槍擊的損傷先由套件吸收，用電磨損不會。",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "耐久0%%的電池不能發動、充電或供電，也修不好，只能換一顆。",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "耐久1%%以上可以在這裡按右鍵「修理」，每修一次補得比上次少。",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "高電壓電池已損壞",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久 0%%：無法發動、充電或供電",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電壓電池已損壞（耐久 0%%）"
 }

@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Akumulator wysokiego napięcia",
     "IGUI_MinidoracatTesla_Part_Engine": "Zespół napędowy",
     "IGUI_MinidoracatTesla_Part_Battery": "Akumulator niskiego napięcia",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Gdy pojazd jest podłączony do zasilanej ładowarki, doładowuje go ładowarka; w przeciwnym razie akumulator wysokiego napięcia, dopóki zostało w nim co najmniej 5%%. <LINE> Zasila światła, radio, syrenę i alarm. Każde uruchomienie zużywa trochę energii, a przy 10%% lub mniej pojazd się nie uruchomi. Klakson i Summon też go potrzebują.",
     "IGUI_MinidoracatTesla_Part_Heater": "Pompa ciepła",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Pokrywa przedniego bagażnika",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Tylny bagażnik",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Lodówka wyłączona: akumulator poniżej 20%%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Brak zamontowanej lodówki",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Wyłącz gniazda na pace",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: zamek jest zepsuty i się nie zamknie"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1: zamek jest zepsuty i się nie zamknie",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Magazynuje energię elektryczną. Procent na liście to pozostały ładunek względem pojemności nowego akumulatora; liczba w nawiasie to stan.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "Ten akumulator: stan %1%%, użyteczna pojemność %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Niższy stan oznacza mniejszą pojemność: przy 50%% zostaje %1%% pojemności, przy 1%% około %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "Na tym serwerze stan nie zmniejsza pojemności, ale przy 0%% akumulator nadal nie działa.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "Pobór energii podczas jazdy i postoju zużywa akumulator: około 1%% stanu na zużyte pełne ładowanie plus jedno pełne ładowanie przy rozładowaniu do 0. Zużycie elektryczne zatrzymuje się na 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "Pobór energii podczas jazdy i postoju zużywa akumulator: 1%% stanu na około %1 zużytych pełnych ładowań plus jedno pełne ładowanie przy rozładowaniu do 0. Zużycie elektryczne zatrzymuje się na 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "Zużycie elektryczne jest wyłączone na tym serwerze.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Kolizje, ostrzał oraz nieudany demontaż/montaż również obniżają stan. Zestaw wzmacniający lub Zestaw orurowania najpierw pochłania kolizje i ostrzał, ale nie zużycie elektryczne.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "Akumulator w stanie 0%% nie uruchomi auta, nie naładuje się, nie zasili odbiorników i nie da się go naprawić; trzeba go wymienić.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "Przy stanie 1%% lub wyższym kliknij tu prawym przyciskiem i wybierz Napraw; każda kolejna naprawa przywraca mniej.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "Akumulator wysokiego napięcia uszkodzony",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Stan 0%%: brak startu, ładowania i zasilania",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Akumulator wysokiego napięcia jest uszkodzony (stan 0%%)"
 }

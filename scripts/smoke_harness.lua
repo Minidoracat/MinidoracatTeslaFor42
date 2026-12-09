@@ -173,23 +173,37 @@ local vehicles = {}
 function getVehicleById(id) return vehicles[id and math.floor(id)] end
 
 local function newItem(fullType, maxCap)
-    local it = { fullType = fullType, maxCap = maxCap, uses = 1 }
+    local it = { fullType = fullType, maxCap = maxCap, uses = 1, cond = 100, md = {}, broken = false, syncs = 0 }
     function it:getFullType() return self.fullType end
     function it:getMaxCapacity() return self.maxCap end
     function it:getCurrentUsesFloat() return self.uses end
     function it:setUsedDelta(v) self.uses = v end
+    function it:getCondition() return self.cond end
+    function it:getConditionMax() return 100 end
+    function it:setCondition(v, sound)
+        self.cond = math.max(0, math.min(100, math.floor(v)))
+        self.broken = self.cond <= 0
+    end
+    function it:getModData() return self.md end
+    function it:syncItemFields() self.syncs = self.syncs + 1 end
     return it
 end
 H.newItem = newItem
 
 local function newPart(id, opts)
-    local p = { id = id, md = {}, item = opts.item, contentType = opts.contentType }
+    local p = { id = id, md = {}, item = opts.item, contentType = opts.contentType, cond = opts.cond or 100 }
     function p:getId() return self.id end
+    function p:getVehicle() return self.veh end
     function p:getModData() return self.md end
     function p:getInventoryItem() return self.item end
     function p:getContainerContentType() return self.contentType end
     function p:getContainerCapacity() return self.item and self.item:getMaxCapacity() or 0 end
     function p:getContainerContentAmount() return self.md.contentAmount or 0 end
+    function p:getCondition() return self.cond end
+    function p:setCondition(v)
+        self.cond = math.max(0, math.min(100, math.floor(v)))
+        if self.item and self.item.setCondition then self.item:setCondition(self.cond, false) end
+    end
     -- part.float32 = true: stores what the engine's float keeps (VehiclePart.java:375-387; 20 % of 123 reads 24.6000004)
     function p:setContainerContentAmount(v)
         local cap = self:getContainerCapacity()
@@ -201,12 +215,13 @@ local function newPart(id, opts)
     return p
 end
 
--- H.vehicle{ script=, kwh=, pack=(full type), noPack=(true: no battery item in GasTank), running=, speed=, id=, x=, y=, z= }
+-- H.vehicle{ script=, kwh=, pack=(full type), noPack=(true: no battery item in GasTank), cond=, running=, speed=, id=, x=, y=, z= }
 local nextId = 1
 function H.vehicle(o)
     o = o or {}
     local v = { id = o.id or nextId, script = o.script or "Base.MinidoracatTesla_ModelY", parts = {},
         running = o.running or false, speed = o.speed or 0, brakeSpeed = 0, transmits = 0, usedDeltaTx = 0,
+        condTx = 0, itemTx = 0, partStats = 0, bulletStats = 0,
         x = o.x or 100.5, y = o.y or 100.5, z = o.z or 0, good = o.good or false, keyId = 77, driver = nil, feature = nil }
     nextId = math.max(nextId, v.id) + 1
     -- the car's own pack (Model 3 script -> Model 3 pack); any other script keeps the Model Y pack
@@ -216,6 +231,9 @@ function H.vehicle(o)
     v.parts.Battery = newPart("Battery", { item = newItem("Base.CarBattery3", 0) })
     v.parts.Engine = newPart("Engine", {})
     v.parts.Heater = newPart("Heater", {})
+    for _, p in pairs(v.parts) do p.veh = v end
+    if not o.legacy then v.parts.GasTank.md.dur = 1 end
+    if o.cond ~= nil then v.parts.GasTank:setCondition(o.cond) end
     if o.kwh then v.parts.GasTank:setContainerContentAmount(o.kwh) end
     function v:getId() return self.id end
     function v:getScriptName() return self.script end
@@ -226,6 +244,10 @@ function H.vehicle(o)
     function v:getBrakeSpeedBetweenUpdate() return self.brakeSpeed end
     function v:transmitPartModData() self.transmits = self.transmits + 1 end
     function v:transmitPartUsedDelta() self.usedDeltaTx = self.usedDeltaTx + 1 end
+    function v:transmitPartCondition() self.condTx = self.condTx + 1 end
+    function v:transmitPartItem() self.itemTx = self.itemTx + 1 end
+    function v:updatePartStats() self.partStats = self.partStats + 1 end
+    function v:updateBulletStats() self.bulletStats = self.bulletStats + 1 end
     function v:hasEnoughGasToRun() return self.parts.GasTank:getContainerContentAmount() > 0.0005 end
     function v:isGoodCar() return self.good end
     function v:isDriver(p) return self.driver == p end
@@ -403,6 +425,20 @@ ISActivateGenerator = { Type = "ISActivateGenerator", complete = function(self)
     if self.generator and self.generator.setActivated then self.generator:setActivated(self.activate) end
     return true
 end }
+FixingManager = { fixItem = function(item, chr, fixing, fixer)
+    if FixingManager.onFix then return FixingManager.onFix(item, chr, fixing, fixer) end
+    item:setCondition(math.min(100, item:getCondition() + 10), false)
+end }
+ISFixVehiclePartAction = { Type = "ISFixVehiclePartAction", complete = function(self)
+    self.vanillaDone = true
+    FixingManager.fixItem(self.item, self.character, self.fixing, self.fixer)
+    return true
+end }
+ISFixAction = { Type = "ISFixAction", complete = function(self)
+    self.vanillaDone = true
+    FixingManager.fixItem(self.item, self.character, self.fixing, self.fixer)
+    return true
+end }
 
 -- ---------------------------------------------------------------- loader
 local loaded = {}
@@ -424,7 +460,8 @@ for _, m in ipairs({ "ISOpenVehicleDoor", "ISCloseVehicleDoor", "ISLockDoors", "
 end
 H.stub("Moveables/ISMoveableSpriteProps")
 H.stub("Moveables/ISMoveablesAction")
-for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator" }) do H.stub("TimedActions/" .. m) end
+for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator",
+    "ISFixVehiclePartAction", "ISFixAction" }) do H.stub("TimedActions/" .. m) end
 -- A timed action in SP order (IsoGameCharacter.java:9184-9188): first on its player's queue while it runs (`swing`,
 -- optional: what happens meanwhile, e.g. SP's smash breaks the glass mid-swing), taken off by perform
 -- (ISBaseTimedAction.lua:68-69, ISTimedActionQueue.lua:60-79), then cls.complete(a). A complete wrapper looking for
@@ -449,7 +486,7 @@ function H.section(title) io.write(title, "\n") end
 
 -- ---------------------------------------------------------------- MOD under test (shared, then server)
 for _, name in ipairs({ "MinidoracatTesla/Core", "MinidoracatTesla/API", "MinidoracatTesla/Guard", "MinidoracatTesla/Spawns",
-    "MinidoracatTesla/Battery", "MinidoracatTesla/Regen", "MinidoracatTesla/Commands" }) do
+    "MinidoracatTesla/Battery", "MinidoracatTesla/Regen", "MinidoracatTesla/Commands", "MinidoracatTesla/PackRepair" }) do
     require(name)
 end
 

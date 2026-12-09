@@ -118,6 +118,7 @@
     "IGUI_MinidoracatTesla_Part_GasTank": "Batterie haute tension",
     "IGUI_MinidoracatTesla_Part_Engine": "Unité d'entraînement",
     "IGUI_MinidoracatTesla_Part_Battery": "Batterie basse tension",
+    "IGUI_MinidoracatTesla_CondInfoBattery": "Quand le véhicule est branché à un chargeur alimenté, c'est le chargeur qui la recharge ; sinon, la batterie haute tension s'en charge tant qu'il lui reste au moins 5 %%. <LINE> Alimente les feux, la radio, la sirène et l'alarme. Chaque démarrage en consomme un peu, et à 10 %% ou moins le véhicule ne démarre pas. Le klaxon et Appeler en ont aussi besoin.",
     "IGUI_MinidoracatTesla_Part_Heater": "Pompe à chaleur",
     "IGUI_MinidoracatTesla_Part_EngineDoor": "Capot",
     "IGUI_MinidoracatTesla_Part_TruckBed": "Coffre arrière",
@@ -499,5 +500,18 @@
     "IGUI_MinidoracatTesla_Fridge_LowBattery": "Frigo éteint : batterie sous 20 %%",
     "IGUI_MinidoracatTesla_Deny_NO_FRIDGE": "Aucun frigo n'est installé",
     "IGUI_MinidoracatTesla_Tip_AppOutletOff": "Désactiver les prises de la benne",
-    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1 : la serrure est cassée et ne se verrouillera pas"
+    "IGUI_MinidoracatTesla_Deny_BROKEN_LOCK": "%1 : la serrure est cassée et ne se verrouillera pas",
+    "IGUI_MinidoracatTesla_PackInfo_Intro": "Stocke l'énergie électrique. Le pourcentage de la liste indique la charge restante par rapport à une batterie neuve ; le nombre entre parenthèses est l'état.",
+    "IGUI_MinidoracatTesla_PackInfo_Now": "Cette batterie : état %1%%, capacité utile %2 / %3 kWh.",
+    "IGUI_MinidoracatTesla_PackInfo_Cap": "Plus l'état baisse, moins elle stocke : à 50%% d'état il reste %1%% de capacité, à 1%% environ %2%%.",
+    "IGUI_MinidoracatTesla_PackInfo_CapOff": "Sur ce serveur l'état ne réduit pas la capacité, mais une batterie à 0%% reste inutilisable.",
+    "IGUI_MinidoracatTesla_PackInfo_Wear": "L'énergie utilisée en roulant ou à l'arrêt use la batterie : environ 1%% d'état perdu par charge complète utilisée, plus une charge complète en plus si vidée à 0. L'usure électrique s'arrête à 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearN": "L'énergie utilisée en roulant ou à l'arrêt use la batterie : 1%% d'état perdu toutes les environ %1 charges complètes utilisées, plus une charge complète en plus si vidée à 0. L'usure électrique s'arrête à 1%%.",
+    "IGUI_MinidoracatTesla_PackInfo_WearOff": "L'usure électrique est désactivée sur ce serveur.",
+    "IGUI_MinidoracatTesla_PackInfo_Damage": "Les chocs, les tirs et les démontages/montages ratés réduisent aussi l'état. Un Kit de renforcement ou Kit pare-buffle absorbe d'abord les chocs et les tirs, pas l'usure électrique.",
+    "IGUI_MinidoracatTesla_PackInfo_Dead": "Une batterie à 0%% ne peut ni démarrer, ni charger, ni alimenter, ni être réparée ; il faut la remplacer.",
+    "IGUI_MinidoracatTesla_PackInfo_Repair": "À partir de 1%% d'état, faites un clic droit puis Réparer ici ; chaque réparation rend moins que la précédente.",
+    "IGUI_MinidoracatTesla_HUD_PackDead": "Batterie haute tension endommagée",
+    "IGUI_MinidoracatTesla_HUD_PackDeadSub": "État 0%% : démarrage, charge et alimentation impossibles",
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batterie haute tension est endommagée (état 0%%)"
 }

@@ -297,6 +297,66 @@ local bare = F.track(F.vehicle({ pct = 80 }))
 bare.parts.Windshield.cond = 10
 F.fire("EveryOneMinute")
 check(bare.alarmTriggered == 0 and S.armed[bare:getId()] == nil, "scan: an unarmed car is not on the list, no alarm")
+-- a protection kit about to put windows back before the minute's scan looks first (S.look, from Armor.lua A.settle):
+-- the loss is reported once, the scan after it does not count it again
+do
+    local lc = F.track(F.vehicle({ pct = 80 }))
+    local lOwner = F.player("lowner", { keys = { [lc.keyId] = true } })
+    local online0 = F.online
+    F.online = { lOwner }
+    cmds.sentryArm(lOwner, { vid = lc:getId() })
+    F.sent = {}
+    lc.parts.WindowFrontLeft.cond = 0
+    S.look(lc)
+    F.fire("EveryOneMinute")
+    check(lc.alarmTriggered == 1 and alertsTo("lowner") == 1 and F.lastSent("alert").args.what == "window",
+        "S.look before a kit's early settle: the knocked-out window is reported once, the next scan stays quiet")
+    S.look(bare)
+    check(bare.alarmTriggered == 0, "S.look on a car that is not armed: nothing")
+    S.disarm(lc, "lowner")
+    F.online = online0
+end
+-- a pack write inside that settle can wear a point, whose early kit settle looks again (Battery.lua B.wear -> Armor.lua
+-- A.settle -> S.look; A.pay stands in, reached from B.repay): no second settle of the same stretch, no second alert
+do
+    local rc = F.track(F.vehicle({ pct = 80 }))
+    local rOwner = F.player("rowner", { keys = { [rc.keyId] = true } })
+    local online0, armor0, h0 = F.online, T.Armor, F.hours
+    F.online = { rOwner }
+    cmds.sentryArm(rOwner, { vid = rc:getId() })
+    F.sent = {}
+    local k0, looks = T.Battery.kwh(rc.parts.GasTank), 0
+    T.Armor = { pay = function(car) looks = looks + 1; S.look(car); return false end }
+    F.hours = F.hours + 2
+    rc.parts.WindowFrontLeft.cond = 0
+    local ok = pcall(F.fire, "EveryOneMinute")
+    T.Armor, F.hours = armor0, h0
+    check(ok and looks >= 1 and rc.alarmTriggered == 1 and alertsTo("rowner") == 1
+        and math.abs(T.Battery.kwh(rc.parts.GasTank) - (k0 - 2 * S.KW)) < 0.2,
+        "a look from inside the standby settle (a wear point's kit settle): the 2 h settled once, one alert")
+    S.disarm(rc, "rowner")
+    F.online = online0
+end
+-- the low-battery floor is read after the kit pays the pack back: 22% of the whole pack less 3% of standby is below
+-- 20% of it, though not below 20% of the damaged pack's capacity (round 4 Codex)
+do
+    local fc = F.track(F.vehicle({ pct = 80 }))
+    local fOwner = F.player("fowner", { keys = { [fc.keyId] = true } })
+    local online0, armor0, h0 = F.online, T.Armor, F.hours
+    F.online = { fOwner }
+    cmds.sentryArm(fOwner, { vid = fc:getId() })
+    local g = fc.parts.GasTank
+    local nom = T.Battery.nominal(g)
+    g:setContainerContentAmount(nom * 0.22)
+    g:setCondition(1)
+    T.Armor = { pay = function(_, q) if q == g and q:getCondition() < 100 then q:setCondition(100); return true end return false end }
+    F.hours = F.hours + nom * 0.03 / S.KW
+    S.settle(fc)
+    T.Armor, F.hours = armor0, h0
+    check(md(fc).sentry == nil and g:getCondition() == 100 and math.abs(T.Battery.kwh(g) - nom * 0.2) < 1e-6,
+        "settle on a pack the kit owes: paid first, the 20% floor on the whole pack turns sentry off at it")
+    F.online = online0
+end
 -- Vanilla's damageWindow handler runs between the two listeners: the shared snapshot (ParkModes.lua, before vanilla),
 -- then vanilla (VehicleCommands.lua:169-185), then Sentry. Here F.vanillaCond is the condition vanilla leaves the window
 -- at; hit() sends one packet that way.

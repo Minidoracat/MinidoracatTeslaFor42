@@ -232,7 +232,7 @@ function F.canSet(player, vehicle, mode, ...)
     end
     if mode then
         local bp = T.Battery.part(vehicle)
-        if not bp or T.Battery.pct(bp) < T.Sentry.MIN_PCT and not T.Battery.onCharger(bp) then return false, "LOW_BATTERY" end
+        if not bp or T.Battery.pct(bp) < T.Sentry.MIN_PCT and not T.Battery.onCharger(bp) then return false, T.Battery.lowWhy(bp, "LOW_BATTERY") end
     end
     return true
 end

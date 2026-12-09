@@ -267,6 +267,14 @@ local function shareLeft(o, key, src)
     end
     return math.max(0, (src == "powershare" and T.PS_KW or T.OUTLET_KW) * T.chargeMul() - used)
 end
+-- kW the Cybertruck chg runs on (chg.sup, chg.power) has left for a car holding none of it: a full one (C.settle gives
+-- its share back), that gets one at its next settle. 0: the others hold it all, or the truck is not loaded or at its
+-- discharge limit (Thruster.lua H.applyRefill: a full car's refill is charged back only with some left)
+function C.supplyLeft(chg)
+    local sup = C.carByKey(chg.sup)
+    if not (sup and T.Powershare and T.Powershare.avail(sup) > 0) then return 0 end
+    return shareLeft(nil, chg.sup, chg.power)
+end
 -- The charging kW charger o gets from sup from now on (0: the others hold it all; the car still runs on sup). A car
 -- full or stopped holds 0 (C.settle). ponytail: first come first served; a share another car gave back reaches this
 -- one from its next settle on (hourly at most), never for the stretch already run (C.settle wasKw).
@@ -474,7 +482,8 @@ function C.payFed(v, part, chg, sup, src, share)
     if not fed then return end
     chg.fed = nil
     local paid = sup and C.takeFrom(sup, src, fed * share) or 0
-    if fed - paid > 1e-9 then B.set(v, part, math.max(0, B.kwh(part) - (fed - paid))) end
+    -- unclamped: a kit paying the pack back in B.set moves this by what it gives back, the debt below 0 included
+    if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end
 end
 
 -- The Roadster Rocket's air tank refilled up to now (server Thruster.lua H.settle): the pack pays it, plugged in or
@@ -542,7 +551,11 @@ function C.settle(o, now, ...)
     local part = B.part(v)
     local md = part:getModData()
     local chg = md.chg
-    if not part:getInventoryItem() then return C.stop(o, v, "pack") end -- the pack gone some other way than below
+    -- a protection kit pays a hit back first: the whole settle reads one capacity (B.set would else move the charge
+    -- under a target worked out on the smaller pack); one to 0% is cleared if it stays there
+    B.repay(v, part)
+    if B.dead(part) then B.check(v, part) end
+    if not B.usable(part) then return C.stop(o, v, "pack") end -- pack gone or at 0% condition
     local iso = o:getIsoObject()
     if not iso then return C.schedule(o, now + C.RETRY_H) end
     if not here and not T.cableReaches(o.kind, o.x, o.y, o.z, v) then return C.stop(o, v, "tooFar") end
@@ -554,8 +567,6 @@ function C.settle(o, now, ...)
     local own = { kw = kw, peak = chg.peak }
     local sq = iso:getSquare()
     local t0 = math.min(chg.last or now, now)
-    local cap = B.capacity(part)
-    local limit = cap * chg.target / 100
     local gUntil = gridUntil(o.kind, sq)
     local fuel = T.fuelPerKwh() -- litres per kWh: a full charge costs the same at any charging speed or curve
     local ahK = T.Solar.ahPerKwh() -- a PSR bank's Ah per kWh, the same way
@@ -586,6 +597,9 @@ function C.settle(o, now, ...)
     chg.hold = nil
     -- the air first, off the pack: the charge below pays it back
     settleAir(v, part)
+    -- the capacity after it: a refill that wears a point shrinks the pack and the target with it
+    local cap = B.capacity(part)
+    local limit = cap * chg.target / 100
     local wasKw = 0
     if prevSup then
         wasKw = (draws[o] and draws[o].kw) or math.min(chg.kw or 0, shareLeft(o, supKey, wasSrc))
@@ -670,7 +684,7 @@ function C.settle(o, now, ...)
             local fed = chg.fed
             chg.fed = nil
             local paid = ahK > 0 and T.Solar.take(fedBank, fed * ahK) / ahK or fed
-            if fed - paid > 1e-9 then B.set(v, part, math.max(0, B.kwh(part) - (fed - paid))) end
+            if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end -- unclamped, as C.payFed
             if src == "solar" and T.Solar.avail(gen) <= 0 then
                 src, gen, kwS = pick()
                 power = now < gUntil and "grid" or src
@@ -685,6 +699,9 @@ function C.settle(o, now, ...)
     chg.power = power
     chg.sup = fromCar(power) and gen:getKeyId() or nil
     chg.supX, chg.supY = chg.sup and gen:getX() or nil, chg.sup and gen:getY() or nil -- where it fed from (capped above)
+    -- the standby and the loads booked above may have worn a point: the target on the pack as it is now
+    cap = B.capacity(part)
+    limit = cap * chg.target / 100
     local left = math.max(0, limit - B.kwh(part))
     local charging = power
     if chg.paused == "stopped" then
@@ -843,6 +860,7 @@ function C.plug(player, v, iso)
     local part = B.part(v)
     if not part then return T.deny(player, "NO_VEHICLE", vid) end
     if not part:getInventoryItem() then return T.deny(player, "NO_PACK", vid) end
+    if not B.usable(part) then return T.deny(player, "PACK_DEAD", vid) end
     if part:getModData().chg then return T.deny(player, "PLUGGED", vid) end
     -- a thruster action running: its tank's refill would change hands mid-action (server Thruster.lua)
     local thr = part:getModData().thr
@@ -1061,6 +1079,7 @@ function C.setStopped(v, stop)
     local part, chg, o = chargerOf(v)
     if not part then return false, chg end
     C.settle(o, T.hours())
+    if not part:getModData().chg then return false, B.dead(part) and "PACK_DEAD" or "NOT_PLUGGED" end
     if stop then chg.paused = "stopped" elseif chg.paused == "stopped" then chg.paused = nil end
     C.settle(o, T.hours())
     return true
@@ -1073,11 +1092,12 @@ T.ServerCommands.chargeInfo = function(player, args)
 end
 
 T.ServerCommands.chargeTarget = function(player, args)
-    local v, _, chg, o = linked(player, args, T.mayUseCable)
+    local v, part, chg, o = linked(player, args, T.mayUseCable)
     if not v then return end
     local pct = tonumber(args.pct)
     if not pct or pct ~= pct then return end -- NaN (0/0 over the wire) would set the target to 100 past the clamp
     C.settle(o, T.hours())
+    if not part:getModData().chg then return end
     chg.target = math.max(50, math.min(100, math.floor(pct + 0.5)))
     if chg.paused == "stopped" or chg.paused == "full" then chg.paused = nil end
     C.settle(o, T.hours())
@@ -1087,6 +1107,7 @@ T.ServerCommands.chargeStop = function(player, args)
     local v, part, chg, o = linked(player, args, T.mayUnplug)
     if not v then return end
     C.settle(o, T.hours())
+    if not part:getModData().chg then return end
     chg.paused = "stopped"
     C.settle(o, T.hours())
 end

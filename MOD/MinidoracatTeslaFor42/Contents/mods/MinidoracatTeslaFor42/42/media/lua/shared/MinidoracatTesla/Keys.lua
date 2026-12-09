@@ -373,6 +373,7 @@ require "Vehicles/TimedActions/ISStartVehicleEngine"
 local startComplete = ISStartVehicleEngine.complete
 function ISStartVehicleEngine:complete(...)
     local vehicle = self.character:getVehicle()
+    if not isClient() and vehicle and T.Battery.check then T.Battery.check(vehicle) end
     if vehicle and vehicle:isDriver(self.character) and K.bagKeyStarts(self.character, vehicle) then
         vehicle:tryStartEngine(true)
         return true
