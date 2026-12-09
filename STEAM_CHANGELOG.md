@@ -1,20 +1,32 @@
-[h1]Minidoracat Tesla Collection for B42 42.22.2-0.19.1[/h1]
+[h1]Minidoracat Tesla Collection for B42 42.22.2-0.20.0[/h1]
 [i]2026-12-09[/i]
 
 [b]English summary[/b]
 [list]
-[*] Charging from a Plysken Solar Revolution battery bank now drains the bank, about 83 Ah per kWh, instead of being free; banks on one network share the cost.
-[*] A plugged-in car can run the bank flat, so the house goes dark at night; lower the charge limit or unplug to save power for the house.
-[*] Charging pauses when the bank is empty and resumes once it has power again; the charging card now shows the solar battery bank as the source.
-[*] With LG Extended Electricity installed, solar battery banks now power chargers in range too, drawing from the bank the same way.
+[*] High Voltage Battery condition now limits usable capacity: by default 50% condition keeps 75% capacity and 1% keeps about 50%, so range drops with it. Adjust it with the Battery condition capacity loss sandbox option.
+[*] Energy drawn from the High Voltage Battery while driving or parked wears its condition, by default about 1% per 75 km, stopping at 1%. Plugged into a powered charger there is no wear. Set the rate with Battery wear multiplier.
+[*] A battery at 0% condition, reachable only through crashes, gunfire or failed removal or installation, cannot start, charge or supply power, and cannot be repaired or installed; replace it.
+[*] At 1% or above, right-click Repair in Vehicle Mechanics with Scrap Electronics or Electrical Wire, at Electrical 4 and Mechanics 5; each repair restores less than the last.
+[*] Existing saves: batteries already at 0% are raised to 1% once and keep their charge.
 [/list]
 
-[h3]🔧 修正[/h3]
+[h3]🔄 變更[/h3]
 [list]
-[*] [b]Plysken Solar Revolution 的太陽能電池組替特斯拉充電時沒有扣電[/b]：用電池組的電充電，電池組的電量不會減少，等於免費充電。現在充電和插著線時車上的用電都從電池組扣，每度電約 83 Ah，不耗油；同一個電網的電池組一起分攤。
+[*] [b]高電壓電池的耐久越低，能存的電越少[/b]：預設下耐久 75% 剩 87.5% 容量、50% 剩 75%、1% 剩約 50%，續航跟著縮短；沙盒「電池耐久對容量的影響」（0～1，預設 0.5）可調。
+[*] [b]用電會慢慢磨損高電壓電池[/b]：開車和停車（哨兵、露營、冰箱、車斗插座）從高電壓電池用掉的電都會磨損耐久。預設每用掉一次全新電池的滿電少 1%，照預設續航約每 75 公里少 1%。
 [list]
-[*] 插著線的車會把電池組用到沒電，入夜後房子會跟著斷電；要留電給房子，先調低目標電量或拔線。
-[*] 電池組沒電時充電暫停，再有電後自動繼續；充電卡的電源改寫「太陽能電池組」（之前寫發電機）。
-[*] 同時裝了 LG Extended Electricity 時，電池組之前不替充電設備供電；現在照 LG 給電池組的供電範圍和 PSR 覆蓋的整棟房子供電，一樣扣電池組的電。
+[*] 把電從有用到 0，會再多算一次滿電的磨損；充回 10% 以上才會再算。
+[*] 插著有電的充電設備時，車上用電不算磨損，充電本身也不算。
+[*] 用電磨損最低停在 1%；沙盒「電池磨損倍率」（0～10，預設 1，0＝關閉）可調。
 [/list]
+[*] [b]耐久 0% 的高電壓電池完全不能用[/b]：只有撞擊、槍擊或拆裝失敗會讓電池降到 0%。降到 0% 後不能發動、充電、供電，也不能開哨兵、露營、冰箱或推進器；修不好也裝不回車上，只能換一顆。
+[list]
+[*] 裝著車身補強套件或防撞桿套件時，撞擊和槍擊的損傷照舊先由套件吸收；用電磨損不經套件。
+[/list]
+[*] [b]耐久 1% 以上的高電壓電池可以修理[/b]：在維修視窗右鍵高電壓電池選「修理」，不用先拆下來（拆下來也能在物品欄修）。材料是電子零件或電線，需電工 4 級、機工 5 級（每差一級，失敗機率多 30%）。
+[list]
+[*] 每修一次補得比上次少；修理失敗最低停在 1%，不會修到 0%。
+[/list]
+[*] [b]既有存檔相容[/b]：舊存檔載入時，已經 0% 的高電壓電池會一次性抬回 1% 並保留殘電，不會一更新就動彈不得。
+[*] 儀表、手機 App 首頁、維修視窗的零件資訊與容量行、電池物品說明，都會顯示損壞狀態與有效容量。
 [/list]
