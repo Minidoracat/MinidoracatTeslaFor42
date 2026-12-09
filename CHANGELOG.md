@@ -12,7 +12,7 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
-## [Unreleased]
+## [42.22.2-0.21.0] - 2026-12-09
 
 ### 新增
 
@@ -31,17 +31,10 @@
 ### 修正
 
 - **多人伺服器上身上快滿時做出 V4 超級充電座，充電座塞進背包讓人超重，而不是掉在腳邊**：伺服器把本 MOD 的物品都當成沒有重量。現在伺服器照物品的實際重量判斷，身上放不下就掉在地上，和單人一樣。
-
-> 技術要點：五台加進 `parkingstall` 表，`spawnChance` 0.02（Roadster Rocket 0.01）；`good` 表不變。專用伺服器在載入 MOD 前就載入翻譯，沒有 `DisplayName` 的 MOD 物品在伺服器上名稱等於完整類型、重量算 0；物品腳本補上英文 `DisplayName`。
-
-## [42.22.2-0.20.2] - 2026-12-09
-
-### 修正
-
 - **隱藏介面時坐上特斯拉駕駛座，再打開介面，特斯拉儀表不出現**：之前要下車再上車才會回來。現在打開介面就會出現。
 - **和部分會打開原版儀表的 MOD 一起用時，特斯拉駕駛座上同時出現原版儀表，或特斯拉儀表不見**：現在開特斯拉時只顯示特斯拉儀表；別的 MOD 把原版儀表打開時，會在約 0.1 秒內收回。
 
-> 技術要點：特斯拉儀表顯示中，每次 update（10 Hz）發現 `getPlayerVehicleDashboard(pn)` 可見就 `setVisible(false)`；顯示特斯拉儀表的判斷改看儀表目前的車是不是特斯拉，不依賴原版 `setVehicle` 有沒有被別的 MOD 取代。介面隱藏時上車的，在 `ISUIHandler.setVisibleAllUI(true)` 且介面真的打開時補回。原版一般車在同樣情況下缺原版儀表是原版行為，本 MOD 不處理。
+> 技術要點：五台加進 `parkingstall` 表，`spawnChance` 0.02（Roadster Rocket 0.01）；`good` 表不變。專用伺服器在載入 MOD 前就載入翻譯，沒有 `DisplayName` 的 MOD 物品在伺服器上名稱等於完整類型、重量算 0；物品腳本補上英文 `DisplayName`。特斯拉儀表顯示中，每次 update（10 Hz）發現 `getPlayerVehicleDashboard(pn)` 可見就 `setVisible(false)`；顯示特斯拉儀表的判斷改看儀表目前的車是不是特斯拉，不依賴原版 `setVehicle` 有沒有被別的 MOD 取代。介面隱藏時上車的，在 `ISUIHandler.setVisibleAllUI(true)` 且介面真的打開時補回。原版一般車在同樣情況下缺原版儀表是原版行為，本 MOD 不處理。（原定的 0.20.2 沒有發布，內容併進本版。）
 
 ## [42.22.2-0.20.1] - 2026-12-09
 

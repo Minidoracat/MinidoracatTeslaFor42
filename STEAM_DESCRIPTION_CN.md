@@ -17,7 +17,7 @@
 
 [h2]🚀 快速上手[/h2]
 [olist]
-[*] 在停车场或高级住宅区找到特斯拉（Model S、Model X、Roadster、Roadster Rocket、Cybertruck 只在高级住宅区；Model Y L 两处都有；Cybercab 只在停车场；Semi 与挂车只在够长的停车场），拿到它的车钥匙就会变成卡片钥匙
+[*] 在停车场或高级住宅区找到特斯拉（Model S、Model X、Roadster、Roadster Rocket、Cybertruck 主要在高级住宅区，停车场很少见；Model Y L 两处都有；Cybercab 只在停车场；Semi 与挂车只在够长的停车场），拿到它的车钥匙就会变成卡片钥匙
 [*] 坐上驾驶座，点仪表左上角的电源键启动
 [*] 电工 3 级做一座家庭充电桩装上有电的墙、把移动充电连接器放在地上，或到加油站找超级充电桩，右键它插上充电线
 [*] 找一部智能手机（本 MOD 的新物品，电器店最常见，特斯拉的手套箱里也可能有），带着卡片坐在车上，右键手机选「设为手机钥匙」，就能用 Tesla App
