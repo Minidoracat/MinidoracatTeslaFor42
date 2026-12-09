@@ -141,7 +141,8 @@ function H.applyRefill(v, part, r)
             back = math.max(0, math.min(r.pack, B.capacity(part) * (chg.target or 100) / 100 - (now - r.pack)))
         end
         B.set(v, part, now - r.pack, back)
-        if back > 0 then chg.loan = (chg.loan or 0) + back end
+        -- wear off (multiplier 0): nothing lent, so turning it on later does not wear what was used while it was off
+        if back > 0 and T.wearMul() > 0 then chg.loan = (chg.loan or 0) + back end
     end
     r.thr.gas, r.thr.at = r.gas, r.now
     return r.thr, r.cut

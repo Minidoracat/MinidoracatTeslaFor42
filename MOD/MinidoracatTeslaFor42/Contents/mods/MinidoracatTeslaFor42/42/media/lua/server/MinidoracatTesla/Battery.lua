@@ -25,7 +25,10 @@ T.InstallComplete = T.InstallComplete or {}
 function B.wear(vehicle, part, points)
     if type(points) ~= "number" or points <= 0 or points ~= points then return 0 end
     local item = part and part:getInventoryItem()
-    if not item or part:getCondition() <= 1 then return 0 end
+    if not item then return 0 end
+    -- a kit that still owes a pack hit to 1% or below pays it first: the wear counts on the condition it pays back to
+    if part:getCondition() <= 1 then B.repay(vehicle, part) end
+    if part:getCondition() <= 1 then return 0 end
     local imd = item:getModData()
     local w = (tonumber(imd.wear) or 0) + points
     local whole = math.floor(w + 1e-9)
@@ -70,8 +73,8 @@ function B.wearKwh(vehicle, part, kwh)
 end
 
 -- A hit a protection kit still owes the pack, paid back now (Armor.lua A.pay): read before it, the charge is cut to
--- the smaller pack for good. Callers that read the capacity for a whole settle call it first (Charging.lua C.settle,
--- Thruster.lua H.applyRefill, Sentry.lua S.settle). True when the kit paid.
+-- the smaller pack for good. Callers that read the capacity or the condition call it first (B.set, B.wear, B.check,
+-- Charging.lua C.settle, Thruster.lua H.applyRefill, Sentry.lua S.settle, Fridge.lua). True when the kit paid.
 function B.repay(vehicle, part)
     local A = T.Armor
     return A and A.pay and A.pay(vehicle, part) or false
@@ -118,8 +121,9 @@ end
 
 -- One-time migration for pre-durability saves (md.dur = 1, an empty slot too; lifts an unmarked 0% pack to 1% so its
 -- charge survives). Then a 0% pack: a protection kit may still owe it this loss (it settles every minute), so the kit
--- settles first; a pack still at 0% has its stored content forced to 0, so vanilla hasEnoughGasToRun() also blocks
--- starting. Callers about to treat a 0% pack as dead (starting, charging, sentry, fridge) call this first.
+-- pays the pack back first (B.repay, that part alone); a pack still at 0% has its stored content forced to 0, so
+-- vanilla hasEnoughGasToRun() also blocks starting. Callers about to treat a 0% pack as dead (starting, charging,
+-- sentry, fridge) call this first.
 function B.check(vehicle, ...) -- ...: the pack part when the caller has it (the part hook)
     local part = ... or B.part(vehicle)
     if not part then return end

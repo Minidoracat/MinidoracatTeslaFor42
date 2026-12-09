@@ -3,7 +3,7 @@
 --   - 0% lockouts: B.set, CheckEngine, B.check, Guard vehicle/startEngine, Keys ISStartVehicleEngine, no duplicate tx
 --   - Wear: proportional across pack sizes (Cybercab vs Semi), fractional accumulation, 1% floor, 0x / 2x,
 --     deep-discharge penalty once until 10% recharge, charging/clamping/onCharger exempt, bed outlet counts
---   - Protection kit interaction: wear wrapped in T.Armor.around -> A.minute does not charge kit or restore pack
+--   - Protection kit interaction: wear pays the kit's debt to the pack, then touches the pack's snapshot alone (A.keep)
 --   - 0% with forged chg.power="grid" / "generator": DC-DC, 12V topUp, Sentry, Camp, Camp outlet, Fridge, Thruster,
 --     Powershare/psAbove all refuse / shut off without writing chg.fed
 --   - Charging: C.plug PACK_DEAD, mid-charge 0% -> C.stop("pack") (not "full") and PSR Solar bank Ah untouched
@@ -337,7 +337,7 @@ do
 end
 
 -- ============================================================================ 4. Protection kit A.minute negative assertion
-H.section("battery wear: protection kit does not absorb or restore wear (T.Armor.around)")
+H.section("battery wear: protection kit does not absorb or restore wear (A.keep)")
 do
     resetSB()
     if not (T.Armor and T.Armor.track) then
@@ -422,9 +422,36 @@ do
     B.check(v, gas)
     local kitPaid = armorPart:getCondition()
     check(gas:getCondition() == 97 and near(B.kwh(gas), 60, 1e-6) and kitPaid < kitBefore,
-        "pack hit to 0% before the kit settled: B.check settles first, condition back to 97, charge kept, kit paid")
+        "pack hit to 0% before the kit settled: B.check has the kit pay the pack, condition back to 97, charge kept, kit paid")
     T.Armor.minute()
     check(armorPart:getCondition() == kitPaid and gas:getCondition() == 97, "the next A.minute does not charge the kit twice")
+
+    -- the kit paid back to a full condition for these (the hits below cost it), put back after them
+    local kitSave = armorPart:getCondition()
+    armorPart:setCondition(100)
+    -- the same through the engine's once-a-second check (CheckEngine.Battery) with a door hit pending: the kit pays the
+    -- pack alone, the motor runs; the door waits for the kit's minute (no whole-car settle before the sentry scan)
+    B.set(v, gas, 60)
+    door:setCondition(80)
+    gas:setCondition(0)
+    local kitE = armorPart:getCondition()
+    local runs = T.CheckEngine.Battery(v, gas)
+    check(runs == true and gas:getCondition() == 97 and near(B.kwh(gas), 60, 1e-6) and door:getCondition() == 80
+        and armorPart:getCondition() < kitE,
+        "CheckEngine on a pack hit to 0% the kit owes: paid back to 97, charge kept, runs; the door hit not settled yet")
+    T.Armor.minute()
+    check(door:getCondition() == 100 and gas:getCondition() == 97, "the kit's minute puts the door back, the pack stays 97")
+    -- a wear point on a pack hit to 1% the kit owes (a refill's loan worn at the cable, Charging.lua clearChg): the kit
+    -- pays first and the point counts on the condition it pays back to
+    gas:setCondition(1)
+    gas:getInventoryItem():getModData().wear = 0.999
+    local wornK = B.wearKwh(v, gas, B.nominal(gas) * 0.01)
+    check(wornK == 1 and gas:getCondition() == 96, "a wear point on a pack hit to 1% the kit owes: paid back to 97, then 96")
+    T.Armor.minute()
+    check(gas:getCondition() == 96, "the next A.minute does not put the worn point back")
+    gas:setCondition(97)
+    T.Armor.keep(v, gas)
+    armorPart:setCondition(kitSave)
 
     -- A hit the kit still owes, then a drain writes the charge before the kit's minute: B.set has the kit pay the pack
     -- back first, the charge is not cut to the smaller pack (round 2 Codex)
@@ -579,6 +606,21 @@ do
     check(v.parts.TeslaFridge.md.fridge == nil and md.chg.fed == nil and inbox3 == inbox2 + 1
         and food.age > 1 and food.fert == true,
         "0% + forged generator + freeUntil: Fridge.settle shuts off, ages at room rate, egg unfrozen, chg.fed nil")
+    -- the 20% floor is read after a protection kit pays the pack back (B.repay stands in): 22% of the whole pack less
+    -- 3% of running is below 20% of it, though not below 20% of the damaged pack's capacity (as Sentry, round 4 Codex)
+    local repayF = B.repay
+    B.repay = function(_, q) if q == p and q:getCondition() < 100 then q:setCondition(100); return true end return false end
+    md.chg = nil
+    local nomF = B.nominal(p)
+    p:setCondition(1)
+    p:setContainerContentAmount(nomF * 0.22)
+    v.parts.TeslaFridge.md.fridge = { mode = "cool", by = "own0", at = H.hours() - nomF * 0.03 / T.Fridge.KW, items = {} }
+    T.Fridge.settle(v, H.hours())
+    B.repay = repayF
+    check(p:getCondition() == 100 and v.parts.TeslaFridge.md.fridge == nil and near(B.kwh(p), nomF * 0.2, 1e-6),
+        "Fridge.settle on a pack the kit owes: paid first, the 20% floor on the whole pack switches the fridge off at it")
+    p:setCondition(0)
+    md.chg = { x = 50, y = 50, z = 0, kind = "WallConnector", power = "generator", kw = 11.5, last = H.hours(), target = 100 }
 
     -- Thruster H.can -> PACK_DEAD
     local r2 = H.vehicle({ script = "Base.MinidoracatTesla_Roadster2", kwh = 0, running = true })
@@ -755,6 +797,111 @@ do
     refill(3)
     C.stop(lo, v, "tooFar")
     check(p:getModData().chg == nil and near(wearNow(), 3 / nomL, 1e-6), "a loan still owed when the cable goes (tooFar): worn")
+    -- the rest of the loan's paths, each on a fresh plug at 50% on the grid (charging)
+    local function plugAt(frac)
+        B.set(v, p, B.capacity(p) * frac)
+        C.plug(owner, v, iso)
+        local chg = p:getModData().chg
+        chg.target = 90
+        C.settle(lo, H.hours())
+        p:getInventoryItem():getModData().wear = 0
+        return chg
+    end
+    H.setHours(1220)
+    local chgA = plugAt(0.5)
+    refill(2)
+    refill(3)
+    local twoRefills = chgA.loan
+    C.setStopped(v, true)
+    check(near(twoRefills, 5, 1e-6) and chgA.loan == nil and chgA.paused == "stopped" and near(wearNow(), 5 / nomL, 1e-6),
+        "two refills add up (5 kWh lent); the charge stopped: the loan worn at once")
+    C.setStopped(v, false)
+    H.setHours(1240)
+    C.settle(lo, H.hours())
+    check(chgA.loan == nil and near(wearNow(), 5 / nomL, 1e-6), "the charge resumed: nothing more worn")
+    p:getInventoryItem():getModData().wear = 0
+    refill(4) -- at the 90% target
+    C.settle(lo, H.hours())
+    local stillLent = chgA.loan
+    chgA.target, chgA.paused = 50, nil
+    C.settle(lo, H.hours())
+    check(near(stillLent, 4, 1e-6) and chgA.loan == nil and chgA.paused == "full" and near(wearNow(), 4 / nomL, 1e-6),
+        "a refill at the target, then the target lowered below the charge: full, the loan worn")
+    C.stop(lo, v, "unplug")
+    H.setHours(1241)
+    plugAt(0.5)
+    refill(4)
+    C.stop(lo, v, "unplug")
+    check(p:getModData().chg == nil and near(wearNow(), 4 / nomL, 1e-6), "unplugged right after a refill: the loan worn once")
+    H.setHours(1242)
+    plugAt(0.5)
+    refill(4)
+    H.setHours(1245)
+    C.stop(lo, v, "unplug")
+    check(p:getModData().chg == nil and near(wearNow(), 0, 1e-9), "unplugged 3 h after a refill: charged back, nothing worn")
+    -- the sentry booking throws at the cable: the loan is booked on its own and still worn
+    H.setHours(1246)
+    plugAt(0.5)
+    refill(4)
+    local frT, seT = T.Fridge, T.Sentry
+    T.Fridge, T.Sentry = nil, { settle = function() error("sentry boom") end }
+    C.stop(lo, v, "tooFar")
+    T.Fridge, T.Sentry = frT, seT
+    check(p:getModData().chg == nil and near(wearNow(), 4 / nomL, 1e-6), "the sentry booking throws at the cable: the loan still worn")
+    -- wear off (multiplier 0) at the refill: nothing lent, so turning it on before the cable goes wears nothing
+    H.setHours(1247)
+    plugAt(0.5)
+    local wm0 = T.wearMul
+    T.wearMul = function() return 0 end
+    refill(4)
+    local lentOff = p:getModData().chg.loan
+    T.wearMul = wm0
+    C.stop(lo, v, "tooFar")
+    check(lentOff == nil and near(wearNow(), 0, 1e-9), "a refill with wear off: nothing lent, wear turned on before the cable goes: none")
+    -- the loan worn on no power crosses a point: the target on the smaller pack is met, so full (not no power)
+    H.setHours(1248)
+    local chgX = plugAt(0.9)
+    B.set(v, p, B.capacity(p) * 0.9 - 0.05)
+    p:getInventoryItem():getModData().wear = 0.999
+    chgX.loan = 0.2
+    local cX = p:getCondition()
+    T.gridReaches = function() return false end
+    C.settle(lo, H.hours())
+    T.gridReaches = function() return true end
+    check(p:getCondition() == cX - 1 and chgX.loan == nil and chgX.paused == "full",
+        "a loan worn on no power that wears a point: the lower target is met, full")
+    C.stop(lo, v, "unplug")
+    -- the real path: a Roadster Rocket's tank refilled in the charge settle (C.settle -> settleAir -> Thruster.lua)
+    local r = H.vehicle({ script = "Base.MinidoracatTesla_Roadster2", kwh = 10, x = 811.5, y = 811.5 })
+    r._class = "BaseVehicle"
+    function r:getAttachmentWorldPos(_, out) out._x, out._y = self.x, self.y; return out end
+    function r:getVehicleTowing() return nil end
+    local rp = B.part(r)
+    local nomR = B.nominal(rp)
+    local function rWear() return rp:getInventoryItem():getModData().wear or 0 end
+    B.set(r, rp, B.capacity(rp) * 0.9)
+    H.setHours(1300)
+    C.plug(owner, r, iso)
+    local chgR = rp:getModData().chg
+    C.settle(lo, H.hours())
+    rp:getInventoryItem():getModData().wear = 0
+    rp:getModData().thr = { gas = 0, at = H.hours() }
+    H.setHours(1301)
+    C.settle(lo, H.hours())
+    local lentR = chgR.loan
+    H.setHours(1311)
+    C.settle(lo, H.hours())
+    check(lentR and lentR > 0 and chgR.loan == nil and near(B.pct(rp), 90, 0.01) and near(rWear(), 0, 1e-9),
+        "a Roadster Rocket refilling at the charger (settleAir): " .. tostring(lentR) .. " kWh lent, charged back to 90%, no wear")
+    rp:getModData().thr = { gas = 0, at = H.hours() }
+    T.gridReaches = function() return false end
+    H.setHours(1312)
+    C.settle(lo, H.hours())
+    T.gridReaches = function() return true end
+    check(chgR.loan == nil and chgR.paused == "nopower" and near(rWear(), 40 / nomR, 1e-3),
+        "the power gone before the next refill: that refill worn when the settle finds no power (" .. rWear() .. ")")
+    C.stop(lo, r, "unplug")
+    H.removeVehicle(r)
     T.Solar.find, B.repay = sf0, repayStub
     -- the car's loads a source could not pay come off a pack the kit owes (here a hit to 0%: it reads 0 kWh) with the
     -- debt below 0 kept for B.set to move (C.payFed unclamped)

@@ -338,7 +338,7 @@ end
 
 local function touchVM(vehicle)
     local mvm = MinidoracatVehicleManager
-    if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(vehicle) end -- ParkedGuard.lua:258-261
+    if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(vehicle) end -- ParkedGuard.lua P.touch
 end
 
 -- The charger's tile shows whether a cable is in it (decisions.md 2026-11-09: the gun in its holster when idle, out of
@@ -513,10 +513,15 @@ local function clearChg(vehicle, part)
             local share = ended and h > C.MAX_STEP_H and C.MAX_STEP_H / h or 1
             C.payFed(vehicle, part, chg, not away and sup or nil, chg.power, share)
         end
-        -- a thruster refill's loan this charger did not charge back yet goes with the cable: worn (Thruster.lua)
-        if chg and chg.loan then B.wearKwh(vehicle, part, chg.loan) end
     end)
     if not ok then T.log("sentry / own loads before unplug failed: " .. tostring(err)) end
+    -- a thruster refill's loan this charger did not charge back yet goes with the cable: worn (Thruster.lua); its own
+    -- call, so an error in the bookings above does not drop it
+    ok, err = pcall(function()
+        local chg = part:getModData().chg
+        if chg and chg.loan then B.wearKwh(vehicle, part, chg.loan) end
+    end)
+    if not ok then T.log("thruster refill loan before unplug failed: " .. tostring(err)) end
     local raised = (part:getModData().chg or {}).wing
     part:getModData().chg = nil
     vehicle:transmitPartModData(part)
@@ -724,7 +729,12 @@ function C.settle(o, now, ...)
     -- what a thruster refill borrowed and this charger does not charge back now (stopped, full on a lowered target,
     -- no power or no share): worn as any discharge; still charging, the next settle pays it off
     if chg.loan and not charging then
-        B.wearKwh(v, part, chg.loan)
+        -- a point worn lowers the target: at it now, the pack is full (full is judged before no power above)
+        if B.wearKwh(v, part, chg.loan) > 0 and chg.paused == "nopower" then
+            cap = B.capacity(part)
+            limit = cap * chg.target / 100
+            if limit - B.kwh(part) <= T.KWH_EPS then chg.paused = "full" end
+        end
         chg.loan = nil
     end
     -- from a Cybertruck kw is the charging share: 0 while full, stopped or shut out, given back to the others

@@ -51,7 +51,8 @@ function F.settle(v, ...)
     local at = tonumber(s.at) or t
     local dt = math.max(0, t - at)
     local md = bp:getModData()
-    if B.dead(bp) then B.check(v, bp) end -- a protection kit pays a hit to 0% first
+    B.repay(v, bp) -- a hit a protection kit still owes the pack: paid first, the 20% floor reads the whole pack
+    if B.dead(bp) then B.check(v, bp) end
     local usable = B.usable(bp)
     local free, paid = 0, 0
     if usable then
