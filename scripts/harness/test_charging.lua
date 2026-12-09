@@ -892,7 +892,8 @@ MinidoracatVehicleManager = { Parked = { touch = function() touched = touched + 
 MinidoracatVehicleManagerAPI = { canUse = function(p, veh, perm) return perm == "FUEL" and p == p5, "OK" end }
 C.unplug(p5, v5)
 C.plug(p5, v6, iso5)
-check(B.part(v6):getModData().chg ~= nil and touched >= 2, "VehicleManager: FUEL right checked, Parked.touch after changes")
+check(B.part(v6):getModData().chg ~= nil and touched == 0,
+    "VehicleManager: FUEL right checked; plug / unplug change no part condition, so no Parked.touch (it would rebase the whole car)")
 MinidoracatVehicleManager, MinidoracatVehicleManagerAPI = nil, nil
 
 H.section("relink after restart")

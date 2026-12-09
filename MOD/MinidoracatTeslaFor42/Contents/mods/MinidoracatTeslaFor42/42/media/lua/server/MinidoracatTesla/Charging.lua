@@ -336,11 +336,6 @@ function C.settleAround(x, y, z, r, vr, ...)
     end
 end
 
-local function touchVM(vehicle)
-    local mvm = MinidoracatVehicleManager
-    if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(vehicle) end -- ParkedGuard.lua P.touch
-end
-
 -- The charger's tile shows whether a cable is in it (decisions.md 2026-11-09: the gun in its holster when idle, out of
 -- it when plugged; Chargers.lua `sprites` / `busy`; the Mobile Connector has one tile). Swapped only when it changes:
 -- setSpriteFromName (IsoThumpable also takes it as closedSprite, the one it saves, IsoThumpable.java:372-375,616-618),
@@ -529,7 +524,6 @@ local function clearChg(vehicle, part)
     local raised = (part:getModData().chg or {}).wing
     part:getModData().chg = nil
     vehicle:transmitPartModData(part)
-    touchVM(vehicle)
     -- unplugged: a Cybertruck's Powershare stops (plan 4: "拔線"), its bed outlet may supply again
     local PS = T.Powershare
     if PS then
@@ -799,7 +793,6 @@ function C.start(o, v)
     C.setBusy(o, true)
     C.settle(o, now)
     if outlet then C.settleSupplied(v) end
-    touchVM(v)
     T.log("plugged " .. tostring(v:getId()) .. " into " .. o.kind .. " at " .. o.x .. "," .. o.y .. "," .. o.z)
 end
 

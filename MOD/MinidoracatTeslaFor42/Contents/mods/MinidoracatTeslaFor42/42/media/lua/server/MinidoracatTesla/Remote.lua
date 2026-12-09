@@ -360,7 +360,9 @@ function R.summonEnded(v, code, player, key)
         .. (player and player:getUsername() or "-"))
     if v then
         T.Battery.summonEnd(v) -- the drive since the pack's last update (Battery.lua)
-        local mvm = MinidoracatVehicleManager -- the car moved (ParkedGuard.lua:258-261)
+        -- the drive's damage is no parked damage: VehicleManager's guard may not have seen the summon (a check between
+        -- its start and end), so its baseline is taken again at its next check (ParkedGuard.lua P.touch)
+        local mvm = MinidoracatVehicleManager
         if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(v) end
     end
     -- the motor layers stop for everyone near (they started with the summon); a gone car: each listener's game goes
@@ -607,8 +609,8 @@ T.ServerCommands.appAction = function(player, args)
         return T.send(player, "appState", R.state(player, key))
     end
     R.stats.actions = R.stats.actions + 1
-    local mvm = MinidoracatVehicleManager -- AGENTS.md: touch after changing the car (ParkedGuard.lua:258-261)
-    if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(v) end
+    -- no Parked.touch here: the actions change locks, doors and switches, not part condition, which is all
+    -- VehicleManager's parked guard keeps (ParkedGuard.lua capture); a wear point goes through Battery.lua's Parked.adjust
     local switch = act == "sentry" or act == "charge" or act == "powershare" or act == "outlet" or act == "chirp"
     local onOff = (switch or act == "summon") and (args.on == true and " on" or " off") or ""
     if act == "psFloor" then onOff = " " .. tostring(args.pct) end
