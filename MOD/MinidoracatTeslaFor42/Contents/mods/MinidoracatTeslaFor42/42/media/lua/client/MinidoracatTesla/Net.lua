@@ -16,6 +16,16 @@ T.ClientCommands.deny = T.ClientCommands.deny or function(args)
     if p then HaloTextHelper.addBadText(p, T.denyText(reason, part)) end
 end
 
+-- a battery craft that failed (shared PackCraft.lua P.make): red text over that player and vanilla's failed-repair sound
+-- (FixingManager.java:62). Played here: a character's emitter on the server sends nothing (DummyCharacterSoundEmitter.java:41-49).
+T.ClientCommands.packCraft = function(args)
+    local pn = type(args) == "table" and args.pn
+    local p = type(pn) == "number" and getSpecificPlayer(pn) or getSpecificPlayer(0)
+    if not p then return end
+    HaloTextHelper.addBadText(p, getText("IGUI_MinidoracatTesla_PackCraftFail"))
+    p:playSound("FixingItemFailed")
+end
+
 if not T.clientDispatch then
     T.clientDispatch = true
     Events.OnServerCommand.Add(function(module, command, args)

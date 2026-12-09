@@ -1,5 +1,6 @@
--- 專用伺服器補學本 MOD 配方（Recipes.lua）：伺服器開始製作時補學、電工或金屬焊接升級時補學並送配方清單；
--- 只認八條配方名稱、等級不夠不學、其他技能升級不送、單機與客戶端不包。
+-- 專用伺服器補學本 MOD 配方（Recipes.lua）：伺服器開始製作時補學、電工、金屬焊接或機械升級時補學並送配方清單；
+-- 只認本 MOD 的配方名稱（腳本裡每一條都認）、等級不夠不學、電池配方兩項都到才學（AutoLearnAll）、其他技能升級不送、
+-- 單機與客戶端不包。
 -- 升級件戰利品（Charging.lua C.UPGRADE_LOOT）：指定清單各一組、重載不疊加、比行動充電器稀有。
 local check = H.check
 local SRC = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/server/MinidoracatTesla/Recipes.lua"
@@ -16,7 +17,7 @@ local function fire(name, ...) for _, fn in ipairs(hooks[name] or {}) do fn(...)
 
 local starts, RESULT = 0, {}
 local function vanillaStart() starts = starts + 1; return RESULT end
-Perks = { Electricity = "Electricity", MetalWelding = "MetalWelding", Woodwork = "Woodwork" }
+Perks = { Electricity = "Electricity", MetalWelding = "MetalWelding", Mechanics = "Mechanics", Woodwork = "Woodwork" }
 -- AutoLearnAny `perk` `need`: learns only once the character's level reaches it (CraftRecipe.java:862-872,890-905)
 local asks = 0
 local function recipe(name, need, perk)
@@ -24,6 +25,15 @@ local function recipe(name, need, perk)
         checkAutoLearnAnySkills = function(self, c)
             asks = asks + 1
             if c[self.perk] >= self.need then c.known[self.name] = true end
+        end,
+        checkAutoLearnAllSkills = function() end } -- no AutoLearnAll list: does nothing (CraftRecipe.java:879)
+end
+-- AutoLearnAll Electricity 7 and Mechanics 7: learns only once both are reached (CraftRecipe.java:878-887,909-927)
+local function packRecipe(name)
+    return { name = name, getName = function(self) return self.name end, checkAutoLearnAnySkills = function() end,
+        checkAutoLearnAllSkills = function(self, c)
+            asks = asks + 1
+            if c.Electricity >= 7 and c.Mechanics >= 7 then c.known[self.name] = true end
         end }
 end
 local byName = {}
@@ -32,11 +42,16 @@ for _, r in ipairs({ recipe("MinidoracatTesla_MakeWallConnector", 3), recipe("Mi
     recipe("MinidoracatTesla_MakeArmorInner", 3, "MetalWelding"), recipe("MinidoracatTesla_MakeArmorOuter", 5, "MetalWelding"),
     recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding"),
     recipe("MinidoracatTesla_MakeRoofRackDeck", 4, "MetalWelding") }) do byName[r.name] = r end
+for full in pairs(MinidoracatTesla.Packs) do
+    local r = packRecipe("MinidoracatTesla_Make" .. full:sub(#"Base.MinidoracatTesla_" + 1))
+    byName[r.name] = r
+end
+for i = 1, 5 do local r = recipe("MinidoracatTesla_ScrapBattery" .. i, 4); byName[r.name] = r end
 getScriptManager = function() return { getCraftRecipe = function(_, n) return byName[n] end } end
 local syncs = {}
 sendSyncPlayerFields = function(p, flags) syncs[#syncs + 1] = { p = p, flags = flags } end
-local function character(elec, weld)
-    return { Electricity = elec, MetalWelding = weld or 0, known = {},
+local function character(elec, weld, mech)
+    return { Electricity = elec, MetalWelding = weld or 0, Mechanics = mech or 0, known = {},
         isRecipeActuallyKnown = function(self, r) return self.known[r:getName()] == true end }
 end
 local function start(c, r) return ISHandcraftAction.serverStart({ character = c, craftRecipe = r }) end
@@ -44,6 +59,7 @@ local wall, mobile, sc = byName.MinidoracatTesla_MakeWallConnector, byName.Minid
     byName.MinidoracatTesla_MakeSupercharger
 local inner, outer, fridge, rack, deck = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
     byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack, byName.MinidoracatTesla_MakeRoofRackDeck
+local packY, scrap2 = byName.MinidoracatTesla_MakeModelYBattery, byName.MinidoracatTesla_ScrapBattery2
 
 H.section("recipes: the server learns this MOD's recipes its client already knows (dedicated server)")
 H.stub("Entity/TimedActions/ISHandcraftAction")
@@ -83,6 +99,15 @@ check(starts == 11 and welder.known[inner.name] == true and not welder.known[out
 local sparky = character(4)
 start(sparky, fridge)
 check(starts == 12 and sparky.known[fridge.name] == true, "Car Fridge at Electricity 4: learned at use")
+local m6 = character(7, 0, 6)
+start(m6, packY)
+local m7 = character(7, 0, 7)
+start(m7, packY)
+check(starts == 14 and not m6.known[packY.name] and m7.known[packY.name] == true,
+    "battery recipe (AutoLearnAll): Electricity 7 Mechanics 6 learns nothing, 7/7 learned at use")
+local e4 = character(4)
+start(e4, scrap2)
+check(starts == 15 and e4.known[scrap2.name] == true, "dismantling a battery at Electricity 4: learned at use")
 
 local p = character(2)
 fire("LevelPerk", p, Perks.Woodwork)
@@ -95,6 +120,23 @@ fire("LevelPerk", w, Perks.MetalWelding)
 check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true and w.known[deck.name] == true
     and not w.known[fridge.name] and #syncs == 2 and syncs[2].p == w,
     "Metal Welding level-up: both armour kits and both roof racks learned, the list sent")
+local m = character(7, 0, 7)
+fire("LevelPerk", m, Perks.Mechanics)
+check(m.known[packY.name] == true and m.known[byName.MinidoracatTesla_MakeSemiBattery.name] == true and #syncs == 3
+    and syncs[3].p == m, "Mechanics level-up to 7 with Electricity 7: the battery recipes learned, the list sent")
+-- every craftRecipe of ours in the script is one Recipes.lua learns: a name left out of its list fails here
+local f = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/recipes/MinidoracatTesla_recipes.txt", "r"))
+local okAll, nScript = true, 0
+for name in f:read("*a"):gsub("/%*.-%*/", ""):gmatch("craftRecipe%s+(MinidoracatTesla_[%w_]+)") do
+    nScript = nScript + 1
+    local asked = false
+    local probe = { getName = function() return name end, checkAutoLearnAnySkills = function() asked = true end,
+        checkAutoLearnAllSkills = function() asked = true end }
+    start(character(0), probe)
+    if not asked then okAll = false; io.write("    not learned by Recipes.lua: ", name, "\n") end
+end
+f:close()
+check(okAll and nScript == 24, "all 24 recipes in the script are learned on the server at use")
 syncs = {}
 byName.MinidoracatTesla_MakeDriveUnitParts = nil -- its script missing
 logs = #H.logLines

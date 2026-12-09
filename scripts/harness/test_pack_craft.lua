@@ -1,0 +1,151 @@
+-- 高電壓電池製作（shared PackCraft.lua、scripts/recipes/MinidoracatTesla_recipes.txt）：失敗率與成品耐久的公式、
+-- 拆解只收 0% 的電池、成品在發放之前就是最終耐久與 0 電量、失敗送一次 packCraft；腳本裡十款各一條製作、五條拆解、
+-- 退料不過半、OnCreate／OnTest 名稱解析得到函式。
+local check = H.check
+local T = MinidoracatTesla
+local P = T.PackCraft
+local RECIPES = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/recipes/MinidoracatTesla_recipes.txt"
+
+local savedPerks, savedInstance, savedActions, savedSend = Perks, instanceItem, Actions, T.send
+Perks = { Electricity = "Electricity", Mechanics = "Mechanics" }
+local function chr(elec, mech, name)
+    return { lv = { Electricity = elec, Mechanics = mech }, name = name or "crafter",
+        getPerkLevel = function(self, p) return self.lv[p] end, getUsername = function(self) return self.name end,
+        getPlayerNum = function() return 2 end }
+end
+
+H.section("pack craft: failure chance and condition by the levels above 7/7")
+local okFormula = true
+for _, c in ipairs({ { 7, 7, 25, 70 }, { 8, 8, 15, 80 }, { 9, 9, 5, 90 }, { 10, 9, 0, 95 }, { 10, 10, 0, 100 },
+    { 10, 7, 10, 85 }, { 6, 6, 25, 70 } }) do
+    local x = chr(c[1], c[2])
+    if P.fail(x) ~= c[3] or P.cond(x) ~= c[4] then
+        okFormula = false
+        io.write("    ", c[1], "/", c[2], ": fail ", P.fail(x), " cond ", P.cond(x), "\n")
+    end
+end
+check(okFormula, "7/7 25%/70, 8/8 15/80, 9/9 5/90, 10/9 0/95, 10/10 0/100, 10/7 10/85; 6/6 (a recipe book) as 7/7")
+
+H.section("pack craft: dismantling takes a pack at 0% only, any other input passes")
+local function item(full, cond) return { getFullType = function() return full end, getCondition = function() return cond end } end
+check(P.dead(item("Base.Screwdriver", 100)) == true and P.dead(item("Base.MinidoracatTesla_ModelYBattery", 0)) == true
+    and P.dead(item("Base.MinidoracatTesla_ModelYBattery", 1)) == false
+    and P.dead(item("Base.MinidoracatTesla_SemiBattery", 80)) == false,
+    "screwdriver passes, a 0% pack passes, 1% and 80% packs do not")
+
+H.section("pack craft: the pack reaches the player already at its final condition, empty")
+local handed, sent = {}, {}
+instanceItem = function(full)
+    local it = { full = full, cond = 100, cap = -1 }
+    function it:setCondition(v) self.cond = v end
+    function it:setItemCapacity(v) self.cap = v end
+    function it:getCondition() return self.cond end
+    return it
+end
+Actions = { addOrDropItem = function(c, it) handed[#handed + 1] = { c = c, it = it, cond = it.cond, cap = it.cap } end }
+T.send = function(p, cmd, args) sent[#sent + 1] = { p = p, cmd = cmd, args = args } end
+local function craft(name, c)
+    handed, sent = {}, {}
+    P.make({ getRecipe = function() return { getName = function() return name end } end }, c)
+end
+local c77 = chr(7, 7)
+H.setRand(0) -- ZombRand(100) = 0: fails at any chance above 0
+craft("MinidoracatTesla_MakeModelYBattery", c77)
+check(#handed == 1 and handed[1].it.full == "Base.MinidoracatTesla_ModelYBattery" and handed[1].c == c77
+    and handed[1].cond == 0 and handed[1].cap == 0, "7/7 failed: one Model Y pack handed out at 0%, capacity 0")
+check(#sent == 1 and sent[1].p == c77 and sent[1].cmd == "packCraft" and sent[1].args.pn == 2,
+    "... and packCraft sent once to that player with its slot")
+H.setRand(0.25) -- 25: not below 25
+craft("MinidoracatTesla_MakeSemiBattery", c77)
+check(#handed == 1 and handed[1].it.full == "Base.MinidoracatTesla_SemiBattery" and handed[1].cond == 70
+    and handed[1].cap == 0 and #sent == 0, "7/7 roll 25: Semi pack at 70%, capacity 0, nothing sent")
+H.setRand(0)
+craft("MinidoracatTesla_MakeRoadster2Battery", chr(10, 10))
+check(#handed == 1 and handed[1].cond == 100 and #sent == 0, "10/10 never fails, even on a roll of 0: 100%")
+craft("MinidoracatTesla_MakeWallConnector", c77)
+craft("MinidoracatTesla_ScrapBattery2", c77)
+local none = #handed == 0 and #sent == 0
+craft("MinidoracatTesla_MakeModelYBattery", nil)
+check(none and #handed == 0 and #sent == 0, "another recipe's name, or no character: nothing made, nothing sent")
+H.setRand(0.5)
+Perks, instanceItem, Actions, T.send = savedPerks, savedInstance, savedActions, savedSend
+
+H.section("pack craft: the recipe script")
+local f = assert(io.open(RECIPES, "r"))
+local src = f:read("*a"):gsub("/%*.-%*/", "")
+f:close()
+local blocks = {}
+for name, body in src:gmatch("craftRecipe%s+([%w_]+)%s*(%b{})") do blocks[name] = body end
+local function field(body, key) return body:match("\n%s*" .. key .. "%s*=%s*([^,\n]+)") end
+local function amounts(part)
+    local t = {}
+    for n, it in part:gmatch("item%s+(%d+)%s+%[([%w%._]+)%]") do t[it] = tonumber(n) end -- inputs
+    for n, it in part:gmatch("item%s+(%d+)%s+([%w%._]+)") do t[it] = t[it] or tonumber(n) end -- outputs
+    local cb = part:match("item%s+(%d+)%s+tags%[base:carbattery%]")
+    if cb then t["Base.CarBattery1"] = tonumber(cb) end
+    return t
+end
+local okMake, okScrap, okHalf = true, true, true
+local makeIn, scrapOf = {}, {}
+-- the real packs: items with the pack tooltip (other tests add a fake one to T.Packs)
+local packs, okPacks = {}, true
+local fi = assert(io.open(RECIPES:gsub("recipes/MinidoracatTesla_recipes", "items/MinidoracatTesla_items"), "r"))
+for short, body in fi:read("*a"):gmatch("item%s+MinidoracatTesla_(%w+)%s*(%b{})") do
+    if body:find("Tooltip_MinidoracatTesla_Pack", 1, true) then
+        packs[#packs + 1] = "Base.MinidoracatTesla_" .. short
+        if not T.Packs[packs[#packs]] then okPacks = false end
+    end
+end
+fi:close()
+check(#packs == 10 and okPacks, "ten pack items, each with its kWh in T.Packs")
+for _, full in ipairs(packs) do
+    local short = full:sub(#"Base.MinidoracatTesla_" + 1)
+    local b = blocks["MinidoracatTesla_Make" .. short]
+    local ins = b and b:match("inputs%s*(%b{})")
+    local outs = b and b:match("outputs%s*(%b{})")
+    if not (b and outs and outs:find("item 1 " .. full, 1, true) and field(b, "Tags"):find("RemoveResultItems", 1, true)
+        and field(b, "Tags"):find("CanBeDoneFromFloor", 1, true)
+        and field(b, "OnCreate") == "MinidoracatTesla.PackCraft.make" and field(b, "AllowBatchCraft") == "false"
+        and ins:find("tags%[base:carbattery%] mode:destroy flags%[ItemCount%]")) then
+        okMake = false
+        io.write("    make recipe wrong: ", short, "\n")
+    else
+        makeIn[full] = amounts(ins)
+    end
+    local hits = 0
+    for name, body in pairs(blocks) do
+        local bi = name:match("^MinidoracatTesla_ScrapBattery%d$") and body:match("inputs%s*(%b{})")
+        local line = bi and bi:match("[^\n]*" .. full:gsub("%p", "%%%0") .. "[;%]][^\n]*")
+        if line then
+            hits = hits + 1
+            scrapOf[full] = body
+            if not (line:find("AllowDestroyedItem", 1, true) and field(body, "OnTest") == "MinidoracatTesla.PackCraft.dead"
+                and not field(body, "Tags"):find("RemoveResultItems", 1, true)) then okScrap = false end
+        end
+    end
+    if hits ~= 1 then okScrap = false; io.write("    ", short, " in ", hits, " dismantle recipes\n") end
+end
+check(okMake, "each pack has one Make<pack> recipe: that output, RemoveResultItems + CanBeDoneFromFloor, OnCreate, no batch, 12V by count")
+check(okScrap, "each pack is in exactly one dismantle recipe, AllowDestroyedItem, OnTest dead, no RemoveResultItems")
+for full, body in pairs(scrapOf) do
+    local made = makeIn[full]
+    for it, n in pairs(amounts(body:match("outputs%s*(%b{})"))) do
+        if not (made and made[it] and made[it] >= 2 * n) then
+            okHalf = false
+            io.write("    ", full, " gives back ", n, " ", it, " of ", tostring(made and made[it]), "\n")
+        end
+    end
+end
+check(okHalf, "dismantling gives back at most half of each material its pack took (12V as CarBattery1)")
+local okNames = true
+for name, body in pairs(blocks) do
+    for _, key in ipairs({ "OnCreate", "OnTest" }) do
+        local fn = field(body, key)
+        if fn then -- resolved as the engine does, table by table from the globals (LuaManager.java:1413-1445)
+            local v = _G
+            for part in fn:gmatch("[^%.]+") do v = type(v) == "table" and v[part] or nil end
+            if type(v) ~= "function" then okNames = false; io.write("    ", name, " ", key, " ", fn, " unresolved\n") end
+        end
+    end
+end
+check(okNames, "every OnCreate / OnTest in the recipe script resolves to a function")

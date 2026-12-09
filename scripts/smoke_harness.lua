@@ -486,7 +486,8 @@ function H.section(title) io.write(title, "\n") end
 
 -- ---------------------------------------------------------------- MOD under test (shared, then server)
 for _, name in ipairs({ "MinidoracatTesla/Core", "MinidoracatTesla/API", "MinidoracatTesla/Guard", "MinidoracatTesla/Spawns",
-    "MinidoracatTesla/Battery", "MinidoracatTesla/Regen", "MinidoracatTesla/Commands", "MinidoracatTesla/PackRepair" }) do
+    "MinidoracatTesla/Battery", "MinidoracatTesla/Regen", "MinidoracatTesla/Commands", "MinidoracatTesla/PackRepair",
+    "MinidoracatTesla/PackCraft" }) do
     require(name)
 end
 

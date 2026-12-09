@@ -246,4 +246,464 @@ module Base
             item 1 Base.MinidoracatTesla_RoofRackDeck,
         }
     }
+
+    /* High voltage batteries (user 2026-12-09, decisions.md; plan research/battery-craft-plan-1209.md). */
+    /* One recipe per car, MinidoracatTesla_Make<item short name>: shared/MinidoracatTesla/PackCraft.lua P.make reads the */
+    /* product from the name. RemoveResultItems (CraftRecipeData.java:1346-1347): the engine makes nothing, P.make makes */
+    /* the pack at its rolled condition (0 on a failure) before handing it out. Five tiers of materials; 12V batteries */
+    /* go whole, charged or not (ItemCount + destroy: KeepOnDeplete, ItemUser.java:67-72; vanilla recipes_electrical.txt:30). */
+    /* CanBeDoneFromFloor: materials stay on the floor (the main inventory holds 50, ISWidgetHandCraftControl.lua:342-352). */
+    craftRecipe MinidoracatTesla_MakeCybercabBattery
+    {
+        timedAction = MakingElectrical,
+        time = 600,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:60;Mechanics:30,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 3 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 12 [Base.ElectronicsScrap],
+            item 8 [Base.ElectricWire],
+            item 2 [Base.CopperScrap],
+            item 2 [Base.SheetMetal],
+            item 8 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_CybercabBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeRoadsterBattery
+    {
+        timedAction = MakingElectrical,
+        time = 600,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:60;Mechanics:30,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 3 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 12 [Base.ElectronicsScrap],
+            item 8 [Base.ElectricWire],
+            item 2 [Base.CopperScrap],
+            item 2 [Base.SheetMetal],
+            item 8 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoadsterBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeModelYBattery
+    {
+        timedAction = MakingElectrical,
+        time = 800,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:80;Mechanics:40,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 4 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 18 [Base.ElectronicsScrap],
+            item 12 [Base.ElectricWire],
+            item 3 [Base.CopperScrap],
+            item 2 [Base.SheetMetal],
+            item 10 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_ModelYBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeModel3Battery
+    {
+        timedAction = MakingElectrical,
+        time = 800,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:80;Mechanics:40,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 4 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 18 [Base.ElectronicsScrap],
+            item 12 [Base.ElectricWire],
+            item 3 [Base.CopperScrap],
+            item 2 [Base.SheetMetal],
+            item 10 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_Model3Battery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeModelYLBattery
+    {
+        timedAction = MakingElectrical,
+        time = 800,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:80;Mechanics:40,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 4 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 18 [Base.ElectronicsScrap],
+            item 12 [Base.ElectricWire],
+            item 3 [Base.CopperScrap],
+            item 2 [Base.SheetMetal],
+            item 10 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_ModelYLBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeModelSBattery
+    {
+        timedAction = MakingElectrical,
+        time = 900,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:90;Mechanics:45,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 5 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 24 [Base.ElectronicsScrap],
+            item 16 [Base.ElectricWire],
+            item 4 [Base.CopperScrap],
+            item 3 [Base.SheetMetal],
+            item 12 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_ModelSBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeModelXBattery
+    {
+        timedAction = MakingElectrical,
+        time = 900,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:90;Mechanics:45,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 5 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 24 [Base.ElectronicsScrap],
+            item 16 [Base.ElectricWire],
+            item 4 [Base.CopperScrap],
+            item 3 [Base.SheetMetal],
+            item 12 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_ModelXBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeCybertruckBattery
+    {
+        timedAction = MakingElectrical,
+        time = 1000,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:100;Mechanics:50,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 6 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 30 [Base.ElectronicsScrap],
+            item 20 [Base.ElectricWire],
+            item 5 [Base.CopperScrap],
+            item 3 [Base.SheetMetal],
+            item 14 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_CybertruckBattery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeRoadster2Battery
+    {
+        timedAction = MakingElectrical,
+        time = 1000,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:100;Mechanics:50,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 6 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 30 [Base.ElectronicsScrap],
+            item 20 [Base.ElectricWire],
+            item 5 [Base.CopperScrap],
+            item 3 [Base.SheetMetal],
+            item 14 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_Roadster2Battery,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_MakeSemiBattery
+    {
+        timedAction = MakingElectrical,
+        time = 1200,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:7;Mechanics:7,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor;RemoveResultItems,
+        category = Electrical,
+        AutoLearnAll = Electricity:7;Mechanics:7,
+        xpAward = Electricity:120;Mechanics:60,
+        AllowBatchCraft = false,
+        OnCreate = MinidoracatTesla.PackCraft.make,
+        Tooltip = Tooltip_MinidoracatTesla_MakePack,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:pliers] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 10 tags[base:carbattery] mode:destroy flags[ItemCount],
+            item 50 [Base.ElectronicsScrap],
+            item 35 [Base.ElectricWire],
+            item 10 [Base.CopperScrap],
+            item 4 [Base.SheetMetal],
+            item 20 [Base.Screws],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_SemiBattery,
+        }
+    }
+
+    /* Dismantling a 0% battery, one recipe per tier above: half of each material back (floor), screws not; the 12V */
+    /* batteries come back empty (HasNoUses, CraftRecipeManager.java:1056-1058). Fixed amounts, so the window shows */
+    /* what you get. AllowDestroyedItem takes a broken item (InputScript.java:994-996); PackCraft.lua P.dead (OnTest) */
+    /* turns down any pack above 0%. Named by tier, not car: moving a car between tiers only changes the inputs. */
+    craftRecipe MinidoracatTesla_ScrapBattery1
+    {
+        timedAction = DismantleElectrical,
+        time = 300,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:4,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor,
+        category = Electrical,
+        AutoLearnAny = Electricity:4,
+        xpAward = Electricity:10,
+        AllowBatchCraft = false,
+        OnTest = MinidoracatTesla.PackCraft.dead,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.MinidoracatTesla_CybercabBattery;Base.MinidoracatTesla_RoadsterBattery] mode:destroy flags[AllowDestroyedItem],
+        }
+        outputs
+        {
+            item 1 Base.CarBattery1 flags[HasNoUses],
+            item 6 Base.ElectronicsScrap,
+            item 4 Base.ElectricWire,
+            item 1 Base.CopperScrap,
+            item 1 Base.SheetMetal,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_ScrapBattery2
+    {
+        timedAction = DismantleElectrical,
+        time = 300,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:4,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor,
+        category = Electrical,
+        AutoLearnAny = Electricity:4,
+        xpAward = Electricity:10,
+        AllowBatchCraft = false,
+        OnTest = MinidoracatTesla.PackCraft.dead,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.MinidoracatTesla_ModelYBattery;Base.MinidoracatTesla_Model3Battery;Base.MinidoracatTesla_ModelYLBattery] mode:destroy flags[AllowDestroyedItem],
+        }
+        outputs
+        {
+            item 2 Base.CarBattery1 flags[HasNoUses],
+            item 9 Base.ElectronicsScrap,
+            item 6 Base.ElectricWire,
+            item 1 Base.CopperScrap,
+            item 1 Base.SheetMetal,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_ScrapBattery3
+    {
+        timedAction = DismantleElectrical,
+        time = 300,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:4,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor,
+        category = Electrical,
+        AutoLearnAny = Electricity:4,
+        xpAward = Electricity:10,
+        AllowBatchCraft = false,
+        OnTest = MinidoracatTesla.PackCraft.dead,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.MinidoracatTesla_ModelSBattery;Base.MinidoracatTesla_ModelXBattery] mode:destroy flags[AllowDestroyedItem],
+        }
+        outputs
+        {
+            item 2 Base.CarBattery1 flags[HasNoUses],
+            item 12 Base.ElectronicsScrap,
+            item 8 Base.ElectricWire,
+            item 2 Base.CopperScrap,
+            item 1 Base.SheetMetal,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_ScrapBattery4
+    {
+        timedAction = DismantleElectrical,
+        time = 300,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:4,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor,
+        category = Electrical,
+        AutoLearnAny = Electricity:4,
+        xpAward = Electricity:10,
+        AllowBatchCraft = false,
+        OnTest = MinidoracatTesla.PackCraft.dead,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.MinidoracatTesla_CybertruckBattery;Base.MinidoracatTesla_Roadster2Battery] mode:destroy flags[AllowDestroyedItem],
+        }
+        outputs
+        {
+            item 3 Base.CarBattery1 flags[HasNoUses],
+            item 15 Base.ElectronicsScrap,
+            item 10 Base.ElectricWire,
+            item 2 Base.CopperScrap,
+            item 1 Base.SheetMetal,
+        }
+    }
+
+    craftRecipe MinidoracatTesla_ScrapBattery5
+    {
+        timedAction = DismantleElectrical,
+        time = 300,
+        NeedToBeLearn = true,
+        SkillRequired = Electricity:4,
+        Tags = AnySurfaceCraft;CanBeDoneFromFloor,
+        category = Electrical,
+        AutoLearnAny = Electricity:4,
+        xpAward = Electricity:10,
+        AllowBatchCraft = false,
+        OnTest = MinidoracatTesla.PackCraft.dead,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep flags[Prop1],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.MinidoracatTesla_SemiBattery] mode:destroy flags[AllowDestroyedItem],
+        }
+        outputs
+        {
+            item 5 Base.CarBattery1 flags[HasNoUses],
+            item 25 Base.ElectronicsScrap,
+            item 17 Base.ElectricWire,
+            item 5 Base.CopperScrap,
+            item 2 Base.SheetMetal,
+        }
+    }
 }
