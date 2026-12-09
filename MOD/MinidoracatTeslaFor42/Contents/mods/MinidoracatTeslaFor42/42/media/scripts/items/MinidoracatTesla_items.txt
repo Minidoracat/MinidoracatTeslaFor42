@@ -1,8 +1,13 @@
 module Base
 {
+    /* DisplayName (English, as EN ItemName.json): a dedicated server loads translations before mods */
+    /* (GameServer.java:614 vs 1456), so without it an item's name there is its full type, and an item named its full */
+    /* type weighs 0 (InventoryItem.java:2756): crafted packs never dropped to the floor (Actions.addOrDropItem). */
+    /* Clients still show ItemName.json; the name is not sent with the item (InventoryItem.java:1737). */
     /* Drive battery: GasTank part item. MaxCapacity is an int (Item.java:2502-2503); exact kWh is MinidoracatTesla.Packs. */
     item MinidoracatTesla_ModelYBattery
     {
+        DisplayName = Model Y Performance High Voltage Battery (78.4 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -18,6 +23,7 @@ module Base
 
     item MinidoracatTesla_Model3Battery
     {
+        DisplayName = Model 3 Performance High Voltage Battery (78.4 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -34,6 +40,7 @@ module Base
     /* Cyberbeast: 123 kWh (tesla.com Cybertruck page 2026-10-30, Powershare: "truck's 123 kWh battery") */
     item MinidoracatTesla_CybertruckBattery
     {
+        DisplayName = Cybertruck Cyberbeast High Voltage Battery (123 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -50,6 +57,7 @@ module Base
     /* Model S Plaid: Tesla publishes no kWh; EV Database's nominal 100 kWh (ev-database.org car 3384) */
     item MinidoracatTesla_ModelSBattery
     {
+        DisplayName = Model S Plaid High Voltage Battery (100 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -66,6 +74,7 @@ module Base
     /* Model X Plaid: 100 kWh nominal (EV Database; Tesla publishes no kWh), Core.lua T.Packs */
     item MinidoracatTesla_ModelXBattery
     {
+        DisplayName = Model X Plaid High Voltage Battery (100 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -82,6 +91,7 @@ module Base
     /* Model Y L: 82.0 kWh (China MIIT filing as reported by the press; Tesla publishes no kWh), Core.lua T.Packs */
     item MinidoracatTesla_ModelYLBattery
     {
+        DisplayName = Model Y L High Voltage Battery (82 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -98,6 +108,7 @@ module Base
     /* Roadster 2.5: 56 kWh (tesla.com 2013 battery page), Core.lua T.Packs */
     item MinidoracatTesla_RoadsterBattery
     {
+        DisplayName = Roadster High Voltage Battery (56 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -114,6 +125,7 @@ module Base
     /* Cybercab: 47.6 kWh (EPA filing 326 V x 146 Ah), Core.lua T.Packs; MaxCapacity rounded up */
     item MinidoracatTesla_CybercabBattery
     {
+        DisplayName = Cybercab High Voltage Battery (47.6 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -130,6 +142,7 @@ module Base
     /* Roadster Rocket: 150 kWh (Not a Tesla App; MotorTrend only says ">100"), Core.lua T.Packs */
     item MinidoracatTesla_Roadster2Battery
     {
+        DisplayName = Roadster Rocket High Voltage Battery (150 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -146,6 +159,7 @@ module Base
     /* Semi Long Range: 822 kWh (temp/plan-semi-1117/specs.md 1), Core.lua T.Packs */
     item MinidoracatTesla_SemiBattery
     {
+        DisplayName = Semi High Voltage Battery (822 kWh),
         DisplayCategory = VehicleMaintenance,
         Weight = 45.0,
         ItemType = base:normal,
@@ -163,6 +177,7 @@ module Base
     /* vanilla EngineParts (generated/items/normal.txt:11818-11827), world model reused. Icon: drive_unit_icon.py. */
     item MinidoracatTesla_DriveUnitParts
     {
+        DisplayName = Drive Unit Parts,
         DisplayCategory = VehicleMaintenance,
         Weight = 1.0,
         ItemType = base:normal,
@@ -176,6 +191,7 @@ module Base
     /* on pick-up (ISMoveableSpriteProps.lua:142,215-224). Tile and icon by TeslaChargerArt. */
     item MinidoracatTesla_WallConnector
     {
+        DisplayName = Tesla Wall Connector (Gen 3),
         DisplayCategory = Electronics,
         ItemType = base:moveable,
         Icon = MinidoracatTesla_WallConnector,
@@ -190,6 +206,7 @@ module Base
     /* Battery.lua Create.Motor. */
     item MinidoracatTesla_MobileConnector
     {
+        DisplayName = Tesla Mobile Connector (Gen 3),
         DisplayCategory = Electronics,
         ItemType = base:moveable,
         Icon = MinidoracatTesla_MobileConnector,
@@ -208,6 +225,7 @@ module Base
     /* The tile's PickUpWeight is 400 (x10, ISMoveableSpriteProps.lua:148-149). */
     item MinidoracatTesla_Supercharger
     {
+        DisplayName = Tesla V4 Supercharger,
         DisplayCategory = Electronics,
         ItemType = base:moveable,
         Icon = MinidoracatTesla_Supercharger,
@@ -223,6 +241,7 @@ module Base
     /* (generated/items/key.txt:65-77); vanilla only sees keys loose or on a keyring, the card reader and start see the wallet too. */
     item MinidoracatTesla_KeyCard
     {
+        DisplayName = Key Card,
         DisplayCategory = Security,
         Weight = 0.01,
         ItemType = base:key,
@@ -236,6 +255,7 @@ module Base
     /* pairing swaps it for the PhoneKey below. */
     item MinidoracatTesla_Phone
     {
+        DisplayName = Smartphone,
         DisplayCategory = Electronics,
         Weight = 0.2,
         ItemType = base:normal,
@@ -246,6 +266,7 @@ module Base
 
     item MinidoracatTesla_PhoneKey
     {
+        DisplayName = Phone Key,
         DisplayCategory = Security,
         Weight = 0.2,
         ItemType = base:key,
@@ -261,6 +282,7 @@ module Base
        Hidden: the admin item list skips it (Item.java:2062-2063). */
     item MinidoracatTesla_Powershare
     {
+        DisplayName = Powershare,
         DisplayCategory = Electronics,
         Weight = 1.0,
         ItemType = base:normal,
@@ -300,6 +322,7 @@ module Base
     /* ConditionMax 100: a part's condition is its item's (VehiclePart.java:185-193); worn, welded back (fixing/). */
     item MinidoracatTesla_ArmorInner
     {
+        DisplayName = Reinforcement Kit,
         DisplayCategory = VehicleMaintenance,
         Weight = 10.0,
         ItemType = base:normal,
@@ -313,6 +336,7 @@ module Base
 
     item MinidoracatTesla_ArmorOuter
     {
+        DisplayName = Bull Bar Kit,
         DisplayCategory = VehicleMaintenance,
         Weight = 20.0,
         ItemType = base:normal,
@@ -329,6 +353,7 @@ module Base
     /* upgrade_icons.py. Crafted from a Cooler (MinidoracatTesla_recipes.txt) or loot (Charging.lua C.UPGRADE_LOOT). */
     item MinidoracatTesla_Fridge
     {
+        DisplayName = Car Fridge,
         DisplayCategory = VehicleMaintenance,
         Weight = 5.0,
         ItemType = base:normal,
@@ -347,6 +372,7 @@ module Base
     /* (Charging.lua C.UPGRADE_LOOT); new trucks carry none. */
     item MinidoracatTesla_RoofRack
     {
+        DisplayName = Cybertruck Roof Rack (Basket),
         DisplayCategory = VehicleMaintenance,
         Weight = 15.0,
         ItemType = base:normal,
@@ -360,6 +386,7 @@ module Base
     }
     item MinidoracatTesla_RoofRackDeck
     {
+        DisplayName = Cybertruck Roof Rack (Platform),
         DisplayCategory = VehicleMaintenance,
         Weight = 15.0,
         ItemType = base:normal,

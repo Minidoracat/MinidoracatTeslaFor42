@@ -9,7 +9,7 @@ scripts/verify_local.py 會呼叫；單獨跑
   沒有 skills（門檻只放在配方；有 skills 就有失敗機率，Vehicles.lua:1463-1485）
 - TeslaFridge、TeslaRoofRack：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
   拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，兩種外觀各一個物品（Upgrades.lua 的 T.RoofRack.MODEL），itemType 等於
-  它的鍵集、物品 MaxCapacity = 60，兩個物品除了 Icon、兩條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
+  它的鍵集、物品 MaxCapacity = 60，兩個物品除了 Icon 與 DisplayName、兩條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
   init 與拆裝 complete 照外觀顯示 model
 - TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的正倍數
@@ -120,8 +120,8 @@ armor_lua = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Armor.lua"), e
 guarded = re.search(r"\bA\.GUARDED\s*=\s*\{(.*?)\}", armor_lua)
 guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
 bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
-if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k != "Icon")) for it in rack_model}) != 1:
-    bad.append("兩種車頂架的物品除了 Icon 要一樣（重量、容量、車況…）")
+if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k not in ("Icon", "DisplayName"))) for it in rack_model}) != 1:
+    bad.append("兩種車頂架的物品除了 Icon 與 DisplayName 要一樣（重量、容量、車況…）")
 for it in rack_model:
     if items.get(it, {}).get("MaxCapacity") != "60":
         bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
