@@ -130,7 +130,10 @@ function H.applyRefill(v, part, r)
         -- the part of the refill a charger charges back (plugged into one with power that is not stopped or shut out,
         -- up to its target) is a loan: no wear for that part (Charging.lua C.settle charges below chg.target). A
         -- Cybertruck's feed charges only on a share: the one it holds (chg.kw), or for a full car one left to take
-        -- at its next settle (C.supplyLeft; none when the others hold it all)
+        -- at its next settle (C.supplyLeft; none when the others hold it all). shortcut: judged on the charger's state
+        -- as of its last settle, the source's reach and what it has left aside (a generator moved or nearly dry, a
+        -- Cybertruck driven off or near its limit): such a refill is not charged back yet wears nothing; exact would
+        -- book it at the charging settle that finds out
         B.repay(v, part)
         local chg, now = part:getModData().chg, B.kwh(part)
         local back = 0
