@@ -9,7 +9,7 @@
 Mod page (Steam Workshop):
 https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [olist]
-[*] [b]Find a car[/b]: the Model Y and Model 3 park in parking lots, and the Model Y also turns up in upscale neighbourhoods; the Model Y L turns up in both, at the Model Y's chance; the Model S, Model X, Roadster, Roadster Rocket and Cybertruck only turn up in upscale neighbourhoods; the Cybercab only in parking lots; the Semi and the 53 ft trailer only in long parking lots, each parked on its own, never hitched together.
+[*] [b]Find a car[/b]: the Model Y and Model 3 park in parking lots, and the Model Y also turns up in upscale neighbourhoods; the Model Y L turns up in both, at the Model Y's chance; the Model S, Model X, Roadster, Roadster Rocket and Cybertruck mostly turn up in upscale neighbourhoods, with a tiny chance in parking lots; the Cybercab only in parking lots; the Semi and the 53 ft trailer only in long parking lots, each parked on its own, never hitched together.
 [*] [b]Get the key[/b]: a Tesla's car key turns into that car's Key Card when you pick it up.
 [*] [b]Start it[/b]: sit in the driver's seat and click the power button at the top left of the dashboard (or start it the vanilla way).
 [*] [b]Charge it[/b]: with Electrical 3, make a Tesla Wall Connector (Gen 3) and mount it on a powered wall, or set a Tesla Mobile Connector (Gen 3) on the floor; right-click it to plug in the charge cable. The Tesla V4 Superchargers next to gas stations fast-charge as soon as you plug in.
@@ -52,7 +52,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:27-sx-en.jpg}}
 [list]
 [*] [b]Top trim before the end of production[/b]: both are the Plaid, built to Tesla's last official specs and owner's manuals; the mechanics window shows 1,020 hp.
-[*] [b]Where they spawn[/b]: upscale neighbourhoods only, at the Cybertruck's chance there (half the Model Y's); never in parking lots.
+[*] [b]Where they spawn[/b]: mostly in upscale neighbourhoods, at the Cybertruck's chance there (half the Model Y's); a tiny chance in parking lots too (1/150 of the Model Y's).
 [*] [b]Performance[/b]: they pull harder than the Cybertruck, and the Model S has the quickest launch of them all after the Roadster Rocket; the heavier Model X launches a little slower than the Model S. Top speed, grip and braking match the other Teslas.
 [*] [b]Battery[/b]: a 100 kWh High Voltage Battery; a full charge still goes as far as a full tank in a vanilla car of the same class. Empty to 90% takes about 8 hours on a Wall Connector and about 12 on a Mobile Connector (game time).
 [*] [b]Paints[/b]: 8 per car, one picked at random: the last 6 US paints, plus Solid Black and Deep Blue from the Chinese market before the refresh; the app's picture of the car follows the paint.
@@ -110,7 +110,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:35-roadster-en.jpg}}
 [list]
 [*] [b]The top first-generation car[/b]: the 2.5 Sport is the last and highest version of the first-generation Roadster (2010–2012 model years), built to the 2.5 owner's manual and the 2013 tesla.com site.
-[*] [b]Where it spawns[/b]: upscale neighbourhoods only, at the same chance there as the Model S, Model X and Cybertruck (half the Model Y's); never in parking lots.
+[*] [b]Where it spawns[/b]: mostly in upscale neighbourhoods, at the same chance there as the Model S, Model X and Cybertruck (half the Model Y's); a tiny chance in parking lots too (1/150 of the Model Y's).
 [*] [b]Performance[/b]: about 8 seconds to 100 km/h, a little behind the Model Y and ahead of the Model Y L, the same order as the real cars; the least thrust of any Tesla here, and the lightest car too. The mechanics window shows 400 hp: the thrust is tuned for that acceleration, not taken from the manual's 288 hp.
 [*] [b]Battery[/b]: a 56 kWh High Voltage Battery; a full charge still goes as far as a full tank in a vanilla car of the same class.
 [*] [b]16.8 kW charging limit[/b]: the real car only charges on AC, at up to 16.8 kW; all three chargers work, but it takes no more than 16.8 kW from any of them.
@@ -217,7 +217,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:47-roadster2-en.jpg}}
 [list]
 [*] [b]The flying new Roadster[/b]: of the new-generation Roadster Tesla unveiled in 2026, the Rocket is the one with thrusters and a single seat (Tesla: "Air ready with seating for one"); Tesla says production starts in 2028. Built to what Tesla has published and shown in its demo videos; what it has not published (such as the dimensions) is estimated from its official pictures.
-[*] [b]Where it spawns[/b]: upscale neighbourhoods only, at half the Roadster 2.5's chance there (a quarter of the Model Y's), the rarest Tesla in those neighbourhoods; never in parking lots.
+[*] [b]Where it spawns[/b]: mostly in upscale neighbourhoods, at half the Roadster 2.5's chance there (a quarter of the Model Y's), the rarest Tesla in those neighbourhoods; a tiny chance in parking lots too (half the Roadster 2.5's, 1/300 of the Model Y's).
 [*] [b]Performance[/b]: about 2.6 seconds to 100 km/h, the quickest launch of any Tesla here; top speed, grip and braking match the other Teslas. The mechanics window shows 1,340 hp.
 [*] [b]Battery[/b]: a 150 kWh High Voltage Battery (Tesla has not published it; the figure is from third-party reporting); a full charge still goes as far as a full tank in a vanilla car of the same class. Refilling the thrusters' air also runs on this battery, see Thrusters.
 [*] [b]Charging times[/b]: empty to 90% takes about 12 hours on a Wall Connector and about 18 on a Mobile Connector; a Supercharger peaks at 500 kW (Tesla has not published it; the figure is a Tesla engineering lead's word as reported by third parties), about 35 minutes from 10% to 90% (game time).
@@ -307,7 +307,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 === 🧰 Cybertruck (Cyberbeast)
 {{img:23-cybertruck-en.jpg}}
 [list]
-[*] [b]Where it spawns[/b]: upscale neighbourhoods only, at half the Model Y's chance there; never in parking lots.
+[*] [b]Where it spawns[/b]: mostly in upscale neighbourhoods, at half the Model Y's chance there; a tiny chance in parking lots too (1/150 of the Model Y's).
 [*] [b]Top trim Cyberbeast[/b]: the mechanics window shows 845 hp, and it pulls harder than the Model Y and Model 3; top speed, grip and braking match the two cars.
 [*] [b]Off road[/b]: on grass, dirt and other off-road ground it has more thrust and wears its tyres and suspension less, like the vanilla off-road vehicles.
 [*] [b]Battery[/b]: a 123 kWh High Voltage Battery; a full charge still goes as far as a full tank in a vanilla car of the same class. Empty to 90% takes about 10 hours on a Wall Connector and about 15 on a Mobile Connector (game time); filling it on generator power burns about 1.6 times the Model Y's fuel.

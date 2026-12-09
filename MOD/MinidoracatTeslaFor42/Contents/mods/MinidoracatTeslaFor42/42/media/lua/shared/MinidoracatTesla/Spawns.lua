@@ -12,12 +12,21 @@
 -- The Roadster Rocket (plan-roadster2-1124): the new Roadster's top version, rarer than the 2.5 Sport: the "good" zone
 -- only, at 1, the lowest weight here.
 -- The Semi and its trailer are not in these tables: the server puts them down itself (server SemiSpawn.lua).
+-- The five rare cars (Model S, Model X, Cybertruck, Roadster 2.5 Sport, Roadster Rocket) also get a tiny parking-stall
+-- weight (user 2026-12-09: "not doubled, a small chance in the normal zones"): about 20,600 stalls on the vanilla map
+-- park ~3,350 cars, so 0.02 is ~0.6 of each car per map and lifts a whole-map find from 30% to 62%; the Rocket gets
+-- half (0.01: 16% to 38%) so it stays the rarest. The engine reads spawnChance as a float (VehicleType.java:69).
 local Z = VehicleZoneDistribution
 if Z and Z.parkingstall and Z.parkingstall.vehicles then
     Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelY"] = { index = -1, spawnChance = 3 }
     Z.parkingstall.vehicles["Base.MinidoracatTesla_Model3"] = { index = -1, spawnChance = 3 }
     Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelYL"] = { index = -1, spawnChance = 3 }
     Z.parkingstall.vehicles["Base.MinidoracatTesla_Cybercab"] = { index = -1, spawnChance = 1 }
+    Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelS"] = { index = -1, spawnChance = 0.02 }
+    Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelX"] = { index = -1, spawnChance = 0.02 }
+    Z.parkingstall.vehicles["Base.MinidoracatTesla_Cybertruck"] = { index = -1, spawnChance = 0.02 }
+    Z.parkingstall.vehicles["Base.MinidoracatTesla_Roadster"] = { index = -1, spawnChance = 0.02 }
+    Z.parkingstall.vehicles["Base.MinidoracatTesla_Roadster2"] = { index = -1, spawnChance = 0.01 }
 end
 if Z and Z.good and Z.good.vehicles then
     Z.good.vehicles["Base.MinidoracatTesla_ModelY"] = { index = -1, spawnChance = 4 }

@@ -9,7 +9,7 @@
 MOD 本體（Steam Workshop）：
 https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [olist]
-[*] [b]找車[/b]：Model Y 與 Model 3 出現在停車場的停車格，Model Y 也會出現在高級住宅區；Model Y L 停車格與高級住宅區都有，機率和 Model Y 一樣；Model S、Model X、Roadster、Roadster Rocket 與 Cybertruck 只出現在高級住宅區；Cybercab 只出現在停車格；Semi 與 53 呎拖車只出現在夠長的停車場，各自停放、不會掛在一起。
+[*] [b]找車[/b]：Model Y 與 Model 3 出現在停車場的停車格，Model Y 也會出現在高級住宅區；Model Y L 停車格與高級住宅區都有，機率和 Model Y 一樣；Model S、Model X、Roadster、Roadster Rocket 與 Cybertruck 主要出現在高級住宅區，停車格只有極小的機會；Cybercab 只出現在停車格；Semi 與 53 呎拖車只出現在夠長的停車場，各自停放、不會掛在一起。
 [*] [b]拿鑰匙[/b]：拿到特斯拉的車鑰匙，它會自動變成這台車的「卡片鑰匙」。
 [*] [b]發動[/b]：坐上駕駛座，點儀表左上角的電源鍵（或用原版的發動方式）。
 [*] [b]充電[/b]：電工 3 級做一座「特斯拉第三代壁掛式充電座」裝在有電的牆上，或把「特斯拉第三代行動充電器」放在地上，右鍵它插上充電線；加油站旁的「特斯拉 V4 超級充電座」插上就是快充。
@@ -52,7 +52,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:27-sx-zh.jpg}}
 [list]
 [*] [b]停產前的頂規[/b]：兩台都是 Plaid，照停產前最後一版官網規格與車主手冊；維修介面顯示 1,020 hp。
-[*] [b]出現在哪[/b]：只在高級住宅區，在那裡的機率和 Cybertruck 一樣（Model Y 的一半）；停車格不會出現。
+[*] [b]出現在哪[/b]：主要在高級住宅區，在那裡的機率和 Cybertruck 一樣（Model Y 的一半）；停車格也有極小的機會（Model Y 的 150 分之一）。
 [*] [b]性能[/b]：推力比 Cybertruck 更大，Model S 起步是 Roadster Rocket 以外全系列最快；Model X 車比較重，起步比 Model S 慢一點。極速、抓地與煞車和其他特斯拉同級。
 [*] [b]電池[/b]：高電壓電池 100 kWh，充滿電一樣跑得和原版同級車加滿一箱油一樣遠。壁掛式從沒電充到 90% 約 8 小時、行動充電器約 12 小時（遊戲時間）。
 [*] [b]車色[/b]：每台 8 種，生成時隨機一種：停產前美國官網的 6 色，加上中國市場改款前的 Solid Black（純黑色）與 Deep Blue（深海藍）；App 的車圖跟著車色換。
@@ -110,7 +110,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:35-roadster-zh.jpg}}
 [list]
 [*] [b]初代的最高版本[/b]：2.5 Sport 是初代 Roadster 的最後一版、也是最高版本（2010–2012 年款），照 2.5 車主手冊與 2013 年官網。
-[*] [b]出現在哪[/b]：只在高級住宅區，在那裡的機率和 Model S、Model X、Cybertruck 一樣（Model Y 的一半）；停車格不會出現。
+[*] [b]出現在哪[/b]：主要在高級住宅區，在那裡的機率和 Model S、Model X、Cybertruck 一樣（Model Y 的一半）；停車格也有極小的機會（Model Y 的 150 分之一）。
 [*] [b]性能[/b]：0 到 100 km/h 約 8 秒，比 Model Y 慢一點、比 Model Y L 快，和實車的排序一樣；推力是全車系最小，車也是全車系最輕。維修介面顯示 400 hp：推力照加速調，不是車主手冊的 288 hp。
 [*] [b]電池[/b]：高電壓電池 56 kWh，充滿電一樣跑得和原版同級車加滿一箱油一樣遠。
 [*] [b]充電上限 16.8 kW[/b]：實車只能用交流電充，最高 16.8 kW；三種充電設備都能充，但從任何設備最多拿 16.8 kW。
@@ -217,7 +217,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 {{img:47-roadster2-zh.jpg}}
 [list]
 [*] [b]新一代 Roadster 的飛行版[/b]：特斯拉 2026 年發表的新一代 Roadster 裡，裝了推進器、只坐一人的 Rocket（官方：「Air ready with seating for one」）；官方說 2028 年開始量產。照官方已公布的資料與展示影片做，官方沒公布的（例如尺寸）是照官方圖片估的。
-[*] [b]出現在哪[/b]：只在高級住宅區，在那裡的機率是 Roadster 2.5 的一半（Model Y 的四分之一），是高級住宅區最少見的特斯拉；停車格不會出現。
+[*] [b]出現在哪[/b]：主要在高級住宅區，在那裡的機率是 Roadster 2.5 的一半（Model Y 的四分之一），是高級住宅區最少見的特斯拉；停車格也有極小的機會（Roadster 2.5 的一半、Model Y 的 300 分之一）。
 [*] [b]性能[/b]：0 到 100 km/h 約 2.6 秒，全車系起步最快；極速、抓地與煞車和其他特斯拉同級。維修介面顯示 1,340 hp。
 [*] [b]電池[/b]：高電壓電池 150 kWh（官方沒有公布，取自第三方報導），充滿電一樣跑得和原版同級車加滿一箱油一樣遠；推進器補氣也用這顆電池的電，見「推進器」。
 [*] [b]充電時間[/b]：壁掛式從沒電充到 90% 約 12 小時、行動充電器約 18 小時；超級充電座最高 500 kW（官方沒有公布，取自第三方轉述的特斯拉工程主管說法），從 10% 充到 90% 約 35 分鐘（遊戲時間）。
@@ -307,7 +307,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 === 🧰 Cybertruck（Cyberbeast）
 {{img:23-cybertruck-zh.jpg}}
 [list]
-[*] [b]出現在哪[/b]：只在高級住宅區，在那裡的機率是 Model Y 的一半；停車格不會出現。
+[*] [b]出現在哪[/b]：主要在高級住宅區，在那裡的機率是 Model Y 的一半；停車格也有極小的機會（Model Y 的 150 分之一）。
 [*] [b]頂規 Cyberbeast[/b]：維修介面顯示 845 hp，推力比 Model Y、Model 3 大；極速、抓地與煞車和兩台轎車同級。
 [*] [b]越野[/b]：在草地、泥土這類越野地面推力比較大、輪胎與懸吊磨損比較少，和原版越野車同級。
 [*] [b]電池[/b]：高電壓電池 123 kWh，充滿電一樣跑得和原版同級車加滿一箱油一樣遠。壁掛式從沒電充到 90% 約 10 小時、行動充電器約 15 小時（遊戲時間）；用發電機的電充滿，耗油約是 Model Y 的 1.6 倍。

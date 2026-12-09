@@ -722,14 +722,16 @@ check(Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelY"].spawnChance == 3
     and Z.good.vehicles["Base.MinidoracatTesla_ModelY"].spawnChance == 4, "spawn table Model Y: parkingstall 3, good 4")
 check(Z.parkingstall.vehicles["Base.MinidoracatTesla_Model3"].spawnChance == 3
     and Z.good.vehicles["Base.MinidoracatTesla_Model3"] == nil, "spawn table Model 3: parkingstall 3, not in good")
-check(Z.good.vehicles["Base.MinidoracatTesla_ModelS"].spawnChance == 2
-    and Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelS"] == nil, "spawn table Model S: good 2, not in parking stalls")
-check(Z.good.vehicles["Base.MinidoracatTesla_ModelX"].spawnChance == 2
-    and Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelX"] == nil, "spawn table Model X: good 2, not in parking stalls")
+for _, s in ipairs({ "ModelS", "ModelX", "Cybertruck", "Roadster" }) do
+    check(Z.good.vehicles["Base.MinidoracatTesla_" .. s].spawnChance == 2
+        and Z.parkingstall.vehicles["Base.MinidoracatTesla_" .. s].spawnChance == 0.02,
+        "spawn table " .. s .. ": good 2, parking stalls 0.02 (a small chance outside upscale areas)")
+end
+check(Z.good.vehicles["Base.MinidoracatTesla_Roadster2"].spawnChance == 1
+    and Z.parkingstall.vehicles["Base.MinidoracatTesla_Roadster2"].spawnChance == 0.01,
+    "spawn table Roadster Rocket: good 1, parking stalls 0.01 (half the other rare cars: stays the rarest)")
 check(Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelYL"].spawnChance == 3
     and Z.good.vehicles["Base.MinidoracatTesla_ModelYL"].spawnChance == 4, "spawn table Model Y L: parkingstall 3, good 4")
-check(Z.good.vehicles["Base.MinidoracatTesla_Roadster"].spawnChance == 2
-    and Z.parkingstall.vehicles["Base.MinidoracatTesla_Roadster"] == nil, "spawn table Roadster: good 2, not in parking stalls")
 check(Z.parkingstall.vehicles["Base.MinidoracatTesla_Cybercab"].spawnChance == 1
     and Z.good.vehicles["Base.MinidoracatTesla_Cybercab"] == nil, "spawn table Cybercab: parkingstall 1, not in good (a fleet car)")
 for _, s in ipairs({ "Base.MinidoracatTesla_Semi", "Base.MinidoracatTesla_SemiTrailer" }) do
