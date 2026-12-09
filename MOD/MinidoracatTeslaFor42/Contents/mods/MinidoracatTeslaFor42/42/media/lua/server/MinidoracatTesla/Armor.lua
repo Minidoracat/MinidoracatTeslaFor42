@@ -148,6 +148,19 @@ function A.resnap(v)
     if e then pass(v, e) end
 end
 
+-- one part's condition changed on purpose (the pack's electrical wear, Battery.lua B.wear): the snapshot takes that
+-- part as it is now; what the kit owes the others waits for its minute, after the sentry scan
+function A.keep(v, part)
+    local e = entry(v)
+    if not e or v:getPartCount() ~= e.n then return end
+    for i = 1, #e.parts do
+        if e.parts[i] == part then
+            e.c[i] = part:getCondition()
+            return
+        end
+    end
+end
+
 -- the kit loses the points it gave back * 100 / its size, randomly rounded (a small loss often rounds to 0: nothing to
 -- send)
 local function bill(v, kit, cap, used)

@@ -513,6 +513,8 @@ local function clearChg(vehicle, part)
             local share = ended and h > C.MAX_STEP_H and C.MAX_STEP_H / h or 1
             C.payFed(vehicle, part, chg, not away and sup or nil, chg.power, share)
         end
+        -- a thruster refill's loan this charger did not charge back yet goes with the cable: worn (Thruster.lua)
+        if chg and chg.loan then B.wearKwh(vehicle, part, chg.loan) end
     end)
     if not ok then T.log("sentry / own loads before unplug failed: " .. tostring(err)) end
     local raised = (part:getModData().chg or {}).wing
@@ -649,7 +651,12 @@ function C.settle(o, now, ...)
             end
         end
     end
-    if gotK > 0 then chg.added = (chg.added or 0) + B.add(v, gotK, chg.target) end
+    if gotK > 0 then
+        local got = B.add(v, gotK, chg.target)
+        chg.added = (chg.added or 0) + got
+        -- a thruster refill's loan (Thruster.lua H.applyRefill) is paid off by the charge it gets
+        if chg.loan then chg.loan = chg.loan - got > T.KWH_EPS and chg.loan - got or nil end
+    end
     -- that ran it dry (a generator's fuel, a bank's charge, a Cybertruck's limit): whatever else powers it from now on.
     -- The bank that powered these hours pays their loads below (chg.fed), dry or not
     local fedBank = src == "solar" and gen
@@ -714,6 +721,12 @@ function C.settle(o, now, ...)
         chg.paused = nil
     end
     chg.src = charging
+    -- what a thruster refill borrowed and this charger does not charge back now (stopped, full on a lowered target,
+    -- no power or no share): worn as any discharge; still charging, the next settle pays it off
+    if chg.loan and not charging then
+        B.wearKwh(v, part, chg.loan)
+        chg.loan = nil
+    end
     -- from a Cybertruck kw is the charging share: 0 while full, stopped or shut out, given back to the others
     if fromCar(power) then
         chg.kw = charging and kwS or 0

@@ -44,7 +44,8 @@ end
 -- SP has no startEngine command: the car controller starts the engine itself on a drive key (CarController.java:
 -- 329-337, 938-941), past the guard above and ISStartVehicleEngine. A 0% pack's charge is cleared on that key, before
 -- the start finds fuel (VehicleEngine.java:311-316): it fails as an empty pack's does (card #214 E2E bw214-sp-*).
--- shortcut: keyboard only; a controller's trigger waits for the next part update (a game minute), as before.
+-- A controller's trigger has no key event: a pack that died with charge left is cleared at the motor's next
+-- once-a-second check (Core.lua CheckEngine.Battery), so at most one start runs and shuts off within a second.
 function T.onDriveKey(key)
     local core = getCore()
     -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl

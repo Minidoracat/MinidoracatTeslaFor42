@@ -22,10 +22,9 @@ local function now() return getGameTime():getWorldAgeHours() end
 -- standby (Battery.onCharger): free until `freeUntil` (world hour), by default until its power ended
 -- (Charge.powerUntil: the grid shut-off, which an unloaded car can pass; without that module, while plugged in). On a
 -- generator that standby costs its fuel (chg.fed, as Battery.draw).
--- vehicle id -> true while its standby is settled: a pack write in there can wear a point, and the wear's early kit
--- settle (Battery.lua B.wear -> Armor.lua A.settle -> S.look) must not settle or alert the same car again (it would
--- take the same stretch twice and ring twice). shortcut: a loss on another window the kit then puts back unseen goes
--- unreported; it takes that wear point landing in the minute of that loss.
+-- vehicle id -> true while its standby is settled: a re-entry guard, so nothing in there settles or alerts the same
+-- car again (it would take the same stretch twice and ring twice). Electrical wear no longer settles the whole kit
+-- (Battery.lua B.wear touches the pack's snapshot alone), so another window's loss waits for the minute's scan.
 local busy = {}
 
 local function settle(vehicle, ...)

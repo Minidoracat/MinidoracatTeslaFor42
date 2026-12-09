@@ -82,9 +82,21 @@ do
     local v = H.vehicle({ kwh = 40 })
     local p = B.part(v)
     p:setCondition(0)
-    -- raw content is still 40; CheckEngine must already refuse
-    check(v:hasEnoughGasToRun() and T.CheckEngine.Battery(v, p) == false,
-        "CheckEngine.Battery returns false at 0% even before raw content is zeroed")
+    -- raw content is still 40: CheckEngine refuses and clears it (the once-a-second check that shuts a running motor
+    -- off, card #214 items 2-3), so the next start finds no charge; a second call sends nothing more
+    local ce0 = v.transmits
+    check(v:hasEnoughGasToRun() and T.CheckEngine.Battery(v, p) == false and p:getContainerContentAmount() == 0
+        and not v:hasEnoughGasToRun() and v.transmits == ce0 + 1,
+        "CheckEngine.Battery at 0% with charge left: false, and the charge is cleared (hasEnoughGasToRun false)")
+    T.CheckEngine.Battery(v, p)
+    check(v.transmits == ce0 + 1, "CheckEngine.Battery on the cleared 0% pack: nothing more sent")
+    -- an MP client has no B.check (server/ Battery.lua): it only refuses
+    local bc0 = B.check
+    B.check = nil
+    p:setContainerContentAmount(40)
+    local ceClient = T.CheckEngine.Battery(v, p)
+    B.check = bc0
+    check(ceClient == false and p:getContainerContentAmount() == 40, "CheckEngine.Battery without B.check (MP client): false, charge untouched")
     p:setCondition(1)
     check(T.CheckEngine.Battery(v, p) == true, "CheckEngine.Battery returns true at 1% with charge")
 
@@ -172,6 +184,18 @@ do
         "Cybercab (47.6) and Semi (822): discharging 2 nominal packs each wears both 100 -> 98")
     check(touched[cc] == 2 and touched[sm] == 2,
         "each whole point of wear tells VehicleManager's parked guard (MVM.Parked.touch), so it keeps the new condition")
+    -- a VehicleManager with Parked.adjust: only the pack's baseline moves, by the points worn (no whole-car touch,
+    -- which took other parts' unrestored losses as the new baseline; card #214 item 4)
+    local adj, tch = {}, 0
+    MinidoracatVehicleManager = { Parked = { touch = function() tch = tch + 1 end,
+        adjust = function(car, id, d) adj[#adj + 1] = { car, id, d } end } }
+    for _ = 1, 2 do
+        B.set(cc, cp, B.capacity(cp))
+        B.set(cc, cp, B.kwh(cp) - B.nominal(cp) * 0.5)
+    end
+    MinidoracatVehicleManager = savedMVM
+    check(cp:getCondition() == 97 and #adj == 1 and adj[1][1] == cc and adj[1][2] == "GasTank" and adj[1][3] == -1 and tch == 0,
+        "with Parked.adjust: one point worn moves the pack's baseline by -1 (adjust), no touch")
     H.removeVehicle(cc)
     H.removeVehicle(sm)
 
@@ -376,16 +400,20 @@ do
     check(gas:getCondition() == 98 and armorPart:getCondition() == 100,
         "after A.minute(): kit NOT charged and battery NOT restored back to 100")
 
-    -- Pending exterior crash on door + electrical wear: kit heals the door, preserves the battery's wear
+    -- Pending exterior crash on door + electrical wear: the wear point touches the pack's snapshot alone (A.keep), the
+    -- door waits for the kit's minute (after the sentry scan), which heals it and keeps the battery's wear
     door:setCondition(80) -- 20 pts exterior hit not yet settled
     B.set(v, gas, B.capacity(gas))
     B.set(v, gas, B.kwh(gas) - 50)
     B.set(v, gas, B.capacity(gas))
     B.set(v, gas, B.kwh(gas) - 50) -- 1 more point -> 97
+    local doorAt, kitAt = door:getCondition(), armorPart:getCondition()
+    T.Armor.minute()
     local kitAfter = armorPart:getCondition()
     T.Armor.minute()
-    check(door:getCondition() == 100 and gas:getCondition() == 97 and kitAfter < 100 and armorPart:getCondition() == kitAfter,
-        "crash damage on door healed by kit while battery wear (98 -> 97) stays and is not restored by next A.minute")
+    check(gas:getCondition() == 97 and doorAt == 80 and kitAt == 100 and door:getCondition() == 100 and kitAfter < 100
+        and armorPart:getCondition() == kitAfter,
+        "wear 98 -> 97 with a door hit pending: the door waits for the kit's minute, then healed; the wear is not restored")
 
     -- A hit takes the pack to 0% before the kit's minute: B.check lets the kit pay first, the charge stays
     B.set(v, gas, 60)
@@ -690,6 +718,44 @@ do
     T.Fridge, B.repay = fr0, repayStub
     check(p:getCondition() == 98 and p:getModData().chg.paused == "full",
         "C.settle with a wear point booked after the charge: between the new and the old target reads full")
+    -- a thruster refill's loan (chg.loan, card #214 item 1): the charge pays it off and it wears nothing; what the
+    -- charger does not charge back (no power at the next settle, the cable gone) is worn then
+    B.repay = repay0
+    local sf0 = T.Solar.find
+    T.Solar.find = function() return nil end
+    local function wearNow() return p:getInventoryItem():getModData().wear or 0 end
+    local function refill(kwh) T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = kwh, gas = 1, now = 0 }) end
+    local nomL, chgL = B.nominal(p), p:getModData().chg
+    B.set(v, p, B.capacity(p) * 0.9) -- at its 90% target
+    p:getInventoryItem():getModData().wear = 0 -- that write was a discharge: start from no wear
+    refill(4)
+    local loanFull = chgL.loan
+    H.setHours(1216)
+    C.settle(lo, H.hours())
+    check(near(loanFull, 4, 1e-6) and chgL.loan == nil and near(B.kwh(p), B.capacity(p) * 0.9, 1e-3) and near(wearNow(), 0, 1e-9),
+        "a refill on a full car on the grid: 4 kWh lent (chg.loan), charged back at the next settle, no wear")
+    B.set(v, p, B.capacity(p) * 0.5)
+    p:getInventoryItem():getModData().wear = 0
+    C.settle(lo, H.hours()) -- no time passed: charging from now on
+    refill(4)
+    H.setHours(1216.1)
+    C.settle(lo, H.hours())
+    local loanLeft = chgL.loan
+    check(loanLeft and loanLeft > 0 and loanLeft < 4 and chgL.paused == nil and near(wearNow(), 0, 1e-9),
+        "a loan partly charged back while charging goes on: the rest stays lent (" .. tostring(loanLeft) .. "), no wear")
+    T.gridReaches = function() return false end
+    H.setHours(1216.2)
+    C.settle(lo, H.hours())
+    check(chgL.loan == nil and chgL.paused == "nopower" and near(wearNow(), (loanLeft or 0) / nomL, 1e-6),
+        "the power gone at the next settle (nopower): what was not charged back is worn as a discharge")
+    T.gridReaches = function() return true end
+    H.setHours(1216.3)
+    C.settle(lo, H.hours())
+    p:getInventoryItem():getModData().wear = 0
+    refill(3)
+    C.stop(lo, v, "tooFar")
+    check(p:getModData().chg == nil and near(wearNow(), 3 / nomL, 1e-6), "a loan still owed when the cable goes (tooFar): worn")
+    T.Solar.find, B.repay = sf0, repayStub
     -- the car's loads a source could not pay come off a pack the kit owes (here a hit to 0%: it reads 0 kWh) with the
     -- debt below 0 kept for B.set to move (C.payFed unclamped)
     p:getModData().chg = nil

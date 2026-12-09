@@ -337,6 +337,34 @@ do
     S.disarm(rc, "rowner")
     F.online = online0
 end
+-- a wear point booked in that settle touches the pack's kit snapshot alone (Battery.lua B.wear -> Armor.lua A.keep):
+-- no early whole-car kit settle that would put another hit window back before the minute's scan saw it (card #214)
+do
+    local kc = F.track(F.vehicle({ pct = 80 }))
+    local kOwner = F.player("kowner", { keys = { [kc.keyId] = true } })
+    local online0, armor0, h0 = F.online, T.Armor, F.hours
+    F.online = { kOwner }
+    cmds.sentryArm(kOwner, { vid = kc:getId() })
+    F.sent = {}
+    local g = kc.parts.GasTank
+    g:getInventoryItem():getModData().wear = 0.999
+    local keeps, settles = 0, 0
+    T.Armor = { pay = function() return false end, keep = function(_, q) if q == g then keeps = keeps + 1 end end,
+        around = function(_, fn) settles = settles + 1; return fn() end, settle = function() settles = settles + 1 end }
+    kc.parts.Windshield.cond = 60
+    F.hours = F.hours + 2
+    local c0 = g:getCondition()
+    S.settle(kc)
+    local cWorn, rang = g:getCondition(), kc.alarmTriggered
+    T.Armor = armor0
+    F.fire("EveryOneMinute")
+    F.hours = h0
+    check(cWorn == c0 - 1 and keeps == 1 and settles == 0 and rang == 0 and kc.parts.Windshield.cond == 60
+        and kc.alarmTriggered == 1 and alertsTo("kowner") == 1 and F.lastSent("alert").args.what == "windowHit",
+        "a wear point in the standby settle: pack snapshot only (A.keep), no kit settle; the hit window rings at the scan")
+    S.disarm(kc, "kowner")
+    F.online = online0
+end
 -- the low-battery floor is read after the kit pays the pack back: 22% of the whole pack less 3% of standby is below
 -- 20% of it, though not below 20% of the damaged pack's capacity (round 4 Codex)
 do

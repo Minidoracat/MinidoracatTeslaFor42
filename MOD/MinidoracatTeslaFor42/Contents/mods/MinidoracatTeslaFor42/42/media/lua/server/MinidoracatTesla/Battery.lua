@@ -17,17 +17,11 @@ T.MOBILE_IN_TRUNK_PCT = 25
 T.PHONE_IN_GLOVEBOX_PCT = 25
 T.InstallComplete = T.InstallComplete or {}
 
--- Run fn inside Armor.around when present: protection kits settle pending exterior damage first (refitting a pane or
--- light knocked out, as their minute does: the new snapshot would else keep it lost) and re-snapshot afterwards, so
--- intentional pack changes (electrical wear, a dead pack's charge) are neither blocked nor restored on the next minute.
-local function kept(v, fn)
-    local A = T.Armor
-    if A and A.around then return A.around(v, fn, true) end
-    return fn()
-end
-
 -- Apply electrical wear (condition points) to the pack item. Fractional points accumulate on item modData.wear; only
 -- whole points are deducted, stopping at 1% (0% comes from physical damage only). Returns whole points deducted.
+-- A protection kit pays what it still owes the pack first (B.repay); then only the pack's snapshot takes the worn
+-- condition (Armor.lua A.keep), so the kit neither absorbs nor restores wear, and what it owes the other parts waits
+-- for its minute, after the sentry scan (a whole-car settle here put another pane back before the scan saw it).
 function B.wear(vehicle, part, points)
     if type(points) ~= "number" or points <= 0 or points ~= points then return 0 end
     local item = part and part:getInventoryItem()
@@ -39,28 +33,40 @@ function B.wear(vehicle, part, points)
         imd.wear = w
         return 0
     end
-    local dropped = 0
-    kept(vehicle, function()
-        local cur = part:getCondition()
-        if cur <= 1 then
-            imd.wear = 0
-            return
-        end
-        local nxt = math.max(1, cur - whole)
-        dropped = cur - nxt
-        imd.wear = nxt <= 1 and 0 or math.max(0, w - dropped)
-        if dropped > 0 then
-            part:setCondition(nxt)
-            vehicle:transmitPartCondition(part)
-            -- the smaller pack can no longer hold what it had (the mechanics window shows the raw content)
-            local cap = B.capacity(part)
-            if part:getContainerContentAmount() > cap then part:setContainerContentAmount(cap) end
-            -- VehicleManager's parked guard would put the condition back (ParkedGuard.lua:258-261)
-            local mvm = MinidoracatVehicleManager
-            if mvm and mvm.Parked and mvm.Parked.touch then mvm.Parked.touch(vehicle) end
-        end
-    end)
+    B.repay(vehicle, part) -- only raises it
+    local cur = part:getCondition()
+    local nxt = math.max(1, cur - whole)
+    local dropped = cur - nxt
+    imd.wear = nxt <= 1 and 0 or math.max(0, w - dropped)
+    part:setCondition(nxt)
+    vehicle:transmitPartCondition(part)
+    -- the smaller pack can no longer hold what it had (the mechanics window shows the raw content)
+    local cap = B.capacity(part)
+    if part:getContainerContentAmount() > cap then part:setContainerContentAmount(cap) end
+    local A = T.Armor
+    if A and A.keep then A.keep(vehicle, part) end
+    -- VehicleManager's parked guard would put the condition back (ParkedGuard.lua restore): its baseline for this
+    -- part alone moves with the wear (Parked.adjust); an older VehicleManager re-takes the whole car's (touch)
+    local P = MinidoracatVehicleManager and MinidoracatVehicleManager.Parked
+    if P and P.adjust then
+        P.adjust(vehicle, part:getId(), -dropped)
+    elseif P and P.touch then
+        P.touch(vehicle)
+    end
     return dropped
+end
+
+-- condition points a discharge of kwh wears (BatteryWearMultiplier x nominal packs); 0 when wear is off or no pack
+local function wearPoints(part, kwh)
+    local mul, nom = T.wearMul(), B.nominal(part)
+    if mul <= 0 or nom <= 0 then return 0 end
+    return kwh / nom * B.WEAR_PER_PACK * mul
+end
+
+-- Wear for kwh discharged outside B.set: a thruster refill's loan a charger did not charge back (Charging.lua)
+function B.wearKwh(vehicle, part, kwh)
+    if type(kwh) ~= "number" or kwh <= 0 then return 0 end
+    return B.wear(vehicle, part, wearPoints(part, kwh))
 end
 
 -- A hit a protection kit still owes the pack, paid back now (Armor.lua A.pay): read before it, the charge is cut to
@@ -98,16 +104,13 @@ function B.set(vehicle, part, kwh, ...)
         local imd = item:getModData()
         if cap > 0 and kwh >= cap * 0.1 - 1e-6 then imd.deep = nil end
         local used = before - kwh - (type(free) == "number" and free or 0)
-        if used > 0 and cap > 0 then
-            local mul, nom = T.wearMul(), B.nominal(part)
-            if mul > 0 and nom > 0 then
-                local pts = used / nom * B.WEAR_PER_PACK * mul
-                if before > 0 and kwh <= 0 and not imd.deep then
-                    imd.deep = true
-                    pts = pts + B.WEAR_PER_PACK * mul
-                end
-                B.wear(vehicle, part, pts)
+        local pts = used > 0 and cap > 0 and wearPoints(part, used) or 0
+        if pts > 0 then
+            if before > 0 and kwh <= 0 and not imd.deep then
+                imd.deep = true
+                pts = pts + B.WEAR_PER_PACK * T.wearMul()
             end
+            B.wear(vehicle, part, pts)
         end
     end
     return kwh
@@ -130,9 +133,8 @@ function B.check(vehicle, ...) -- ...: the pack part when the caller has it (the
         vehicle:transmitPartModData(part)
     end
     if item and part:getCondition() <= 0 then
-        kept(vehicle, function()
-            if part:getCondition() <= 0 and part:getContainerContentAmount() > 0 then B.set(vehicle, part, 0) end
-        end)
+        B.repay(vehicle, part) -- the kit pays the pack alone (Armor.lua A.pay); the other parts wait for its minute
+        if part:getCondition() <= 0 and part:getContainerContentAmount() > 0 then B.set(vehicle, part, 0) end
     end
 end
 

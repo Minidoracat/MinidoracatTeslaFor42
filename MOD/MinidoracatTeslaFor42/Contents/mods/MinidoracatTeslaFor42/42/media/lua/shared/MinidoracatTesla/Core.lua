@@ -792,8 +792,12 @@ end
 
 -- GasTank checkEngine (shared: isEngineWorking runs on clients too, VehicleParts.java:167-177, e.g. the radial
 -- menu's start-engine slice ISVehicleMenu.lua:88-106). Empty pack = cannot start. A plugged-in car may start (powers
--- on in Park, owner's manual "Shifting"); CheckOperate keeps it from driving off.
+-- on in Park, owner's manual "Shifting"); CheckOperate keeps it from driving off. A running engine is checked once a
+-- second (VehicleEngine.java:192-238, server / SP), but a start looks only at hasEnoughGasToRun (:310-324): a pack
+-- that went to 0% with charge left (driving, or a VehicleManager key's start that skips Keys.lua) has that charge
+-- cleared at the check that shuts the motor off, so the next start fails (B.check: server / SP only, once per pack).
 function T.CheckEngine.Battery(vehicle, part)
+    if B.check and B.dead(part) and part:getContainerContentAmount() > 0 then B.check(vehicle, part) end
     return B.usable(part) and vehicle:hasEnoughGasToRun()
 end
 
