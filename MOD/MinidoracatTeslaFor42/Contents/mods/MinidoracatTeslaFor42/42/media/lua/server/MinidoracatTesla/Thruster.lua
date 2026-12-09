@@ -129,12 +129,13 @@ function H.applyRefill(v, part, r)
     if r.pack > 0 then
         -- the part of the refill a charger charges back (plugged into one with power that is not stopped or shut out,
         -- up to its target) is a loan: no wear for that part (Charging.lua C.settle charges below chg.target). A
-        -- Cybertruck's feed charges only on a share it holds now (chg.kw; 0 while full: the others may hold it all)
+        -- Cybertruck's feed charges only on a share: the one it holds (chg.kw), or for a full car one left to take
+        -- at its next settle (C.supplyLeft; none when the others hold it all)
         B.repay(v, part)
         local chg, now = part:getModData().chg, B.kwh(part)
         local back = 0
         if B.onCharger(part) and chg.paused ~= "stopped" and chg.paused ~= "nopower"
-            and not (chg.sup and (chg.kw or 0) <= 0) then
+            and not (chg.sup and (chg.kw or 0) <= 0 and T.Charge.supplyLeft(chg) <= 0) then
             back = math.max(0, math.min(r.pack, B.capacity(part) * (chg.target or 100) / 100 - (now - r.pack)))
         end
         B.set(v, part, now - r.pack, back)

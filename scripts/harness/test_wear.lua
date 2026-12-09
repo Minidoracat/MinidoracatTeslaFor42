@@ -221,18 +221,37 @@ do
         and near(wNoPower, wPlain + 10 / nom, 1e-6) and near(wTarget, wNoPower + 5 / nom, 1e-6) and p:getCondition() == 99,
         "charging, clamping, powered-charger B.draw and a refill the charger charges back cause zero wear; a refill while "
             .. "stopped or shut out (nopower), the part above the target, and a plain pack draw while plugged in wear")
-    -- a Cybertruck's feed while full holds no share (chg.kw 0: the others may hold it all, round 4 Codex): the refill
-    -- wears; with a share it holds, it is charged back
+    -- a Cybertruck's feed while full holds no share (chg.kw 0): the refill is charged back from the next settle while
+    -- the truck has some left (C.supplyLeft), else (the others hold it all) it wears; with a share held, no wear
+    -- (rounds 4, 5)
+    local sl0, left = T.Charge.supplyLeft, 0
+    T.Charge.supplyLeft = function(c) return c.sup == 9907 and left or 0 end
     p:getInventoryItem():getModData().wear = 0
     B.set(v, p, B.capacity(p) * 0.9)
-    p:getModData().chg = { x = 1, y = 1, z = 0, power = "powershare", sup = 7, kw = 0, paused = "full", target = 100 }
+    p:getModData().chg = { x = 1, y = 1, z = 0, power = "powershare", sup = 9907, kw = 0, paused = "full", target = 100 }
     T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
     local wFull0 = p:getInventoryItem():getModData().wear
-    p:getModData().chg.kw, p:getModData().chg.paused = 11, nil
+    left = 11
     T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
-    check(near(wFull0, 10 / nom, 1e-6) and near(p:getInventoryItem():getModData().wear, wFull0, 1e-9),
-        "a refill on a full car fed by a Cybertruck (no share held) wears; with a share held it is charged back, no wear")
+    local wFullLeft = p:getInventoryItem():getModData().wear
+    p:getModData().chg.kw, p:getModData().chg.paused, left = 11, nil, 0
+    T.Thruster.applyRefill(v, p, { thr = { gas = 0 }, pack = 10, gas = 1, now = 0 })
+    T.Charge.supplyLeft = sl0
+    check(near(wFull0, 10 / nom, 1e-6) and near(wFullLeft, wFull0, 1e-9) and near(p:getInventoryItem():getModData().wear, wFull0, 1e-9),
+        "a refill on a full car fed by a Cybertruck: wears with nothing left to take, not with some left; nor with a share held")
     p:getModData().chg = nil
+    -- C.supplyLeft itself: the truck's whole supply with nobody drawing on it, 0 at its discharge limit or not loaded
+    local cbk0, ps0, avail = T.Charge.carByKey, T.Powershare, 5
+    T.Charge.carByKey = function(k) return k == 9907 and {} or nil end
+    T.Powershare = { avail = function() return avail end }
+    local sOn = T.Charge.supplyLeft({ sup = 9907, power = "outlet" })
+    avail = 0
+    local sDry = T.Charge.supplyLeft({ sup = 9907, power = "outlet" })
+    avail = 5
+    local sGone = T.Charge.supplyLeft({ sup = 9908, power = "outlet" })
+    T.Charge.carByKey, T.Powershare = cbk0, ps0
+    check(near(sOn, T.OUTLET_KW * T.chargeMul(), 1e-9) and sDry == 0 and sGone == 0,
+        "C.supplyLeft: a truck's whole outlet with no draws; 0 at its discharge limit or not loaded")
 
     -- 1% floor: electrical wear never reaches 0%
     p:setCondition(2)
@@ -660,6 +679,17 @@ do
     T.Thruster.settle, T.Thruster.conf, B.repay = hs0, hc0, repayStub
     check(p:getCondition() == 99 and near(B.kwh(p), B.capacity(p) * 0.9, 1e-3) and p:getModData().chg.paused == "full",
         "C.settle with a refill wearing a point: the target read after it, charged to 90% of the smaller pack, full")
+    -- a wear point booked after the charge (the standby, the loads: settleSentry stands in) shrinks the target too: a
+    -- charge between the new and the old target reads full (round 5 Grok)
+    local fr0 = T.Fridge
+    B.repay = repay0
+    T.Fridge = { settleAll = function(car) local q = B.part(car); q:setCondition(q:getCondition() - 1) end }
+    local c99, c98 = B.capacity(p), B.nominal(p) * (1 - T.capLoss() * 0.02)
+    p:setContainerContentAmount(0.9 * (c99 + c98) / 2)
+    C.settle(lo, H.hours()) -- no time since the last settle: nothing charged
+    T.Fridge, B.repay = fr0, repayStub
+    check(p:getCondition() == 98 and p:getModData().chg.paused == "full",
+        "C.settle with a wear point booked after the charge: between the new and the old target reads full")
     -- the car's loads a source could not pay come off a pack the kit owes (here a hit to 0%: it reads 0 kWh) with the
     -- debt below 0 kept for B.set to move (C.payFed unclamped)
     p:getModData().chg = nil

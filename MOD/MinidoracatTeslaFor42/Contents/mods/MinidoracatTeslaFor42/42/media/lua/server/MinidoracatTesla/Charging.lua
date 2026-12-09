@@ -267,6 +267,14 @@ local function shareLeft(o, key, src)
     end
     return math.max(0, (src == "powershare" and T.PS_KW or T.OUTLET_KW) * T.chargeMul() - used)
 end
+-- kW the Cybertruck chg runs on (chg.sup, chg.power) has left for a car holding none of it: a full one (C.settle gives
+-- its share back), that gets one at its next settle. 0: the others hold it all, or the truck is not loaded or at its
+-- discharge limit (Thruster.lua H.applyRefill: a full car's refill is charged back only with some left)
+function C.supplyLeft(chg)
+    local sup = C.carByKey(chg.sup)
+    if not (sup and T.Powershare and T.Powershare.avail(sup) > 0) then return 0 end
+    return shareLeft(nil, chg.sup, chg.power)
+end
 -- The charging kW charger o gets from sup from now on (0: the others hold it all; the car still runs on sup). A car
 -- full or stopped holds 0 (C.settle). ponytail: first come first served; a share another car gave back reaches this
 -- one from its next settle on (hourly at most), never for the stretch already run (C.settle wasKw).
@@ -691,6 +699,9 @@ function C.settle(o, now, ...)
     chg.power = power
     chg.sup = fromCar(power) and gen:getKeyId() or nil
     chg.supX, chg.supY = chg.sup and gen:getX() or nil, chg.sup and gen:getY() or nil -- where it fed from (capped above)
+    -- the standby and the loads booked above may have worn a point: the target on the pack as it is now
+    cap = B.capacity(part)
+    limit = cap * chg.target / 100
     local left = math.max(0, limit - B.kwh(part))
     local charging = power
     if chg.paused == "stopped" then
