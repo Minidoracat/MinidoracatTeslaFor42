@@ -1,6 +1,6 @@
 -- 高電壓電池製作（shared PackCraft.lua、scripts/recipes/MinidoracatTesla_recipes.txt）：失敗率與成品耐久的公式、
 -- 拆解只收 0% 的電池、成品在發放之前就是最終耐久與 0 電量、失敗送一次 packCraft；腳本裡十款各一條製作、五條拆解、
--- 退料不過半、OnCreate／OnTest 名稱解析得到函式。
+-- 退料正好是材料的一半（向下取整、螺絲不退、退回的 12V 沒電）、OnCreate／OnTest 名稱解析得到函式。
 local check = H.check
 local T = MinidoracatTesla
 local P = T.PackCraft
@@ -35,7 +35,9 @@ check(P.dead(item("Base.Screwdriver", 100)) == true and P.dead(item("Base.Minido
 
 H.section("pack craft: the pack reaches the player already at its final condition, empty")
 local handed, sent = {}, {}
+local built = 0
 instanceItem = function(full)
+    built = built + 1
     local it = { full = full, cond = 100, cap = -1 }
     function it:setCondition(v) self.cond = v end
     function it:setItemCapacity(v) self.cap = v end
@@ -45,7 +47,7 @@ end
 Actions = { addOrDropItem = function(c, it) handed[#handed + 1] = { c = c, it = it, cond = it.cond, cap = it.cap } end }
 T.send = function(p, cmd, args) sent[#sent + 1] = { p = p, cmd = cmd, args = args } end
 local function craft(name, c)
-    handed, sent = {}, {}
+    handed, sent, built = {}, {}, 0
     P.make({ getRecipe = function() return { getName = function() return name end } end }, c)
 end
 local c77 = chr(7, 7)
@@ -62,11 +64,13 @@ check(#handed == 1 and handed[1].it.full == "Base.MinidoracatTesla_SemiBattery" 
 H.setRand(0)
 craft("MinidoracatTesla_MakeRoadster2Battery", chr(10, 10))
 check(#handed == 1 and handed[1].cond == 100 and #sent == 0, "10/10 never fails, even on a roll of 0: 100%")
-craft("MinidoracatTesla_MakeWallConnector", c77)
-craft("MinidoracatTesla_ScrapBattery2", c77)
-local none = #handed == 0 and #sent == 0
-craft("MinidoracatTesla_MakeModelYBattery", nil)
-check(none and #handed == 0 and #sent == 0, "another recipe's name, or no character: nothing made, nothing sent")
+local none = true
+for _, case in ipairs({ { "MinidoracatTesla_MakeWallConnector", c77 }, { "MinidoracatTesla_ScrapBattery2", c77 },
+    { "MinidoracatTesla_MakeModelYBattery", nil } }) do
+    craft(case[1], case[2])
+    if built + #handed + #sent > 0 then none = false; io.write("    made something for ", case[1], "\n") end
+end
+check(none, "another recipe's name, or no character: nothing built, nothing handed out, nothing sent")
 H.setRand(0.5)
 Perks, instanceItem, Actions, T.send = savedPerks, savedInstance, savedActions, savedSend
 
@@ -127,16 +131,28 @@ for _, full in ipairs(packs) do
 end
 check(okMake, "each pack has one Make<pack> recipe: that output, RemoveResultItems + CanBeDoneFromFloor, OnCreate, no batch, 12V by count")
 check(okScrap, "each pack is in exactly one dismantle recipe, AllowDestroyedItem, OnTest dead, no RemoveResultItems")
+-- each dismantle gives back exactly floor(half) of every material the pack took except screws, summed over lines,
+-- 12V as CarBattery1, and every CarBattery1 it gives is empty (HasNoUses)
 for full, body in pairs(scrapOf) do
-    local made = makeIn[full]
-    for it, n in pairs(amounts(body:match("outputs%s*(%b{})"))) do
-        if not (made and made[it] and made[it] >= 2 * n) then
+    local made, outs = makeIn[full], body:match("outputs%s*(%b{})")
+    local got = {}
+    for n, it in outs:gmatch("item%s+(%d+)%s+([%w%._]+)") do got[it] = (got[it] or 0) + tonumber(n) end
+    local want = {}
+    for it, n in pairs(made or {}) do
+        if it ~= "Base.Screws" and n >= 2 then want[it] = math.floor(n / 2) end
+    end
+    for it in pairs(want) do got[it] = got[it] or 0 end
+    for it, n in pairs(got) do
+        if want[it] ~= n then
             okHalf = false
-            io.write("    ", full, " gives back ", n, " ", it, " of ", tostring(made and made[it]), "\n")
+            io.write("    ", full, " gives back ", n, " ", it, ", want ", tostring(want[it]), "\n")
         end
     end
+    for line in outs:gmatch("[^\n]*Base%.CarBattery1[^\n]*") do
+        if not line:find("flags%[HasNoUses%]") then okHalf = false; io.write("    ", full, " gives back a charged 12V\n") end
+    end
 end
-check(okHalf, "dismantling gives back at most half of each material its pack took (12V as CarBattery1)")
+check(okHalf, "dismantling gives back half of each material its pack took, rounded down (12V as CarBattery1, empty; no screws)")
 local okNames = true
 for name, body in pairs(blocks) do
     for _, key in ipairs({ "OnCreate", "OnTest" }) do
