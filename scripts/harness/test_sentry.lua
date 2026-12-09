@@ -392,15 +392,19 @@ do
     local c0 = g:getCondition()
     S.settle(kc)
     local cWorn, shield, rang = g:getCondition(), kc.parts.Windshield:getCondition(), kc.alarmTriggered
-    F.fire("EveryOneMinute")
+    S.scan() -- the sentry's own scan first: it must see the hit before the kit's settle runs
     local rang1, alerts1, what = kc.alarmTriggered, alertsTo("kowner"), F.lastSent("alert") and F.lastSent("alert").args.what
+    local shieldScan = kc.parts.Windshield:getCondition()
+    T.Armor.minute()
     local shield1, kit1, c1 = kc.parts.Windshield:getCondition(), kit:getCondition(), g:getCondition()
     F.fire("EveryOneMinute")
     F.hours = h0
     check(cWorn == c0 - 1 and shield == 60 and rang == 0,
         "a wear point in the standby settle (real kit): the pack worn, the hit window not put back yet, no alarm yet")
-    check(rang1 == 1 and alerts1 == 1 and what == "windowHit" and shield1 == 100 and kit1 < 100 and c1 == cWorn,
-        "the minute's scan rings for the hit window, then the kit puts the window back; the worn point stays")
+    check(rang1 == 1 and alerts1 == 1 and what == "windowHit" and shieldScan == 60,
+        "S.scan rings for the hit window while it is still at 60 (the kit has not put it back)")
+    check(shield1 == 100 and kit1 < 100 and c1 == cWorn and kc.alarmTriggered == 1,
+        "then A.minute: the kit puts the window back, the worn point stays, no second alarm")
     check(kc.alarmTriggered == 1 and alertsTo("kowner") == 1, "the next minute: the window not reported again")
     S.disarm(kc, "kowner")
     T.Armor.untrack(kc)
