@@ -122,11 +122,16 @@ do
         "Guard vehicle/startEngine zeroes 0% Tesla pack before vanilla runs and returns false")
 
     -- SP drive key (no startEngine command there): the forward key clears a 0% pack's charge, another key leaves it.
-    -- Either key of a binding counts (Core.java isKey: the key or its second, as vanilla's controller reads it)
+    -- Either key of a binding counts, and its key with the binding's modifier not yet held (Ctrl+W: W first, then
+    -- Ctrl; the controller reads all held keys, the event the one pressed): isKey would refuse it, getKey does not
     local core0, nap0, gsp0 = getCore, getNumActivePlayers, getSpecificPlayer
-    local binds = { Forward = { 17, 200 }, Backward = { 31, 208 } }
+    local binds = { Forward = { 17, 200, ctrl = true }, Backward = { 31, 208 } }
     getCore = function()
-        return { isKey = function(_, n, k) local b = binds[n]; return b ~= nil and (b[1] == k or b[2] == k) end }
+        return {
+            getKey = function(_, n) return binds[n] and binds[n][1] or 0 end,
+            getAltKey = function(_, n) return binds[n] and binds[n][2] or 0 end,
+            isKey = function(_, n, k) local b = binds[n]; return b ~= nil and not b.ctrl and (b[1] == k or b[2] == k) end,
+        }
     end
     getNumActivePlayers = function() return 1 end
     getSpecificPlayer = function(i) return i == 0 and drv or nil end
@@ -134,9 +139,13 @@ do
     p:getModData().sentKwh = 25
     T.onDriveKey(30)
     local kept = p:getContainerContentAmount()
+    T.onDriveKey(17)
+    local byKey = p:getContainerContentAmount()
+    p:setContainerContentAmount(25)
+    p:getModData().sentKwh = 25
     T.onDriveKey(200)
-    check(kept == 25 and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
-        "SP forward key (its second binding) in a 0% Tesla clears the pack's charge before the start finds it; another key leaves it")
+    check(kept == 25 and byKey == 0 and p:getContainerContentAmount() == 0 and not v:hasEnoughGasToRun(),
+        "SP forward key (W of a Ctrl+W binding before Ctrl, or its second key) in a 0% Tesla clears the pack's charge; another key leaves it")
     getCore, getNumActivePlayers, getSpecificPlayer = core0, nap0, gsp0
 
     H.removeVehicle(v)

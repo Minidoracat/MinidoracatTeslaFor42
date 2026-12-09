@@ -164,10 +164,11 @@ function A.settle(v, ...)
     local e = entry(v)
     if not e then return false end
     -- an armed sentry looks at the windows first: its minute scan runs before A.minute, an earlier settle (an action,
-    -- a crash) would put the loss back unseen; nothing new for it after this minute's scan (Sentry.lua S.look). The
-    -- pane a smash is completing is the smash hook's to report
+    -- a crash) would put the loss back unseen; nothing new for it after this minute's scan (Sentry.lua S.look). SP:
+    -- the pane a smash is completing (broken by Java before complete) is the smash hook's to report; MP breaks it
+    -- inside, after this look, so a loss on it before then is reported here
     local S = T.Sentry
-    if S and S.look then S.look(v, smashed) end
+    if S and S.look then S.look(v, not isServer() and smashed or nil) end
     local pool, kit, cap = A.pool(v)
     if not pool then return false end
     local used = pass(v, e, pool, refit)

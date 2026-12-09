@@ -47,7 +47,10 @@ end
 -- shortcut: keyboard only; a controller's trigger waits for the next part update (a game minute), as before.
 function T.onDriveKey(key)
     local core = getCore()
-    if not (core:isKey("Forward", key) or core:isKey("Backward", key)) then return end -- a binding's key or its second
+    -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl
+    -- drives on a Ctrl+W binding, while this event sees only the key just pressed. Either key of a binding counts.
+    if key ~= core:getKey("Forward") and key ~= core:getAltKey("Forward") and key ~= core:getKey("Backward")
+        and key ~= core:getAltKey("Backward") then return end
     for pn = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(pn)
         local v = p and p:getVehicle()

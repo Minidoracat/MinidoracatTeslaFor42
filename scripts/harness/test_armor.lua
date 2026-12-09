@@ -310,14 +310,24 @@ H.spAction(ISSmashWindow, smash(pane), function() pane.cond = 0 end) -- no minut
 H.fire("EveryOneMinute")
 check(pane.cond == 0 and pane.item ~= nil and pane.refits == 0 and kitc(v) == 100,
     "...nor complete's settle with the action already off the queue (the pane named by complete), nor the next minute")
--- complete's early settle lets the sentry look, but leaves it the pane being smashed: Sentry's own smash hook reports it
--- with the smasher's name (or not at all for the owner), never an anonymous alert first (round 4 Codex)
+-- complete's early settle lets the sentry look. SP: the pane being smashed is left out (Java broke it before complete;
+-- Sentry's own smash hook reports it with the smasher's name, or not at all for the owner). MP: vanilla breaks it
+-- inside, after the look, so a hit on it from before is seen there and reported (rounds 4, 5 Codex)
 v, pane = knockable("Inner")
-local skipped
-T.Sentry.look = function(car_, ...) if car_ == v then skipped = ... end end
+local looked, skipped, seenCond
+T.Sentry.look = function(car_, ...) if car_ == v then looked, skipped = true, ... end end
+H.side(false, false)
 H.spAction(ISSmashWindow, smash(pane), function() pane.cond = 0 end)
+H.side(false, true)
+local spSkip, spPane = skipped, pane
+v, pane = knockable("Inner")
+pane.cond = 80 -- another hit on that pane since the last minute
+looked, skipped = false, nil
+T.Sentry.look = function(car_, ...) if car_ == v then looked, skipped, seenCond = true, ..., pane.cond end end
+ISSmashWindow.complete({ window = smash(pane).window, knock = function() knock(pane) end })
 T.Sentry.look = nil
-check(skipped == pane, "SP: complete's early settle hands the sentry the pane being smashed to leave out")
+check(spSkip == spPane and looked and skipped == nil and seenCond == 80,
+    "smash complete's early settle: SP hands the sentry the smashed pane to leave out; MP leaves none out, the hit before seen")
 v, pane = knockable("Inner")
 pane.cond = 80 -- a zombie's hit since the last minute
 -- an Armor Glass smash: Truck.lua's complete (wrapped inside this one) takes 34 in its own A.around
