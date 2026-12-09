@@ -74,6 +74,32 @@ check(none, "another recipe's name, or no character: nothing built, nothing hand
 H.setRand(0.5)
 Perks, instanceItem, Actions, T.send = savedPerks, savedInstance, savedActions, savedSend
 
+H.section("pack craft: the client shows the failure over the player it is for")
+do
+    local dispatch = T.clientDispatch
+    T.clientDispatch = true -- Net.lua: its handlers only, no second dispatcher
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/Net.lua")
+    T.clientDispatch = dispatch
+    local function pl() return { sounds = {}, playSound = function(self, s) self.sounds[#self.sounds + 1] = s end } end
+    local p0, p2, lines = pl(), pl(), {}
+    local gsp, halo, gt = getSpecificPlayer, HaloTextHelper, getText
+    getSpecificPlayer = function(n) return ({ [0] = p0, [2] = p2 })[n] end
+    HaloTextHelper = { addBadText = function(p, t) lines[#lines + 1] = { p = p, t = t } end }
+    getText = function(k) return k end
+    T.ClientCommands.packCraft({ pn = 2 })
+    check(#lines == 1 and lines[1].p == p2 and lines[1].t == "IGUI_MinidoracatTesla_PackCraftFail"
+        and #p2.sounds == 1 and p2.sounds[1] == "FixingItemFailed" and #p0.sounds == 0,
+        "slot 2: the red line and the failed-repair sound on player 3, none on player 1")
+    lines = {}
+    T.ClientCommands.packCraft({})
+    check(#lines == 1 and lines[1].p == p0 and #p0.sounds == 1, "no slot: on player 1")
+    lines = {}
+    getSpecificPlayer = function() return nil end
+    T.ClientCommands.packCraft({ pn = 1 })
+    check(#lines == 0, "no such player: nothing shown, no error")
+    getSpecificPlayer, HaloTextHelper, getText = gsp, halo, gt
+end
+
 H.section("pack craft: the recipe script")
 local f = assert(io.open(RECIPES, "r"))
 local src = f:read("*a"):gsub("/%*.-%*/", "")
@@ -107,9 +133,12 @@ for _, full in ipairs(packs) do
     local b = blocks["MinidoracatTesla_Make" .. short]
     local ins = b and b:match("inputs%s*(%b{})")
     local outs = b and b:match("outputs%s*(%b{})")
+    local skill = b and field(b, "SkillRequired")
     if not (b and outs and outs:find("item 1 " .. full, 1, true) and field(b, "Tags"):find("RemoveResultItems", 1, true)
         and field(b, "Tags"):find("CanBeDoneFromFloor", 1, true)
         and field(b, "OnCreate") == "MinidoracatTesla.PackCraft.make" and field(b, "AllowBatchCraft") == "false"
+        and skill == "Electricity:7;Mechanics:7" and field(b, "AutoLearnAll") == skill and field(b, "NeedToBeLearn") == "true"
+        and field(b, "Tooltip") == "Tooltip_MinidoracatTesla_MakePack"
         and ins:find("tags%[base:carbattery%] mode:destroy flags%[ItemCount%]")) then
         okMake = false
         io.write("    make recipe wrong: ", short, "\n")
@@ -123,14 +152,16 @@ for _, full in ipairs(packs) do
         if line then
             hits = hits + 1
             scrapOf[full] = body
-            if not (line:find("AllowDestroyedItem", 1, true) and field(body, "OnTest") == "MinidoracatTesla.PackCraft.dead"
+            if not (line:find("mode:destroy flags%[AllowDestroyedItem%]") and field(body, "OnTest") == "MinidoracatTesla.PackCraft.dead"
+                and field(body, "SkillRequired") == "Electricity:4" and field(body, "AutoLearnAny") == "Electricity:4"
+                and field(body, "AllowBatchCraft") == "false" and field(body, "Tags"):find("CanBeDoneFromFloor", 1, true)
                 and not field(body, "Tags"):find("RemoveResultItems", 1, true)) then okScrap = false end
         end
     end
     if hits ~= 1 then okScrap = false; io.write("    ", short, " in ", hits, " dismantle recipes\n") end
 end
-check(okMake, "each pack has one Make<pack> recipe: that output, RemoveResultItems + CanBeDoneFromFloor, OnCreate, no batch, 12V by count")
-check(okScrap, "each pack is in exactly one dismantle recipe, AllowDestroyedItem, OnTest dead, no RemoveResultItems")
+check(okMake, "each pack has one Make<pack> recipe: that output, RemoveResultItems + CanBeDoneFromFloor, OnCreate, no batch, 12V by count, 7/7 required = learned, tooltip")
+check(okScrap, "each pack is in exactly one dismantle recipe, destroy + AllowDestroyedItem, OnTest dead, Electricity 4 required = learned, floor, no batch, no RemoveResultItems")
 -- each dismantle gives back exactly floor(half) of every material the pack took except screws, summed over lines,
 -- 12V as CarBattery1, and every CarBattery1 it gives is empty (HasNoUses)
 for full, body in pairs(scrapOf) do

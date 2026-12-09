@@ -83,7 +83,7 @@ check(starts == 4 and six.known[sc.name] == true, "... at 6: learned, then vanil
 local n = asks
 start(c, wall)
 check(asks == n and starts == 5, "already learned: no learning asked")
-local alike = recipe("MinidoracatTesla_MakeSomethingElse", 0) -- named like ours, not one of the eight
+local alike = recipe("MinidoracatTesla_MakeSomethingElse", 0) -- named like ours, not in the list
 local other = recipe("Base.MakeSpearCrafted", 0)
 start(c, alike)
 start(c, other)
@@ -124,6 +124,11 @@ local m = character(7, 0, 7)
 fire("LevelPerk", m, Perks.Mechanics)
 check(m.known[packY.name] == true and m.known[byName.MinidoracatTesla_MakeSemiBattery.name] == true and #syncs == 3
     and syncs[3].p == m, "Mechanics level-up to 7 with Electricity 7: the battery recipes learned, the list sent")
+local e76, e77 = character(7, 0, 6), character(7, 0, 7)
+fire("LevelPerk", e76, Perks.Electricity)
+fire("LevelPerk", e77, Perks.Electricity)
+check(not e76.known[packY.name] and e77.known[packY.name] == true and #syncs == 5,
+    "Electricity level-up: battery recipes learned at 7/7, not at Mechanics 6")
 -- every craftRecipe of ours in the script is one Recipes.lua learns: a name left out of its list fails here
 local f = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/recipes/MinidoracatTesla_recipes.txt", "r"))
 local okAll, nScript = true, 0

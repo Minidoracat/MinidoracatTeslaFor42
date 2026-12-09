@@ -26,14 +26,14 @@ function P.dead(item) return not T.Packs[item:getFullType()] or item:getConditio
 -- The product is the recipe's name without "Make": MinidoracatTesla_MakeModelYBattery -> Base.MinidoracatTesla_ModelYBattery.
 -- The engine caches this function by name (LuaManager.java:1415-1417): swap P.fail, not P.make, to fix the outcome.
 function P.make(data, chr)
-    local name = data:getRecipe():getName()
-    local full = "Base.MinidoracatTesla_" .. name:sub(#"MinidoracatTesla_Make" + 1)
-    if not (chr and T.Packs[full]) then return end
+    local short = data:getRecipe():getName():match("^MinidoracatTesla_Make(%w+)$")
+    local full = short and "Base.MinidoracatTesla_" .. short
+    if not (chr and full and T.Packs[full]) then return end
     local failed = ZombRand(100) < P.fail(chr)
     local item = instanceItem(full)
     item:setCondition(failed and 0 or P.cond(chr), false)
     item:setItemCapacity(0) -- empty: the tooltip's Capacity line reads 0 (InventoryItem.java:1077-1078)
     Actions.addOrDropItem(chr, item)
-    T.log("craft " .. name .. ": " .. tostring(chr:getUsername()) .. " condition " .. item:getCondition())
+    T.log("craft " .. full .. ": " .. tostring(chr:getUsername()) .. " condition " .. item:getCondition())
     if failed then T.send(chr, "packCraft", { pn = chr:getPlayerNum() }) end
 end
