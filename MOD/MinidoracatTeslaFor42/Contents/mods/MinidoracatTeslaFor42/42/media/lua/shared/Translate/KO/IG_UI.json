@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "내구도 1%% 이상이면 여기서 우클릭해 '수리하기'를 할 수 있으며, 수리할수록 회복량이 줄어듭니다.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "고전압 배터리 손상됨",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "내구도 0%%: 시동·충전·전력 공급 불가",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "고전압 배터리가 손상되었습니다 (내구도 0%%)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "고전압 배터리가 손상되었습니다 (내구도 0%%)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "제작 실패: 배터리가 손상되었습니다 (내구도 0%%). 분해하여 재료를 회수하세요."
 }

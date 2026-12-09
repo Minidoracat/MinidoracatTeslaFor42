@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Fabricar kit de defensa tubular",
     "MinidoracatTesla_MakeFridge": "Fabricar nevera de coche",
     "MinidoracatTesla_MakeRoofRack": "Fabricar baca para Cybertruck (cesta)",
-    "MinidoracatTesla_MakeRoofRackDeck": "Fabricar baca para Cybertruck (plataforma)"
+    "MinidoracatTesla_MakeRoofRackDeck": "Fabricar baca para Cybertruck (plataforma)",
+    "MinidoracatTesla_MakeModelYBattery": "Fabricar batería de alta tensión (Model Y Performance)",
+    "MinidoracatTesla_MakeModel3Battery": "Fabricar batería de alta tensión (Model 3 Performance)",
+    "MinidoracatTesla_MakeModelYLBattery": "Fabricar batería de alta tensión (Model Y L)",
+    "MinidoracatTesla_MakeModelSBattery": "Fabricar batería de alta tensión (Model S Plaid)",
+    "MinidoracatTesla_MakeModelXBattery": "Fabricar batería de alta tensión (Model X Plaid)",
+    "MinidoracatTesla_MakeCybertruckBattery": "Fabricar batería de alta tensión (Cybertruck Cyberbeast)",
+    "MinidoracatTesla_MakeRoadsterBattery": "Fabricar batería de alta tensión (Roadster)",
+    "MinidoracatTesla_MakeRoadster2Battery": "Fabricar batería de alta tensión (Roadster Rocket)",
+    "MinidoracatTesla_MakeCybercabBattery": "Fabricar batería de alta tensión (Cybercab)",
+    "MinidoracatTesla_MakeSemiBattery": "Fabricar batería de alta tensión (Semi)",
+    "MinidoracatTesla_ScrapBattery1": "Desmontar batería de alta tensión dañada (Cybercab / Roadster)",
+    "MinidoracatTesla_ScrapBattery2": "Desmontar batería de alta tensión dañada (Model Y / Model 3 / Model Y L)",
+    "MinidoracatTesla_ScrapBattery3": "Desmontar batería de alta tensión dañada (Model S / Model X)",
+    "MinidoracatTesla_ScrapBattery4": "Desmontar batería de alta tensión dañada (Cybertruck / Roadster Rocket)",
+    "MinidoracatTesla_ScrapBattery5": "Desmontar batería de alta tensión dañada (Semi)"
 }

@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Ön Koruma Demiri Seti Yap",
     "MinidoracatTesla_MakeFridge": "Araç Buzdolabı Yap",
     "MinidoracatTesla_MakeRoofRack": "Cybertruck Tavan Bagajı (Sepet) Yap",
-    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck Tavan Bagajı (Platform) Yap"
+    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck Tavan Bagajı (Platform) Yap",
+    "MinidoracatTesla_MakeModelYBattery": "Yüksek Voltajlı Batarya (Model Y Performance) Yap",
+    "MinidoracatTesla_MakeModel3Battery": "Yüksek Voltajlı Batarya (Model 3 Performance) Yap",
+    "MinidoracatTesla_MakeModelYLBattery": "Yüksek Voltajlı Batarya (Model Y L) Yap",
+    "MinidoracatTesla_MakeModelSBattery": "Yüksek Voltajlı Batarya (Model S Plaid) Yap",
+    "MinidoracatTesla_MakeModelXBattery": "Yüksek Voltajlı Batarya (Model X Plaid) Yap",
+    "MinidoracatTesla_MakeCybertruckBattery": "Yüksek Voltajlı Batarya (Cybertruck Cyberbeast) Yap",
+    "MinidoracatTesla_MakeRoadsterBattery": "Yüksek Voltajlı Batarya (Roadster) Yap",
+    "MinidoracatTesla_MakeRoadster2Battery": "Yüksek Voltajlı Batarya (Roadster Rocket) Yap",
+    "MinidoracatTesla_MakeCybercabBattery": "Yüksek Voltajlı Batarya (Cybercab) Yap",
+    "MinidoracatTesla_MakeSemiBattery": "Yüksek Voltajlı Batarya (Semi) Yap",
+    "MinidoracatTesla_ScrapBattery1": "Hasarlı Yüksek Voltajlı Batarya (Cybercab / Roadster) Sök",
+    "MinidoracatTesla_ScrapBattery2": "Hasarlı Yüksek Voltajlı Batarya (Model Y / Model 3 / Model Y L) Sök",
+    "MinidoracatTesla_ScrapBattery3": "Hasarlı Yüksek Voltajlı Batarya (Model S / Model X) Sök",
+    "MinidoracatTesla_ScrapBattery4": "Hasarlı Yüksek Voltajlı Batarya (Cybertruck / Roadster Rocket) Sök",
+    "MinidoracatTesla_ScrapBattery5": "Hasarlı Yüksek Voltajlı Batarya (Semi) Sök"
 }

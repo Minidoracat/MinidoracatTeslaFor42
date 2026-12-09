@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Собрать комплект кенгурятника",
     "MinidoracatTesla_MakeFridge": "Собрать автохолодильник",
     "MinidoracatTesla_MakeRoofRack": "Собрать багажник на крышу для Cybertruck (корзина)",
-    "MinidoracatTesla_MakeRoofRackDeck": "Собрать багажник на крышу для Cybertruck (платформа)"
+    "MinidoracatTesla_MakeRoofRackDeck": "Собрать багажник на крышу для Cybertruck (платформа)",
+    "MinidoracatTesla_MakeModelYBattery": "Собрать высоковольтную батарею (Model Y Performance)",
+    "MinidoracatTesla_MakeModel3Battery": "Собрать высоковольтную батарею (Model 3 Performance)",
+    "MinidoracatTesla_MakeModelYLBattery": "Собрать высоковольтную батарею (Model Y L)",
+    "MinidoracatTesla_MakeModelSBattery": "Собрать высоковольтную батарею (Model S Plaid)",
+    "MinidoracatTesla_MakeModelXBattery": "Собрать высоковольтную батарею (Model X Plaid)",
+    "MinidoracatTesla_MakeCybertruckBattery": "Собрать высоковольтную батарею (Cybertruck Cyberbeast)",
+    "MinidoracatTesla_MakeRoadsterBattery": "Собрать высоковольтную батарею (Roadster)",
+    "MinidoracatTesla_MakeRoadster2Battery": "Собрать высоковольтную батарею (Roadster Rocket)",
+    "MinidoracatTesla_MakeCybercabBattery": "Собрать высоковольтную батарею (Cybercab)",
+    "MinidoracatTesla_MakeSemiBattery": "Собрать высоковольтную батарею (Semi)",
+    "MinidoracatTesla_ScrapBattery1": "Разобрать повреждённую высоковольтную батарею (Cybercab / Roadster)",
+    "MinidoracatTesla_ScrapBattery2": "Разобрать повреждённую высоковольтную батарею (Model Y / Model 3 / Model Y L)",
+    "MinidoracatTesla_ScrapBattery3": "Разобрать повреждённую высоковольтную батарею (Model S / Model X)",
+    "MinidoracatTesla_ScrapBattery4": "Разобрать повреждённую высоковольтную батарею (Cybertruck / Roadster Rocket)",
+    "MinidoracatTesla_ScrapBattery5": "Разобрать повреждённую высоковольтную батарею (Semi)"
 }

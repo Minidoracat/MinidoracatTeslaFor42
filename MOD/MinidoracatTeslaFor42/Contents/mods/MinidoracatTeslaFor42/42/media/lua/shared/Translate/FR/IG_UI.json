@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "À partir de 1%% d'état, faites un clic droit puis Réparer ici ; chaque réparation rend moins que la précédente.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Batterie haute tension endommagée",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "État 0%% : démarrage, charge et alimentation impossibles",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batterie haute tension est endommagée (état 0%%)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batterie haute tension est endommagée (état 0%%)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Fabrication échouée : batterie endommagée (état 0%%). Démontez-la pour récupérer des pièces."
 }

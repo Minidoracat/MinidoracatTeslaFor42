@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "При состоянии 1%% и выше нажмите здесь ПКМ и выберите Починить; каждый ремонт восстанавливает меньше предыдущего.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Высоковольтная батарея повреждена",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Состояние 0%%: нет запуска, зарядки и питания",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Высоковольтная батарея повреждена (состояние 0%%)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Высоковольтная батарея повреждена (состояние 0%%)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Сборка не удалась: батарея повреждена (состояние 0%%). Разберите её на детали."
 }

@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Frontschutzbügel-Satz bauen",
     "MinidoracatTesla_MakeFridge": "Autokühlschrank bauen",
     "MinidoracatTesla_MakeRoofRack": "Cybertruck-Dachgepäckträger (Korb) bauen",
-    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck-Dachgepäckträger (Plattform) bauen"
+    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck-Dachgepäckträger (Plattform) bauen",
+    "MinidoracatTesla_MakeModelYBattery": "Hochvoltbatterie (Model Y Performance) bauen",
+    "MinidoracatTesla_MakeModel3Battery": "Hochvoltbatterie (Model 3 Performance) bauen",
+    "MinidoracatTesla_MakeModelYLBattery": "Hochvoltbatterie (Model Y L) bauen",
+    "MinidoracatTesla_MakeModelSBattery": "Hochvoltbatterie (Model S Plaid) bauen",
+    "MinidoracatTesla_MakeModelXBattery": "Hochvoltbatterie (Model X Plaid) bauen",
+    "MinidoracatTesla_MakeCybertruckBattery": "Hochvoltbatterie (Cybertruck Cyberbeast) bauen",
+    "MinidoracatTesla_MakeRoadsterBattery": "Hochvoltbatterie (Roadster) bauen",
+    "MinidoracatTesla_MakeRoadster2Battery": "Hochvoltbatterie (Roadster Rocket) bauen",
+    "MinidoracatTesla_MakeCybercabBattery": "Hochvoltbatterie (Cybercab) bauen",
+    "MinidoracatTesla_MakeSemiBattery": "Hochvoltbatterie (Semi) bauen",
+    "MinidoracatTesla_ScrapBattery1": "Beschädigte Hochvoltbatterie (Cybercab / Roadster) zerlegen",
+    "MinidoracatTesla_ScrapBattery2": "Beschädigte Hochvoltbatterie (Model Y / Model 3 / Model Y L) zerlegen",
+    "MinidoracatTesla_ScrapBattery3": "Beschädigte Hochvoltbatterie (Model S / Model X) zerlegen",
+    "MinidoracatTesla_ScrapBattery4": "Beschädigte Hochvoltbatterie (Cybertruck / Roadster Rocket) zerlegen",
+    "MinidoracatTesla_ScrapBattery5": "Beschädigte Hochvoltbatterie (Semi) zerlegen"
 }

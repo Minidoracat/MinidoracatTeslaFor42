@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Make Bull Bar Kit",
     "MinidoracatTesla_MakeFridge": "Make Car Fridge",
     "MinidoracatTesla_MakeRoofRack": "Make Cybertruck Roof Rack (Basket)",
-    "MinidoracatTesla_MakeRoofRackDeck": "Make Cybertruck Roof Rack (Platform)"
+    "MinidoracatTesla_MakeRoofRackDeck": "Make Cybertruck Roof Rack (Platform)",
+    "MinidoracatTesla_MakeModelYBattery": "Make High Voltage Battery (Model Y Performance)",
+    "MinidoracatTesla_MakeModel3Battery": "Make High Voltage Battery (Model 3 Performance)",
+    "MinidoracatTesla_MakeModelYLBattery": "Make High Voltage Battery (Model Y L)",
+    "MinidoracatTesla_MakeModelSBattery": "Make High Voltage Battery (Model S Plaid)",
+    "MinidoracatTesla_MakeModelXBattery": "Make High Voltage Battery (Model X Plaid)",
+    "MinidoracatTesla_MakeCybertruckBattery": "Make High Voltage Battery (Cybertruck Cyberbeast)",
+    "MinidoracatTesla_MakeRoadsterBattery": "Make High Voltage Battery (Roadster)",
+    "MinidoracatTesla_MakeRoadster2Battery": "Make High Voltage Battery (Roadster Rocket)",
+    "MinidoracatTesla_MakeCybercabBattery": "Make High Voltage Battery (Cybercab)",
+    "MinidoracatTesla_MakeSemiBattery": "Make High Voltage Battery (Semi)",
+    "MinidoracatTesla_ScrapBattery1": "Dismantle Damaged High Voltage Battery (Cybercab / Roadster)",
+    "MinidoracatTesla_ScrapBattery2": "Dismantle Damaged High Voltage Battery (Model Y / Model 3 / Model Y L)",
+    "MinidoracatTesla_ScrapBattery3": "Dismantle Damaged High Voltage Battery (Model S / Model X)",
+    "MinidoracatTesla_ScrapBattery4": "Dismantle Damaged High Voltage Battery (Cybertruck / Roadster Rocket)",
+    "MinidoracatTesla_ScrapBattery5": "Dismantle Damaged High Voltage Battery (Semi)"
 }

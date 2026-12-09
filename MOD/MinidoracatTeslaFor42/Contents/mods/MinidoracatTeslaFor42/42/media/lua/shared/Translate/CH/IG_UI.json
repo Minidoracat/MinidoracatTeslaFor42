@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "耐久1%%以上可以在這裡按右鍵「修理」，每修一次補得比上次少。",
     "IGUI_MinidoracatTesla_HUD_PackDead": "高電壓電池已損壞",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久 0%%：無法發動、充電或供電",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電壓電池已損壞（耐久 0%%）"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電壓電池已損壞（耐久 0%%）",
+    "IGUI_MinidoracatTesla_PackCraftFail": "製作失敗：高電壓電池已損壞（耐久 0%%），可以拆解回收"
 }

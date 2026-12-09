@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "%%1 ve üzeri durumda burada sağ tıklayıp Onar diyebilirsiniz; her onarım bir öncekinden daha az kazandırır.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Yüksek voltajlı batarya hasarlı",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "%%0 durum: çalıştırma, şarj ve güç yok",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Yüksek voltajlı batarya hasarlı (%%0 durum)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Yüksek voltajlı batarya hasarlı (%%0 durum)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Üretim başarısız: batarya hasarlı (%%0 durum). Parça kurtarmak için sökün."
 }

@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "Con 1%% o más puedes hacer clic derecho en Reparar aquí; cada reparación recupera menos que la anterior.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Batería de alta tensión dañada",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Estado 0%%: no arranca, carga ni da energía",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batería de alta tensión está dañada (estado 0%%)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batería de alta tensión está dañada (estado 0%%)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Error al fabricar: batería dañada (estado 0%%). Desmóntala para recuperar piezas."
 }

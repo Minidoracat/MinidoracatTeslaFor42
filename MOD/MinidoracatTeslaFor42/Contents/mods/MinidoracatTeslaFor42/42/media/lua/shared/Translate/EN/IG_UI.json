@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "At 1%% condition or above you can right-click Repair here; each repair restores less than the last.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "High voltage battery damaged",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "0%% condition: cannot start, charge or power",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "High voltage battery is damaged (0%% condition)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "High voltage battery is damaged (0%% condition)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Crafting failed: battery damaged (0%% condition). Dismantle it for parts."
 }

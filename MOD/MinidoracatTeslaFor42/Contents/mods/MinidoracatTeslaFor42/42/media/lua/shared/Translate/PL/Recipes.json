@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "Zbuduj zestaw orurowania",
     "MinidoracatTesla_MakeFridge": "Zbuduj lodówkę samochodową",
     "MinidoracatTesla_MakeRoofRack": "Zbuduj bagażnik dachowy do Cybertrucka (kosz)",
-    "MinidoracatTesla_MakeRoofRackDeck": "Zbuduj bagażnik dachowy do Cybertrucka (platforma)"
+    "MinidoracatTesla_MakeRoofRackDeck": "Zbuduj bagażnik dachowy do Cybertrucka (platforma)",
+    "MinidoracatTesla_MakeModelYBattery": "Zbuduj akumulator wysokiego napięcia (Model Y Performance)",
+    "MinidoracatTesla_MakeModel3Battery": "Zbuduj akumulator wysokiego napięcia (Model 3 Performance)",
+    "MinidoracatTesla_MakeModelYLBattery": "Zbuduj akumulator wysokiego napięcia (Model Y L)",
+    "MinidoracatTesla_MakeModelSBattery": "Zbuduj akumulator wysokiego napięcia (Model S Plaid)",
+    "MinidoracatTesla_MakeModelXBattery": "Zbuduj akumulator wysokiego napięcia (Model X Plaid)",
+    "MinidoracatTesla_MakeCybertruckBattery": "Zbuduj akumulator wysokiego napięcia (Cybertruck Cyberbeast)",
+    "MinidoracatTesla_MakeRoadsterBattery": "Zbuduj akumulator wysokiego napięcia (Roadster)",
+    "MinidoracatTesla_MakeRoadster2Battery": "Zbuduj akumulator wysokiego napięcia (Roadster Rocket)",
+    "MinidoracatTesla_MakeCybercabBattery": "Zbuduj akumulator wysokiego napięcia (Cybercab)",
+    "MinidoracatTesla_MakeSemiBattery": "Zbuduj akumulator wysokiego napięcia (Semi)",
+    "MinidoracatTesla_ScrapBattery1": "Rozmontuj uszkodzony akumulator wysokiego napięcia (Cybercab / Roadster)",
+    "MinidoracatTesla_ScrapBattery2": "Rozmontuj uszkodzony akumulator wysokiego napięcia (Model Y / Model 3 / Model Y L)",
+    "MinidoracatTesla_ScrapBattery3": "Rozmontuj uszkodzony akumulator wysokiego napięcia (Model S / Model X)",
+    "MinidoracatTesla_ScrapBattery4": "Rozmontuj uszkodzony akumulator wysokiego napięcia (Cybertruck / Roadster Rocket)",
+    "MinidoracatTesla_ScrapBattery5": "Rozmontuj uszkodzony akumulator wysokiego napięcia (Semi)"
 }

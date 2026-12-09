@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "制作防撞杠套件",
     "MinidoracatTesla_MakeFridge": "制作车载冰箱",
     "MinidoracatTesla_MakeRoofRack": "制作 Cybertruck 车顶架（钢管篮）",
-    "MinidoracatTesla_MakeRoofRackDeck": "制作 Cybertruck 车顶架（平台）"
+    "MinidoracatTesla_MakeRoofRackDeck": "制作 Cybertruck 车顶架（平台）",
+    "MinidoracatTesla_MakeModelYBattery": "制作高压电池（Model Y Performance）",
+    "MinidoracatTesla_MakeModel3Battery": "制作高压电池（Model 3 Performance）",
+    "MinidoracatTesla_MakeModelYLBattery": "制作高压电池（Model Y L）",
+    "MinidoracatTesla_MakeModelSBattery": "制作高压电池（Model S Plaid）",
+    "MinidoracatTesla_MakeModelXBattery": "制作高压电池（Model X Plaid）",
+    "MinidoracatTesla_MakeCybertruckBattery": "制作高压电池（Cybertruck Cyberbeast）",
+    "MinidoracatTesla_MakeRoadsterBattery": "制作高压电池（Roadster）",
+    "MinidoracatTesla_MakeRoadster2Battery": "制作高压电池（Roadster Rocket）",
+    "MinidoracatTesla_MakeCybercabBattery": "制作高压电池（Cybercab）",
+    "MinidoracatTesla_MakeSemiBattery": "制作高压电池（Semi）",
+    "MinidoracatTesla_ScrapBattery1": "拆解损坏的高压电池（Cybercab／Roadster）",
+    "MinidoracatTesla_ScrapBattery2": "拆解损坏的高压电池（Model Y／Model 3／Model Y L）",
+    "MinidoracatTesla_ScrapBattery3": "拆解损坏的高压电池（Model S／Model X）",
+    "MinidoracatTesla_ScrapBattery4": "拆解损坏的高压电池（Cybertruck／Roadster Rocket）",
+    "MinidoracatTesla_ScrapBattery5": "拆解损坏的高压电池（Semi）"
 }

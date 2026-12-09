@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "Przy stanie 1%% lub wyższym kliknij tu prawym przyciskiem i wybierz Napraw; każda kolejna naprawa przywraca mniej.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Akumulator wysokiego napięcia uszkodzony",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Stan 0%%: brak startu, ładowania i zasilania",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Akumulator wysokiego napięcia jest uszkodzony (stan 0%%)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Akumulator wysokiego napięcia jest uszkodzony (stan 0%%)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Wytwarzanie nieudane: akumulator uszkodzony (stan 0%%). Rozmontuj go na części."
 }

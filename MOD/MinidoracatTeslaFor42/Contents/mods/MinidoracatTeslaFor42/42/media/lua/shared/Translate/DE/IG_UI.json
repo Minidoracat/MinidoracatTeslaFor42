@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "Ab 1%% Zustand kannst du hier per Rechtsklick auf Repariere klicken; jede Reparatur stellt weniger wieder her als die vorige.",
     "IGUI_MinidoracatTesla_HUD_PackDead": "Hochvoltbatterie beschädigt",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "0%% Zustand: kein Starten, Laden oder Strom",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Hochvoltbatterie ist beschädigt (0%% Zustand)"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Hochvoltbatterie ist beschädigt (0%% Zustand)",
+    "IGUI_MinidoracatTesla_PackCraftFail": "Herstellung fehlgeschlagen: Batterie beschädigt (0%% Zustand). Für Teile zerlegen."
 }

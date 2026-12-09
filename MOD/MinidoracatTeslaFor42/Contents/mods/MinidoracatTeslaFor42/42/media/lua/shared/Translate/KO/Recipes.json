@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "불바 키트 만들기",
     "MinidoracatTesla_MakeFridge": "차량용 냉장고 만들기",
     "MinidoracatTesla_MakeRoofRack": "Cybertruck 루프 랙 (바스켓) 만들기",
-    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck 루프 랙 (플랫폼) 만들기"
+    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck 루프 랙 (플랫폼) 만들기",
+    "MinidoracatTesla_MakeModelYBattery": "고전압 배터리 (Model Y Performance) 만들기",
+    "MinidoracatTesla_MakeModel3Battery": "고전압 배터리 (Model 3 Performance) 만들기",
+    "MinidoracatTesla_MakeModelYLBattery": "고전압 배터리 (Model Y L) 만들기",
+    "MinidoracatTesla_MakeModelSBattery": "고전압 배터리 (Model S Plaid) 만들기",
+    "MinidoracatTesla_MakeModelXBattery": "고전압 배터리 (Model X Plaid) 만들기",
+    "MinidoracatTesla_MakeCybertruckBattery": "고전압 배터리 (Cybertruck Cyberbeast) 만들기",
+    "MinidoracatTesla_MakeRoadsterBattery": "고전압 배터리 (Roadster) 만들기",
+    "MinidoracatTesla_MakeRoadster2Battery": "고전압 배터리 (Roadster Rocket) 만들기",
+    "MinidoracatTesla_MakeCybercabBattery": "고전압 배터리 (Cybercab) 만들기",
+    "MinidoracatTesla_MakeSemiBattery": "고전압 배터리 (Semi) 만들기",
+    "MinidoracatTesla_ScrapBattery1": "손상된 고전압 배터리 (Cybercab / Roadster) 분해하기",
+    "MinidoracatTesla_ScrapBattery2": "손상된 고전압 배터리 (Model Y / Model 3 / Model Y L) 분해하기",
+    "MinidoracatTesla_ScrapBattery3": "손상된 고전압 배터리 (Model S / Model X) 분해하기",
+    "MinidoracatTesla_ScrapBattery4": "손상된 고전압 배터리 (Cybertruck / Roadster Rocket) 분해하기",
+    "MinidoracatTesla_ScrapBattery5": "손상된 고전압 배터리 (Semi) 분해하기"
 }

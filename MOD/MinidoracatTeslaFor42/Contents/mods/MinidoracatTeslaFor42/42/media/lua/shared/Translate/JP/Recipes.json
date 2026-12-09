@@ -7,5 +7,20 @@
     "MinidoracatTesla_MakeArmorOuter": "グリルガードキットを作る",
     "MinidoracatTesla_MakeFridge": "車載冷蔵庫を作る",
     "MinidoracatTesla_MakeRoofRack": "Cybertruck 用ルーフラック（バスケット）を作る",
-    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck 用ルーフラック（プラットフォーム）を作る"
+    "MinidoracatTesla_MakeRoofRackDeck": "Cybertruck 用ルーフラック（プラットフォーム）を作る",
+    "MinidoracatTesla_MakeModelYBattery": "高電圧バッテリー（Model Y Performance）を作る",
+    "MinidoracatTesla_MakeModel3Battery": "高電圧バッテリー（Model 3 Performance）を作る",
+    "MinidoracatTesla_MakeModelYLBattery": "高電圧バッテリー（Model Y L）を作る",
+    "MinidoracatTesla_MakeModelSBattery": "高電圧バッテリー（Model S Plaid）を作る",
+    "MinidoracatTesla_MakeModelXBattery": "高電圧バッテリー（Model X Plaid）を作る",
+    "MinidoracatTesla_MakeCybertruckBattery": "高電圧バッテリー（Cybertruck Cyberbeast）を作る",
+    "MinidoracatTesla_MakeRoadsterBattery": "高電圧バッテリー（Roadster）を作る",
+    "MinidoracatTesla_MakeRoadster2Battery": "高電圧バッテリー（Roadster Rocket）を作る",
+    "MinidoracatTesla_MakeCybercabBattery": "高電圧バッテリー（Cybercab）を作る",
+    "MinidoracatTesla_MakeSemiBattery": "高電圧バッテリー（Semi）を作る",
+    "MinidoracatTesla_ScrapBattery1": "故障した高電圧バッテリー（Cybercab／Roadster）を分解する",
+    "MinidoracatTesla_ScrapBattery2": "故障した高電圧バッテリー（Model Y／Model 3／Model Y L）を分解する",
+    "MinidoracatTesla_ScrapBattery3": "故障した高電圧バッテリー（Model S／Model X）を分解する",
+    "MinidoracatTesla_ScrapBattery4": "故障した高電圧バッテリー（Cybertruck／Roadster Rocket）を分解する",
+    "MinidoracatTesla_ScrapBattery5": "故障した高電圧バッテリー（Semi）を分解する"
 }

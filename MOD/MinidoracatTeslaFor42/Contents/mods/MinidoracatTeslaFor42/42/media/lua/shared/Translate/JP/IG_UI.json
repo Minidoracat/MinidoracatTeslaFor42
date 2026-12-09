@@ -513,5 +513,6 @@
     "IGUI_MinidoracatTesla_PackInfo_Repair": "耐久度1%%以上ならここを右クリックして「修理する」を実行できます。修理するたびに回復量は減ります。",
     "IGUI_MinidoracatTesla_HUD_PackDead": "高電圧バッテリー故障",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久度 0%%：始動・充電・給電不可",
-    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電圧バッテリーが故障しています（耐久度 0%%）"
+    "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電圧バッテリーが故障しています（耐久度 0%%）",
+    "IGUI_MinidoracatTesla_PackCraftFail": "製作に失敗しました：高電圧バッテリーが故障しています（耐久度 0%%）。分解して素材を回収できます。"
 }
