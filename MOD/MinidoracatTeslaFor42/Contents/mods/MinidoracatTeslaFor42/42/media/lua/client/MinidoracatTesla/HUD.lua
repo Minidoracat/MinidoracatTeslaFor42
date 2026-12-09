@@ -763,6 +763,10 @@ function HUD:update()
         end
         return
     end
+    -- another mod may turn the vanilla dashboard back on over this one (card #233-6): hide it again in this 10 Hz update,
+    -- no OnTick (rule 2). mdadHidden stays AutoDrive's (references/hud.md "hudRect")
+    local vd = getPlayerVehicleDashboard(self.playerNum)
+    if vd and vd:isVisible() then vd:setVisible(false) end
     local st = self.st
     local kmh, gear, use, regen, lights, on = st.kmh, st.gear, st.use, st.regen, st.lights, st.on
     self:readFast()
@@ -940,21 +944,39 @@ end
 -- (UIElement.java:1605) while every other mod's wrappers on it keep working.
 local origSetVehicle = ISVehicleDashboard.setVehicle
 function ISVehicleDashboard:setVehicle(vehicle)
-    self.mtTesla = vehicle ~= nil and T.isTesla(vehicle)
     local h = huds[self.playerNum]
     if h then h.wasStart = nil end -- got in, out or changed seat (ISVehicleDashboard.lua:601-622): no start edge carried over
     origSetVehicle(self, vehicle) -- calls add/removeFromUIManager below (ISVehicleDashboard.lua:180-229)
+    -- seated with all UI hidden: vanilla took the dashboard out of UIManager (:226-228) and showing the UI again only
+    -- restores what was visible before (ISUIHandler.lua:16-25); setVisibleAllUI below puts it back
+    self.mtHiddenIn = vehicle ~= nil and not ISUIHandler.allUIVisible or nil
 end
 
+-- asks the car itself, not a field our setVehicle wrapper set: a later mod may replace setVehicle without chaining
 local origAdd = ISVehicleDashboard.addToUIManager
 function ISVehicleDashboard:addToUIManager()
     origAdd(self)
-    if self.mtTesla and self.vehicle then
+    local v = self.vehicle
+    if v and T.isTesla(v) then
         self:setVisible(false)
-        HUD.get(self.playerNum):show(self.vehicle)
+        HUD.get(self.playerNum):show(v)
     else
         local h = huds[self.playerNum]
         if h and h.vehicle then h:hide() end
+    end
+end
+
+local origSetAllUI = ISUIHandler.setVisibleAllUI
+ISUIHandler.setVisibleAllUI = function(visible)
+    origSetAllUI(visible)
+    -- closing ESC also calls this with true while the UI stays toggled off (MainScreen.lua:1718): wait for the toggle
+    if not visible or not ISUIHandler.allUIVisible then return end
+    for pn in pairs(huds) do
+        local vd = getPlayerVehicleDashboard(pn)
+        if vd and vd.mtHiddenIn then
+            vd.mtHiddenIn = nil
+            if vd.vehicle and T.isTesla(vd.vehicle) then vd:addToUIManager() end
+        end
     end
 end
 

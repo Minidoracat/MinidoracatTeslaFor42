@@ -50,14 +50,26 @@ function ISUIElement:isVisible() return self.visible end
 function ISUIElement:addToUIManager() self.inManager = true end
 function ISUIElement:removeFromUIManager() self.inManager = false end
 
--- vanilla dashboard: setVehicle mirrors ISVehicleDashboard.lua:180-229 (visible + add, or remove)
+-- vanilla dashboard: setVehicle mirrors ISVehicleDashboard.lua:180-229 (visible + add, or remove; out again while all UI
+-- is hidden)
+local vdashes = {}
+function getPlayerVehicleDashboard(pn) return vdashes[pn] end
+ISUIHandler = { allUIVisible = true }
+function ISUIHandler.setVisibleAllUI() end -- restores only what was visible when hidden (ISUIHandler.lua:16-25): no dashboard
+function ISUIHandler.toggleUI() -- ISUIHandler.lua:30-33
+    ISUIHandler.allUIVisible = not ISUIHandler.allUIVisible
+    ISUIHandler.setVisibleAllUI(ISUIHandler.allUIVisible)
+end
 ISVehicleDashboard = ISUIElement:derive("ISVehicleDashboard")
 function ISVehicleDashboard:setVehicle(vehicle)
+    vdashes[self.playerNum] = self
     self.vehicle = vehicle
     if not vehicle then self:removeFromUIManager(); return end
     self:setVisible(true)
     self:addToUIManager()
+    if not ISUIHandler.allUIVisible then self:removeFromUIManager() end
 end
+local vanillaSetVehicle = ISVehicleDashboard.setVehicle
 H.stub("ISUI/ISUIElement")
 H.stub("Vehicles/ISUI/ISVehicleDashboard")
 
@@ -135,6 +147,32 @@ check(dash.visible == true and h.inManager == false, "normal car: vanilla visibl
 dash:setVehicle(nil)
 dash:setVehicle(nil) -- damageChecker calls this every tick on foot
 check(h.inManager == false and h.vehicle == nil, "on foot: HUD stays hidden (repeated nil is harmless)")
+
+-- card #233-6: another mod turns the vanilla dashboard back on, or replaces setVehicle without chaining ours
+dash:setVehicle(tesla)
+dash:setVisible(true) -- e.g. its OnEnterVehicle handler
+h:update()
+check(dash.visible == false and h.visible == true, "another mod shows the vanilla dashboard: the next update hides it again")
+dash:setVehicle(nil)
+local ownSetVehicle = ISVehicleDashboard.setVehicle
+ISVehicleDashboard.setVehicle = vanillaSetVehicle
+dash:setVehicle(tesla)
+check(dash.visible == false and h.inManager == true and h.vehicle == tesla,
+    "setVehicle replaced by a vanilla copy: the Tesla HUD still takes over")
+dash:setVehicle(nil)
+ISVehicleDashboard.setVehicle = ownSetVehicle
+-- all UI hidden while getting in: vanilla takes the dashboard out (ISVehicleDashboard.lua:226-228)
+ISUIHandler.toggleUI()
+dash:setVehicle(tesla)
+check(dash.inManager == false and h.inManager == false, "UI hidden while getting in: neither dashboard shown")
+ISUIHandler.setVisibleAllUI(true) -- closing ESC with the UI still toggled off (MainScreen.lua:1718)
+check(dash.inManager == false and h.inManager == false, "... ESC closed, UI still off: still nothing")
+ISUIHandler.toggleUI()
+check(h.inManager == true and h.visible == true and h.vehicle == tesla and dash.inManager == true and dash.visible == false,
+    "... UI shown again: Tesla HUD back, vanilla in UIManager but hidden")
+ISUIHandler.toggleUI(); ISUIHandler.toggleUI()
+check(h.visible == true and dash.inManager == true, "... a later toggle seated: unchanged (flag spent)")
+dash:setVehicle(nil)
 
 -- split screen (4 players at 1280x720 = 640 wide) and big fonts: the strip shrinks to fit its quarter
 SCREEN_W, fontH = 640, 33
