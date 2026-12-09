@@ -871,6 +871,21 @@ do
     check(p:getCondition() == cX - 1 and chgX.loan == nil and chgX.paused == "full",
         "a loan worn on no power that wears a point: the lower target is met, full")
     C.stop(lo, v, "unplug")
+    -- the booking throws (a VehicleManager adjust error, say): the loan is cleared first, so it is not worn again
+    H.setHours(1249)
+    local chgE = plugAt(0.5)
+    chgE.loan = 4
+    local wk0 = B.wearKwh
+    B.wearKwh = function() error("wear boom") end
+    T.gridReaches = function() return false end
+    local okE = pcall(C.settle, lo, H.hours())
+    B.wearKwh = wk0
+    T.gridReaches = function() return true end
+    local loanE, wE = chgE.loan, wearNow()
+    C.settle(lo, H.hours())
+    C.stop(lo, v, "unplug")
+    check(not okE and loanE == nil and near(wearNow(), wE, 1e-9),
+        "the loan booking throws in the settle: the loan already cleared, the next settle and the cable wear nothing more")
     -- the real path: a Roadster Rocket's tank refilled in the charge settle (C.settle -> settleAir -> Thruster.lua)
     local r = H.vehicle({ script = "Base.MinidoracatTesla_Roadster2", kwh = 10, x = 811.5, y = 811.5 })
     r._class = "BaseVehicle"

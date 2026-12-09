@@ -519,7 +519,11 @@ local function clearChg(vehicle, part)
     -- call, so an error in the bookings above does not drop it
     ok, err = pcall(function()
         local chg = part:getModData().chg
-        if chg and chg.loan then B.wearKwh(vehicle, part, chg.loan) end
+        local loan = chg and chg.loan
+        if loan then
+            chg.loan = nil -- cleared first: an error in the booking does not book it again later
+            B.wearKwh(vehicle, part, loan)
+        end
     end)
     if not ok then T.log("thruster refill loan before unplug failed: " .. tostring(err)) end
     local raised = (part:getModData().chg or {}).wing
@@ -729,13 +733,14 @@ function C.settle(o, now, ...)
     -- what a thruster refill borrowed and this charger does not charge back now (stopped, full on a lowered target,
     -- no power or no share): worn as any discharge; still charging, the next settle pays it off
     if chg.loan and not charging then
+        local loan = chg.loan
+        chg.loan = nil -- cleared first: an error in the booking does not book it again at the next settle
         -- a point worn lowers the target: at it now, the pack is full (full is judged before no power above)
-        if B.wearKwh(v, part, chg.loan) > 0 and chg.paused == "nopower" then
+        if B.wearKwh(v, part, loan) > 0 and chg.paused == "nopower" then
             cap = B.capacity(part)
             limit = cap * chg.target / 100
             if limit - B.kwh(part) <= T.KWH_EPS then chg.paused = "full" end
         end
-        chg.loan = nil
     end
     -- from a Cybertruck kw is the charging share: 0 while full, stopped or shut out, given back to the others
     if fromCar(power) then
