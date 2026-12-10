@@ -19,6 +19,7 @@ local T = MinidoracatTesla
 local RECIPES = { "MinidoracatTesla_MakeWallConnector", "MinidoracatTesla_MakeMobileConnector", "MinidoracatTesla_MakeDriveUnitParts",
     "MinidoracatTesla_MakeSupercharger", "MinidoracatTesla_MakeArmorInner", "MinidoracatTesla_MakeArmorOuter",
     "MinidoracatTesla_MakeFridge", "MinidoracatTesla_MakeRoofRack", "MinidoracatTesla_MakeRoofRackDeck",
+    "MinidoracatTesla_MakeRoofRackBed",
     "MinidoracatTesla_MakeModelYBattery", "MinidoracatTesla_MakeModel3Battery", "MinidoracatTesla_MakeModelYLBattery",
     "MinidoracatTesla_MakeModelSBattery", "MinidoracatTesla_MakeModelXBattery", "MinidoracatTesla_MakeCybertruckBattery",
     "MinidoracatTesla_MakeRoadsterBattery", "MinidoracatTesla_MakeRoadster2Battery", "MinidoracatTesla_MakeCybercabBattery",

@@ -193,9 +193,9 @@ module Base
         }
     }
 
-    /* Cybertruck Roof Racks, Metal Welding 4: a pipe-and-bar basket or platform welded like the Bull Bar Kit above with */
-    /* fewer pipes and no sheet, bolted to the roof bars; a level under it, as it protects nothing. One recipe per */
-    /* look, the same inputs. */
+    /* Cybertruck Roof Racks, Metal Welding 4: a pipe-and-bar basket, platform or bed rack welded like the Bull Bar Kit */
+    /* above with fewer pipes and no sheet, bolted to the roof bars or sails; a level under it, as it protects nothing. */
+    /* One recipe per look, the same inputs. */
     craftRecipe MinidoracatTesla_MakeRoofRack
     {
         timedAction = Welding_Surface,
@@ -244,6 +244,31 @@ module Base
         outputs
         {
             item 1 Base.MinidoracatTesla_RoofRackDeck,
+        }
+    }
+    craftRecipe MinidoracatTesla_MakeRoofRackBed
+    {
+        timedAction = Welding_Surface,
+        time = 900,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:4,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:4,
+        xpAward = MetalWelding:35,
+        inputs
+        {
+            item 6 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 4 [Base.MetalPipe],
+            item 6 [Base.MetalBar],
+            item 4 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoofRackBed,
         }
     }
 

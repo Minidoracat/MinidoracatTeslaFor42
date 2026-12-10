@@ -255,12 +255,12 @@ function T.UninstallComplete.Fridge(vehicle, part)
 end
 
 -- ---------------------------------------------------------------- Roof rack
--- the Cybertruck's TeslaRoofRack comes in two looks, one item each, each its own model in the truck's geometry block
--- (convert.py ROOF_RACK). Not setAllModelsVisible (it would show both), so the fitted item's model is shown here and
--- the other hidden, as A.sync; on the server it reaches every client (PartModels). Both calls are no-ops when nothing
+-- the Cybertruck's TeslaRoofRack comes in three looks, one item each, each its own model in the truck's geometry block
+-- (convert.py ROOF_RACK). Not setAllModelsVisible (it would show all), so the fitted item's model is shown here and
+-- the others hidden, as A.sync; on the server it reaches every client (PartModels). Both calls are no-ops when nothing
 -- changes (BaseVehicle.java:1719-1766).
 local R = { MODEL = { ["Base.MinidoracatTesla_RoofRack"] = "RoofRack",
-    ["Base.MinidoracatTesla_RoofRackDeck"] = "RoofRackDeck" } }
+    ["Base.MinidoracatTesla_RoofRackDeck"] = "RoofRackDeck", ["Base.MinidoracatTesla_RoofRackBed"] = "RoofRackBed" } }
 T.RoofRack = R
 function R.sync(vehicle, part)
     local it = part:getInventoryItem()
@@ -269,7 +269,7 @@ function R.sync(vehicle, part)
     return show ~= nil
 end
 
--- every load and an admin repair (its item may be either look): Init.Fridge's zeroing, the look, the glass after it
+-- every load and an admin repair (its item may be any look): Init.Fridge's zeroing, the look, the glass after it
 function T.Init.RoofRack(vehicle, part)
     T.Init.Fridge(vehicle, part)
     if R.sync(vehicle, part) then T.Liftgate.glassLast(vehicle) end

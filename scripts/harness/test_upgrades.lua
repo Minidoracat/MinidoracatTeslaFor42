@@ -197,17 +197,24 @@ local rv = car({ rglass, rk })
 rk.content, rk.item.cap = 60, 60 -- an admin repair filled both (VehiclePart.java:964-966)
 T.Init.RoofRack(rv, rk)
 check(rk.content == 0 and rk.item.cap == 0 and rk.shown.RoofRack == true and rk.shown.RoofRackDeck == false
-    and table.concat(rglass.log, ",") == "Glass=false,Glass=true",
-    "basket on load: zeroed as the fridge (requireEmpty), basket shown, platform hidden, glass drawn after it")
+    and rk.shown.RoofRackBed == false and table.concat(rglass.log, ",") == "Glass=false,Glass=true",
+    "basket on load: zeroed as the fridge (requireEmpty), basket shown, others hidden, glass drawn after it")
 rk.item = item("Base.MinidoracatTesla_RoofRackDeck")
 T.InstallComplete.RoofRack(rv, rk)
-check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == true, "platform fitted: platform shown, basket hidden")
+check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == true and rk.shown.RoofRackBed == false,
+    "platform fitted: platform shown, others hidden")
+rk.item = item("Base.MinidoracatTesla_RoofRackBed")
+T.InstallComplete.RoofRack(rv, rk)
+check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false and rk.shown.RoofRackBed == true,
+    "bed rack fitted: bed rack shown, others hidden")
 rk.item = nil
 T.UninstallComplete.RoofRack(rv, rk)
-check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false, "removed (the item already gone): both hidden")
+check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false and rk.shown.RoofRackBed == false,
+    "removed (the item already gone): all hidden")
 rglass.log = {}
 T.Init.RoofRack(rv, rk)
-check(rk.content == 0 and #rglass.log == 0 and not rk.shown.RoofRack and not rk.shown.RoofRackDeck,
+check(rk.content == 0 and #rglass.log == 0 and not rk.shown.RoofRack and not rk.shown.RoofRackDeck
+    and not rk.shown.RoofRackBed,
     "no rack on load: nothing shown, glass untouched")
 
 H.section("Upgrades: outerKit and livery pack own parts (R6)")

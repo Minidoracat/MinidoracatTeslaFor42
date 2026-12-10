@@ -897,12 +897,15 @@ function T.ContainerAccess.Vault(vehicle, part, chr)
     return vehicle:isInArea("BedSide", chr) and T.lidOpen(vehicle, "TrunkTonneau")
 end
 
--- Cybertruck roof rack (part TeslaRoofRack): an open basket over the cabin, reached on foot from either side (the
--- four door areas, which run along both sides of the cabin), never from inside
+-- Cybertruck roof rack (part TeslaRoofRack): open, reached on foot, never from inside. The basket and the platform sit
+-- over the cabin: from either side of it (the four door areas). The bed rack runs from over the rear doors to the
+-- bed's rear: from the rear doors' areas or the bed's flanks (area BedSide, as the bed), not from the front doors
 local RACK_SIDES = { "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight" }
+local BED_RACK, BED_RACK_SIDES = "Base.MinidoracatTesla_RoofRackBed", { "SeatRearLeft", "SeatRearRight", "BedSide" }
 function T.ContainerAccess.RoofRack(vehicle, part, chr)
     if chr:getVehicle() then return false end
-    for _, a in ipairs(RACK_SIDES) do
+    local item = part:getInventoryItem()
+    for _, a in ipairs(item and item:getFullType() == BED_RACK and BED_RACK_SIDES or RACK_SIDES) do
         if vehicle:isInArea(a, chr) then return true end
     end
     return false

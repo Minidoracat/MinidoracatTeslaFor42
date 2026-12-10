@@ -128,7 +128,7 @@ local function car(kit, id)
     add(part("TeslaFridge", { cat = "upgrade", item = item("Base.MinidoracatTesla_Fridge"), types = list("Base.MinidoracatTesla_Fridge"),
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     add(part("TeslaRoofRack", { cat = "upgrade", item = item("Base.MinidoracatTesla_RoofRack"),
-        types = list("Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck"),
+        types = list("Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed"),
         tbl = { uninstall = { requireEmpty = "true" } }, box = { n = 0, isEmpty = function(b) return b.n == 0 end } }))
     function v:getId() return self.id end
     function v:getPartCount() return #self.list end

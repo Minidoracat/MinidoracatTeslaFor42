@@ -82,7 +82,8 @@ LENS_X = (CENTRE_X + 0.006, HALF - 0.024)
 MOUNTS = {
     "cybertruck": dict(body="MinidoracatTesla_Cybertruck", shell=("MinidoracatTesla_Cybertruck_Glass",), y=0.44,
                        others=("MinidoracatTesla_Cybertruck_Doors", "MinidoracatTesla_Cybertruck_RoofRack",
-                               "MinidoracatTesla_Cybertruck_RoofRackDeck", "MinidoracatTesla_Cybertruck_Glass"),
+                               "MinidoracatTesla_Cybertruck_RoofRackDeck", "MinidoracatTesla_Cybertruck_RoofRackBed",
+                               "MinidoracatTesla_Cybertruck_Glass"),
                        roofbar=dict(y=(0.568, 0.658), z=(0.543, 0.602), x=0.55)),
     "model_3":    dict(body="MinidoracatTesla_Model3", shell=("MinidoracatTesla_Model3_Glass",), y=-0.25,
                        others=("MinidoracatTesla_Model3_Doors",), armor="MinidoracatTesla_Model3_Armor"),

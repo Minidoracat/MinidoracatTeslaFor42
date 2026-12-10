@@ -246,14 +246,16 @@ module Base
                 init = MinidoracatTesla.Init.RoofLight,
             }
         }
-        /* roof rack (card #146, Cybertruck only; references/upgrades.md): a load basket over the cabin's roof, an */
+        /* roof rack (card #146, Cybertruck only; references/upgrades.md): a load rack on the roof or over the bed, an */
         /* upgrade like the template's TeslaFridge: the item gives the capacity (60; capacity 0 here, shut until */
         /* fitted), as the fridge an admin repair fills the item's capacity and requireEmpty reads it, so the init */
-        /* zeroes both (Upgrades.lua). Reached on foot from either side (Core.lua ContainerAccess.RoofRack); the */
-        /* mechanic stands at the driver's door (vanilla walks to the part's area, ISVehiclePartMenu.lua:174, 209). */
-        /* Wrench and 300 as TeslaArmor. Two looks, one item each: the steel basket (model RoofRack) and the platform */
-        /* (model RoofRackDeck), in the geometry block (convert.py, ROOF_RACK); not setAllModelsVisible (it would show */
-        /* both), the init and completes show the fitted item's (Upgrades.lua T.RoofRack.sync, as TeslaArmor). */
+        /* zeroes both (Upgrades.lua). Reached on foot from either side (the bed rack: from the rear doors or the */
+        /* bed's flanks; Core.lua ContainerAccess.RoofRack); the mechanic stands at the driver's door (vanilla walks */
+        /* to the part's area, ISVehiclePartMenu.lua:174, 209). Wrench and 300 as TeslaArmor. Three looks, one item */
+        /* each: the steel basket (model RoofRack), the platform (model RoofRackDeck), and the bed rack (model */
+        /* RoofRackBed), which runs from over the rear doors to the bed's rear, in the geometry block (convert.py, */
+        /* ROOF_RACK); not setAllModelsVisible (it would show all), the init and completes show the fitted item's */
+        /* (Upgrades.lua T.RoofRack.sync, as TeslaArmor). */
         part TeslaRoofRack
         {
             area = SeatFrontLeft,
@@ -261,7 +263,7 @@ module Base
             specificItem = false,
             mechanicRequireKey = true,
             setAllModelsVisible = false,
-            itemType = Base.MinidoracatTesla_RoofRack;Base.MinidoracatTesla_RoofRackDeck,
+            itemType = Base.MinidoracatTesla_RoofRack;Base.MinidoracatTesla_RoofRackDeck;Base.MinidoracatTesla_RoofRackBed,
             container
             {
                 capacity = 0,
@@ -705,6 +707,10 @@ module Base
             model RoofRackDeck
             {
                 file = MinidoracatTesla_Cybertruck_RoofRackDeck,
+            }
+            model RoofRackBed
+            {
+                file = MinidoracatTesla_Cybertruck_RoofRackBed,
             }
         }
     }

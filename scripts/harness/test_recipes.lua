@@ -41,7 +41,8 @@ for _, r in ipairs({ recipe("MinidoracatTesla_MakeWallConnector", 3), recipe("Mi
     recipe("MinidoracatTesla_MakeDriveUnitParts", 4), recipe("MinidoracatTesla_MakeSupercharger", 6),
     recipe("MinidoracatTesla_MakeArmorInner", 3, "MetalWelding"), recipe("MinidoracatTesla_MakeArmorOuter", 5, "MetalWelding"),
     recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding"),
-    recipe("MinidoracatTesla_MakeRoofRackDeck", 4, "MetalWelding") }) do byName[r.name] = r end
+    recipe("MinidoracatTesla_MakeRoofRackDeck", 4, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackBed", 4, "MetalWelding") }) do byName[r.name] = r end
 for full in pairs(MinidoracatTesla.Packs) do
     local r = packRecipe("MinidoracatTesla_Make" .. full:sub(#"Base.MinidoracatTesla_" + 1))
     byName[r.name] = r
@@ -57,8 +58,9 @@ end
 local function start(c, r) return ISHandcraftAction.serverStart({ character = c, craftRecipe = r }) end
 local wall, mobile, sc = byName.MinidoracatTesla_MakeWallConnector, byName.MinidoracatTesla_MakeMobileConnector,
     byName.MinidoracatTesla_MakeSupercharger
-local inner, outer, fridge, rack, deck = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
-    byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack, byName.MinidoracatTesla_MakeRoofRackDeck
+local inner, outer, fridge, rack, deck, bed = byName.MinidoracatTesla_MakeArmorInner, byName.MinidoracatTesla_MakeArmorOuter,
+    byName.MinidoracatTesla_MakeFridge, byName.MinidoracatTesla_MakeRoofRack, byName.MinidoracatTesla_MakeRoofRackDeck,
+    byName.MinidoracatTesla_MakeRoofRackBed
 local packY, scrap2 = byName.MinidoracatTesla_MakeModelYBattery, byName.MinidoracatTesla_ScrapBattery2
 
 H.section("recipes: the server learns this MOD's recipes its client already knows (dedicated server)")
@@ -117,9 +119,10 @@ check(p.known[mobile.name] == true and not p.known[wall.name] and #syncs == 1 an
     "Electricity level-up: ours up to the level learned, the recipe list sent to that player")
 local w = character(0, 5)
 fire("LevelPerk", w, Perks.MetalWelding)
-check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true and w.known[deck.name] == true
+check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true
+    and w.known[deck.name] == true and w.known[bed.name] == true
     and not w.known[fridge.name] and #syncs == 2 and syncs[2].p == w,
-    "Metal Welding level-up: both armour kits and both roof racks learned, the list sent")
+    "Metal Welding level-up: both armour kits and all three roof racks learned, the list sent")
 local m = character(7, 0, 7)
 fire("LevelPerk", m, Perks.Mechanics)
 check(m.known[packY.name] == true and m.known[byName.MinidoracatTesla_MakeSemiBattery.name] == true and #syncs == 3
@@ -141,7 +144,7 @@ for name in f:read("*a"):gsub("/%*.-%*/", ""):gmatch("craftRecipe%s+(Minidoracat
     if not asked then okAll = false; io.write("    not learned by Recipes.lua: ", name, "\n") end
 end
 f:close()
-check(okAll and nScript == 24, "all 24 recipes in the script are learned on the server at use")
+check(okAll and nScript == 25, "all 25 recipes in the script are learned on the server at use")
 syncs = {}
 byName.MinidoracatTesla_MakeDriveUnitParts = nil -- its script missing
 logs = #H.logLines
@@ -165,7 +168,7 @@ for _, g in ipairs(GLOBALS) do _G[g] = saved[g] end
 H.section("upgrade kit loot")
 local C = MinidoracatTesla.Charge
 local INNER, OUTER, FRIDGE = "Base.MinidoracatTesla_ArmorInner", "Base.MinidoracatTesla_ArmorOuter", "Base.MinidoracatTesla_Fridge"
-local RACK, DECK = "Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck"
+local RACK, DECK, BED = "Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed"
 ProceduralDistributions = { list = {
     GarageMechanics = { items = { "CarBatteryCharger", 4, "Wrench", 10 } },
     MechanicSpecial = { items = { "ModernTire3", 0.5 } },
@@ -192,8 +195,9 @@ check(select(2, weight(L.MechanicSpecial.items, INNER)) == 0.5 and select(2, wei
     and weight(L.MechanicSpecial.items, FRIDGE) == 0, "a mechanic's special shelf: armour only, the bull bar rarer")
 check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.2 and select(2, weight(L.GarageMechanics.items, RACK)) == 0.1
     and weight(L.MechanicSpecial.items, DECK) == 0 and weight(L.GarageMechanics.items, DECK) == 0
-    and weight(L.KitchenCutlery.items, RACK) == 0 and C.UPGRADE_LOOT[DECK] == nil,
-    "roof racks: one listed look (two would each roll and each get the zombie-density bonus), mechanics and garages")
+    and weight(L.MechanicSpecial.items, BED) == 0 and weight(L.GarageMechanics.items, BED) == 0
+    and weight(L.KitchenCutlery.items, RACK) == 0 and C.UPGRADE_LOOT[DECK] == nil and C.UPGRADE_LOOT[BED] == nil,
+    "roof racks: one listed look (listed looks would each roll and each get the zombie-density bonus), mechanics and garages")
 check(select(2, weight(L.CampingStoreCases.items, FRIDGE)) == 1 and weight(L.CampingStoreCases.items, INNER) == 0
     and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge, no armour")
 check(#L.KitchenCutlery.items == 2, "lists not chosen stay as they are")
@@ -203,7 +207,7 @@ for name, wt in pairs(C.UPGRADE_LOOT[RACK]) do
 end
 check(okRack, "the roof rack (one car of ten takes one) never above the fridge in a list both are in")
 
--- a fill's baskets: about half become platforms (ZombRand(2)), the condition kept, nothing else touched
+-- a fill's baskets: a third become platforms, a third become bed racks (ZombRand(3)), condition kept, nothing else touched
 local savedInst = instanceof
 instanceof = function(o, cls) return type(o) == "table" and rawget(o, "_class") == cls end -- Java isInstance, no Lua index
 local function box(types, looted)
@@ -223,17 +227,23 @@ local function box(types, looted)
     return c
 end
 local function kinds(c) local n = {} for _, it in ipairs(c.items) do n[it.t] = (n[it.t] or 0) + 1 end return n end
-H.setRand(0.25) -- ZombRand(2) = 0: every basket turns
+H.setRand(0.5) -- ZombRand(3) = 1: every basket turns into a platform
 local c = box({ RACK, "Base.Wrench", RACK })
 H.fire("OnFillContainer", "garage", "crate", c)
 local k = kinds(c)
 check(k[DECK] == 2 and k[RACK] == nil and k["Base.Wrench"] == 1 and c.items[2].c == 41 and c.items[3].c == 43,
-    "a fill's baskets turn into platforms on 0 with their condition, the wrench stays")
-H.setRand(0.75) -- ZombRand(2) = 1: kept
+    "a fill's baskets turn into platforms on 1 with their condition, the wrench stays")
+H.setRand(0.75) -- ZombRand(3) = 2: every basket turns into a bed rack
 c = box({ RACK, RACK })
 H.fire("OnFillContainer", "garage", "crate", c)
-check(kinds(c)[RACK] == 2, "on 1 a basket stays a basket")
-H.setRand(0.25)
+k = kinds(c)
+check(k[BED] == 2 and k[RACK] == nil and c.items[1].c == 41 and c.items[2].c == 42,
+    "on 2 a fill's baskets turn into bed racks with their condition")
+H.setRand(0.25) -- ZombRand(3) = 0: kept
+c = box({ RACK, RACK })
+H.fire("OnFillContainer", "garage", "crate", c)
+check(kinds(c)[RACK] == 2, "on 0 a basket stays a basket")
+H.setRand(0.75) -- would swap to bed rack if not guarded
 c = box({ RACK }, true)
 H.fire("OnFillContainer", "garage", "crate", c)
 check(kinds(c)[RACK] == 1, "loot respawn (hasBeenLooted): stored baskets stay as they are")

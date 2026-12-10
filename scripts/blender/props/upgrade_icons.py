@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10"]
 # ///
-"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack / RoofRackDeck.png): primitives in Blender, the
+"""Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack / RoofRackDeck / RoofRackBed.png): primitives in Blender, the
 Workbench render and 32 px fit of drive_unit_icon.py (build.fit_icon). Drawn here, no Tesla artwork.
 
     uv run scripts/blender/props/upgrade_icons.py          # renders temp/props/icons/<kind>_icon.png, writes the MOD icons
@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RAW = ROOT / "temp" / "props" / "icons"
 TEX = ROOT / "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures"
-KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack", "RoofRackDeck")
+KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack", "RoofRackDeck", "RoofRackBed")
 
 
 def mat(name, rgb, rough=0.85, spec=0.15):
@@ -146,10 +146,60 @@ def roof_rack_deck():
             add("cube", (x, s * 0.52, -0.16), (0, 0, 0), dark, (0.14, 0.12, 0.09), size=1)
 
 
+def roof_rack_bed():
+    """Cybertruck roof rack, bed rack: two dark solid steel side panels (low at one end, tall and raked at the other)
+    with rows of small dark openings across each panel, a level frame of cross bars on top, black rubber feet, and a
+    rear lamp pod."""
+    gun = mat("gunmetal", (0.34, 0.35, 0.38), rough=0.35, spec=0.6)
+    plate = mat("plate", (0.20, 0.21, 0.24), rough=0.45, spec=0.45)
+    hole = mat("hole", (0.012, 0.012, 0.015), rough=0.95, spec=0.0)
+    dark = mat("dark", (0.03, 0.03, 0.035))
+    w, d, r, x_ft, x_rt = 0.80, 0.44, 0.034, -0.68, 0.65    # half length, half width, bar radius, front/rear top corners
+    sill = lambda x: -(0.12 + 0.48 * (x + w) / (2 * w))     # noqa: E731  lower edge under top frame (z = 0)
+    pt = 0.035                                              # panel thickness across y
+
+    # Solid trapezoidal side panels (split faces so shade_smooth keeps sharp edges) + recessed black slot rows
+    outer = [(x_ft, 0.0), (-w, sill(-w)), (w, sill(w)), (x_rt, 0.0)]
+    tris = [(0, 1, 2), (0, 2, 3)]
+    for s in (-1, 1):
+        yc = s * d
+        V, T = [], []
+        b0 = len(V)
+        V += [(x, yc - pt / 2, z) for x, z in outer]
+        T += [(b0 + a, b0 + b, b0 + c) for a, b, c in tris]
+        b1 = len(V)
+        V += [(x, yc + pt / 2, z) for x, z in outer]
+        T += [(b1 + a, b1 + c, b1 + b) for a, b, c in tris]
+        for i in range(4):
+            p0, p1 = outer[i], outer[(i + 1) % 4]
+            bw = len(V)
+            V += [(p0[0], yc - pt / 2, p0[1]), (p1[0], yc - pt / 2, p1[1]),
+                  (p0[0], yc + pt / 2, p0[1]), (p1[0], yc + pt / 2, p1[1])]
+            T += [(bw, bw + 2, bw + 3), (bw, bw + 3, bw + 1)]
+        me = bpy.data.meshes.new(f"panel_{s}")
+        me.from_pydata(V, [], T)
+        me.materials.append(plate)
+        ob = bpy.data.objects.new(f"panel_{s}", me)
+        bpy.context.scene.collection.objects.link(ob)
+        # Rows of dark cutouts on both sides of each panel so they read cleanly as perforated rows at 32 px
+        for cx in (-0.42, -0.22, -0.02, 0.18, 0.38, 0.56):
+            for cz in (-0.11, -0.25, -0.39):
+                if cz - 0.055 > sill(cx - 0.05) + 0.035 and cz - 0.055 > sill(cx + 0.05) + 0.035:
+                    x_max = x_rt + (w - x_rt) * ((cz + 0.045) / sill(w))
+                    if cx + 0.055 < x_max - 0.03:
+                        add("cube", (cx, yc, cz), (0, 0, 0), hole, (0.095, pt + 0.012, 0.075), size=1)
+        tube((x_ft, yc, 0), (x_rt, yc, 0), gun, r)                                       # top rail
+        for x in (-0.54, 0.02, 0.62):                                                    # rubber feet
+            add("cube", (x, yc, sill(x) - 0.045), (0, 0, 0), dark, (0.14, 0.10, 0.075), size=1)
+    for x in (x_ft + 0.03, -0.32, 0.0, 0.32, x_rt - 0.04):                               # 5 cross bars
+        tube((x, -d, 0), (x, d, 0), gun, r * 0.85)
+    add("cube", (x_rt - 0.04, 0, -0.06), (0, 0, 0), dark, (0.07, 0.24, 0.065), size=1)  # rear lamp housing
+
+
 def scene(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack,
-     "RoofRackDeck": roof_rack_deck}[kind]()
+     "RoofRackDeck": roof_rack_deck, "RoofRackBed": roof_rack_bed}[kind]()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
     bpy.ops.object.join()

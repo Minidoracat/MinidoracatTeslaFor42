@@ -381,11 +381,46 @@ CAR = dict(
     # TeslaRoofRack (roofrack.py, card #146): the roof behind the apex (y 0.40, the light bar ahead of it on the
     # windshield's top edge) slopes ~7 deg down to the sail over the bed's front wall (y -0.67); the feet on the
     # roof's edge (|x| 0.50, the glass roof inside). One model per item, keyed by model id (file <NAME>_<id>,
-    # Upgrades.lua T.RoofRack.MODEL); keys as ARMOR roof, style basket / deck (roofrack.py)
+    # Upgrades.lua T.RoofRack.MODEL); keys as ARMOR roof, style basket / deck / bed (roofrack.py)
     ROOF_RACK=dict(
         RoofRack=dict(style="basket", x=0.44, y=(-0.58, 0.28), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
                       gap=0.03, r=0.013, sides=8, rail=0.06, corner=0.06, slats=(-0.2, 0.0, 0.2), slat_r=0.009),
         RoofRackDeck=dict(style="deck", x=0.47, y=(-0.60, 0.30), feet_x=0.50, bars=(-0.46, 0.16), bar=(0.03, 0.022),
                           gap=0.03, corner=0.03, edge=(0.03, 0.03), slat=(0.05, 0.008), slats=7, fairing=(0.05, 55)),
+        # the bed rack (user 2026-12-10, shaped after an aftermarket Cybertruck bed rack at its real size: 2.34 m long,
+        # 7.4 cm tall at the front and 38.4 cm at the rear, solid steel side panels punched with a checkerboard of T /
+        # inverted-T slots and small round holes plus triangular cutouts at the front tip and rear lower edge): on the
+        # roof's side rails and the sails from over the rear doors (y -0.12) to short of the tailgate (y -2.05), level.
+        # x / x_front: panels' |x| at rear / front; bars: 5 cross bars' y; front_rake / rake: front and rear slanted
+        # end runs; panel: strip width, plate thickness; sill_gap / sill_bend: lower edge clearance over the sail and
+        # the two-segment slope break fraction; feet: 3 rubber foot pairs under the seams; lamp: rear-bar lamp housing
+        # (non-lighting); pitch: (du, dv) slot grid; tee: (width, height, bar_h, stem_w); dot: (radius, sides, dx from
+        # the T/invT column centre); margin: (top, bottom, slanted-end inset); segments: the 3 T-slot zones and the
+        # front / rear triangle cutouts measured off the orthographic product drawing
+        RoofRackBed=dict(
+            style="bed", x=0.675, x_front=0.55, y=(-2.05, -0.12), level=True, bar=(0.03, 0.022), gap=0.043,
+            bars=(-0.245, -0.662, -0.995, -1.382, -1.795), front_rake=0.112, rake=0.153, panel=(0.03, 0.012),
+            sill_gap=0.015, sill_bend=0.50, feet=(-0.355, -1.063, -1.823), lamp=(0.10, 0.035, 0.04),
+            pitch=(0.0438, 0.0448), tee=(0.0359, 0.0315, 0.0120, 0.0115), dot=(0.0040, 6, 0.0160),
+            margin=(0.034, 0.020, 0.014),
+            segments=dict(
+                panels=(
+                    dict(ul=0.273, sl=0.10, ur=0.886, sr=0.08, u0=0.3120, v0=0.0508, parity=0, vbot=None, mbot=0.020),
+                    dict(ul=0.970, sl=0.10, ur=1.629, sr=0.11, u0=1.0148, v0=0.0508, parity=1, vbot=None, mbot=0.027),
+                    dict(ul=1.710, sl=0.13, ur=None, sr=None, u0=1.7338, v0=0.0488, parity=0, vbot=0.246, mbot=0.020),
+                ),
+                tris=(
+                    # front tip: 3 triangular cutouts
+                    ((0.0658, 0.0538), (0.1156, 0.0279), (0.1276, 0.0558)),
+                    ((0.1336, 0.0259), (0.1774, 0.0259), (0.1475, 0.0459)),
+                    ((0.1834, 0.0399), (0.1854, 0.0658), (0.1575, 0.0578)),
+                    # rear slanted section lower edge: 4 zigzag triangular cutouts
+                    ((1.7446, 0.2612), (1.7645, 0.2592), (1.7466, 0.2692)),
+                    ((1.7665, 0.2751), (1.7884, 0.2672), (1.8064, 0.2811)),
+                    ((1.8024, 0.2592), (1.8602, 0.2592), (1.8303, 0.2771)),
+                    ((1.8423, 0.2871), (1.8821, 0.2652), (1.8981, 0.2951)),
+                ),
+            ),
+        ),
     ),
 )

@@ -341,7 +341,7 @@ local frP, frI = capPart("Frunk", 5)
 T.Init.TruckCap(v, frP)
 check(frI.max == 5 and frP.stats == 0, "any other part id: left alone")
 local rack = T.ContainerAccess.RoofRack
-local rp = {}
+local rp = { getInventoryItem = function(self) return self.item end }
 local okSides = true
 for _, a in ipairs({ "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight" }) do
     okSides = okSides and rack(v, rp, at(a)) == true
@@ -355,6 +355,18 @@ check(not rack(v, rp, sitting), "...nor from inside the truck")
 v.cabinLocked = true
 check(rack(v, rp, at("SeatRearRight")), "...a locked truck too: an open rack has no lock")
 v.cabinLocked = false
+rp.item = { getFullType = function() return "Base.MinidoracatTesla_RoofRackBed" end }
+check(rack(v, rp, at("BedSide")) and rack(v, rp, at("SeatRearLeft")) and rack(v, rp, at("SeatRearRight")),
+    "bed rack: reached from the rear doors' areas or the bed's flanks")
+check(not rack(v, rp, at("SeatFrontLeft")) and not rack(v, rp, at("SeatFrontRight"))
+    and not rack(v, rp, at("TruckBed")) and not rack(v, rp, at()),
+    "...not from the front doors, behind the bed, or out of reach")
+local sittingBed = at("SeatRearLeft")
+sittingBed.vehicle = v
+check(not rack(v, rp, sittingBed), "...nor from inside the truck")
+v.cabinLocked = true
+check(rack(v, rp, at("BedSide")), "...a locked truck too: open bed rack has no lock")
+rp.item, v.cabinLocked = nil, false
 
 H.section("a new Tesla's body parts take its own grade out of the 1;2;3 list (BodyGrade.lua)")
 local VU, made = VehicleUtils, 0

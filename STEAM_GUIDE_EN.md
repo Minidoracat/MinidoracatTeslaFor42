@@ -331,7 +331,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 [h3]Cargo bed, tailgate and tonneau cover[/h3]
 {{img:24-ct-bed-en.jpg}}
 [list]
-[*] [b]Capacity[/b]: Cargo Bed 130 (the vanilla pickup has 110), Front Trunk 14, glove box 10. A Roof Rack holding 60 more can go on the roof (see Upgrades).
+[*] [b]Capacity[/b]: Cargo Bed 130 (the vanilla pickup has 110), Front Trunk 14, glove box 10. A Roof Rack (or Bed Rack) holding 60 more can go over the cabin or the bed (see Upgrades).
 [*] [b]Tailgate[/b]: folds down; use the interact key at the rear, click the rear of the car on the dashboard, or the tailgate icon on the app's home page.
 [*] [b]Tonneau Cover[/b]: a powered roll-up cover, about 4 seconds to open or close; click the bed on the dashboard's car picture, or Tonneau Cover on the app's Controls page.
 [*] [b]Reaching the bed[/b]: from the rear the tailgate or the tonneau must be open, from the sides the tonneau; not from inside the truck. A removed tailgate or tonneau counts as open.
@@ -621,9 +621,9 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 === 🧰 Upgrades: the Car Fridge, protection and the Roof Rack
 [list]
 [*] [b]Slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window, with two slots, Protection and Fridge; the Cybertruck also has a Roof Rack slot; the 53 ft trailer has none. All are empty on a new car: craft the upgrades or find them in loot.
-[*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall; Mechanics level does not matter and it never fails. Protection and the Roof Rack need a Wrench or Ratchet Wrench on you; the Car Fridge needs no tool.
-[*] [b]Theft[/b]: the same rule as vanilla parts that need the key. With every door locked and every window closed and intact, only someone with this car's key can take them off; with a door unlocked, or a window open or broken, no key is needed. On a car claimed in Vehicle Manager you also need its Salvage permission; that permission does not replace the rule above, you need both.
-[*] [b]Overall condition[/b]: an empty slot counts in the mechanics window's overall condition: about 4 to 6 lower with both empty (a little lower again on the Cybertruck, which has a third slot for the Roof Rack), back to normal once fitted. Driving is not affected.
+[*] [b]Fitting and removing[/b]: right-click the slot to Install or Uninstall; any Mechanics level works and it never fails. Protection and the Roof Rack need a Wrench or Ratchet Wrench; the Car Fridge needs no tool.
+[*] [b]Theft[/b]: same as vanilla key-locked parts: if all doors are locked and all windows shut and intact, you need the key; otherwise anyone can remove them. On a Vehicle Manager claimed car, Salvage permission is also required in addition to that rule.
+[*] [b]Overall condition[/b]: empty slots lower the mechanics window's overall condition by about 4-6 (slightly more on Cybertruck with its third slot) until fitted; driving is unaffected.
 [/list]
 {{img:44-upg-mech-en.jpg}}
 [h3]Car Fridge[/h3]
@@ -653,8 +653,8 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [/list]
 [h3]Roof Rack (Cybertruck)[/h3]
 [list]
-[*] [b]Where it is[/b]: the Cybertruck only. It adds a rack on the roof holding 60; it weighs 15. It comes in two looks, Basket (a railed steel tube basket) and Platform (a flat slatted deck with a wind fairing at the front), the same in all else.
-[*] [b]Reaching it[/b]: from beside any door, not from inside the truck. The rack has no lock: it can be reached on a locked truck, by anyone; with VehicleManager, a bound truck follows its trunk (cargo) permission, but that only hides the rack in a normal player's game: the server does not check it when items move, so it is no guarantee against theft (taking the rack off is checked by the server, with the Salvage permission).
+[*] [b]Where it is[/b]: Cybertruck only, holds 60, weight 15; choose one of three looks: Basket (railed tube basket over the cabin), Platform (flat slatted deck with front fairing over the cabin), or Bed Rack (trapezoidal rack from rear doors to tailgate, T-slotted steel sides, non-lighting rear lamp pod).
+[*] [b]Reaching it[/b]: Basket/Platform from any door; Bed Rack from the rear doors or bed sides (not front doors or tailgate); never from inside. No lock: anyone can reach it, even on a locked truck. With VehicleManager, claimed trucks follow Trunk permission client-side only (not enforced by the server for item transfers; removal checks Salvage on the server).
 [*] [b]Fitting and removing[/b]: at the driver's door, with a Wrench or Ratchet Wrench; Uninstall is grey while anything is inside. Theft works as for Protection.
 [*] [b]Sentry Mode[/b]: it does not watch the rack: taking from the rack does not trigger it.
 [/list]
@@ -665,10 +665,10 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][td]Make Reinforcement Kit (Welding 3)[/td][td]Welder Mask, Screwdriver[/td][td]Welding Torch 4 uses, Steel Sheet 2, Steel Sheet - Small 2, Screws 8[/td][td]Reinforcement Kit 1[/td][/tr]
 [tr][td]Make Bull Bar Kit (Welding 5)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 10 uses, Iron Pipe 6, Steel Rod 4, Steel Sheet - Small 2, Nuts and Bolts 6[/td][td]Bull Bar Kit 1[/td][/tr]
 [tr][td]Make Car Fridge (Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]an empty Cooler 1 (any of the five kinds), Scrap Electronics 4, Electrical Wire 4, Screws 4[/td][td]Car Fridge 1[/td][/tr]
-[tr][td]Make Cybertruck Roof Rack (Basket), Make Cybertruck Roof Rack (Platform) (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack of that look 1[/td][/tr]
+[tr][td]Make Cybertruck Roof Rack (Basket), Make Cybertruck Roof Rack (Platform), Make Cybertruck Roof Rack (Bed Rack) (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack of that look 1[/td][/tr]
 [/table]
 [list]
-[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages; Cybertruck Roof Racks (either look, equally likely) in car supply stores, now and then in mechanic shops, camping stores, garages and mechanics and camping crates. New cars come without them.
+[*] [b]Loot[/b]: Reinforcement Kits and Bull Bar Kits turn up on mechanic shop shelves, in the metalwork aisle of tool stores, in garages, and in mechanics and metalwork crates; Car Fridges in camping stores, car supply stores and electronics stores, now and then in mechanic shops and garages; Cybertruck Roof Racks (all three looks, equally likely; loot respawn adds Baskets only) in car supply stores, now and then in mechanic shops, camping stores, garages and mechanics and camping crates. New cars come without them.
 [/list]
 === 🧰 With other mods
 [h3]Vehicle Manager[/h3]

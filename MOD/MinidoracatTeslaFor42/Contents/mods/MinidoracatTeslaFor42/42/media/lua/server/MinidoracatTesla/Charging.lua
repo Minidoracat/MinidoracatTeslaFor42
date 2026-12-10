@@ -1186,10 +1186,12 @@ end
 -- 42.22: MechanicSpecial ModernTire3 / ModernBrake3 0.5, GarageMetalwork BenchAnvil 0.1, MechanicShelfElectric
 -- LightbarRedBlue 0.5, CarSupplyTools HeavyChain_Hook 1, CrateElectronics Mov_Microwave 0.1). Armour: mechanics,
 -- garages, metalwork / hardware; fridge: camping, car supply, appliances, garages; roof rack (Cybertruck only, so
--- rarer than the fridge): car supply, mechanics, camping. New cars carry none. The two rack looks share one roll: only
--- the basket is listed and C.rackLook turns about half of the baskets a fill adds into platforms; two listed items would
--- each roll and each get the zombie-density bonus (ItemPickerJava.java:1037, 2108), more racks than the one chosen.
-local RACK, DECK = "Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck"
+-- rarer than the fridge): car supply, mechanics, camping. New cars carry none. The three rack looks share one roll:
+-- only the basket is listed and C.rackLook turns a third of the baskets a fill adds into platforms and a third into bed
+-- racks; listed items would each roll and each get the zombie-density bonus (ItemPickerJava.java:1037, 2108), more racks
+-- than the one chosen.
+local RACK = "Base.MinidoracatTesla_RoofRack"
+local RACK_LOOKS = { "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed" } -- ZombRand(#+1): 0 stays a basket
 C.UPGRADE_LOOT = {
     ["Base.MinidoracatTesla_ArmorInner"] = { MechanicSpecial = 0.5, MechanicShelfTools = 0.5, ToolStoreMetalwork = 0.5,
         GarageMechanics = 0.2, GarageMetalwork = 0.2, CrateMechanics = 0.2, CrateMetalwork = 0.2 },
@@ -1223,17 +1225,18 @@ end
 Events.OnPostDistributionMerge.Add(C.injectLoot)
 -- Some vanilla fills pass a distribution, not a container (ItemPickerJava.java:628-630, 1150-1151): instanceof first.
 -- shortcut: loot respawn (hasBeenLooted, LootRespawn.java:140-160) adds baskets only, as the baskets players stored
--- there can't be told from new ones; upgrade if players ask for platforms from respawned loot.
+-- there can't be told from new ones; upgrade if players ask for the other looks from respawned loot.
 function C.rackLook(_, _, container)
     if not instanceof(container, "ItemContainer") or container:isHasBeenLooted() or not container:contains(RACK) then
         return
     end
     local racks = container:getAllType(RACK)
     for i = 0, racks:size() - 1 do
-        if ZombRand(2) == 0 then
+        local look = RACK_LOOKS[ZombRand(#RACK_LOOKS + 1)]
+        if look then
             local rack = racks:get(i)
             container:DoRemoveItem(rack)
-            container:AddItem(DECK):setCondition(rack:getCondition(), false)
+            container:AddItem(look):setCondition(rack:getCondition(), false)
         end
     end
 end
