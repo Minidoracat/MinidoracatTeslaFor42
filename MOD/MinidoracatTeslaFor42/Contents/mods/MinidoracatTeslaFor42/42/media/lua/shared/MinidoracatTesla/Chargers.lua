@@ -127,7 +127,7 @@ function T.generatorAt(x, y, z, skip)
     -- Live Wire's backup generator: its fuel is Live Wire's to bill (LW_Backup.lua, modData LW_Defs.lua BACKUP_KEY); the
     -- network it keeps up powers chargers as Live Wire (LiveWire.lua)
     local LW = T.LiveWire
-    if LW and LW.API and g:hasModData() and g:getModData().LiveWireBackup ~= nil then return nil end
+    if LW and LW.API and g:hasModData() and type(g:getModData().LiveWireBackup) == "table" then return nil end
     local L = LGEE
     if L and L.isForeignGenerator and L.isForeignGenerator(g) then return nil end
     return g

@@ -73,6 +73,10 @@ function LW.supply(o, iso, sq)
         if snap and not (snap.inverter and snap.inverter.id == inv.id) then snap = nil end
     elseif T.wiredPower(o.kind, sq) then
         snap = API.gridAt(sq:getX(), sq:getY(), sq:getZ())
+        -- its inverter's square unloaded: Live Wire measures the area's draw only round a loaded inverter
+        -- (LW_Simulation.lua resolveInverter, measureDemand), so ours would go unbilled
+        local inv = snap and snap.inverter and API.inverter(snap.inverter.id)
+        if not (inv and getCell():getGridSquare(inv.x, inv.y, inv.z)) then snap = nil end
     end
     local inv = snap and snap.inverter
     if not (inv and inv.powered == true and inv.state == "on" and API.consumerPowered(iso)) then return nil end
@@ -142,8 +146,10 @@ end
 -- (at most Charging.lua C.LW_STEP_H while charging).
 function LW.onHours(id, t0, t1, fresh, onNow)
     if not LW.API or t1 <= t0 then return 0 end
-    local cfg = SandboxVars and SandboxVars.LiveWire
-    if fresh and cfg and cfg.SimulateUnloaded == false then return 0 end
+    local LC = LiveWire and LiveWire.Config -- the live option (LW_Config.lua: SandboxVars can be stale in single player)
+    local sim = LC and LC.get and LC.get("SimulateUnloaded")
+    if sim == nil then sim = SandboxVars and SandboxVars.LiveWire and SandboxVars.LiveWire.SimulateUnloaded end
+    if fresh and sim == false then return 0 end
     local R = LiveWire and LiveWire.Registry
     local data = R and R.data
     local h = id and type(data) == "table" and type(data.powerHistory) == "table" and data.powerHistory[id]

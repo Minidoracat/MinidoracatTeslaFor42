@@ -780,7 +780,9 @@ function C.settle(o, now, ...)
     if charging == "solar" and ahK > 0 then -- its charge runs out while charging, as a generator's fuel above
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Solar.avail(gen) / ahK)))
     end
-    if charging == "livewire" then step = math.min(step, C.LW_STEP_H) end
+    -- on Live Wire: each of its steps while charging or waiting for room (after a load, or a restart: its demand still
+    -- holds our draw from before, LW.kw), so the power follows the room it has
+    if power == "livewire" and (charging or chg.paused == "nopower") then step = math.min(step, C.LW_STEP_H) end
     if fromCar(power) and chg.kw > 0 then -- its limit
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Powershare.avail(gen))))
     end

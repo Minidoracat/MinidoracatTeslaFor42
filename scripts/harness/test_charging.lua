@@ -851,7 +851,7 @@ TS.ChargeFuelMultiplier = 1
 local logs, log0 = {}, T.log
 T.log = function(m) logs[#logs + 1] = m end
 -- Live Wire's API as far as LiveWire.lua uses it (LW_API.lua): one network "inv1" covering 20 tiles round (4000, 3000, 0)
-local net = { maxW = 1500, demand = 0, powered = true, state = "on", scale = 1 }
+local net = { maxW = 1500, demand = 0, powered = true, state = "on", scale = 1, ix = 4000 }
 local reg, linked, cut, isos, calls = nil, {}, {}, {}, {}
 local hist = { log = {}, log0 = true, since = 0, panelLog = {} }
 local API = { version = 1 }
@@ -863,7 +863,7 @@ function API.gridAt(x, y, z)
     for _, i in ipairs(isos) do own = own + API.estimateWatts(reg.d.powerConsumption(i)) end
     return { inverter = { id = "inv1", maxW = net.maxW, powered = net.powered, state = net.state }, demand = net.demand + own }
 end
-function API.inverter(id) return id == "inv1" and { id = "inv1", x = 4000, y = 3000, z = 0 } or nil end
+function API.inverter(id) return id == "inv1" and { id = "inv1", x = net.ix, y = 3000, z = 0 } or nil end
 function API.consumerPowered(i) return net.powered and net.state == "on" and not cut[i] end
 function API.consumerLink(i) return linked[i] end
 function API.consumerChanged(i) calls[#calls + 1] = reg.d.powerConsumption(i); return 1 end
@@ -936,6 +936,8 @@ TS.ChargeFuelMultiplier, net.maxW, net.demand = 1, 1500, 1500
 gain(lo1, v1, 1 / 6)
 check(c1.paused == "nopower" and c1.power == "livewire" and c1.src == nil and c1.kw == 0 and lo1.lwW == nil,
     "its other loads past 80 % of the capacity: nopower on Live Wire, nothing drawn")
+for _, o in pairs(SYS.objs) do if o ~= lo1 then C.unschedule(o) end end -- the earlier sections' chargers
+check(near(C.nextDue(), H.hours() + C.LW_STEP_H), "no spare capacity: re-checked at Live Wire's next step, not an hour on")
 dk = gain(lo1, v1, 1)
 check(dk == 0, "no spare capacity: nothing booked")
 net.demand, net.powered = 0, false
@@ -948,6 +950,19 @@ check(c1.power == nil and c1.paused == "nopower", "the generator off too: no pow
 net.powered = true
 gain(lo1, v1, 1)
 check(c1.power == "livewire" and near(c1.kw, 1.2) and lo1.lwW == 1200, "the network back: Live Wire again")
+-- a restart: lwW is not saved, while Live Wire's demand (its ModData) still holds the 1200 W measured before it
+lo1.lwW, net.demand = nil, 1200
+gain(lo1, v1, 1 / 6)
+check(c1.paused == "nopower" and near(C.nextDue(), H.hours() + C.LW_STEP_H),
+    "after a restart its own old draw is still in Live Wire's demand: no room yet, re-checked at Live Wire's next step")
+net.demand = 0
+gain(lo1, v1, 1 / 6)
+check(near(c1.kw, 1.2) and lo1.lwW == 1200, "Live Wire measured again: 1.2 kW")
+net.ix = 4002 -- no square loaded there: Live Wire would not measure the charger's draw (LW_Simulation.lua measureDemand)
+gain(lo1, v1, 1 / 6)
+check(c1.power ~= "livewire" and lo1.lwW == nil, "the inverter's square not loaded: not Live Wire, its draw would go unbilled")
+net.ix = 4000
+gain(lo1, v1, 1 / 6)
 cut[lo1.iso] = true
 gain(lo1, v1, 1 / 6)
 check(c1.power == nil and lo1.lwW == nil, "a circuit or breaker of Live Wire's cuts the charger: no power, no draw")
@@ -987,7 +1002,10 @@ SandboxVars.LiveWire = { SimulateUnloaded = false }
 hist.log, hist.panelLog = {}, {}
 check(LW.onHours("inv1", 10, 12, true, true) == 0 and LW.onHours("inv1", 10, 12, false, true) == 2,
     "SimulateUnloaded off: nothing ran while the car was away (fresh), the rest as the history says")
-SandboxVars.LiveWire = nil
+LiveWire.Config = { get = function(n) if n == "SimulateUnloaded" then return false end end }
+SandboxVars.LiveWire = { SimulateUnloaded = true } -- stale in single player after the in-game editor (LW_Config.lua)
+check(LW.onHours("inv1", 10, 12, true, true) == 0, "SimulateUnloaded read live from Live Wire's options, not SandboxVars")
+LiveWire.Config, SandboxVars.LiveWire = nil, nil
 hist.since = 11
 check(LW.onHours("inv1", 10, 12, false, true) == 1, "nothing before the history starts")
 hist.since = 0

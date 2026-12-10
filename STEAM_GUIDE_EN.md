@@ -402,7 +402,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]The charge card[/h3]
 [list]
 [*] [b]Open it[/b]: in the car press V and choose Charging Status, or right-click the charger and choose the same.
-[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, a generator, a solar battery bank (Plysken Solar Revolution), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
+[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, Live Wire, a generator, a solar battery bank (Plysken Solar Revolution), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
 [*] [b]Target[/b]: − / + move it 10% at a time, 50–100%; Daily is 50–90%, Trip 90–100%.
 [*] [b]Buttons[/b]: stop / start charging, unplug, close; a controller works too. Without the right (car locked, no key) the target and these buttons are grey and the hover help says why.
 [/list]
@@ -719,6 +719,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one in-game minute.
 [*] [b]No charge cable[/b]: Project Viewpoint's 3D view does not draw the charge cable; switch back to the vanilla view to see it.
 [/list]
+=== 🧰 Power mods and livery packs
 [h3]Plysken Solar Revolution (solar)[/h3]
 [list]
 [*] [b]A battery bank works like a generator[/b]: a bank that is on and still has charge powers Wall Connectors and Superchargers in its range; a Mobile Connector or Supercharger within 2 tiles of the bank, on the same floor, counts as plugged straight into it.
@@ -726,6 +727,16 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]A plugged-in car can drain the bank[/b]: charging keeps nothing back for the house; until the car reaches its target it draws the bank down to empty, and the house goes dark at night. To keep power for the house, lower the target or unplug.
 [*] [b]Bank empty[/b]: charging pauses and the charging card says there is no power; once the bank has charge again it resumes by itself (up to one in-game hour later).
 [*] [b]While its backup generator runs[/b]: that bank powers no charger (PSR does not count its loads either); chargers within range of a running generator run on its fuel instead, and ones farther away have no power, even with the house lit. A charger powered by another bank on the same network still shares the cost across the whole network.
+[/list]
+[h3]Live Wire (off-grid power)[/h3]
+[list]
+[*] [b]Charge inside an inverter's area[/b]: while a Live Wire inverter is on and has power, Wall Connectors and Superchargers on the house wiring in its area, and Mobile Connectors indoors, have power; one outdoors can be wired straight to the inverter with Live Wire's own wiring (Electrical 3 and electric wire).
+[*] [b]It uses Live Wire's power, not fuel[/b]: the charger counts as a load on the inverter and comes out of its batteries and production; this mod's Charging fuel multiplier applies too (0 = free). Live Wire's backup generator is run by Live Wire, and chargers never burn its fuel directly; while Live Wire has no power (say the backup is set to manual and off), chargers next to that generator have none either.
+[*] [b]Power follows the network's capacity[/b]: up to 80% of the network's capacity, less what your other appliances draw, so it is slower than the grid: about 1.2 kW on one inverter, 3.6 kW on an inverter cabinet. Turn on another appliance and it slows down within 10 in-game minutes; a big load all at once (more than the roughly 20% left over, water pumps included) can still trip the inverter before it does.
+[*] [b]Several cars on one network[/b]: the first plugged in comes first, the next gets what is left; with nothing left it waits until the first is full or unplugged.
+[*] [b]Not enough power[/b]: with the batteries empty or no headroom left, charging pauses and the charging card says there is no power; it resumes by itself within 10 in-game minutes once there is.
+[*] [b]Unplug or press Stop before you leave[/b]: once you are far away and the area is unloaded, Live Wire keeps drawing the last power level, even after the car is full, until you come back and it settles. Before a long trip away, unplug or press Stop on the charging card.
+[*] [b]Which power comes first[/b]: the grid when it is on, else Live Wire, then a generator.
 [/list]
 [h3]Livery packs[/h3]
 [list]
@@ -858,6 +869,7 @@ Without Vehicle Manager:
 [*] Wall Connector after the power cut: a running, fuelled generator nearby (the vanilla generator range).
 [*] Mobile Connector: indoors where there is power; anywhere else within 2 tiles of a running, fuelled generator, also when the server turns off Generator Working in Exterior. Outdoors in a generator's range with no generator next to it there is no power, and right-clicking it shows a grey line saying so.
 [*] Supercharger: like a gas pump, it has power outdoors on the grid; after the power cut it needs to be within a generator's range or within 2 tiles of a running, fuelled generator. With no power, right-clicking it shows a grey line saying so.
+[*] With Live Wire: on the house wiring inside an inverter's area that is on and has power; outdoors, wire it to the inverter with Live Wire's wiring. With no headroom left (other appliances already use 80% of the capacity) the charge card says there is no power; see Power mods and livery packs.
 [*] The charge card shows the current source.
 [/list]
 [h3]Why won't it drive while plugged in?[/h3]
