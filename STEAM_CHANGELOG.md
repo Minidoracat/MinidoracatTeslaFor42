@@ -1,37 +1,23 @@
-[h1]Minidoracat Tesla Collection for B42 42.22.2-0.21.0[/h1]
-[i]2026-12-09[/i]
+[h1]Minidoracat Tesla Collection for B42 42.22.2-0.22.0[/h1]
+[i]2026-12-10[/i]
 
 [b]English summary[/b]
 [list]
-[*] You can now craft High Voltage Batteries: at Electrical 7 and Mechanics 7 you learn all ten; a failed craft makes a 0% battery, and 0% batteries can be dismantled for about half the materials.
-[*] Model S, Model X, Cybertruck, Roadster and Roadster Rocket now also appear, rarely, in ordinary parking lots, not only in rich neighbourhoods.
-[*] On multiplayer servers, a crafted battery or V4 Supercharger that you cannot carry now drops at your feet instead of overloading your inventory.
-[*] The Tesla dashboard comes back when you show the UI again after getting in with the UI hidden, and other mods can no longer open the vanilla dashboard over it.
+[*] With Live Wire installed, Tesla chargers can run on its off-grid power: Wall Connectors and Superchargers on the house wiring in an inverter's area, and Mobile Connectors indoors or wired to the inverter.
+[*] Chargers count as a load on the inverter and use at most 80% of its capacity minus your other appliances (about 1.2 kW on one inverter); Charging fuel multiplier applies too.
+[*] Chargers slow down within 10 in-game minutes when you switch on other appliances, but switching on too much at once can still trip the inverter.
+[*] Unplug or press Stop before you leave for long: while the area is unloaded, Live Wire keeps drawing the last power level. Without Live Wire nothing changes.
 [/list]
 
 [h3]✨ 新增[/h3]
 [list]
-[*] [b]高電壓電池可以自己做了[/b]：電工 7 級、技工 7 級會自動學會十款電池的製作，材料是原版車電池、電子零件、電線、銅廢料、金屬片和螺絲，電池越大用得越多；要有工作面，材料可以直接放在地上。
+[*] [b]特斯拉充電設備可以用 Live Wire 的離網電力充電[/b]：裝了 Live Wire 時，逆變器開著、有電，它範圍內接在房子配線上的壁掛式、超級充電座和室內的行動充電器就能充電；在戶外的可以用 Live Wire 的接線直接接到逆變器（電工 3 級、電線）。
 [list]
-[*] 有失敗機率：兩項都 7 級時 25%，兩項合計每高一級少 5%；失敗會做出耐久 0% 的損壞電池，材料不退。
-[*] 成品耐久兩項都 7 級時是 70%，每高一級多 5%，兩項都 10 級是 100%。新電池沒有電，只能裝在同款車上。
-[*] 耐久 0% 的電池（做壞的、撞壞的都算）可以拆解，拿回大約一半材料，要電工 4 級。
+[*] 用的是 Live Wire 的電：充電設備算進逆變器的負載，從電池和發電扣，不耗油；「充電耗油倍率」同樣適用（0＝不扣）。
+[*] 功率最多用到網路容量的 80%，再扣掉其他電器的用量（單台逆變器約 1.2 kW、逆變器櫃約 3.6 kW）；同一個網路好幾台在充時，先插上的先用。
+[*] 開了別的電器會在遊戲內 10 分鐘內自動降速，但一次開太多（超過容量剩下的約兩成，抽水機也算）仍可能在降速前讓逆變器跳脫。電池用光或沒有餘量時暫停，恢復後 10 分鐘內自動繼續。
+[*] 市電有電時先用市電，再來是 Live Wire，最後才是發電機。Live Wire 的備用發電機不會被充電設備直接扣油；Live Wire 沒供電時，備用發電機旁的充電設備也沒電。
+[*] 離開那一帶（沒載入）時，Live Wire 照最後的功率繼續扣電，車充滿也不會停，回來後才結算；要離開很久，先拔線或在充電卡按停止。
+[*] 沒裝 Live Wire 時一切和以前一樣，不需要另外訂閱。
 [/list]
-[/list]
-
-[h3]🔄 變更[/h3]
-[list]
-[*] [b]Model S、Model X、Cybertruck、初代 Roadster、Roadster Rocket 也會出現在一般停車場[/b]：以前這五台只在高級住宅區，很多世界整張地圖都找不到。現在一般停車場也有很小的機會，高級住宅區的機率和其他車都不變。
-[list]
-[*] 機率約是 Model Y 的 150 分之一，Roadster Rocket 再少一半。
-[*] 整張原版地圖至少有一台的機率約從 30% 升到 62%（Roadster Rocket 從 16% 升到 38%）。
-[*] 只影響更新後第一次去的地方：已經去過的區域不會補生車，伺服器可以用車輛生成控制補。
-[/list]
-[/list]
-
-[h3]🔧 修正[/h3]
-[list]
-[*] [b]多人伺服器上身上快滿時做出 V4 超級充電座，充電座塞進背包讓人超重，而不是掉在腳邊[/b]：伺服器把本 MOD 的物品都當成沒有重量。現在伺服器照物品的實際重量判斷，身上放不下就掉在地上，和單人一樣。
-[*] [b]隱藏介面時坐上特斯拉駕駛座，再打開介面，特斯拉儀表不出現[/b]：之前要下車再上車才會回來。現在打開介面就會出現。
-[*] [b]和部分會打開原版儀表的 MOD 一起用時，特斯拉駕駛座上同時出現原版儀表，或特斯拉儀表不見[/b]：現在開特斯拉時只顯示特斯拉儀表；別的 MOD 把原版儀表打開時，會在約 0.1 秒內收回。
 [/list]
