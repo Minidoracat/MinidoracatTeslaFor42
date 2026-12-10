@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Alimentation : Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Alimentation : prise de benne du Cybertruck",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "Alimentation : batterie d'accumulateurs solaire",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "Alimentation : Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare arrêté : charge à la limite de décharge de %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare ne peut pas alimenter : aucun emplacement extérieur libre près du pick-up",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "Cette voiture n'a pas Powershare",

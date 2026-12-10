@@ -42,6 +42,8 @@ local function generator(fuel, on)
     function g:getFuel() return self.fuel end
     function g:setFuel(f) self.fuel = math.max(0, math.min(f, 10)) end
     function g:getSprite() return { getName = function() return "appliances_misc_01_0" end } end -- a vanilla generator
+    function g:hasModData() return self.md ~= nil end
+    function g:getModData() self.md = self.md or {}; return self.md end
     return g
 end
 
@@ -838,6 +840,188 @@ check(dk > 0 and c5.src == "generator" and bg.fuel < 5 and pb.charge == 4800 and
 H.mods.PSR, bg.fuel = true, 5
 C.unplug(p5, v5)
 T.log, H.gosByName, SandboxVars.PSR, TS.ChargeFuelMultiplier, H.mods.PSR = log0, nil, nil, mul0, nil
+end
+
+H.section("Live Wire (issue #15)")
+do -- its inverters light squares with no generator on them: the chargers are its registered consumer (LiveWire.lua)
+local LWF = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/LiveWire.lua"
+local TS = SandboxVars.MinidoracatTesla
+local mul0 = TS.ChargeFuelMultiplier
+TS.ChargeFuelMultiplier = 1
+local logs, log0 = {}, T.log
+T.log = function(m) logs[#logs + 1] = m end
+-- Live Wire's API as far as LiveWire.lua uses it (LW_API.lua): one network "inv1" covering 20 tiles round (4000, 3000, 0)
+local net = { maxW = 1500, demand = 0, powered = true, state = "on", scale = 1 }
+local reg, linked, cut, isos, calls = nil, {}, {}, {}, {}
+local hist = { log = {}, log0 = true, since = 0, panelLog = {} }
+local API = { version = 1 }
+function API.registerConsumer(id, d) reg = { id = id, d = d }; return true end
+function API.estimateWatts(w) return w * net.scale end
+function API.gridAt(x, y, z)
+    if z ~= 0 or math.abs(x - 4000) > 20 or math.abs(y - 3000) > 20 then return nil end
+    local own = 0 -- the demand Live Wire measured holds the chargers' reported draw (consumerChanged measures again)
+    for _, i in ipairs(isos) do own = own + API.estimateWatts(reg.d.powerConsumption(i)) end
+    return { inverter = { id = "inv1", maxW = net.maxW, powered = net.powered, state = net.state }, demand = net.demand + own }
+end
+function API.inverter(id) return id == "inv1" and { id = "inv1", x = 4000, y = 3000, z = 0 } or nil end
+function API.consumerPowered(i) return net.powered and net.state == "on" and not cut[i] end
+function API.consumerLink(i) return linked[i] end
+function API.consumerChanged(i) calls[#calls + 1] = reg.d.powerConsumption(i); return 1 end
+LiveWire = { API = API, Registry = { data = { powerHistory = { inv1 = hist } } } }
+H.stub("LiveWire/LW_API")
+H.mods.batman_LiveWire = true
+assert(loadfile(LWF))()
+local LW = T.LiveWire
+check(LW.API == API and reg and reg.id == "MinidoracatTeslaCharger" and #reg.d.sprites == 20
+    and reg.d.category == "charger" and reg.d.circuit == "equipment" and reg.d.link.level == 3,
+    "registered with Live Wire: every idle and plugged charger tile, a wireable equipment-circuit charger")
+local function plugAt(x, y, kwh, o, sprite)
+    local lo_, iso_ = charger(x, y, o, sprite)
+    isos[#isos + 1] = iso_
+    local v_ = car(kwh, x + 2.5, y + 3.5)
+    local p_ = H.player({ name = "own", keys = { [77] = true }, x = x + 1, y = y + 2 })
+    C.plug(p_, v_, iso_)
+    return lo_, v_, B.part(v_):getModData().chg, p_, iso_
+end
+local function gain(lo_, v_, h)
+    local k = B.kwh(B.part(v_))
+    H.setHours(H.hours() + h)
+    C.settle(lo_, H.hours())
+    return B.kwh(B.part(v_)) - k
+end
+local HOUSE = { room = {}, elec = true }
+local gsq = square(4005, 3000, 0, HOUSE)
+local pg = generator(10, true)
+gsq.gen = pg
+local scans, fg = 0, C.findGenerator
+C.findGenerator = function(...) scans = scans + 1; return fg(...) end
+
+H.setHours(5000) -- the grid long gone
+local lo1, v1, c1, p1 = plugAt(4000, 3000, 10, HOUSE)
+check(c1.power == "livewire" and c1.src == "livewire" and c1.lw == "inv1" and near(c1.kw, 1.2) and lo1.lwW == 1200
+    and scans == 0, "in an inverter's area with a petrol generator in range too: Live Wire first, 80 % of 1500 W, no scan")
+check(#calls == 2 and calls[1] == 0 and calls[2] == 1200,
+    "its draw reported: measured at the old draw, then at the new one")
+local dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.2) and pg.fuel == 10 and #calls == 2, "10 minutes: 1.2 kWh/h x 1/6 h, no fuel, an unchanged draw not reported")
+net.demand = 600
+dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.2) and near(c1.kw, 0.6) and lo1.lwW == 600 and calls[3] == 1200 and calls[4] == 600,
+    "a 600 W load came on: the stretch at the 1.2 kW it was billed, then 1200 W - 600 W = 0.6 kW")
+local h0 = H.hours()
+hist.log = { { t = h0 + 1 / 60, on = false }, { t = h0 + 3 / 60, on = true } }
+dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.6 * 8 / 60), "the network down 2 of the 10 minutes in its power history: 8 minutes booked")
+h0 = H.hours()
+hist.panelLog = { { t = h0, off = true }, { t = h0 + 1 / 12, off = false } }
+dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.6 / 12), "its equipment circuit cut for 5 minutes: 5 minutes booked")
+c1.fed = 0.5
+dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.1 - 0.5) and c1.fed == nil, "the car's own loads on Live Wire: off its own pack, the charge refills it")
+net.maxW, net.demand = 4500, 0
+dk = gain(lo1, v1, 1 / 6)
+check(near(dk, 0.1) and near(c1.kw, 3.6) and lo1.lwW == 3600, "a 4500 W cabinet with nothing else on: 3.6 kW")
+net.scale = 2
+gain(lo1, v1, 1 / 6)
+check(near(c1.kw, 1.8) and lo1.lwW == 1800, "Live Wire's PowerScale 2: each kW billed 2000 W, 1.8 kW")
+net.scale, TS.ChargeFuelMultiplier = 1, 2
+gain(lo1, v1, 1 / 6)
+check(near(c1.kw, 1.8) and lo1.lwW == 3600, "ChargeFuelMultiplier 2: 2000 W reported per kW, 1.8 kW")
+TS.ChargeFuelMultiplier = 0
+gain(lo1, v1, 1 / 6)
+check(near(c1.kw, T.chargerKw("WallConnector", v1)) and lo1.lwW == nil,
+    "ChargeFuelMultiplier 0: nothing billed, nothing held back")
+TS.ChargeFuelMultiplier, net.maxW, net.demand = 1, 1500, 1500
+gain(lo1, v1, 1 / 6)
+check(c1.paused == "nopower" and c1.power == "livewire" and c1.src == nil and c1.kw == 0 and lo1.lwW == nil,
+    "its other loads past 80 % of the capacity: nopower on Live Wire, nothing drawn")
+dk = gain(lo1, v1, 1)
+check(dk == 0, "no spare capacity: nothing booked")
+net.demand, net.powered = 0, false
+gain(lo1, v1, 1)
+check(c1.power == "generator" and c1.lw == nil and lo1.lwW == nil and scans > 0,
+    "the network down: the petrol generator in range takes over")
+pg.on = false
+gain(lo1, v1, 1)
+check(c1.power == nil and c1.paused == "nopower", "the generator off too: no power")
+net.powered = true
+gain(lo1, v1, 1)
+check(c1.power == "livewire" and near(c1.kw, 1.2) and lo1.lwW == 1200, "the network back: Live Wire again")
+cut[lo1.iso] = true
+gain(lo1, v1, 1 / 6)
+check(c1.power == nil and lo1.lwW == nil, "a circuit or breaker of Live Wire's cuts the charger: no power, no draw")
+cut[lo1.iso] = nil
+gain(lo1, v1, 1 / 6)
+C.unplug(p1, v1)
+check(B.part(v1):getModData().chg == nil and lo1.lwW == nil and calls[#calls] == 0, "unplugged: Live Wire bills it no more")
+
+-- a Mobile Connector outdoors: off the wiring, only wired to the inverter by Live Wire
+local lo2, v2, c2, p2, iso2 = plugAt(4015, 3000, 10, {}, "minidoracat_tesla_01_8")
+check(c2.power == nil and not T.chargerPowered("MobileConnector", lo2.iso:getSquare(), iso2),
+    "a Mobile Connector outdoors in the area, not wired: no power, as the menu says")
+linked[iso2] = "inv1"
+gain(lo2, v2, 1 / 6)
+check(c2.power == "livewire" and near(c2.kw, 1.2) and T.chargerPowered("MobileConnector", lo2.iso:getSquare(), iso2),
+    "wired to the inverter: Live Wire powers it outdoors, and the menu says so")
+C.unplug(p2, v2)
+
+-- a Supercharger: the DC curve under the room the network has
+net.maxW = 1e6
+local lo3, v3, c3, p3 = plugAt(4020, 3000, 66, HOUSE, "minidoracat_tesla_01_16")
+local want = B.chargeKwAt({ kw = T.chargerKw("Supercharger", v3), peak = c3.peak }, B.capacity(B.part(v3)), 66)
+check(c3.power == "livewire" and want < T.chargerKw("Supercharger", v3) and near(c3.kw, want) and near(lo3.lwW, want * 1000),
+    string.format("a Supercharger at 84 %%: billed for its DC curve now (%.1f kW), not its peak", want))
+C.unplug(p3, v3)
+net.maxW = 1500
+
+-- Live Wire's backup generator: its fuel is Live Wire's
+local bsq = square(4030, 3000, 0, HOUSE)
+local bg = generator(10, true)
+bg:getModData().LiveWireBackup = { id = "b1" }
+bsq.gen = bg
+check(T.generatorAt(4030, 3000, 0) == nil, "Live Wire's backup generator: never a petrol source of ours")
+
+-- the power history (LW.onHours)
+SandboxVars.LiveWire = { SimulateUnloaded = false }
+hist.log, hist.panelLog = {}, {}
+check(LW.onHours("inv1", 10, 12, true, true) == 0 and LW.onHours("inv1", 10, 12, false, true) == 2,
+    "SimulateUnloaded off: nothing ran while the car was away (fresh), the rest as the history says")
+SandboxVars.LiveWire = nil
+hist.since = 11
+check(LW.onHours("inv1", 10, 12, false, true) == 1, "nothing before the history starts")
+hist.since = 0
+hist.log = { { t = 9, on = true }, { t = 10.5, on = false }, { t = 11.5, on = true } }
+hist.panelLog = { { t = 11, off = true }, { t = 11.25, off = false }, { t = 11.6, off = true }, { t = 11.8, off = false } }
+check(near(LW.onHours("inv1", 10, 12, false, true), 0.8),
+    "the network down 10.5-11.5 and its equipment circuit cut 11-11.25 and 11.6-11.8: 0.8 of 2 hours")
+hist.log, hist.panelLog = {}, {}
+logs = {}
+LiveWire.Registry.data.powerHistory.inv1 = { log = "renamed" }
+check(LW.onHours("inv1", 10, 12, false, true) == 2 and LW.onHours("inv1", 10, 12, true, true) == 0
+    and LW.onHours("inv1", 10, 12, false, false) == 0 and #logs == 1 and logs[1]:find("Live Wire power history", 1, true),
+    "a history not as expected: the stretch if on now, never an absence, logged once")
+LiveWire.Registry.data.powerHistory.inv1 = hist
+
+-- fail closed: no Live Wire API we know, no registration
+local function reload(label)
+    logs = {}
+    assert(loadfile(LWF))()
+    check(T.LiveWire == LW and LW.API == nil and #logs == 1, label .. ": Live Wire not used, logged once")
+end
+API.version = 2
+reload("its API version 2")
+API.version = 1
+local rc = API.registerConsumer
+API.registerConsumer = function() return false, "registration_closed" end
+reload("its registration closed")
+API.registerConsumer = rc
+API.consumerChanged = nil
+reload("its consumerChanged gone")
+H.mods.batman_LiveWire = nil
+assert(loadfile(LWF))()
+check(LW.API == nil and T.generatorAt(4030, 3000, 0) == bg, "Live Wire not loaded: its backup is a plain generator again")
+C.findGenerator, T.log, LiveWire, TS.ChargeFuelMultiplier = fg, log0, nil, mul0
 end
 
 H.section("cable length")

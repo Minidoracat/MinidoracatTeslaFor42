@@ -8,16 +8,20 @@ require "MinidoracatTesla/Chargers"
 require "MinidoracatTesla/Battery"
 require "MinidoracatTesla/ChargerSystem"
 require "MinidoracatTesla/Solar"
+require "MinidoracatTesla/LiveWire"
 require "TimedActions/ISActivateGenerator" -- wrapped below (aroundGenerator), as Powershare.lua requires its own
 
 local T = MinidoracatTesla
 local B = T.Battery
+local LW = T.LiveWire
 local C = T.Charge or {} -- client/ChargerMenu.lua adds the queue helpers to the same table in SP
 T.Charge = C
 
 C.DEFAULT_TARGET = 90
 C.MAX_STEP_H = 1      -- re-settle at least hourly: generator switched off, car towed away, power back
 C.RETRY_H = 1 / 6     -- charger square not loaded yet, or the Cybertruck it ran on (C.settle chg.hold): try again then
+C.LW_STEP_H = 1 / 6   -- charging on Live Wire: its step (LW_Simulation.lua EveryTenMinutes), so a cut circuit or a
+                      -- changed load is seen within it
 local HUGE = 1e30
 
 local active, activeCount, nextDueHour = {}, 0, HUGE -- active[luaObject] = due world hour
@@ -228,12 +232,15 @@ function C.findGenerator(o, sq, skip)
     return g
 end
 
--- What powers charger o for car v once the grid is off, or nil: "generator", g; "solar", a PSR battery bank g, paid in
--- charge (Solar.lua); "powershare", the Cybertruck whose hidden generator powers the house (Powershare.lua; user
+-- What powers charger o for car v once the grid is off, or nil: "livewire", the Live Wire network snapshot that
+-- supplies it (LiveWire.lua; before any generator, user 2026-12-10); "generator", g; "solar", a PSR battery bank g,
+-- paid in charge (Solar.lua); "powershare", the Cybertruck whose hidden generator powers the house (Powershare.lua; user
 -- 2026-10-30 "幫別台特斯拉充電"); "outlet", the Cybertruck whose bed outlet it sits by (Chargers.lua T.bedOutlet). v's
 -- own Powershare never counts (plan 4.1: it never charges itself), nor one whose car is not loaded or is at its
 -- discharge limit (nobody pays).
 function C.source(o, sq, v)
+    local snap = LW.supply(o, o:getIsoObject(), sq)
+    if snap then return "livewire", snap end
     local part = B.part(v)
     local ps = part and part:getModData().ps
     local g = C.findGenerator(o, sq, ps and ps.gx and ps or nil)
@@ -370,6 +377,7 @@ function C.unlink(o)
         o:updateOnClient()
     end
     C.setBusy(o, false)
+    LW.report(o, o:getIsoObject(), 0) -- Live Wire stops billing it
 end
 
 -- A charger's tile loads (ChargerSystem.lua; a placed one, IsoThumpable or the Wall Connector's IsoObject, goes down
@@ -609,12 +617,14 @@ function C.settle(o, now, ...)
     if prevSup then
         wasKw = (draws[o] and draws[o].kw) or math.min(chg.kw or 0, shareLeft(o, supKey, wasSrc))
     end
-    -- after the grid: a generator, or a Cybertruck (its Powershare, its bed outlet) giving kwS of its supply for
-    -- charging (0: the others hold it all, the car still runs on it)
+    -- after the grid: Live Wire (its kW held under its network's spare capacity, LW.kw, on the DC curve now), a
+    -- generator, or a Cybertruck (its Powershare, its bed outlet) giving kwS of its supply for charging (0: the others
+    -- hold it all, the car still runs on it)
     local function pick()
         local s, g, k = nil, nil, kw
         if now >= gUntil then s, g = C.source(o, sq, v) end
         if fromCar(s) then k = supplyKw(o, g, s, kw) else draws[o] = nil end
+        if s == "livewire" then k = B.chargeKwAt({ kw = LW.kw(o, g, kw), peak = chg.peak }, cap, B.kwh(part)) end
         return s, g, k
     end
     local src, gen, kwS = pick()
@@ -636,6 +646,11 @@ function C.settle(o, now, ...)
                     local want = B.chargeGain({ kw = wasKw, peak = chg.peak }, cap, kwh0 + gotK, rest, limit)
                     gotK = gotK + C.takeFrom(prevSup, wasSrc, want)
                 end
+            elseif wasSrc == "livewire" then
+                -- Live Wire billed the kW reported at the last settle (LW.report) while its network served the charger;
+                -- before the generator branch: a generator found now never pays for it
+                local h = LW.onHours(chg.lw, now - rest, now, fresh, src == "livewire")
+                gotK = gotK + B.chargeGain({ kw = chg.kw, peak = chg.peak }, cap, kwh0 + gotK, h, limit)
             elseif src == "generator" then
                 -- the fuel as the kWh it buys, then charged on the curve; it burns per kWh
                 local f = gen:getFuel()
@@ -689,6 +704,9 @@ function C.settle(o, now, ...)
         if wasCar then
             local h = now - t0
             C.payFed(v, part, chg, prevSup, wasSrc, capped and h > C.MAX_STEP_H and C.MAX_STEP_H / h or 1)
+        elseif wasSrc == "livewire" then
+            -- Live Wire billed only the charging draw: the car's own loads come off its pack, which that charge refills
+            C.payFed(v, part, chg, nil, nil, nil)
         elseif fedBank then
             -- what the bank cannot pay, the pack does (as C.payFed); a bank that ran dry on it powers nothing from now
             local fed = chg.fed
@@ -718,8 +736,9 @@ function C.settle(o, now, ...)
         charging = nil
     elseif left <= T.KWH_EPS then -- the pack is a float (VehiclePart.java:375-387): 90 % of 78.4 reads back 70.5599976
         chg.paused, charging = "full", nil
-    elseif not power or (fromCar(power) and kwS <= 0) then
-        chg.paused, charging = "nopower", nil -- no source, or a Cybertruck whose share the others hold (power kept)
+    elseif not power or ((fromCar(power) or power == "livewire") and kwS <= 0) then
+        -- no source, a Cybertruck whose share the others hold, or a Live Wire network with no spare capacity (power kept)
+        chg.paused, charging = "nopower", nil
     else
         chg.paused = nil
     end
@@ -736,13 +755,17 @@ function C.settle(o, now, ...)
             if limit - B.kwh(part) <= T.KWH_EPS then chg.paused = "full" end
         end
     end
-    -- from a Cybertruck kw is the charging share: 0 while full, stopped or shut out, given back to the others
+    -- from a Cybertruck kw is the charging share: 0 while full, stopped or shut out, given back to the others; on Live
+    -- Wire the kW it is billed for (LW.report below)
     if fromCar(power) then
         chg.kw = charging and kwS or 0
         draws[o].kw = chg.kw
+    elseif power == "livewire" then
+        chg.kw = charging and kwS or 0
     else
         chg.kw = kw
     end
+    chg.lw = power == "livewire" and gen.inverter.id or nil -- the network whose power history books the next stretch
     md.chg = chg
     v:transmitPartModData(part)
     local k = B.kwh(part)
@@ -757,10 +780,12 @@ function C.settle(o, now, ...)
     if charging == "solar" and ahK > 0 then -- its charge runs out while charging, as a generator's fuel above
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Solar.avail(gen) / ahK)))
     end
+    if charging == "livewire" then step = math.min(step, C.LW_STEP_H) end
     if fromCar(power) and chg.kw > 0 then -- its limit
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Powershare.avail(gen))))
     end
     C.schedule(o, now + math.max(step, 1 / 60))
+    LW.report(o, iso, charging == "livewire" and chg.kw or 0)
     -- a Cybertruck on its own Wall Connector: Powershare decides here, on every settle (plan 4: plugging in, the
     -- shut-off hour, at least hourly while plugged in), whether the house has power without it
     if md.ps and T.Powershare then T.Powershare.update(v, part, o, power ~= nil) end

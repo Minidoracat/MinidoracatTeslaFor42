@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Energía: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Energía: toma de la caja del Cybertruck",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "Energía: banco de baterías solar",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "Energía: Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare detenido: carga en el límite de descarga del %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare no puede suministrar: no hay un sitio libre al aire libre cerca del vehículo",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "Este coche no tiene Powershare",

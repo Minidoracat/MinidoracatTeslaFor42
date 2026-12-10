@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Питание: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Питание: розетка кузова Cybertruck",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "Питание: солнечный блок аккумуляторов",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "Питание: Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare остановлен: заряд на пределе разряда %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare не может питать: рядом с пикапом нет свободного места на улице",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "У этой машины нет Powershare",

@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Zasilanie: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Zasilanie: gniazdo paki Cybertrucka",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "Zasilanie: solarny bank energii",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "Zasilanie: Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare zatrzymany: poziom na limicie rozładowania %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare nie może zasilać: brak wolnego miejsca na zewnątrz w pobliżu pickupa",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "Ten samochód nie ma Powershare",

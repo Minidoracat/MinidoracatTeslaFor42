@@ -124,6 +124,10 @@ function T.generatorAt(x, y, z, skip)
         return (not S or S.avail(g) > 0) and g or nil
     end
     if g:getFuel() <= 0 then return nil end
+    -- Live Wire's backup generator: its fuel is Live Wire's to bill (LW_Backup.lua, modData LW_Defs.lua BACKUP_KEY); the
+    -- network it keeps up powers chargers as Live Wire (LiveWire.lua)
+    local LW = T.LiveWire
+    if LW and LW.API and g:hasModData() and g:getModData().LiveWireBackup ~= nil then return nil end
     local L = LGEE
     if L and L.isForeignGenerator and L.isForeignGenerator(g) then return nil end
     return g
@@ -280,10 +284,13 @@ end
 
 -- has the charger power right now (the menu's hint; the server books it by the hour in Charging.lua C.settle).
 -- hasGridPower = not isNoPower and doesPowerGridExist (IsoGridSquare.java:11799-11801, SandboxOptions.java:1290-1292):
--- the same shut-off hour as the server's C.gridOffHour.
-function T.chargerPowered(kind, sq)
+-- the same shut-off hour as the server's C.gridOffHour. iso (optional): the charger, wired to a Live Wire inverter that
+-- supplies it (LiveWire.lua; a client reads Live Wire's synced mark).
+function T.chargerPowered(kind, sq, iso)
     local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+    local API = T.LiveWire and T.LiveWire.API
     return (sq:hasGridPower() and T.gridReaches(kind, sq)) or T.wiredPower(kind, sq)
+        or (iso ~= nil and API ~= nil and API.consumerLink(iso) ~= nil and API.consumerPowered(iso))
         or T.directGenerator(kind, x, y, z) ~= nil or T.bedOutlet(kind, x, y, z) ~= nil
 end
 

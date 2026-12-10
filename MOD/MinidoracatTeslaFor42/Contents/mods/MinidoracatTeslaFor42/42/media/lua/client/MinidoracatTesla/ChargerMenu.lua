@@ -127,7 +127,7 @@ local function onFill(playerNum, context, worldObjects, test)
     local c = T.Chargers[info.kind]
     -- a Mobile Connector or a Supercharger without power still takes the cable and charges once power comes; plugged
     -- or not, say where it works (Chargers.lua noPower)
-    if c.noPower and not T.chargerPowered(info.kind, sq) then
+    if c.noPower and not T.chargerPowered(info.kind, sq, charger) then
         context:addOption(getText(c.noPower), nil, nil).notAvailable = true
     end
     if plugged then

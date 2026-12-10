@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "电源：Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "电源：Cybertruck 车斗插座",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "电源：太阳能电池组",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "电源：Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare 已停止供电：电量到了放电下限 %1%%",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare 无法供电：车子附近没有可用的室外空地",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "这台车没有 Powershare",

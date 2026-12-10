@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "電源：Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "電源：Cybertruck 荷台コンセント",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "電源：ソーラーバッテリーバンク",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "電源：Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare 停止：放電下限 %1%% に達しました",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare が給電できません：車の近くに屋外の空きスペースがありません",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "この車には Powershare がありません",

@@ -430,6 +430,7 @@
     "IGUI_MinidoracatTesla_Card_SrcPowershare": "Power: Powershare",
     "IGUI_MinidoracatTesla_Card_SrcOutlet": "Power: Cybertruck bed outlet",
     "IGUI_MinidoracatTesla_Card_SrcSolar": "Power: solar battery bank",
+    "IGUI_MinidoracatTesla_Card_SrcLiveWire": "Power: Live Wire",
     "IGUI_MinidoracatTesla_Powershare_LowBattery": "Powershare stopped: charge at the %1%% discharge limit",
     "IGUI_MinidoracatTesla_Powershare_Spot": "Powershare can't supply: no open outdoor spot near the truck",
     "IGUI_MinidoracatTesla_Deny_NO_POWERSHARE": "This car has no Powershare",
