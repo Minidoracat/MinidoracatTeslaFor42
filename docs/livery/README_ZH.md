@@ -319,11 +319,13 @@ Cybertruck 的三款車頂架裝在同一個零件（`TeslaRoofRack`），一次
 MyPack = MyPack or {}
 function MyPack.InitPlating(vehicle, part)
     local api = MinidoracatTeslaAPI
-    part:setModelVisible("Rack", not (api and api.roofRack and api.roofRack(vehicle) == "RoofRackBed"))
+    local show = not (api and api.roofRack and api.roofRack(vehicle) == "RoofRackBed")
+    part:setModelVisible("Rack", show)
+    if show and api and api.glassLast then api.glassLast(vehicle) end
 end
 ```
 
-- `roofRack(vehicle)` 回裝著的款式：`"RoofRack"`（鋼管籃）、`"RoofRackDeck"`（平台）、`"RoofRackBed"`（車斗架，從後車門上方到尾門前）；沒裝車頂架或不是 Cybertruck 時回 `nil`。
+- `roofRack(vehicle)` 回裝著的款式：`"RoofRack"`（鋼管籃）、`"RoofRackDeck"`（平台）、`"RoofRackBed"`（車斗架，從後車門上方到尾門前）；沒裝車頂架，或車上沒有 `TeslaRoofRack` 零件時回 `nil`（Tesla Collection 的車只有 Cybertruck 與它的外觀有這個零件）。
 - 車頂架裝上、拆下或由管理員修車裝上時，會和上面的防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器或單人、包在 `pcall` 裡，拆下時把車窗玻璃排回最後），上一段的各點都適用：顯示與否用 `setModelVisible` 表達，`init` 要能重複執行。
 - 同一個零件要同時讓位給防撞桿套件和車頂架時，在同一個 `init` 裡兩個都檢查。
 - 呼叫前先以 `api and api.roofRack` 守衛：在舊版 Tesla Collection 上零件照舊一直顯示。

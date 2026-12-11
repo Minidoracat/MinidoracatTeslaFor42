@@ -63,9 +63,10 @@ end
 -- true while the Outer protection kit is fitted. A pack's own part that gives way to it reads this in its init, which
 -- runs again when a kit is fitted, taken off or refitted by an admin repair. Test `if MinidoracatTeslaAPI.outerKit then`.
 function API.outerKit(vehicle) return T.Armor.outer(vehicle) end
--- the Cybertruck's fitted roof rack look: "RoofRack" (basket), "RoofRackDeck" (platform), "RoofRackBed" (bed rack), or
--- nil (none, or not a Cybertruck). A pack's own part that gives way to a rack reads this in its init, which runs again
--- when a rack is fitted, taken off or refitted by an admin repair. Test `if MinidoracatTeslaAPI.roofRack then`.
+-- the fitted roof rack look: "RoofRack" (basket), "RoofRackDeck" (platform), "RoofRackBed" (bed rack), or nil (none
+-- fitted, or no TeslaRoofRack part: of this MOD's cars only the Cybertruck has one). A pack's own part that gives way
+-- to a rack reads this in its init, which runs again when a rack is fitted, taken off or refitted by an admin repair.
+-- Test `if MinidoracatTeslaAPI.roofRack then`.
 function API.roofRack(vehicle) return T.RoofRack.look(vehicle) end
 
 return API

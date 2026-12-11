@@ -400,13 +400,15 @@ goes, check `MinidoracatTeslaAPI.roofRack(vehicle)` in your part's `init` (needs
 MyPack = MyPack or {}
 function MyPack.InitPlating(vehicle, part)
     local api = MinidoracatTeslaAPI
-    part:setModelVisible("Rack", not (api and api.roofRack and api.roofRack(vehicle) == "RoofRackBed"))
+    local show = not (api and api.roofRack and api.roofRack(vehicle) == "RoofRackBed")
+    part:setModelVisible("Rack", show)
+    if show and api and api.glassLast then api.glassLast(vehicle) end
 end
 ```
 
 - `roofRack(vehicle)` returns the fitted rack's look: `"RoofRack"` (Basket), `"RoofRackDeck"` (Platform) or
-  `"RoofRackBed"` (Bed Rack, over the bed from the rear doors to the tailgate); `nil` with no rack fitted or on any other
-  car.
+  `"RoofRackBed"` (Bed Rack, over the bed from the rear doors to the tailgate); `nil` when nothing is fitted or the car
+  has no `TeslaRoofRack` part (of Tesla Collection's cars, only the Cybertruck and its liveries have one).
 - Fitting, taking off or an admin repair of a roof rack re-runs your `TeslaLivery*` parts' `init` exactly as for the
   protection kits above (server or single player, under `pcall`, the glass moved back last when a rack comes off), and
   everything in the list above applies: change visibility with `setModelVisible`, keep `init` safe to run again.
