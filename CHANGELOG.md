@@ -12,14 +12,6 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
-## [Unreleased]
-
-### 修正
-
-- **外觀包的零件和 Cybertruck 車頂架疊在一起**：外觀包有支援的話，Cybertruck 裝上車頂架時，和那一款重疊的外觀包零件會自己藏起來，拆下就回來。外觀包 Armor Plated Cybertruck 裝車斗架時，車斗後段的門型架會讓位給車斗架（要更新到新版外觀包）。
-
-> 技術要點：新 API `MinidoracatTeslaAPI.roofRack(vehicle)` 回裝著的車頂架款式（`"RoofRack"`、`"RoofRackDeck"`、`"RoofRackBed"` 或 `nil`）；車頂架裝上、拆下時，和防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器端、各包 `pcall`，拆下時把車窗玻璃排回最後）。外觀包作者說明見 `docs/livery/README.md`「Giving way to the Cybertruck roof rack」。
-
 ## [42.22.2-0.23.0] - 2026-12-11
 
 ### 新增
@@ -28,8 +20,9 @@
   - 拿東西要站在後車門旁或車斗兩側；鋼管籃和平台照舊是站在任何一扇車門旁。
   - 戰利品：原本會出現車頂架的地方，現在三款機率相同，總數不變；沙盒開了戰利品重生時，重生補上的仍只有鋼管籃。
   - 架子後段的燈座只有外型，不會亮。
+  - 外觀包有支援的話，和車頂架重疊的外觀包零件會自己藏起來，拆下就回來：Armor Plated Cybertruck 裝車斗架時，車斗後段的門型架會讓位給車斗架（要一起更新外觀包）。
 
-> 技術要點：新物品 `Base.MinidoracatTesla_RoofRackBed`（model `RoofRackBed`）與配方 `MinidoracatTesla_MakeRoofRackBed`，裝在既有零件 `TeslaRoofRack`；已發布的物品、零件 id 與順序不變，舊存檔不受影響。戰利品清單仍只列鋼管籃，由伺服器在 `OnFillContainer` 把新填入的鋼管籃換款。已知限制：外觀包的 Armor Plated Cybertruck 裝上車斗架時，車斗後段的門型架會和車斗架疊在一起，待外觀包跟進。
+> 技術要點：新物品 `Base.MinidoracatTesla_RoofRackBed`（model `RoofRackBed`）與配方 `MinidoracatTesla_MakeRoofRackBed`，裝在既有零件 `TeslaRoofRack`；已發布的物品、零件 id 與順序不變，舊存檔不受影響。戰利品清單仍只列鋼管籃，由伺服器在 `OnFillContainer` 把新填入的鋼管籃換款。新 API `MinidoracatTeslaAPI.roofRack(vehicle)` 回裝著的車頂架款式（`"RoofRack"`、`"RoofRackDeck"`、`"RoofRackBed"` 或 `nil`）；車頂架裝上、拆下時，和防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器端、各包 `pcall`，拆下時把車窗玻璃排回最後）。外觀包作者說明見 `docs/livery/README.md`「Giving way to the Cybertruck roof rack」。
 
 ## [42.22.2-0.22.0] - 2026-12-10
 
