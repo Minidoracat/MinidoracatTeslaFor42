@@ -275,6 +275,22 @@ function T.Init.RoofRack(vehicle, part)
     if R.sync(vehicle, part) then T.Liftgate.glassLast(vehicle) end
 end
 
--- fitted: Liftgate.lua's install wrapper moves the glass behind it after this; removed: the item is already gone
-T.InstallComplete.RoofRack = R.sync
-T.UninstallComplete.RoofRack = R.sync
+-- the fitted rack's model id ("RoofRack", "RoofRackDeck", "RoofRackBed"), or nil: MinidoracatTeslaAPI.roofRack
+function R.look(vehicle)
+    local p = vehicle and vehicle:getPartById("TeslaRoofRack")
+    local it = p and p:getInventoryItem()
+    return it and R.MODEL[it:getFullType()] or nil
+end
+
+-- fitted or removed: a pack's own parts that give way to a rack (MinidoracatTeslaAPI.roofRack) follow it, as the
+-- Outer kit's (A.packInits). Fitted: Liftgate.lua's install wrapper moves the glass behind it after this. Removed: the
+-- item is already gone and not yet handed to the player, so only the pcalled packInits runs; a pack part shown again
+-- lands after the glass, so the glass back to the end, as T.UninstallComplete.Armor (server only).
+function T.InstallComplete.RoofRack(vehicle, part)
+    R.sync(vehicle, part)
+    A.packInits(vehicle)
+end
+function T.UninstallComplete.RoofRack(vehicle, part)
+    R.sync(vehicle, part)
+    if A.packInits(vehicle) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
+end

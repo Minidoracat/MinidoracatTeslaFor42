@@ -1,6 +1,7 @@
 -- Upgrades.lua (references/upgrades.md): which parts the protection kits shield, what each kit can still soak up, the bull bar's
 -- visibility with the glass drawn after it, the fridge's zeroed content amount and its state dropped on removal,
--- the roof rack's two looks (one model shown, the fitted item's), and the server hooks called only when they exist.
+-- the roof rack's three looks (one model shown, the fitted item's) and a pack's own parts following it, and the server
+-- hooks called only when they exist.
 -- The part and item contract is scripts/upgrades_check.py.
 local check = H.check
 local T = MinidoracatTesla
@@ -376,6 +377,59 @@ do
     r6Armor.item = item("Base.MinidoracatTesla_ArmorOuter")
     T.Init.Armor(r6v, r6Armor)
     check(#r6Calls == before, "T.Init.Armor does not run pack inits (engine runs each part's own init on load)")
+end
+-- 10: the Cybertruck's roof rack: API.roofRack's three looks and nil; fitting and removing one reruns a pack's own
+-- part inits (a plating whose Rack model gives way to the bed rack, as the pack's Init.Plating); removed with such a
+-- part: glassAfter once with the rack's part, none without one, none on fitting (Liftgate.lua's install wrapper sends
+-- it); an erroring init throws out of neither
+do
+    local looks = {}
+    for _, full in ipairs({ "Base.MinidoracatTesla_RoofRack", "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed" }) do
+        looks[#looks + 1] = tostring(API.roofRack(car({ part("TeslaRoofRack", { item = item(full) }) })))
+    end
+    looks[#looks + 1] = tostring(API.roofRack(car({ part("TeslaRoofRack") })))
+    looks[#looks + 1] = tostring(API.roofRack(car({ part("TeslaArmor") })))
+    looks[#looks + 1] = tostring(API.roofRack(nil))
+    check(table.concat(looks, ",") == "RoofRack,RoofRackDeck,RoofRackBed,nil,nil,nil",
+        "API.roofRack: basket / platform / bed rack -> their model ids; empty part, no part, nil -> nil")
+
+    local plating = 0
+    TestUpgR6.InitPlating = function(veh, p)
+        plating = plating + 1
+        local api = MinidoracatTeslaAPI
+        p:setModelVisible("Rack", not (api.roofRack and api.roofRack(veh) == "RoofRackBed"))
+    end
+    local rr, pl = part("TeslaRoofRack"), part("TeslaLiveryPlating", { init = "TestUpgR6.InitPlating" })
+    local pv = car({ part("CabinGlass"), rr, pl })
+    r6After = {}
+    rr.item = item("Base.MinidoracatTesla_RoofRack")
+    T.InstallComplete.RoofRack(pv, rr)
+    local basketOk = plating == 1 and pl.shown.Rack == true and rr.shown.RoofRack == true
+    rr.item = item("Base.MinidoracatTesla_RoofRackBed")
+    T.InstallComplete.RoofRack(pv, rr)
+    local bedOk = plating == 2 and pl.shown.Rack == false and rr.shown.RoofRackBed == true and #r6After == 0
+    rr.item = nil
+    T.UninstallComplete.RoofRack(pv, rr)
+    check(basketOk and bedOk and plating == 3 and pl.shown.Rack == true and rr.shown.RoofRackBed == false
+        and #r6After == 1 and r6After[1][1] == pv and #r6After[1][2] == 1 and r6After[1][2][1] == rr,
+        "rack fitted (basket, then bed rack) and removed: the pack's init reruns each time, Rack hidden only under the bed rack, glassAfter only on removal, with the rack's part")
+
+    local lone = part("TeslaRoofRack")
+    r6After = {}
+    T.UninstallComplete.RoofRack(car({ part("CabinGlass"), lone }), lone)
+    check(#r6After == 0, "rack removed from a car without a pack part: no glassAfter")
+
+    local br, bb, bp = part("TeslaRoofRack"), part("TeslaLiveryBroken", { init = "TestUpgR6.InitBad" }),
+        part("TeslaLiveryPlating", { init = "TestUpgR6.InitPlating" })
+    local bv = car({ part("CabinGlass"), br, bb, bp })
+    br.item = item("Base.MinidoracatTesla_RoofRackBed")
+    local okIn = pcall(T.InstallComplete.RoofRack, bv, br)
+    local inOk = okIn and plating == 4 and bp.shown.Rack == false
+    r6After = {}
+    br.item = nil
+    local okOut = pcall(T.UninstallComplete.RoofRack, bv, br)
+    check(inOk and okOut and plating == 5 and bp.shown.Rack == true and #r6After == 1,
+        "an erroring pack init before a good one: rack fit and removal do not throw, the good init and glassAfter still run")
 end
 T.Liftgate.glassAfter = savedAfter
 TestUpgR6 = nil

@@ -12,6 +12,14 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 修正
+
+- **外觀包的零件和 Cybertruck 車頂架疊在一起**：外觀包有支援的話，Cybertruck 裝上車頂架時，和那一款重疊的外觀包零件會自己藏起來，拆下就回來。外觀包 Armor Plated Cybertruck 裝車斗架時，車斗後段的門型架會讓位給車斗架（要更新到新版外觀包）。
+
+> 技術要點：新 API `MinidoracatTeslaAPI.roofRack(vehicle)` 回裝著的車頂架款式（`"RoofRack"`、`"RoofRackDeck"`、`"RoofRackBed"` 或 `nil`）；車頂架裝上、拆下時，和防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器端、各包 `pcall`，拆下時把車窗玻璃排回最後）。外觀包作者說明見 `docs/livery/README.md`「Giving way to the Cybertruck roof rack」。
+
 ## [42.22.2-0.23.0] - 2026-12-11
 
 ### 新增

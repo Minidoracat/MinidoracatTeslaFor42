@@ -139,11 +139,12 @@ exactly: a whole-vehicle `template =` would replace the car's collision shapes.
 The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; the red-only and blue-only light bars,
 `MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
 `42.22.2-0.18.0` or later; `MinidoracatTeslaAPI.outerKit` (and automatic re-runs of your parts' `init` on kit changes)
-needs `42.22.2-0.19.0` or later. On an older one the car still loads, and each template it cannot find leaves a line
+needs `42.22.2-0.19.0` or later; `MinidoracatTeslaAPI.roofRack` (and the re-runs on Cybertruck roof rack changes) needs a
+version newer than `42.22.2-0.23.0`. On an older one the car still loads, and each template it cannot find leaves a line
 `template "..." not found` in `console.txt`: the car has no push bar or taxi sign, and a red-only or blue-only light bar
 has no bar on the roof while its lights and siren still work (the game makes them from the `lightbar` block). Your own
 parts still show (their templates are in your pack), without `glassLast`; a lamp face guarded as shown below stays
-hidden, and a part guarded with `outerKit` stays shown.
+hidden, and a part guarded with `outerKit` or `roofRack` stays shown.
 
 ### Light bar
 
@@ -388,6 +389,29 @@ end
 - Guard the call with `api and api.outerKit`: on older Tesla Collection versions without `outerKit`, `show` stays `true`
   and your part stays shown as before. If the same part also has a headlight-linked `Lamp` model, gate `Lamp` on `show`
   too so it hides with the housing.
+
+#### Giving way to the Cybertruck roof rack
+
+The Cybertruck takes one of three roof racks in the same part (`TeslaRoofRack`). If your own part sits where one of them
+goes, check `MinidoracatTeslaAPI.roofRack(vehicle)` in your part's `init` (needs a Tesla Collection newer than
+`42.22.2-0.23.0`):
+
+```lua
+MyPack = MyPack or {}
+function MyPack.InitPlating(vehicle, part)
+    local api = MinidoracatTeslaAPI
+    part:setModelVisible("Rack", not (api and api.roofRack and api.roofRack(vehicle) == "RoofRackBed"))
+end
+```
+
+- `roofRack(vehicle)` returns the fitted rack's look: `"RoofRack"` (Basket), `"RoofRackDeck"` (Platform) or
+  `"RoofRackBed"` (Bed Rack, over the bed from the rear doors to the tailgate); `nil` with no rack fitted or on any other
+  car.
+- Fitting, taking off or an admin repair of a roof rack re-runs your `TeslaLivery*` parts' `init` exactly as for the
+  protection kits above (server or single player, under `pcall`, the glass moved back last when a rack comes off), and
+  everything in the list above applies: change visibility with `setModelVisible`, keep `init` safe to run again.
+- A part that gives way to both the Outer kit and a rack checks both in the same `init`.
+- Guard the call with `api and api.roofRack`: on older Tesla Collection versions the part stays shown as before.
 
 ## 4. Putting the cars in the world
 
