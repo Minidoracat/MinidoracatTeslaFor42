@@ -1,23 +1,20 @@
-[h1]Minidoracat Tesla Collection for B42 42.22.2-0.22.0[/h1]
-[i]2026-12-10[/i]
+[h1]Minidoracat Tesla Collection for B42 42.22.2-0.23.0[/h1]
+[i]2026-12-11[/i]
 
 [b]English summary[/b]
 [list]
-[*] With Live Wire installed, Tesla chargers can run on its off-grid power: Wall Connectors and Superchargers on the house wiring in an inverter's area, and Mobile Connectors indoors or wired to the inverter.
-[*] Chargers count as a load on the inverter and use at most 80% of its capacity minus your other appliances (about 1.2 kW on one inverter); Charging fuel multiplier applies too.
-[*] Chargers slow down within 10 in-game minutes when you switch on other appliances, but switching on too much at once can still trip the inverter.
-[*] Unplug or press Stop before you leave for long: while the area is unloaded, Live Wire keeps drawing the last power level. Without Live Wire nothing changes.
+[*] The Cybertruck roof rack has a third look, Bed Rack: a trapezoidal rack over the bed from the rear doors to the tailgate, with T-slotted steel sides.
+[*] It holds 60 like the Basket and Platform, uses the same materials (Metalworking 4), and only one of the three fits at a time.
+[*] Reach the Bed Rack from the rear doors or the bed sides; the Basket and Platform still work from any door.
+[*] Loot that used to give a roof rack now gives each of the three looks equally often; respawned loot only gives the Basket.
 [/list]
 
 [h3]✨ 新增[/h3]
 [list]
-[*] [b]特斯拉充電設備可以用 Live Wire 的離網電力充電[/b]：裝了 Live Wire 時，逆變器開著、有電，它範圍內接在房子配線上的壁掛式、超級充電座和室內的行動充電器就能充電；在戶外的可以用 Live Wire 的接線直接接到逆變器（電工 3 級、電線）。
+[*] [b]Cybertruck 車頂架多一款「車斗架」[/b]：架在車斗上方的梯形置物架，側板是挖滿 T 形孔的鋼板，從後車門上方一路到尾門前。和鋼管籃、平台一樣容量 60、重 15、同一份材料（金工 4 級），三款只能裝一款，拆下來可以換另一款。
 [list]
-[*] 用的是 Live Wire 的電：充電設備算進逆變器的負載，從電池和發電扣，不耗油；「充電耗油倍率」同樣適用（0＝不扣）。
-[*] 功率最多用到網路容量的 80%，再扣掉其他電器的用量（單台逆變器約 1.2 kW、逆變器櫃約 3.6 kW）；同一個網路好幾台在充時，先插上的先用。
-[*] 開了別的電器會在遊戲內 10 分鐘內自動降速，但一次開太多（超過容量剩下的約兩成，抽水機也算）仍可能在降速前讓逆變器跳脫。電池用光或沒有餘量時暫停，恢復後 10 分鐘內自動繼續。
-[*] 市電有電時先用市電，再來是 Live Wire，最後才是發電機。Live Wire 的備用發電機不會被充電設備直接扣油；Live Wire 沒供電時，備用發電機旁的充電設備也沒電。
-[*] 離開那一帶（沒載入）時，Live Wire 照最後的功率繼續扣電，車充滿也不會停，回來後才結算；要離開很久，先拔線或在充電卡按停止。
-[*] 沒裝 Live Wire 時一切和以前一樣，不需要另外訂閱。
+[*] 拿東西要站在後車門旁或車斗兩側；鋼管籃和平台照舊是站在任何一扇車門旁。
+[*] 戰利品：原本會出現車頂架的地方，現在三款機率相同，總數不變；沙盒開了戰利品重生時，重生補上的仍只有鋼管籃。
+[*] 架子後段的燈座只有外型，不會亮。
 [/list]
 [/list]
