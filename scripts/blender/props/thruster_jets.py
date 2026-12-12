@@ -114,6 +114,9 @@ def build(group, nozzles, r0):
     me = bpy.data.meshes.new(group)
     me.from_pydata([tuple(x) for x in V], [], Q)
     me.shade_smooth()
+    # Keep automatic smooth normals, but export them ByPolygonVertex. PZ 42.22.2 reads
+    # Blender's ByVertice/IndexToDirect as a single normal, hiding every jet at some rolls.
+    me.normals_split_custom_set([(0, 0, 0)] * len(me.loops))
     uv = me.uv_layers.new(name="UVMap")
     uv.data.foreach_set("uv", np.array(U, np.float32).ravel())
     me.update()
