@@ -1041,8 +1041,11 @@ function C.aroundGenerator(cls, name)
             local g = self.generator
             if g then return g:getX(), g:getY(), g:getZ(), false end
             if self.pbX then return self.pbX, self.pbY, self.pbZ, true end
+            local b = self.x == nil and self.powerbank -- ISA's complete() falls back to it (ActivatePowerbank.lua:64-70)
+            if b then return b:getX(), b:getY(), b:getZ(), false end
             return self.x, self.y, self.z, false
         end)
+        if not ok then T.log("settle around a generator failed: " .. tostring(x)) end
         local at = ok and type(x) == "number" and type(y) == "number" and type(z) == "number"
         if at then settleSwitch(x, y, z, whole) end
         local r = orig(self)
@@ -1062,9 +1065,9 @@ if ISA_ActivatePowerBank then C.aroundGenerator(ISA_ActivatePowerBank, "ISA_Acti
 -- last one books at the chargers' next settle (switched off: the stretch as no power; on: nopower until then). Its
 -- system class is required only with ISA_42 loaded, once every file has (OnInitGlobalModData); require returns the
 -- module already run (LuaManager.java:1350-1351), it does not run it again.
-local isaBookedAt = -HUGE
+local isaBookedAt, isaWrapped = -HUGE, false
 function C.aroundIsaCommand()
-    if not getActivatedMods():contains("ISA_42") then return end
+    if isaWrapped or not getActivatedMods():contains("ISA_42") then return end
     local ok, P = pcall(require, "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server")
     local cmds = ok and type(P) == "table" and P.Commands
     local orig = type(cmds) == "table" and cmds.activatePowerbank
@@ -1072,6 +1075,7 @@ function C.aroundIsaCommand()
         T.log("ISA's activatePowerbank command missing, its status window switch does not settle chargers")
         return
     end
+    isaWrapped = true
     cmds.activatePowerbank = function(player, args)
         local ok, pb = pcall(function()
             local at = type(args) == "table" and type(args.pb) == "table" and args.pb or nil

@@ -893,6 +893,31 @@ dk = gain(lo7, v7, 1)
 check(near(dk, 11.5, 1e-6) and near(ib.charge, 4800 - 11.5 * AH, 1e-6)
     and near(ib.box.items[1].uses, (2400 - 11.5 * AH) / 4800, 1e-9),
     "the record ahead of a half battery (a reload): 11.5 kWh, the record and the battery each less 958 Ah")
+-- the battery ahead of the record (ISA's unloaded pass ran the record down): the record's 50 Ah pays, and each view
+-- keeps the rest it had for ISA to settle as it would without us (ReviewGemini 2026-12-13)
+ib.charge, ib.box.items[1].uses = 50, 1
+C.settle(lo7, H.hours())
+dk = gain(lo7, v7, 1)
+check(near(dk, 50 / AH, 1e-6) and ib.charge == 0 and near(ib.box.items[1].uses, 4750 / 4800, 1e-9),
+    "the battery ahead of a 50 Ah record: 50 Ah worth, the record 0, the battery less 50 Ah")
+-- the car's own loads on an ISA bank: at its rate, PSR's multiplier left in the save never applies
+ib.charge, ib.box.items[1].uses, ig.on = 4800, 1, true -- ISA's own rule switched it off at 0 above
+C.settle(lo7, H.hours())
+c7.fed = 2
+local f0 = ib.charge
+gain(lo7, v7, 1)
+check(near(f0 - ib.charge, 13.5 * AH, 1e-6) and c7.fed == nil, "its loads on ISA: 2 kWh more, at 83 Ah per kWh")
+-- a write failing partway: record and battery put back, the car gets nothing, ISA locked with one log line
+local save0 = ib.saveData
+ib.saveData = function() error("renamed field") end
+logs = {}
+local b0, u0 = ib.charge, ib.box.items[1].uses
+dk = gain(lo7, v7, 1)
+check(dk == 0 and ib.charge == b0 and ib.box.items[1].uses == u0 and #logs == 1
+    and logs[1]:find("ISA battery bank", 1, true), "saveData throwing mid-write: put back, no charge, one log line")
+ib.saveData = save0
+assert(loadfile(SOLAR))()
+C.settle(lo7, H.hours())
 ib.charge, ib.box.items[1].uses, ib.regens = 100, 100 / 4800, 0
 -- run dry: the car gets what the bank had; ISA's own rule (updateGenerator) switches it off
 B.part(v7):setContainerContentAmount(10)
@@ -957,7 +982,9 @@ local before = ib.charge
 dk = gain(lo7, v7, 1)
 check(dk == 0 and c7.paused == "nopower" and ib.charge == before and ig.fuel == 5 and #logs == 1
     and logs[1]:find("ISA battery bank", 1, true), "ISA's system API gone: no charge, nopower, untouched, one log line")
-H.mods.PSR, H.mods.ISA_42 = true, nil
+H.mods.PSR = true
+check(T.solarKind(ig) == "psr", "PSR and ISA_42 both on (their mod.info forbid it): the tile is PSR's")
+H.mods.ISA_42 = nil
 H.gosByName = { psr_powerbank = psr }
 pb.charge = 4800
 check(T.generatorAt(3005, 3000, 0) ~= nil, "ISA locked out: a PSR bank still powers (its own lock)")
