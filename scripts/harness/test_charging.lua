@@ -461,9 +461,10 @@ end
 H.gosByName = { psr_powerbank = psr }
 -- a bank: its tile's IsoGenerator (fuel 5: a fuel nobody may bill), its PSR record and its battery items (one at
 -- first, its whole capacity; PSR's counting, PowerBankObject_Server.lua:1720-1741, at full condition)
-local function battery(cap, uses)
+local function battery(cap, uses, key)
     return { cap = cap, uses = uses, getCurrentUsesFloat = function(s) return s.uses end,
-        setCurrentUsesFloat = function(s, u) s.uses = u end, getModData = function() return { PSR_maxCapacity = cap } end }
+        setCurrentUsesFloat = function(s, u) s.uses = u end,
+        getModData = function() return { [key or "PSR_maxCapacity"] = cap } end }
 end
 local function bank(x, y, cap, charge)
     local s = square(x, y, 0, { room = {} })
@@ -831,14 +832,111 @@ check(T.Solar.find(3500, 3000, 0) == nil and #logs == 1 and logs[1]:find("PSR ba
     "its object index gone: the cover search finds nothing and says so once")
 assert(loadfile(SOLAR))()
 H.gosByName = { psr_powerbank = psr }
--- Immersive Solar Arrays, which PSR forks, without PSR: the same tile is a plain generator as before issue #13
-H.mods.PSR = nil
+-- an ISA build that does not run on 42.22 (BETA / B42.13 / -Fix, ids ISA, ISA-Fix; issue #14), without PSR: the same
+-- tile is a plain generator as before issue #13
+H.mods.PSR, H.mods.ISA = nil, true
 logs, pb.charge, bg.fuel = {}, 4800, 5
 dk = gain(lo5, v5, 1)
 check(dk > 0 and c5.src == "generator" and bg.fuel < 5 and pb.charge == 4800 and #logs == 0,
-    "the bank tile without PSR loaded (ISA): a generator billed in fuel, nothing locked or logged")
-H.mods.PSR, bg.fuel = true, 5
+    "the bank tile with ISA BETA (id ISA), no PSR: a generator billed in fuel, nothing locked or logged")
+H.mods.PSR, H.mods.ISA, bg.fuel = true, nil, 5
 C.unplug(p5, v5)
+
+H.section("Immersive Solar Arrays [B42 MP] battery bank (issue #14)")
+-- ISA_42: the same tile, its own system (isa_powerbank), one bank and no network, no consumption multiplier; its
+-- record and its items both written (ISA rereads the items on a move and daily, PowerBankSystem_Server.lua:217-256)
+H.mods.PSR, H.mods.ISA_42 = nil, true
+SandboxVars.PSR.consumptionMultiplier = 300 -- PSR's sandbox left in the save: never ISA's rate
+local ilist, isa = {}, {}
+function isa:getLuaObjectAt(x, y, z)
+    for _, p in ipairs(ilist) do if p.x == x and p.y == y and p.z == z then return p end end
+end
+H.gosByName = { isa_powerbank = isa, psr_powerbank = psr }
+local function isaBank(x, y, cap, charge)
+    local p, g = bank(x, y, cap, charge)
+    list[#list] = nil
+    ilist[#ilist + 1] = p
+    p.box.items = { battery(cap, cap > 0 and charge / cap or 0, "ISA_maxCapacity") }
+    return p, g
+end
+local ib, ig = isaBank(4005, 3000, 4800, 4800)
+ib.links = { pb } -- a PSR network field on an ISA record: ISA has no network, never followed
+pb.charge = 4800
+local lo7, v7, c7, p7 = plugAt(4000, 3000, 10, HOUSE)
+check(c7.power == "solar" and c7.src == "solar", "an ISA_42 bank in range, the grid gone: the Wall Connector runs on it")
+dk = gain(lo7, v7, 1)
+check(near(dk, 11.5, 1e-6) and near(4800 - ib.charge, 11.5 * AH, 1e-6) and ig.fuel == 5 and pb.charge == 4800,
+    string.format("1 h on ISA: the car +%.2f kWh, the bank -%.2f Ah (12 V, no PSR multiplier), its fuel never billed",
+        dk, 4800 - ib.charge))
+check(near(ib.box.items[1].uses, ib.charge / 4800, 1e-12) and ib.saves >= 1 and ib.regens == 0,
+    "written as ISA's pass writes it: the battery at the new charge, saved and sent; updateGenerator not called")
+-- a battery put in whose move ISA has not counted yet (its MP refresh lags up to 60 ticks): counted before paying
+ib.charge = 1
+ib.box.items[1].uses, ib.box.items[2] = 1 / 4800, battery(1000, 1, "ISA_maxCapacity")
+dk = gain(lo7, v7, 1)
+check(near(dk, 11.5, 1e-6) and ib.batteries == 2 and ib.maxcapacity == 5800 and near(ib.charge, 1001 - 11.5 * AH, 1e-6),
+    string.format("a 1000 Ah battery ISA has not counted: counted first, the car +%.2f kWh", dk))
+ib.box.items[2] = nil
+ib.batteries, ib.maxcapacity, ib.charge, ib.box.items[1].uses = 1, 4800, 100, 100 / 4800
+-- run dry: the car gets what the bank had; ISA's own rule (updateGenerator) switches it off
+B.part(v7):setContainerContentAmount(10)
+dk = gain(lo7, v7, 1)
+check(near(dk, 100 / AH, 1e-6) and ib.charge == 0 and ib.regens == 1 and not ig.on and c7.paused == "nopower",
+    string.format("a 100 Ah ISA bank: the car +%.2f kWh, the bank 0 and off, nopower", dk))
+ib.charge, ib.box.items[1].uses, ig.on = 4800, 1, true
+ib.conGenerator = { ison = true } -- its backup generator running: ISA does not drain the bank (:88)
+check(T.generatorAt(4005, 3000, 0) == nil, "ISA's backup generator running: the bank is no source")
+ib.conGenerator = false
+-- ISA's timed action switch (ISA_ActivatePowerBank: x, y, z, ActivatePowerbank.lua:7-20): settled under the old state
+local iswitch = { complete = function(self)
+    local p = isa:getLuaObjectAt(self.x, self.y, self.z)
+    p.on = self.activate
+    p:updateGenerator()
+    return true
+end }
+C.aroundGenerator(iswitch, "ISA_ActivatePowerBank")
+C.settle(lo7, H.hours())
+local k7 = B.kwh(B.part(v7))
+H.setHours(H.hours() + 0.5)
+iswitch.complete({ x = 4005, y = 3000, z = 0, activate = false })
+check(near(B.kwh(B.part(v7)) - k7, 5.75, 1e-6) and near(4800 - ib.charge, 5.75 * AH, 1e-6) and c7.paused == "nopower",
+    "switched off by ISA's action 30 min in: those 30 min paid by the bank, nopower from then")
+-- its status window's command (PowerBankSystem_Commands.lua:132-141), wrapped once every file has loaded
+local cmds = { activatePowerbank = function(_, args)
+    local p = type(args.pb) == "table" and isa:getLuaObjectAt(args.pb.x, args.pb.y, args.pb.z)
+    if not p then return end
+    p.on = args.activate
+    p:updateGenerator()
+end }
+local req0 = require
+require = function(name)
+    if name == "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server" then return { Commands = cmds } end
+    return req0(name)
+end
+C.aroundIsaCommand()
+require = req0
+cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = true })
+check(ig.on and c7.power == "solar" and c7.src == "solar", "switched back on by ISA's status window: charging on it again")
+local a7 = ib.charge
+H.setHours(H.hours() + 0.5)
+cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = false })
+check(near(a7 - ib.charge, 5.75 * AH, 1e-6) and c7.paused == "nopower",
+    "switched off by its status window 30 min in: those 30 min paid, nopower from then")
+cmds.activatePowerbank(nil, { pb = "junk" }) -- a client's malformed command: ISA's own handler runs, no settle
+ib.on, ig.on = true, true
+-- fail closed per mod: an ISA whose names do not match locks ISA out, logged once; PSR keeps paying
+logs = {}
+H.gosByName = { isa_powerbank = setmetatable({ getLuaObjectAt = false }, { __index = isa }), psr_powerbank = psr }
+local before = ib.charge
+dk = gain(lo7, v7, 1)
+check(dk == 0 and c7.paused == "nopower" and ib.charge == before and ig.fuel == 5 and #logs == 1
+    and logs[1]:find("ISA battery bank", 1, true), "ISA's system API gone: no charge, nopower, untouched, one log line")
+H.mods.PSR, H.mods.ISA_42 = true, nil
+H.gosByName = { psr_powerbank = psr }
+pb.charge = 4800
+check(T.generatorAt(3005, 3000, 0) ~= nil, "ISA locked out: a PSR bank still powers (its own lock)")
+assert(loadfile(SOLAR))()
+C.unplug(p7, v7)
 T.log, H.gosByName, SandboxVars.PSR, TS.ChargeFuelMultiplier, H.mods.PSR = log0, nil, nil, mul0, nil
 end
 

@@ -233,8 +233,8 @@ function C.findGenerator(o, sq, skip)
 end
 
 -- What powers charger o for car v once the grid is off, or nil: "livewire", the Live Wire network snapshot that
--- supplies it (LiveWire.lua; before any generator, user 2026-12-10); "generator", g; "solar", a PSR battery bank g,
--- paid in charge (Solar.lua); "powershare", the Cybertruck whose hidden generator powers the house (Powershare.lua; user
+-- supplies it (LiveWire.lua; before any generator, user 2026-12-10); "generator", g; "solar", a PSR or ISA battery bank
+-- g, paid in charge (Solar.lua); "powershare", the Cybertruck whose hidden generator powers the house (Powershare.lua; user
 -- 2026-10-30 "幫別台特斯拉充電"); "outlet", the Cybertruck whose bed outlet it sits by (Chargers.lua T.bedOutlet). v's
 -- own Powershare never counts (plan 4.1: it never charges itself), nor one whose car is not loaded or is at its
 -- discharge limit (nobody pays).
@@ -582,7 +582,6 @@ function C.settle(o, now, ...)
     local t0 = math.min(chg.last or now, now)
     local gUntil = gridUntil(o.kind, sq)
     local fuel = T.fuelPerKwh() -- litres per kWh: a full charge costs the same at any charging speed or curve
-    local ahK = T.Solar.ahPerKwh() -- a PSR bank's Ah per kWh, the same way
     -- The stretch since the last settle ran on what chg.power says. Run on a Cybertruck (chg.sup = its keyId, chg.power
     -- powershare / outlet): that truck pays it, at the share it had (draws; after an unload or a restart chg.kw, never
     -- more than its supply has left now); never retroactively for a stretch with no power, the grid or a generator.
@@ -662,7 +661,8 @@ function C.settle(o, now, ...)
                 end
                 gotK = gotK + k
             elseif src == "solar" then
-                -- the bank's charge as the kWh it buys; the car gets what the bank gave
+                -- the bank's charge as the kWh it buys (its Ah per kWh, the same way); the car gets what the bank gave
+                local ahK = T.Solar.ahPerKwh(gen)
                 local to = ahK > 0 and math.min(limit, kwh0 + gotK + T.Solar.avail(gen) / ahK) or limit
                 local k = B.chargeGain(own, cap, kwh0 + gotK, rest, to)
                 gotK = gotK + (ahK > 0 and T.Solar.take(gen, k * ahK) / ahK or k)
@@ -711,6 +711,7 @@ function C.settle(o, now, ...)
             -- what the bank cannot pay, the pack does (as C.payFed); a bank that ran dry on it powers nothing from now
             local fed = chg.fed
             chg.fed = nil
+            local ahK = T.Solar.ahPerKwh(fedBank)
             local paid = ahK > 0 and T.Solar.take(fedBank, fed * ahK) / ahK or fed
             if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end -- unclamped, as C.payFed
             if src == "solar" and T.Solar.avail(gen) <= 0 then
@@ -777,7 +778,8 @@ function C.settle(o, now, ...)
         -- loads burn it through chg.fed at each settle (hourly), never a step off the charging power
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + gen:getFuel() / fuel)))
     end
-    if charging == "solar" and ahK > 0 then -- its charge runs out while charging, as a generator's fuel above
+    local ahK = charging == "solar" and T.Solar.ahPerKwh(gen) or 0
+    if ahK > 0 then -- its charge runs out while charging, as a generator's fuel above
         step = math.min(step, B.chargeHours(chg, cap, k, math.min(limit, k + T.Solar.avail(gen) / ahK)))
     end
     -- on Live Wire: each of its steps while charging or waiting for room (after a load, or a restart: its demand still
@@ -1008,12 +1010,24 @@ end
 -- A generator switched on or off (ISActivateGenerator) by hand: the chargers in its reach settle up to now under the
 -- old state (its fuel billed), then again from now under the new one (rescheduled). Without this a Supercharger that
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
--- review 2026-11-09). Reach: C.reach(true); a PSR bank's switch (no generator, its square) every plugged-in charger, as
+-- review 2026-11-09). Reach: C.reach(true), an ISA bank's switch too (its square; no cover, it lights the generator
+-- range); a PSR bank's switch (no generator, its square) every plugged-in charger, as
 -- PSR clears the bank's cover while it is off (PowerBankObject_Server.lua:1953). ISPlugGenerator is not wrapped:
 -- connected only sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare,
 -- haveElectricity) never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
 -- (NetTimedAction.java:132-134); Powershare.lua refuses it on its own generator on top of this. A hook error never
 -- breaks the vanilla action.
+local function settleSwitch(x, y, z, whole)
+    local ok, err = pcall(function()
+        C.lgSwitched()
+        if activeCount == 0 then return end
+        -- a PSR bank lights its whole building past any range (Solar.lua S.find): every plugged-in charger
+        local r, vr = HUGE, HUGE
+        if not whole then r, vr = C.reach(true) end
+        C.settleAround(x, y, z, r, vr)
+    end)
+    if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
+end
 function C.aroundGenerator(cls, name)
     local orig = cls and cls.complete
     if not orig then
@@ -1021,31 +1035,48 @@ function C.aroundGenerator(cls, name)
         return
     end
     cls.complete = function(self)
-        local function settle()
-            local ok, err = pcall(function()
-                -- PSR's bank switch carries its square instead (PSR_ActivatePowerBank, ActivatePowerbank.lua:29-38)
-                local g = self.generator
-                local x, y, z = self.pbX, self.pbY, self.pbZ
-                if g then x, y, z = g:getX(), g:getY(), g:getZ() end
-                if not x then return end
-                C.lgSwitched()
-                if activeCount == 0 then return end
-                -- a PSR bank lights its whole building past any range (Solar.lua S.find): every plugged-in charger
-                local r, vr = HUGE, HUGE
-                if g then r, vr = C.reach(true) end
-                C.settleAround(x, y, z, r, vr)
-            end)
-            if not ok then T.log("settle around a generator failed: " .. tostring(err)) end
-        end
-        settle()
+        -- PSR's bank switch carries its square instead (PSR_ActivatePowerBank, ActivatePowerbank.lua:29-38), ISA's as
+        -- x, y, z (ISA_ActivatePowerBank, ActivatePowerbank.lua:7-20)
+        local ok, x, y, z, whole = pcall(function()
+            local g = self.generator
+            if g then return g:getX(), g:getY(), g:getZ(), false end
+            if self.pbX then return self.pbX, self.pbY, self.pbZ, true end
+            return self.x, self.y, self.z, false
+        end)
+        local at = ok and type(x) == "number" and type(y) == "number" and type(z) == "number"
+        if at then settleSwitch(x, y, z, whole) end
         local r = orig(self)
-        settle()
+        if at then settleSwitch(x, y, z, whole) end
         return r
     end
 end
 C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
--- PSR's battery bank switch (shared Lua, loaded before this server file); a bank switched off stops paying from then
+-- PSR's and ISA's battery bank switches (shared Lua, loaded before this server file); a bank switched off stops paying
+-- from then.
 if PSR_ActivatePowerBank then C.aroundGenerator(PSR_ActivatePowerBank, "PSR_ActivatePowerBank") end
+if ISA_ActivatePowerBank then C.aroundGenerator(ISA_ActivatePowerBank, "ISA_ActivatePowerBank") end
+-- ISA's status window switches its bank by a client command instead (PowerBankSystem_Commands.lua:132-141): wrapped
+-- the same way. Its system class is required only with ISA_42 loaded, once every file has (OnInitGlobalModData);
+-- require returns the module already run (LuaManager.java:1350-1351), it does not run it again.
+function C.aroundIsaCommand()
+    if not getActivatedMods():contains("ISA_42") then return end
+    local ok, P = pcall(require, "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server")
+    local cmds = ok and type(P) == "table" and P.Commands
+    local orig = type(cmds) == "table" and cmds.activatePowerbank
+    if type(orig) ~= "function" then
+        T.log("ISA's activatePowerbank command missing, its status window switch does not settle chargers")
+        return
+    end
+    cmds.activatePowerbank = function(player, args)
+        local pb = type(args) == "table" and type(args.pb) == "table" and args.pb or nil
+        local at = pb and type(pb.x) == "number" and type(pb.y) == "number" and type(pb.z) == "number"
+        if at then settleSwitch(pb.x, pb.y, pb.z, false) end
+        local r = orig(player, args)
+        if at then settleSwitch(pb.x, pb.y, pb.z, false) end
+        return r
+    end
+end
+Events.OnInitGlobalModData.Add(C.aroundIsaCommand)
 
 -- LG's own switches change what chargers run on: wiring a generator into its buildings, a cord, a breaker reset (its
 -- timed actions and command handler call these: LGEEWireBuildingAction.lua:157, LGEEWireRelayAction.lua:153-181,

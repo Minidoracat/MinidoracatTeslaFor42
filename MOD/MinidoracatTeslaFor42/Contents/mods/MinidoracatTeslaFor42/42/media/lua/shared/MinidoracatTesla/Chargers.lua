@@ -103,17 +103,23 @@ end
 
 -- a running generator with fuel on that square, else nil. skip: a Cybertruck's `ps` record (gx, gy, gz), whose own
 -- Powershare generator never counts for it (it never charges itself, Charging.lua C.source). A solar mod's battery bank
--- is an IsoGenerator too. Plysken Solar Revolution's (T.solarBank) pays in charge, not fuel: its fuel is its charge %
--- rewritten on every PSR pass (PowerBankObject_Server.lua:1872-1875), so on the server it counts while its network has
--- charge (server Solar.lua; issue #13), on a client while it runs. Others, with LG Extended Electricity loaded, by its
--- list of them (LGEE.isForeignGenerator, LGEECore.lua:2021-2056): they never pay, their fuel is not petrol (issue #4)
+-- is an IsoGenerator too. A solar battery bank (T.solarKind) pays in charge, not fuel: its fuel is rewritten on every
+-- pass of its mod (PSR from its charge %, PowerBankObject_Server.lua:1872-1875; ISA to 100, :353), so on the server it
+-- counts while its bank has charge (server Solar.lua; issues #13, #14), on a client while it runs. Others, with LG
+-- Extended Electricity loaded, by its list of them (LGEE.isForeignGenerator, LGEECore.lua:2021-2056): they never pay,
+-- their fuel is not petrol (issue #4)
 T.PSR_BANK_SPRITE = "solarmod_tileset_01_0" -- PSR's bank tile (its WorldUtilities.lua:11-12); saves hold the name
--- Immersive Solar Arrays, which PSR forks (PSR's mod.info: incompatible=ISA_42), has the same tile: without PSR loaded
--- that bank stays a generator as before issue #13. The list holds mod.info ids (ZomboidFileSystem.java:819-848)
-function T.solarBank(g)
+-- Which mod's bank g is: "psr", "isa" or nil. Immersive Solar Arrays, which PSR forks (PSR's mod.info:
+-- incompatible=ISA_42), has the same tile; only its [B42 MP] build (id ISA_42) runs on 42.22 (issue #14: the BETA,
+-- B42.13 and -Fix builds fail to load or to make a battery, family e2e isa-charge-sp), so the others' banks stay
+-- generators as before. The list holds mod.info ids (ZomboidFileSystem.java:819-848)
+function T.solarKind(g)
     local s = g and g:getSprite()
-    return s ~= nil and s:getName() == T.PSR_BANK_SPRITE and getActivatedMods():contains("PSR")
+    if not (s ~= nil and s:getName() == T.PSR_BANK_SPRITE) then return nil end
+    local mods = getActivatedMods()
+    return mods:contains("PSR") and "psr" or mods:contains("ISA_42") and "isa" or nil
 end
+function T.solarBank(g) return T.solarKind(g) ~= nil end
 function T.generatorAt(x, y, z, skip)
     if skip and skip.gx == x and skip.gy == y and skip.gz == z then return nil end
     local sq = getCell():getGridSquare(x, y, z)
