@@ -353,6 +353,23 @@ local function flush(v, b, m, iu)
     b.jx, b.jy, b.jz, b.lx, b.ly, b.lz, b.lastTq = 0, 0, 0, qx, qy, qz, false
 end
 
+-- Manual flight only: tilt the target pose toward the commanded acceleration, never rotate the impulse.
+local NOSE_DOWN, NOSE_UP, BANK = math.rad(2.5), math.rad(1.5), math.rad(3)
+local function lean(st, fx, fz, ax, az, dt, hm)
+    local forward, right = ax * fx + az * fz, az * fx - ax * fz
+    local g = clamp((hm - 2.25) / 0.60, 0, 1)
+    g = g * g * (3 - 2 * g)
+    local pitch = math.abs(forward) < 0.25 and 0 or clamp(forward / 4, -1, 1) * (forward > 0 and NOSE_DOWN or NOSE_UP)
+    local bank = math.abs(right) < 0.25 and 0 or clamp(right / 6, -1, 1) * BANK
+    local p, b = st.pitch or 0, st.bank or 0
+    p = p + (pitch * g - p) * dt / ((pitch == 0 and 0.30 or 0.20) + dt)
+    b = b + (bank * g - b) * dt / ((bank == 0 and 0.30 or 0.20) + dt)
+    st.pitch, st.bank = p, b
+    -- Normalized Y + pF + bR and F - pY stay perpendicular.
+    local u, f = 1 / math.sqrt(1 + p * p + b * b), 1 / math.sqrt(1 + p * p)
+    return (p * fx - b * fz) * u, u, (p * fz + b * fx) * u, fx * f, -p * f, fz * f
+end
+
 -- the frame's push: height (profile ref, or hover hT), horizontal speed (vT) or boost, attitude (ud/fd or psiT)
 local function drive(f, v, dt, hm)
     local st = f.st
@@ -383,6 +400,9 @@ local function drive(f, v, dt, hm)
             fdx, fdy, fdz = st.fdx, st.fdy, st.fdz
         elseif st.psiT then
             fdx, fdz = math.cos(st.psiT), math.sin(st.psiT)
+            if f.act == "fly" and f.phase == "fly" and not f.brake and not f.sink and not st.udx then
+                udx, udy, udz, fdx, fdy, fdz = lean(st, fdx, fdz, ax, az, dt, hm)
+            end
         else
             local l = math.max(1e-6, math.sqrt(fx * fx + fz * fz))
             fdx, fdz, free = fx / l, fz / l, true

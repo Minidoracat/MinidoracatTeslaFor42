@@ -23,7 +23,7 @@ F.SOUND, F.SOUND_END = "MinidoracatTesla_RoadsterJet", "MinidoracatTesla_Roadste
 -- { dx, dy, texture (1 tall, 2 tall in another shape, 3 mid, 4 low, 5 wide low, 6 the wash's thin haze), peak alpha,
 -- life ms, delay ms }; +x +y is toward the camera (screen: dx - dy across, dx + dy down). The inner ring comes first
 -- and goes first, the outer
--- ring 200-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
+-- ring 170-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
 -- behind the car the two tall shapes cross-fade on one tile so it seems to churn. The top is two tall mounds side by
 -- side (broad, round), the flanks differ (wide low on the left, mid on the right) and the banks sit off the even
 -- diagonals with uneven delays: mounds all centred and stepping out evenly read as a pointed tree (r2fx-sp-11). The
@@ -32,10 +32,10 @@ F.FOG = { "media/textures/MinidoracatTesla/JetFog1.png", "media/textures/Minidor
     "media/textures/MinidoracatTesla/JetFog3.png", "media/textures/MinidoracatTesla/JetFog4.png",
     "media/textures/MinidoracatTesla/JetFog5.png", "media/textures/MinidoracatTesla/JetFog6.png" }
 F.PUFFS = {
-    land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 500 }, { -2, -1, 2, 0.7, 1600, 80 },
+    land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 365 }, { -2, -1, 2, 0.7, 1600, 80 },
         { -1, -2, 3, 0.7, 1700, 120 }, { -1, 1, 5, 0.85, 1800, 0 }, { 1, -1, 3, 0.8, 1800, 0 }, { 0, 0, 4, 0.85, 1800, 0 },
-        { -3, 0, 5, 0.55, 2400, 230 }, { 0, -3, 4, 0.5, 2300, 270 }, { 2, 0, 5, 0.55, 2500, 210 },
-        { -1, 2, 4, 0.5, 2500, 290 } },
+        { -3, 0, 5, 0.55, 2400, 255 }, { 0, -3, 4, 0.5, 2300, 300 }, { 2, 0, 5, 0.55, 2500, 170 },
+        { -1, 2, 4, 0.5, 2500, 210 } },
     -- a dense ball right behind the tail (F.FOG_BEHIND), then spreading left and right of it on screen (one above the
     -- other read as a stack of three discs)
     boost = { { 0, 0, 3, 0.9, 1500, 0 }, { -1, 1, 5, 0.6, 2000, 250 }, { 1, -1, 4, 0.6, 2000, 250 } },

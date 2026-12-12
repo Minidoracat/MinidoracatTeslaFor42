@@ -1,6 +1,6 @@
 """TeslaThruster's jets (part TeslaThruster, models Lift / Side / Rear; roadster2.md): one static mesh per group in
-the body's frame (part model offset 0, as armor.py), per nozzle two open cones: a thin bright core (uv v 0..1) and a
-wider faint sheath (v 2..3); the lift group's v runs 4 higher (LIFT_V), which picks the shader's lift look. Shader
+the body's frame (part model offset 0, as armor.py). One core per nozzle; the four rear jets share two sheaths.
+UV v = 16 * nozzle + 8 * rear + 4 * lift + 2 * sheath + circumference fraction (0..1). Shader
 MinidoracatTesla_jet draws them procedurally (no texture: it runs as a vehicle shader for the time uniform, and that
 path binds the car's skin, shaders/MinidoracatTesla_jet.frag).
 Also writes the landing fog's mounds MinidoracatTesla/JetFog1..6 (tall dual-peak, tall right-peak with hole, mid cleft,
@@ -9,8 +9,7 @@ verify_local reads those as car skins).
 
 Nozzles: `nozzles` of temp/skf_r2/roadster2_lines.json (R2Body's prep frame: metres, +Y front, +Z up, -X car left,
 ground z = 0, y = 0 at mid-length) taken to the mesh frame with temp/skf_r2/geometry.json (centre_y, zmid; grid);
-either file missing -> the estimate below (no official dimensions yet). A cone's u runs 0 at the nozzle to 1 at its
-far end, v around it.
+u runs 0 at the nozzle to 1 at the far end.
 
     "$B" -b --factory-startup --python scripts/blender/props/thruster_jets.py -- [--lines F] [--geom F] [--out DIR] [--tex-only]
 """
@@ -23,22 +22,8 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media")
 K = 0.826                       # grid per metre (pzveh.K)
 NAME = "MinidoracatTesla_Roadster2_Jet"
-# Estimate (metres, prep frame) for a ~4.3 m car: lift under the wheels, side at the nose corners, rear four in the
-# diffuser. Replace by R2Body's nozzles once the body exists.
-ESTIMATE = {"lift": [[-0.55, 1.30, 0.22], [0.55, 1.30, 0.22], [-0.55, -1.30, 0.22], [0.55, -1.30, 0.22]],
-            "side": [[-0.95, 1.75, 0.45], [0.95, 1.75, 0.45]],
-            "rear": [[-0.62, -2.15, 0.45], [-0.25, -2.15, 0.45], [0.25, -2.15, 0.45], [0.62, -2.15, 0.45]],
-            "r": 0.06}
-GEOM_ESTIMATE = {"centre_y": 0.0, "zmid": 0.50}
-# Per group: direction (mesh frame; side: outward by the nozzle's x), length (metres), far-end radius of the core and of
-# the sheath, the core's share of the length. Narrow at the nozzle; the lift sheath spreads to about two wheels wide at
-# the ground from 3 m, steam fanning out into fog (f2-kickflip-replay 11m27; the user's pick of the r2fx-sp-12
-# look-alikes, V2: 0.60 m x 1.6); the boost jets are short and merged into one bundle a side (four side by side read as
-# a comb, r2fx-sp-8; thrust-060 17m27).
-SHAPE = {"lift": ((0, 0, -1), 4.0, 0.14, 0.96, 0.7), "side": (None, 1.2, 0.05, 0.24, 0.7),
-         "rear": ((0, -1, 0), 1.6, 0.16, 0.50, 0.7)}
-LIFT_V = 4.0
-RINGS, SIDES = 10, 16
+# Length / width multipliers and core fraction in nozzle order: front left/right, rear left/right.
+LIFT = ((1.00, 0.94, 0.62), (0.94, 1.00, 0.58), (0.97, 0.90, 0.65), (0.90, 0.97, 0.60))
 
 
 def args():
@@ -60,56 +45,78 @@ def args():
 
 
 def table(o):
-    noz, geom = ESTIMATE, GEOM_ESTIMATE
-    if os.path.isfile(o["lines"]):
-        noz = json.load(open(o["lines"], encoding="utf-8")).get("nozzles") or ESTIMATE
-    if os.path.isfile(o["geom"]):
-        geom = json.load(open(o["geom"], encoding="utf-8"))
-    src = "lines" if noz is not ESTIMATE else "estimate"
-    print(f"jets: nozzles from {src}, centre_y={geom['centre_y']:.3f} zmid={geom['zmid']:.3f}")
+    with open(o["lines"], encoding="utf-8") as f:
+        noz = json.load(f)["nozzles"]
+    with open(o["geom"], encoding="utf-8") as f:
+        geom = json.load(f)
+    print(f"jets: nozzles from {o['lines']}, centre_y={geom['centre_y']:.3f} zmid={geom['zmid']:.3f}")
     to_mesh = lambda p: np.array([p[0] * K, p[1] * K - geom["centre_y"], p[2] * K - geom["zmid"]])  # noqa: E731
-    return {g: [to_mesh(p) for p in noz[g]] for g in ("lift", "side", "rear")}, noz.get("r", 0.06) * K
+    return {g: [to_mesh(p) for p in noz[g]] for g in ("lift", "side", "rear")}, noz["r"]
 
 
-def cone(p0, d, length, r0, r1, v0=0.0):
-    """Open tube from p0 along unit d: verts, quads (outward), uv per quad corner (u along, v around from v0)."""
+def cone(p0, d, length, r0, r1, v0, exponent, drift, rings=10, sides=16):
+    """Open tube, dimensions in metres except p0 (mesh frame). UV seam shares vertices so the normals match."""
+    phase = 2 * math.pi * 0.237 * (v0 // 16)
+    sheath = v0 % 4 == 2
     d = np.asarray(d, float)
     a = np.array([1.0, 0, 0]) if abs(d[0]) < 0.9 else np.array([0, 1.0, 0])
     e1 = np.cross(d, a); e1 /= np.linalg.norm(e1)
     e2 = np.cross(d, e1)
     verts, quads, uvs = [], [], []
-    for i in range(RINGS + 1):
-        t = i / RINGS
-        r = r0 + (r1 - r0) * t ** 0.75
-        for j in range(SIDES + 1):          # seam duplicated so v runs 0..1
-            th = 2 * math.pi * j / SIDES
-            verts.append(p0 + d * length * t + r * (math.cos(th) * e1 + math.sin(th) * e2))
-    for i in range(RINGS):
-        for j in range(SIDES):
-            a0, b0 = i * (SIDES + 1) + j, (i + 1) * (SIDES + 1) + j
-            quads.append((a0, a0 + 1, b0 + 1, b0))      # e1 x e2 = d: counter-clockwise seen from outside
-            uvs.append([(i / RINGS, v0 + j / SIDES), (i / RINGS, v0 + (j + 1) / SIDES),
-                        ((i + 1) / RINGS, v0 + (j + 1) / SIDES), ((i + 1) / RINGS, v0 + j / SIDES)])
+    for i in range(rings + 1):
+        t = i / rings
+        r = r0 + (r1 - r0) * t ** exponent
+        w = max(0, (t - 0.28) / 0.72)
+        w = w * w * (3 - 2 * w)
+        shift = drift * w * (1 if sheath else 0.35)
+        axis = d * length * t + shift * (e1 * math.sin(phase + 5 * t) + e2 * 0.625 * math.cos(phase + 4 * t))
+        for j in range(sides):
+            th = 2 * math.pi * j / sides
+            radius = r
+            if sheath:
+                ripple = 0.08 + 0.07 * math.sin(3 * th + 4 * t + phase) + 0.04 * math.sin(5 * th - 7 * t + phase)
+                radius *= 1 - w * max(0, ripple)
+            verts.append(p0 + K * (axis + radius * (math.cos(th) * e1 + math.sin(th) * e2)))
+            if i == rings:
+                continue
+            a0, a1 = i * sides + j, i * sides + (j + 1) % sides
+            quads.append((a0, a1, a1 + sides, a0 + sides))
+            lo, hi = v0 + j / sides, v0 + (j + 1) / sides
+            uvs.append([(t, lo), (t, hi), ((i + 1) / rings, hi), ((i + 1) / rings, lo)])
     return verts, quads, uvs
 
 
 def build(group, nozzles, r0):
-    d0, length, r_core, r_sheath, core = SHAPE[group]
-    if group == "rear" and len(nozzles) > 2:   # one bundle a side, as wide at the nozzle as the pair it covers
-        sides = [[p for p in nozzles if p[0] < 0], [p for p in nozzles if p[0] >= 0]]
-        r0 += max(abs(s[0][0] - s[-1][0]) for s in sides) / 2
-        nozzles = [np.mean(s, axis=0) for s in sides]
     V, Q, U = [], [], []
-    v0 = LIFT_V if group == "lift" else 0.0
-    for p in nozzles:
-        d = d0 or (float(np.sign(p[0])), 0.0, 0.0)
-        for v, q, u in (cone(p, d, length * core * K, r0 * 0.8, r_core * K, v0),
-                        cone(p, d, length * K, r0 * 1.3, r_sheath * K, v0 + 2.0)):
-            Q += [tuple(k + len(V) for k in f) for f in q]
-            V += v
-            U += u
+
+    def add(*args):
+        v, q, u = cone(*args)
+        Q.extend(tuple(k + len(V) for k in face) for face in q)
+        V.extend(v)
+        U.extend(u)
+
+    for i, p in enumerate(nozzles):
+        band = 16 * i
+        if group == "lift":
+            along, across, core = LIFT[i]
+            add(p, (0, 0, -1), 4 * along * core, r0 * 0.8, 0.11, band + 4, 1.05, 0.08)
+            add(p, (0, 0, -1), 4 * along, r0 * 1.3, 0.96 * across, band + 6, 1.40, 0.08)
+        elif group == "side":
+            d = (float(np.sign(p[0])), 0, 0)
+            add(p, d, 1.75 * 0.64, r0 * 0.8, 0.045, band, 1.05, 0.035)
+            add(p, d, 1.75, r0 * 1.3, 0.19, band + 2, 1.30, 0.035)
+        else:
+            add(p, (0, -1, 0), (0.58, 0.65, 0.61, 0.54)[i], r0, 0.06, band + 8, 1.05, 0, 6, 12)
+    if group == "rear":
+        for i in (0, 2):
+            centre = (nozzles[i] + nozzles[i + 1]) / 2
+            add(centre, (0, -1, 0), 1.70, 0.155, 0.46, 16 * i + 10, 1.25, 0.045)
     me = bpy.data.meshes.new(group)
     me.from_pydata([tuple(x) for x in V], [], Q)
+    me.shade_smooth()
+    # Keep automatic smooth normals, but export them ByPolygonVertex. PZ 42.22.2 reads
+    # Blender's ByVertice/IndexToDirect as a single normal, hiding every jet at some rolls.
+    me.normals_split_custom_set([(0, 0, 0)] * len(me.loops))
     uv = me.uv_layers.new(name="UVMap")
     uv.data.foreach_set("uv", np.array(U, np.float32).ravel())
     me.update()
@@ -454,7 +461,7 @@ def main():
         for g, noz in groups.items():
             ob = build(g, noz, r0)
             export_fbx(ob, os.path.join(o["out"], "models_X", "vehicles", ob.name + ".fbx"))
-            print(f"jets: {ob.name} {len(noz)} cones")
+            print(f"jets: {ob.name} {len(noz)} nozzles, {len(ob.data.polygons) * 2} triangles")
     tex = os.path.join(o["out"], "textures", "MinidoracatTesla")
     os.makedirs(tex, exist_ok=True)
     # official touch-down fog (f1-ramp 07m18.5): about 3-4 car heights tall, 2.8 car lengths wide, dense core 1.6;
