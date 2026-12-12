@@ -505,7 +505,7 @@ do
             getLightInfo = function() return info end, getFloor = function() return floor end,
             TreatAsSolidFloor = function() return false end }
     end
-    for x = 97, 102 do for y = 136, 142 do ground(x, y, 0) end end
+    for x = 97, 102 do for y = 136, 142 do ground(x, y, 0, {}) end end
     local rest, FL = T.Thruster.conf(c).rest, T.Thruster.FLOOR
     c.x, c.y, c.vy, c.z, c.dz = 100.5, 140.5, 0, 0, rest + 0.5 / FL -- 0.5 m up
     local m0, w0, f0 = #markers, F.stats.wash, F.stats.fog
@@ -548,6 +548,54 @@ do
     check(#markers == m0 + 4 and markers[#markers].sq.z == 1, "wash: a roof's floor is (0.5 m over it: a puff on the roof)")
     for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
     F.set(c, "land")
+    -- The wide puff replaces one existing wash. Use texture as well as count: no extra marker or landing event.
+    local function sample(h, dt)
+        c.dz = rest + h / FL
+        local n = #markers
+        H.advanceMs(dt or F.WASH_MS)
+        H.fire("OnTick")
+        return #markers == n + 1 and markers[n + 1].tex
+    end
+    local wide, thin = F.FOG[5], F.FOG[6]
+    local w1, f1 = F.stats.wash, F.stats.fog
+    F.set(c, "lift")
+    check(not sample(2.2) and sample(1.3) == wide and F.stats.wash == w1 + 1 and F.stats.fog == f1,
+        "descent: first sample below the ceiling replaces a single wash, never land")
+    F.set(c, "lift")
+    T.ClientCommands.thrustFx({ vid = c.id, seq = F.seq - 1, mode = "land" })
+    check(sample(0.8) == thin and sample(0.3) == thin, "descent: renewal and stale land do not rearm a second wide puff")
+    F.set(c, nil)
+    F.set(c, "lift")
+    check(sample(0.2) == thin and sample(1.2) == thin and sample(1.2) == thin and sample(1.0) == thin,
+        "descent: no wide puff at takeoff, in a hover or for a small height change")
+    check(sample(0.6, -60000) == thin, "descent: no comparison across clock rollback")
+    check(sample(0.2, 551) == thin, "descent: discard a stale sample")
+    H.advanceMs(60000)
+    sample(2.4)
+    H.removeVehicle(c)
+    H.fire("OnTick")
+    busy(c, true)
+    H.addVehicle(c)
+    check(sample(1.2) == thin, "descent: reloaded car does not inherit the last measured height")
+    sample(FL + 0.6)
+    for x = 97, 102 do for y = 136, 142 do ground(x, y, 1, {}) end end
+    check(sample(FL + 0.6) == thin, "descent: flying across the eave at constant altitude is not a dive")
+    for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
+    check(sample(0.2) == thin, "descent: roof to empty cell does not count as closing on the same ground")
+    sample(2.4)
+    check(sample(0.05) == thin, "descent: already on the ground, no late wide puff")
+    sample(2.4)
+    local beforeEnd = F.stats.wash
+    F.set(c, "land")
+    T.ClientCommands.thrustFx({ vid = c.id, seq = F.seq - 1, mode = "lift" })
+    sample(0.4)
+    H.advanceMs(3000)
+    H.fire("OnTick")
+    check(F.stats.wash == beforeEnd and ticks() == tf, "descent: high to end, no catch-up or stale lift, callbacks off")
+    F.set(c, "flip")
+    sample(2.0)
+    check(sample(1.4, 550) == wide, "descent: new stunt and fresh floor sample rearm the wide wash")
+    F.set(c, nil)
     c.dz = rest + 0.5 / FL
     local mb = #markers
     F.set(c, "boost")

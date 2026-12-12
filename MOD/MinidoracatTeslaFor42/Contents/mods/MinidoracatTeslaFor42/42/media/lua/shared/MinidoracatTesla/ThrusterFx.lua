@@ -23,7 +23,7 @@ F.SOUND, F.SOUND_END = "MinidoracatTesla_RoadsterJet", "MinidoracatTesla_Roadste
 -- { dx, dy, texture (1 tall, 2 tall in another shape, 3 mid, 4 low, 5 wide low, 6 the wash's thin haze), peak alpha,
 -- life ms, delay ms }; +x +y is toward the camera (screen: dx - dy across, dx + dy down). The inner ring comes first
 -- and goes first, the outer
--- ring 200-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
+-- ring 170-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
 -- behind the car the two tall shapes cross-fade on one tile so it seems to churn. The top is two tall mounds side by
 -- side (broad, round), the flanks differ (wide low on the left, mid on the right) and the banks sit off the even
 -- diagonals with uneven delays: mounds all centred and stepping out evenly read as a pointed tree (r2fx-sp-11). The
@@ -32,10 +32,10 @@ F.FOG = { "media/textures/MinidoracatTesla/JetFog1.png", "media/textures/Minidor
     "media/textures/MinidoracatTesla/JetFog3.png", "media/textures/MinidoracatTesla/JetFog4.png",
     "media/textures/MinidoracatTesla/JetFog5.png", "media/textures/MinidoracatTesla/JetFog6.png" }
 F.PUFFS = {
-    land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 500 }, { -2, -1, 2, 0.7, 1600, 80 },
+    land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 365 }, { -2, -1, 2, 0.7, 1600, 80 },
         { -1, -2, 3, 0.7, 1700, 120 }, { -1, 1, 5, 0.85, 1800, 0 }, { 1, -1, 3, 0.8, 1800, 0 }, { 0, 0, 4, 0.85, 1800, 0 },
-        { -3, 0, 5, 0.55, 2400, 230 }, { 0, -3, 4, 0.5, 2300, 270 }, { 2, 0, 5, 0.55, 2500, 210 },
-        { -1, 2, 4, 0.5, 2500, 290 } },
+        { -3, 0, 5, 0.55, 2400, 255 }, { 0, -3, 4, 0.5, 2300, 300 }, { 2, 0, 5, 0.55, 2500, 170 },
+        { -1, 2, 4, 0.5, 2500, 210 } },
     -- a dense ball right behind the tail (F.FOG_BEHIND), then spreading left and right of it on screen (one above the
     -- other read as a stack of three discs)
     boost = { { 0, 0, 3, 0.9, 1500, 0 }, { -1, 1, 5, 0.6, 2000, 250 }, { 1, -1, 4, 0.6, 2000, 250 } },
@@ -252,6 +252,7 @@ if not isServer() then
     -- E2E reads as "landed".
     F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
     F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
+    F.PRE_LAND = true
     -- the boost's trail (user 2026-12-02, the dense pick): a puff behind the tail every TRAIL_MS on the car's path, a low
     -- bank (JetFog4) over its first 60%, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost
     -- lasts about 0.6 s), so the road behind thins to the jet alone. Fainter or shorter read as nothing (fxrec-1202t:
@@ -264,6 +265,13 @@ if not isServer() then
         local g = TH.groundZ(v)
         local c = TH.conf(v)
         local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
+        -- Remember even the sample above the ceiling. A new floor under the car is not a descent.
+        local wide = false
+        if F.PRE_LAND and not trail and not s.preLandWash then
+            wide = h >= 0.10 and s.prevWashZ == g and ms > s.prevWashMs and ms - s.prevWashMs <= 550
+                and s.prevWashH - h >= 0.30
+            s.prevWashH, s.prevWashZ, s.prevWashMs = h, g, ms
+        end
         if h < -0.5 or h >= F.WASH_H then return end -- under the ground (a basement): groundZ reads level 0's floors
         local peak, life, tex, o = F.WASH_PEAK, F.WASH_LIFE, F.FOG[6], F.WASH_AT[1]
         local x, y = v:getX(), v:getY()
@@ -280,6 +288,11 @@ if not isServer() then
         end
         local sq = getCell():getGridSquare(math.floor(x) + o[1], math.floor(y) + o[2], g)
         if not sq then return end
+        if wide then
+            -- The staggered tile may be past the edge even when the car is still over the roof.
+            if not (sq:getFloor() or sq:TreatAsSolidFloor()) then return end
+            tex, s.preLandWash = F.FOG[5], true
+        end
         local r, gr, b = lit(sq)
         add(tex, sq, r, gr, b, peak * (1 - math.max(0, h) / F.WASH_H), life)
         F.stats.wash = F.stats.wash + 1
@@ -312,8 +325,13 @@ if not isServer() then
                 s, nJet = {}, nJet + 1
                 jets[vid] = s
             end
+            if s.mode ~= mode then s.preLandWash, s.prevWashZ = nil, nil end
             s.mode, s.at, s.ms = mode, getGameTime():getWorldAgeHours(), getTimestampMs()
-            if v and v ~= s.v then s.v, s.key, s.x, s.y, s.lv = v, v:getKeyId(), nil, nil, nil end
+            if v and v ~= s.v then
+                local key = v:getKeyId()
+                if key ~= s.key then s.preLandWash = nil end
+                s.v, s.key, s.x, s.y, s.lv, s.prevWashZ = v, key, nil, nil, nil, nil
+            end
         elseif s then
             jets[vid], nJet = nil, nJet - 1
             if nJet == 0 then
@@ -334,7 +352,7 @@ if not isServer() then
                 gone[#gone + 1] = vid
             else
                 if v ~= s.v then -- here now or gone: afresh
-                    s.v, s.x, s.y, s.lv = v, nil, nil, nil
+                    s.v, s.x, s.y, s.lv, s.prevWashZ = v, nil, nil, nil, nil
                     if v then s.key = v:getKeyId() end
                 end
                 if v then
