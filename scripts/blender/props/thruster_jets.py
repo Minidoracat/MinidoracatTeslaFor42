@@ -169,8 +169,8 @@ def _build_spheres(w, h, rng, kind, stretch):
             (0.60, 0.55, 0.24, 0.72), (0.68, 0.34, 0.19, 0.86)],   # peak right, waist hole, balanced CoM
         3: [(0.36, 0.44, 0.26, 0.50), (0.25, 0.31, 0.22, 0.78),
             (0.64, 0.43, 0.25, 0.60), (0.75, 0.31, 0.21, 0.35)],   # top-down channel, lower body connected
-        4: [(0.23, 0.30, 0.27, 0.42), (0.44, 0.38, 0.30, 0.82),
-            (0.61, 0.36, 0.30, 0.56), (0.76, 0.28, 0.25, 0.70)],   # double crest, low trailing wing
+        4: [(0.24, 0.33, 0.28, 0.42), (0.41, 0.38, 0.30, 0.82),
+            (0.58, 0.36, 0.29, 0.56), (0.75, 0.32, 0.27, 0.70)],   # dense base, no holes
         5: [(0.23, 0.35, 0.24, 0.38), (0.40, 0.44, 0.28, 0.78),
             (0.60, 0.40, 0.27, 0.55), (0.76, 0.33, 0.23, 0.85)],   # 1.8x horizontal stretch, wispy ends
         6: [(0.24, 0.36, 0.24, 0.45), (0.42, 0.45, 0.27, 0.82),
@@ -476,8 +476,7 @@ def main():
         ((380, 96),  6, 2.4, 0.75,  4, 0.95, 2.4),
     )
     for k, ((w, h), kind, stretch, a_scale, t_bot, e_tight, p_blur) in enumerate(specs, 1):
-        seed = 157 if k == 4 else 30 + k
-        mound_texture(os.path.join(tex, f"JetFog{k}.png"), w, h, seed, kind, stretch, a_scale,
+        mound_texture(os.path.join(tex, f"JetFog{k}.png"), w, h, 30 + k, kind, stretch, a_scale,
                       target_bot=t_bot, edge_tight=e_tight, post_blur=p_blur)
     glow_path = os.path.join(tex, "JetGlow.png")
     if not (o["tex-only"] and os.path.isfile(glow_path)):

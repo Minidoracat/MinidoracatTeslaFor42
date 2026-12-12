@@ -252,7 +252,6 @@ if not isServer() then
     -- E2E reads as "landed".
     F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
     F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
-    F.PRE_LAND = true
     -- the boost's trail (user 2026-12-02, the dense pick): a puff behind the tail every TRAIL_MS on the car's path, a low
     -- bank (JetFog4) over its first 60%, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost
     -- lasts about 0.6 s), so the road behind thins to the jet alone. Fainter or shorter read as nothing (fxrec-1202t:
@@ -265,13 +264,6 @@ if not isServer() then
         local g = TH.groundZ(v)
         local c = TH.conf(v)
         local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
-        -- Remember even the sample above the ceiling. A new floor under the car is not a descent.
-        local wide = false
-        if F.PRE_LAND and not trail and not s.preLandWash then
-            wide = h >= 0.10 and s.prevWashZ == g and ms > s.prevWashMs and ms - s.prevWashMs <= 550
-                and s.prevWashH - h >= 0.30
-            s.prevWashH, s.prevWashZ, s.prevWashMs = h, g, ms
-        end
         if h < -0.5 or h >= F.WASH_H then return end -- under the ground (a basement): groundZ reads level 0's floors
         local peak, life, tex, o = F.WASH_PEAK, F.WASH_LIFE, F.FOG[6], F.WASH_AT[1]
         local x, y = v:getX(), v:getY()
@@ -288,11 +280,6 @@ if not isServer() then
         end
         local sq = getCell():getGridSquare(math.floor(x) + o[1], math.floor(y) + o[2], g)
         if not sq then return end
-        if wide then
-            -- The staggered tile may be past the edge even when the car is still over the roof.
-            if not (sq:getFloor() or sq:TreatAsSolidFloor()) then return end
-            tex, s.preLandWash = F.FOG[5], true
-        end
         local r, gr, b = lit(sq)
         add(tex, sq, r, gr, b, peak * (1 - math.max(0, h) / F.WASH_H), life)
         F.stats.wash = F.stats.wash + 1
@@ -325,13 +312,8 @@ if not isServer() then
                 s, nJet = {}, nJet + 1
                 jets[vid] = s
             end
-            if s.mode ~= mode then s.preLandWash, s.prevWashZ = nil, nil end
             s.mode, s.at, s.ms = mode, getGameTime():getWorldAgeHours(), getTimestampMs()
-            if v and v ~= s.v then
-                local key = v:getKeyId()
-                if key ~= s.key then s.preLandWash = nil end
-                s.v, s.key, s.x, s.y, s.lv, s.prevWashZ = v, key, nil, nil, nil, nil
-            end
+            if v and v ~= s.v then s.v, s.key, s.x, s.y, s.lv = v, v:getKeyId(), nil, nil, nil end
         elseif s then
             jets[vid], nJet = nil, nJet - 1
             if nJet == 0 then
@@ -352,7 +334,7 @@ if not isServer() then
                 gone[#gone + 1] = vid
             else
                 if v ~= s.v then -- here now or gone: afresh
-                    s.v, s.x, s.y, s.lv, s.prevWashZ = v, nil, nil, nil, nil
+                    s.v, s.x, s.y, s.lv = v, nil, nil, nil
                     if v then s.key = v:getKeyId() end
                 end
                 if v then

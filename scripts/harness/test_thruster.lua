@@ -1167,6 +1167,52 @@ function cv:isPhysicsActive() return true end
 function cv:getMass() return 1500 end
 function cv:addImpulse() self.impulses = (self.impulses or 0) + 1 end
 function cv:getCurrentSpeedKmHour() return self.speed end
+-- Inspect the controller's actual targets without adding a test hook to the shipped Lua.
+do
+    local function captured(fn, name)
+        local i = 1
+        while true do
+            local key, value = debug.getupvalue(fn, i)
+            assert(key, "missing controller closure: " .. name)
+            if key == name then return value end
+            i = i + 1
+        end
+    end
+    local drive = captured(TH.tick, "drive")
+    local lean = captured(drive, "lean")
+    for _, dir in ipairs({ -1, 1 }) do
+        local st, maxPitch = {}, dir == 1 and 2.5 or 1.5
+        local err, peak, bank = 0, 0, 0
+        for _ = 1, 90 do
+            local x, y, z, fx, fy, fz = lean(st, 0.6, 0.8, -16 * dir, 112 * dir, 0.05, 3)
+            err = math.max(err, math.abs(x * fx + y * fy + z * fz), math.abs(x*x + y*y + z*z - 1),
+                math.abs(fx*fx + fy*fy + fz*fz - 1))
+            peak = math.max(peak, math.deg(math.asin(-fy)) * dir)
+            bank = math.max(bank, math.deg(math.atan((z * 0.6 - x * 0.8) / y)) * dir)
+        end
+        check(err < 1e-9, "flight: diagonal acceleration keeps unit up and forward perpendicular, dir=" .. dir)
+        check(peak > maxPitch - 0.01 and peak <= maxPitch and bank > 2.99 and bank <= 3,
+            "flight: sustained acceleration saturates at pitch " .. maxPitch .. " and bank 3 degrees, dir=" .. dir)
+    end
+    local function tilt(block)
+        local arm
+        local v = setmetatable({ speed = 0 }, { __index = cv })
+        function v:addImpulse(j, r) arm = r:length() end
+        local st = { att = true, gain = "lo", psiT = math.pi / 2, vTx = 0, vTz = 10, acc = 0,
+            wx = 0, wy = 0, wz = 0, wdx = 0, wdy = 0, wdz = 0, affx = 0, affy = 0, affz = 0 }
+        local f = { st = st, act = "fly", phase = "fly", conf = { inertia = { f = 1, r = 1, u = 1 } },
+            bank = { jx = 0, jy = 0, jz = 0, lx = 0, ly = 0, lz = 0 } }
+        if block == "udx" then st.udx, st.udy, st.udz = 0, 1, 0
+        elseif block == "landing" then f.phase = "land"
+        elseif block then f[block] = true end
+        drive(f, v, 0.05, 3)
+        return arm
+    end
+    check(tilt() > 0.001, "flight: accelerating in manual flight applies pitching torque")
+    for _, block in ipairs({ "brake", "sink", "udx", "landing" }) do
+        check(tilt(block) < 1e-9, "flight: no extra tilt under " .. block)
+    end
+end
 -- the n of this machine's last thrust; thrustOk for it (pn 0, this machine's first player)
 local function lastN()
     for i = #H.clientSent, 1, -1 do

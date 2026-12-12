@@ -354,7 +354,6 @@ local function flush(v, b, m, iu)
 end
 
 -- Manual flight only: tilt the target pose toward the commanded acceleration, never rotate the impulse.
-H.LEAN = true
 local NOSE_DOWN, NOSE_UP, BANK = math.rad(2.5), math.rad(1.5), math.rad(3)
 local function lean(st, fx, fz, ax, az, dt, hm)
     local forward, right = ax * fx + az * fz, az * fx - ax * fz
@@ -401,7 +400,7 @@ local function drive(f, v, dt, hm)
             fdx, fdy, fdz = st.fdx, st.fdy, st.fdz
         elseif st.psiT then
             fdx, fdz = math.cos(st.psiT), math.sin(st.psiT)
-            if H.LEAN and f.act == "fly" and f.phase == "fly" and not f.brake and not f.sink and not st.udx then
+            if f.act == "fly" and f.phase == "fly" and not f.brake and not f.sink and not st.udx then
                 udx, udy, udz, fdx, fdy, fdz = lean(st, fdx, fdz, ax, az, dt, hm)
             end
         else
