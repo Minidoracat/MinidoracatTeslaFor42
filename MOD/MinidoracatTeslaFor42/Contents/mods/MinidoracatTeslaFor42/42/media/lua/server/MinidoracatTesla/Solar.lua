@@ -7,7 +7,7 @@
 -- - Immersive Solar Arrays [B42 MP] (Workshop 3670551703, id ISA_42, 25.0.2; issue #14): one bank, no network. Its
 --   record (the system's pb.charge) is what each 10-minute pass works from and writes to the items
 --   (PowerBankSystem_Server.lua:273-291); it rereads the items on a battery move (0/20/60 ticks after, :217-240) and
---   daily (:244-256), so both are written. No cover: it lights GeneratorTileRange like any generator.
+--   daily (:250-264), so both are written. No cover: it lights GeneratorTileRange like any generator.
 -- Neither mod's Lua is required (it may not be installed); one whose names do not match this pays nothing and powers no
 -- charger.
 if isClient() then return end
@@ -91,7 +91,7 @@ local function recount(m)
 end
 
 -- The mod's system, the loaded banks of g's network and the Ah their batteries hold, when g supplies: switched on, its
--- backup generator not running (neither mod drains the bank then: PSR PowerBankObject_Server.lua:134, ISA :88)
+-- backup generator not running (neither mod drains the bank then: PSR PowerBankObject_Server.lua:134, ISA :95)
 local function banks(k, g)
     if broken[k] then return nil end
     local sys = system(k)

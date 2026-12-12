@@ -1057,7 +1057,11 @@ C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 -- PSR's and ISA's battery bank switches (shared Lua, loaded before this server file); a bank switched off stops paying
 -- from then.
 if PSR_ActivatePowerBank then C.aroundGenerator(PSR_ActivatePowerBank, "PSR_ActivatePowerBank") end
-if ISA_ActivatePowerBank then C.aroundGenerator(ISA_ActivatePowerBank, "ISA_ActivatePowerBank") end
+if ISA_ActivatePowerBank then
+    C.aroundGenerator(ISA_ActivatePowerBank, "ISA_ActivatePowerBank")
+elseif getActivatedMods():contains("ISA_42") then
+    T.log("ISA's ISA_ActivatePowerBank action missing, its bank switch does not settle chargers")
+end
 -- ISA's status window switches its bank by a client command instead (PowerBankSystem_Commands.lua:132-141): wrapped
 -- the same way, but settled only when it flips a bank ISA knows (its Update button resends the state it has,
 -- ISAStatusWindowDetailsView.lua:139-141) and at most once a game minute: the command skips the timed action and

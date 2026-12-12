@@ -402,7 +402,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]The charge card[/h3]
 [list]
 [*] [b]Open it[/b]: in the car press V and choose Charging Status, or right-click the charger and choose the same.
-[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, Live Wire, a generator, a solar battery bank (Plysken Solar Revolution), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
+[*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, Live Wire, a generator, a solar battery bank (Plysken Solar Revolution or Immersive Solar Arrays [B42 MP]), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
 [*] [b]Target[/b]: − / + move it 10% at a time, 50–100%; Daily is 50–90%, Trip 90–100%.
 [*] [b]Buttons[/b]: stop / start charging, unplug, close; a controller works too. Without the right (car locked, no key) the target and these buttons are grey and the hover help says why.
 [/list]
@@ -727,6 +727,13 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]A plugged-in car can drain the bank[/b]: charging keeps nothing back for the house; until the car reaches its target it draws the bank down to empty, and the house goes dark at night. To keep power for the house, lower the target or unplug.
 [*] [b]Bank empty[/b]: charging pauses and the charging card says there is no power; once the bank has charge again it resumes by itself (up to one in-game hour later).
 [*] [b]While its backup generator runs[/b]: that bank powers no charger (PSR does not count its loads either); chargers within range of a running generator run on its fuel instead, and ones farther away have no power, even with the house lit. A charger powered by another bank on the same network still shares the cost across the whole network.
+[/list]
+[h3]Immersive Solar Arrays [B42 MP] (solar)[/h3]
+[list]
+[*] [b]A battery bank works like a PSR bank above[/b]: the same range, the same 2 tiles counting as plugged straight in, the same pause when empty, and the same switch to the generator's fuel while its backup generator runs.
+[*] [b]It takes the bank's charge, not fuel[/b]: about 83 Ah per kWh, scaled by this mod's Charging fuel multiplier (0 = free) but not by PSR's consumption multiplier; each bank pays for itself.
+[*] [b]A plugged-in car can drain the bank[/b]: the house goes dark at night; once the sun charges the bank again, charging resumes by itself. To keep power for the house, lower the target or unplug.
+[*] [b]Only this version[/b]: the other ISA versions on the Workshop fail to load or cannot make batteries on the current game version; their banks still run chargers on generator fuel.
 [/list]
 [h3]Live Wire (off-grid power)[/h3]
 [list]
