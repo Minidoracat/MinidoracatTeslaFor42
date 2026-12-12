@@ -3,6 +3,7 @@
 # dependencies = ["numpy==2.5.4", "pillow==13.0.0"]
 # ///
 """Regenerate Roadster Rocket mist: uv run scripts/gen_rocket_mist.py (no Blender or source art)."""
+import argparse
 import re
 from pathlib import Path
 import numpy as np
@@ -145,7 +146,21 @@ def check(images):
 
 
 if __name__ == "__main__":
-    images = generate()
-    check(images)
-    for name, im in images.items():
-        im.save(MEDIA / "textures/MinidoracatTesla" / f"RocketMist{name}.png")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Validate the shipped mist PNGs without writing them")
+    args = parser.parse_args()
+    textures = MEDIA / "textures/MinidoracatTesla"
+    if args.check:
+        images = {}
+        for name, width, height, *_ in PLATES:
+            with Image.open(textures / f"RocketMist{name}.png") as im:
+                if im.mode != "RGBA" or im.size != (width, height):
+                    raise ValueError(f"{name}: expected {width}x{height} RGBA, got {im.size} {im.mode}")
+                im.load()
+                images[name] = im
+        check(images)
+    else:
+        images = generate()
+        check(images)
+        for name, im in images.items():
+            im.save(textures / f"RocketMist{name}.png")

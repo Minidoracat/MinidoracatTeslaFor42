@@ -614,8 +614,12 @@ do
     c.z = 1
     check(not sample(3.5) and not sample(2.6), "descent: not on the ground level yet")
     c.z = 0
+    check(not sample(3.4) and not sample(2.5), "descent: no puff on a missing first-floor square even when getZ falls back to zero")
     check(thick(sample(1.9)) and F.stats.wash == w1 + 1 and F.stats.fog == f1,
         "descent: the first eligible sample above the thin window is a wash, not land")
+    H.advanceMs(150)
+    H.fire("OnTick")
+    check(markers[#markers].a > 0.6, "descent: first puff at 1.9 m is visible without the thin fan's height fade")
     F.set(c, "lift")
     T.ClientCommands.thrustFx({ vid = c.id, seq = F.seq - 1, mode = "land" })
     check(thick(sample(1.2)) and thick(sample(0.6)), "descent: renewal and stale land preserve the current path")
@@ -633,6 +637,7 @@ do
         "descent: no thick puff on takeoff, in a hover or for a small height change")
     check(thin(sample(0.6, -60000)), "descent: no comparison across clock rollback")
     check(thin(sample(0.2, 551)), "descent: discard a stale sample")
+    check(thin(sample(0.5)) and thin(sample(-0.1)), "descent: no thick puff below the floor")
     H.advanceMs(60000)
     sample(2.4)
     H.removeVehicle(c)
@@ -651,10 +656,11 @@ do
     F.set(c, "flip")
     check(thin(sample(1.4)) and thick(sample(0.8, 550)), "descent: a changed mode needs a fresh sample")
     F.set(c, nil)
-    F.DESCENT_H = 0
+    local descent = F.DESCENT
+    F.DESCENT = false
     F.set(c, "flip")
     check(not sample(2.4) and thin(sample(1.2)), "descent off: preserve the original thin wash window")
-    F.DESCENT_H = 4.5
+    F.DESCENT = descent
     F.set(c, nil)
 
     c.dz = rest + 0.5 / FL
