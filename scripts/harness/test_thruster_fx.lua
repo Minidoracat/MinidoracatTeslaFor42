@@ -68,8 +68,9 @@ F.set(v, "lift")
 check(#markers == 1, "lift again in the air: no glow")
 F.set(v, "boost")
 local nb, fog = #F.PUFFS.boost, markers[2]
-check(shown(v) == "Rear" and #markers == 1 + nb and fog.tex == F.FOG[F.PUFFS.boost[1][3]]
-    and fog.sq.x == 100 + F.PUFFS.boost[1][1] and fog.sq.y == 100 - F.FOG_BEHIND + F.PUFFS.boost[1][2] and fog.a == 0
+local mist = "media/textures/MinidoracatTesla/RocketMist"
+check(shown(v) == "Rear" and #markers == 1 + nb and fog.tex == mist .. "Knot.png"
+    and fog.sq.x == 100 and fog.sq.y == 100 - F.FOG_BEHIND and fog.a == 0
     and fog.r == F.FOG_MIN_LIGHT and fog.g == fog.r and fog.b == fog.r and ticks() == 2,
     "boost: Rear only, its puffs right behind the tail (facing +y), a dark square's grey, fading in, the jets' tick on")
 F.set(v, "land")
@@ -84,20 +85,49 @@ F.set(v, "warp")
 check(shown(v) == "" and #v.played == 2, "an unknown mode: all hidden, nothing played")
 
 -- each marker fades in, then out over its own life; gone at the end, and the tick removes itself
-local p1, pl, ql = markers[2 + nb], markers[#markers], F.PUFFS.land[nl]
-H.advanceMs(ql[6] / 2)
+local banks, depth = {}, -math.huge
+for i = 2 + nb, #markers do
+    local m = markers[i]
+    local z = m.sq.x + m.sq.y
+    check(z >= depth, "fog: nearer banks blend over farther ones")
+    depth, banks[m.tex] = z, m
+end
+local centre, outer = banks[mist .. "Punch.png"], banks[mist .. "BreakR.png"]
+H.advanceMs(150)
 H.fire("OnTick")
-check(ql[6] > 0 and pl.a == 0, "fog: an outer-ring puff still hidden before its delay")
-H.advanceMs(1000 - ql[6] / 2)
+check(centre.a > 0.7 and outer.a == 0, "fog: centre visible before the outer bank")
+H.advanceMs(850)
 H.fire("OnTick")
-check(markers[1].removed and math.abs(p1.a - F.PUFFS.land[1][4] * (1 - 1000 / F.PUFFS.land[1][5])) < 1e-6
-    and math.abs(pl.a - ql[4] * (1 - (1000 - ql[6]) / ql[5])) < 1e-6 and not p1.removed,
-    "fog: the glow gone after F.GLOW_MS, an inner puff part way out, the outer one counting from its delay")
-H.advanceMs(4000)
+check(markers[1].removed and centre.removed and not outer.removed and outer.a > 0.5,
+    "fog: after one second the glow and centre are gone while the outer bank remains")
+H.advanceMs(1430)
 H.fire("OnTick")
 local all = true
 for _, m in ipairs(markers) do all = all and m.removed end
 check(all and ticks() == 0, "fog: every puff gone after its life, tick removed")
+
+do
+    local other = car(true)
+    local before, count = #markers, F.stats.fog
+    local args = { vid = other.id, mode = "lift", fog = { x = 100, y = 100, z = 0 } }
+    T.ClientCommands.thrustFx(args)
+    check(#markers == before and F.stats.fog == count and ticks() == 1 and #other.played == 1,
+        "unexpected fog on lift: no landing; sound and jet still start")
+    args.mode = "unknown"
+    T.ClientCommands.thrustFx(args)
+    check(#markers == before and F.stats.fog == count and ticks() == 0 and #other.stopped == 1,
+        "unexpected fog on unknown mode: no landing; sound and jet still stop")
+    F.set(other, "lift")
+    F.set(other, "land")
+    H.advanceMs(-1)
+    H.fire("OnTick")
+    local cleared = true
+    for i = before + 1, #markers do cleared = cleared and markers[i].removed end
+    check(cleared and ticks() == 0, "clock rollback before birth: even glow and delayed banks retire in one tick")
+    H.advanceMs(350)
+    H.fire("OnTick")
+    check(markers[#markers].a == 0 and ticks() == 0, "clock catches up: no replay")
+end
 
 -- a car without the part: nothing at all
 local plain = car(false)
@@ -513,7 +543,7 @@ do
     H.fire("OnTick")
     local w = markers[#markers]
     local peak = F.WASH_PEAK * (1 - 0.5 / F.WASH_H)
-    check(#markers == m0 + 1 and w.tex == F.FOG[6] and w.sq.x == 100 and w.sq.y == 140 and w.sq.z == 0
+    check(#markers == m0 + 1 and w.tex == mist .. "FanA.png" and w.sq.x == 100 and w.sq.y == 140 and w.sq.z == 0
         and math.abs(w.r - 0.8) < 1e-6 and math.abs(w.g - 0.56) < 1e-6 and math.abs(w.b - 0.416) < 1e-6
         and F.stats.wash == w0 + 1 and F.stats.fog == f0,
         "wash: flip 0.5 m up, one puff under the car, tinted 60% toward the light's colour, not counted as fog")
@@ -523,8 +553,8 @@ do
         "wash: none again within WASH_MS; its alpha fainter for the height")
     H.advanceMs(F.WASH_MS)
     H.fire("OnTick")
-    check(#markers == m0 + 2 and markers[#markers].sq.x == 99 and markers[#markers].sq.y == 140,
-        "wash: the next puff WASH_MS on, on the next tile")
+    check(#markers == m0 + 2 and markers[#markers].sq == w.sq and markers[#markers].tex ~= w.tex,
+        "wash: the next puff changes shape without drifting away from the car")
     H.advanceMs(-60000)
     H.fire("OnTick")
     check(#markers == m0 + 3, "wash: the computer's clock set back a minute: the next puff at once, not a minute late")
@@ -548,12 +578,91 @@ do
     check(#markers == m0 + 4 and markers[#markers].sq.z == 1, "wash: a roof's floor is (0.5 m over it: a puff on the roof)")
     for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
     F.set(c, "land")
+    -- Roof edge: one real floor, one solid floor and one empty square. Tail is over the empty square.
+    ground(100, 140, 1, {})
+    ground(101, 139, 1)
+    have[key(101, 139, 1)].TreatAsSolidFloor = function() return true end
+    ground(100, 138, 1)
+    ground(101, 141, 1)
+    local roof = #markers
+    c.z, c.dz = 1, 1 + rest
+    F.set(c, "land")
+    check(#markers == roof + 2, "roof fog: only real and solid floors, never empty squares or unloaded banks")
+    roof = #markers
+    F.set(c, "boost")
+    H.fire("OnTick")
+    check(#markers == roof, "boost off a roof: neither start cloud nor trail floats over the edge")
+    F.set(c, nil)
+    for x = 97, 102 do for y = 136, 142 do have[key(x, y, 1)] = nil end end
+    H.advanceMs(3000)
+    H.fire("OnTick")
+    c.z = 0
+
+    -- A thick puff replaces a wash sample, not a landing or an extra timer.
+    local function sample(h, dt)
+        c.dz = rest + h / FL
+        local n = #markers
+        H.advanceMs(dt or F.WASH_MS)
+        H.fire("OnTick")
+        check(#markers <= n + 1, "descent: at most one new marker at each sample")
+        return #markers == n + 1 and markers[n + 1].tex
+    end
+    local function thin(tex) return tex == mist .. "FanA.png" or tex == mist .. "FanB.png" end
+    local function thick(tex) return tex == mist .. "Punch.png" or tex == mist .. "Boil.png" end
+    local first, w1, f1 = #markers, F.stats.wash, F.stats.fog
+    F.set(c, "lift")
+    c.z = 1
+    check(not sample(3.5) and not sample(2.6), "descent: not on the ground level yet")
+    c.z = 0
+    check(thick(sample(1.9)) and F.stats.wash == w1 + 1 and F.stats.fog == f1,
+        "descent: the first eligible sample above the thin window is a wash, not land")
+    F.set(c, "lift")
+    T.ClientCommands.thrustFx({ vid = c.id, seq = F.seq - 1, mode = "land" })
+    check(thick(sample(1.2)) and thick(sample(0.6)), "descent: renewal and stale land preserve the current path")
+    local beforeLand = #markers
+    F.set(c, "land")
+    local alive = 0
+    for i = first + 1, #markers do if not markers[i].removed then alive = alive + 1 end end
+    check(#markers - beforeLand == nl and nl <= 11 and alive <= 11, "descent: landing stays within the original peak marker count")
+    sample(0.2)
+    H.advanceMs(3000)
+    H.fire("OnTick")
+    check(F.stats.wash == w1 + 3 and ticks() == tf, "descent: no catch-up after landing, callbacks off")
+    F.set(c, "lift")
+    check(thin(sample(0.2)) and thin(sample(1.2)) and thin(sample(1.2)) and thin(sample(1.0)),
+        "descent: no thick puff on takeoff, in a hover or for a small height change")
+    check(thin(sample(0.6, -60000)), "descent: no comparison across clock rollback")
+    check(thin(sample(0.2, 551)), "descent: discard a stale sample")
+    H.advanceMs(60000)
+    sample(2.4)
+    H.removeVehicle(c)
+    H.fire("OnTick")
+    busy(c, true)
+    H.addVehicle(c)
+    check(thin(sample(1.2)), "descent: reloaded car does not inherit old height")
+    sample(FL + 0.6)
+    ground(100, 140, 1, {})
+    c.z = 1
+    check(thin(sample(FL + 0.6)), "descent: crossing the eave is not a dive")
+    have[key(100, 140, 1)] = nil
+    c.z = 0
+    check(thin(sample(0.2)), "descent: roof to street discards the previous height")
+    sample(2.4)
+    F.set(c, "flip")
+    check(thin(sample(1.4)) and thick(sample(0.8, 550)), "descent: a changed mode needs a fresh sample")
+    F.set(c, nil)
+    F.DESCENT_H = 0
+    F.set(c, "flip")
+    check(not sample(2.4) and thin(sample(1.2)), "descent off: preserve the original thin wash window")
+    F.DESCENT_H = 4.5
+    F.set(c, nil)
+
     c.dz = rest + 0.5 / FL
     local mb = #markers
     F.set(c, "boost")
     local fb = #markers
     H.fire("OnTick")
-    check(fb > mb and #markers == fb + 1 and markers[#markers].tex == F.FOG[4] and markers[#markers].sq.y == 140 - F.FOG_BEHIND,
+    check(fb > mb and #markers == fb + 1 and markers[#markers].tex == mist .. "Wake.png" and markers[#markers].sq.y == 140 - F.FOG_BEHIND,
         "wash: boost, its trail's first puff a low bank behind the tail")
     -- the boost's trail: a puff every TRAIL_MS, each fainter (TRAIL_PEAK down to none at TRAIL_FADE), lasting TRAIL_LIFE
     local hk = 1 - 0.5 / F.WASH_H
@@ -568,15 +677,16 @@ do
     local k2 = 1 - F.TRAIL_MS / F.TRAIL_FADE
     check(math.abs(t2.a - F.TRAIL_PEAK * k2 * hk * (1 - F.FOG_IN_MS / F.TRAIL_LIFE)) < 1e-6,
         "trail: the second fainter for its time into the boost")
-    H.advanceMs(F.TRAIL_FADE * 0.7 - F.TRAIL_MS - F.FOG_IN_MS)
+    H.advanceMs(700 - F.TRAIL_MS - F.FOG_IN_MS)
     H.fire("OnTick")
-    check(markers[#markers].tex == F.FOG[6], "trail: 70% into its fade, the thin haze")
-    H.advanceMs(F.TRAIL_FADE)
+    check(markers[#markers].tex == t1.tex, "trail: still dense at 700 ms")
+    H.advanceMs(80)
     H.fire("OnTick")
+    check(thin(markers[#markers].tex), "trail: becomes thin at 780 ms")
     local nt = #markers
-    H.advanceMs(F.TRAIL_MS)
+    H.advanceMs(1300 - 780)
     H.fire("OnTick")
-    check(#markers == nt, "trail: none from TRAIL_FADE into the boost on (the jet alone)")
+    check(#markers == nt, "trail: none from 1300 ms on (the jet alone)")
     local wl = F.stats.wash
     F.set(c, "land")
     H.advanceMs(F.WASH_MS)

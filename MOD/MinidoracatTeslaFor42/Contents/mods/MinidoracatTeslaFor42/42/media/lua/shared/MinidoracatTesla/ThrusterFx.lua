@@ -18,27 +18,24 @@ F.IDS = { "Lift", "Side", "Rear" }
 -- the models each mode shows; "land", nil and anything else: none
 F.MODELS = { lift = { Lift = true }, flip = { Lift = true, Side = true }, boost = { Rear = true } }
 F.SOUND, F.SOUND_END = "MinidoracatTesla_RoadsterJet", "MinidoracatTesla_RoadsterJetEnd"
--- Fog: a dense mound piling up round the spot, as the official touch-down (f1-ramp 07m18.5: about 3-4 car heights
--- tall, 2.8 car lengths wide), low toward the camera and tall behind, densest at once and gone in 2-3 s.
--- { dx, dy, texture (1 tall, 2 tall in another shape, 3 mid, 4 low, 5 wide low, 6 the wash's thin haze), peak alpha,
--- life ms, delay ms }; +x +y is toward the camera (screen: dx - dy across, dx + dy down). The inner ring comes first
--- and goes first, the outer
--- ring 170-300 ms later and lasts longer, so the cloud seems to roll outward (a marker cannot grow, IsoMarkers.java:142);
--- behind the car the two tall shapes cross-fade on one tile so it seems to churn. The top is two tall mounds side by
--- side (broad, round), the flanks differ (wide low on the left, mid on the right) and the banks sit off the even
--- diagonals with uneven delays: mounds all centred and stepping out evenly read as a pointed tree (r2fx-sp-11). The
--- bank on the car's own tile hides its lower half; none stands straight in front of it (a tier, r2fx-sp-10).
-F.FOG = { "media/textures/MinidoracatTesla/JetFog1.png", "media/textures/MinidoracatTesla/JetFog2.png",
-    "media/textures/MinidoracatTesla/JetFog3.png", "media/textures/MinidoracatTesla/JetFog4.png",
-    "media/textures/MinidoracatTesla/JetFog5.png", "media/textures/MinidoracatTesla/JetFog6.png" }
+-- RocketMist plates from scripts/gen_rocket_mist.py. Back to front (dx + dy), not in onset order:
+-- the low centre clears first, exposing the car while the two outer banks are still rolling away.
+-- { tile dx, dy, texture, peak alpha, life ms, delay ms }. First boost puff is already at the tail.
+local function mist(name) return "media/textures/MinidoracatTesla/RocketMist" .. name .. ".png" end
 F.PUFFS = {
-    land = { { -1, -1, 1, 0.9, 1300, 0 }, { -1, -1, 2, 0.85, 1700, 365 }, { -2, -1, 2, 0.7, 1600, 80 },
-        { -1, -2, 3, 0.7, 1700, 120 }, { -1, 1, 5, 0.85, 1800, 0 }, { 1, -1, 3, 0.8, 1800, 0 }, { 0, 0, 4, 0.85, 1800, 0 },
-        { -3, 0, 5, 0.55, 2400, 255 }, { 0, -3, 4, 0.5, 2300, 300 }, { 2, 0, 5, 0.55, 2500, 170 },
-        { -1, 2, 4, 0.5, 2500, 210 } },
-    -- a dense ball right behind the tail (F.FOG_BEHIND), then spreading left and right of it on screen (one above the
-    -- other read as a stack of three discs)
-    boost = { { 0, 0, 3, 0.9, 1500, 0 }, { -1, 1, 5, 0.6, 2000, 250 }, { 1, -1, 4, 0.6, 2000, 250 } },
+    land = {
+        { -1, -1, mist("Punch"), 0.96, 900, 0 },
+        { 0, -1, mist("Skirt"), 0.95, 1980, 300 },
+        { 0, 0, mist("Boil"), 1, 1160, 0 },
+        { 1, -1, mist("RollR"), 1, 1930, 95 },
+        { -1, 1, mist("RollL"), 1, 1840, 55 },
+        { -1, 3, mist("BreakL"), 0.97, 2150, 170 },
+        { 3, -1, mist("BreakR"), 0.97, 2220, 210 },
+    },
+    boost = {
+        { 0, 0, mist("Knot"), 0.97, 1500, 0 },
+        { 0, 0, mist("Punch"), 0.99, 2125, 175 },
+    },
 }
 F.FOG_IN_MS = 150
 -- each puff takes its own square's light once: a night fog must not shine like a lamp, nor sink into the dark (official
@@ -97,7 +94,7 @@ if not isServer() then
         for i = #fogs, 1, -1 do
             local f = fogs[i]
             local t = now - f.at
-            if t >= f.life then
+            if now < f.born or t >= f.life then -- wall clock reset: discard even delayed markers, never replay
                 f.m:remove()
                 table.remove(fogs, i)
             else
@@ -111,7 +108,8 @@ if not isServer() then
         local m = sq and getIsoMarkers():addIsoMarker({ tex }, sq, r, g, b, 0)
         if not m then return end
         if #fogs == 0 then Events.OnTick.Add(F.fogTick) end
-        fogs[#fogs + 1] = { m = m, at = getTimestampMs() + (delay or 0), peak = peak, life = life }
+        local born = getTimestampMs()
+        fogs[#fogs + 1] = { m = m, born = born, at = born + (delay or 0), peak = peak, life = life }
     end
     -- a puff's colour: its square's light level (floored at FOG_MIN_LIGHT), tinted FOG_HUE toward the light's own
     -- colour. getLightInfo is the colour the square was last drawn with, nil on one never drawn (IsoGridSquare.java:
@@ -128,15 +126,21 @@ if not isServer() then
         if type(p) ~= "table" or not tonumber(p.x) or not tonumber(p.y) then return end
         return math.floor(p.x), math.floor(p.y), math.floor(tonumber(p.z) or 0)
     end
+    -- A roof edge can have empty squares from floorAhead. No floating banks on those tiles.
+    local function surface(sq, z)
+        return sq and (z == 0 or sq:getFloor() or sq:TreatAsSolidFloor())
+    end
     local function fog(p, mode)
+        local banks = F.PUFFS[mode]
+        if not banks then return end
         local x, y, z = tile(p)
         if not x then return end
         local cell = getCell()
-        for _, q in ipairs(F.PUFFS[mode] or F.PUFFS.land) do
+        for _, q in ipairs(banks) do
             local sq = cell:getGridSquare(x + q[1], y + q[2], z)
-            if sq then
+            if surface(sq, z) then
                 local r, g, b = lit(sq)
-                add(F.FOG[q[3]], sq, r, g, b, q[4], q[5], q[6])
+                add(q[3], sq, r, g, b, q[4], q[5], q[6])
             end
         end
         F.stats.fog = F.stats.fog + 1
@@ -245,17 +249,12 @@ if not isServer() then
         -- (createNewGridSquare makes none outside it, IsoCell.java:4336-4363)
         if cell:getChunkForGridSquare(cx, cy, lv) then s.x, s.y, s.lv = cx, cy, lv end
     end
-    -- Wash: near the ground any jets throw up a thin fog, one puff every WASH_MS while the car is under WASH_H over the
-    -- real ground (take-off, a low hover, the landing, a stunt's run-up and touch-down, the boost's trail), so the
-    -- landing's main fog (after touch-down) follows a haze, not a gap. Each client from the car it draws: no command.
-    -- Thruster.groundZ counts floors only (floorAhead's empty squares are no ground). Kept apart from stats.fog, which
-    -- E2E reads as "landed".
-    F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900 -- metres, ms, alpha at the ground, ms
-    F.WASH_AT = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 } } -- successive puffs on different tiles
-    -- the boost's trail (user 2026-12-02, the dense pick): a puff behind the tail every TRAIL_MS on the car's path, a low
-    -- bank (JetFog4) over its first 60%, then the thin haze, fading to none TRAIL_FADE ms in (from standstill the boost
-    -- lasts about 0.6 s), so the road behind thins to the jet alone. Fainter or shorter read as nothing (fxrec-1202t:
-    -- the start's cloud hides the first 0.3 s; fxrec-1202u at 0.85 over 900 ms, barely)
+    -- One sample per WASH_MS. On the way down, replace that sample (never add another)
+    -- with a thicker puff once the car is on the ground's level. Only the server signals a landing.
+    F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.70, 900
+    F.DESCENT_H = 4.5
+    local fanA, fanB, punch, boil, wake = mist("FanA"), mist("FanB"), mist("Punch"), mist("Boil"), mist("Wake")
+    -- The dense boost trail (2026-12-02): stay on the actual path, thin after 60%, stop at TRAIL_FADE.
     F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 80, 0.9, 1300, 2600
     local function wash(v, s, ms)
         local trail = s.mode == "boost"
@@ -264,29 +263,39 @@ if not isServer() then
         local g = TH.groundZ(v)
         local c = TH.conf(v)
         local h = (v:getDebugZ() - g - (c and c.rest or 0)) * TH.FLOOR
-        if h < -0.5 or h >= F.WASH_H then return end -- under the ground (a basement): groundZ reads level 0's floors
-        local peak, life, tex, o = F.WASH_PEAK, F.WASH_LIFE, F.FOG[6], F.WASH_AT[1]
+        local dropping = false
+        if not trail then
+            dropping = s.sample and ms > s.sample and ms - s.sample <= 550 and s.ground == g
+                and h >= 0 and h < F.DESCENT_H and s.height - h >= 0.3 and math.floor(v:getZ()) == g
+            s.sample, s.height, s.ground = ms, h, g
+        end
+        if h < -0.5 or (not dropping and h >= F.WASH_H) then return end
+        local peak, life, tex = F.WASH_PEAK, F.WASH_LIFE, nil
         local x, y = v:getX(), v:getY()
         if trail then
-            local k = 1 - (ms - s.ms) / F.TRAIL_FADE -- s.ms: when the boost's state came (a boost is not renewed)
+            local k = 1 - (ms - s.ms) / F.TRAIL_FADE
             if k <= 0 then return end
-            peak, life = F.TRAIL_PEAK * k, F.TRAIL_LIFE
-            if k > 0.4 then tex = F.FOG[4] end
-            local f = v:getForwardVector(V) -- physics frame: world y is its z
+            peak, life, tex = F.TRAIL_PEAK * k, F.TRAIL_LIFE, k > 0.4 and wake or fanB
+            local f = v:getForwardVector(V)
             x, y = x - f:x() * F.FOG_BEHIND, y - f:z() * F.FOG_BEHIND
         else
-            s.wi = (s.wi or 0) % #F.WASH_AT + 1
-            o = F.WASH_AT[s.wi]
+            s.wi = not s.wi
+            if dropping then
+                tex, peak = s.wi and punch or boil, s.wi and 0.78 or 0.88
+            else
+                tex = s.wi and fanA or fanB
+            end
         end
-        local sq = getCell():getGridSquare(math.floor(x) + o[1], math.floor(y) + o[2], g)
-        if not sq then return end
+        local sq = getCell():getGridSquare(math.floor(x), math.floor(y), g)
+        if not surface(sq, g) then return end
+        if not dropping then peak = peak * (1 - math.max(0, h) / F.WASH_H) end
         local r, gr, b = lit(sq)
-        add(tex, sq, r, gr, b, peak * (1 - math.max(0, h) / F.WASH_H), life)
+        add(tex, sq, r, gr, b, peak, life)
         F.stats.wash = F.stats.wash + 1
     end
 
     -- [vid] = { v (nil: not loaded here), key (its getKeyId), mode, at (game hours), ms, wash (next puff), x, y, lv
-    -- (floorAhead), wi (wash tile) }. A car not loaded here when its state comes (sendNear's NEAR_TILES reach past this
+    -- (floorAhead), wi (wash shape), sample/height/ground }. A car not loaded here when its state comes (sendNear's NEAR_TILES reach past this
     -- client's map), or unloaded and loaded again, keeps its state: the squares come when it is here
     local jets, nJet, hid = {}, 0, false
     local function unhide()
@@ -312,6 +321,7 @@ if not isServer() then
                 s, nJet = {}, nJet + 1
                 jets[vid] = s
             end
+            if s.mode ~= mode or s.v ~= v then s.sample = nil end
             s.mode, s.at, s.ms = mode, getGameTime():getWorldAgeHours(), getTimestampMs()
             if v and v ~= s.v then s.v, s.key, s.x, s.y, s.lv = v, v:getKeyId(), nil, nil, nil end
         elseif s then
@@ -334,7 +344,7 @@ if not isServer() then
                 gone[#gone + 1] = vid
             else
                 if v ~= s.v then -- here now or gone: afresh
-                    s.v, s.x, s.y, s.lv = v, nil, nil, nil
+                    s.v, s.x, s.y, s.lv, s.sample = v, nil, nil, nil, nil
                     if v then s.key = v:getKeyId() end
                 end
                 if v then
