@@ -16,23 +16,32 @@ local T = MinidoracatTesla
 local S = {}
 T.Solar = S
 
--- network: g's bank and the banks that share its charge; stats: their charge and capacity; spread: the new total
--- written back by capacity. ISA's single bank does both by hand, as PSR's own PowerBankSystem_Shared.lua:437-454.
-local function oneBank(_, pb) return { pb } end
-local function ownStats(_, net)
-    local c, m = 0, 0
-    for _, p in ipairs(net) do c, m = c + (p.charge or 0), m + (p.maxcapacity or 0) end
-    return c, m
+-- network: g's bank and the banks that share its charge; stats: the Ah they can pay and their capacity; spread: the
+-- records after `total - left` is taken; write: battery items to level u (w.items: the batteries read before).
+-- PSR: its own network functions (PowerBankSystem_Shared.lua:437-454) and battery write, as its pass.
+-- ISA: one bank. Its pass works from the record alone and writes it to the items (PowerBankSystem_Server.lua:273-291);
+-- items and record part after a move its refresh has not counted yet (0-60 ticks, or never for a move it is not told
+-- of) or a reload (its unloaded pass moves only the record) and with the same count and capacity neither can be told
+-- from the other (Codex review 2026-12-13): it pays the lower of the two, and each loses what is taken. Its items are
+-- written here, not through updateBatteries, which also drops refused items on the floor (PowerBankObject_Server.lua
+-- :140-164), out of reach of restore.
+local function isaStats(_, net, held)
+    local p = net[1]
+    if not p then return 0, 0 end -- not loaded / no container (banks)
+    return math.max(0, math.min(p.charge, held[1])), p.maxcapacity
 end
-local function ownSpread(_, net, n, m)
-    for _, p in ipairs(net) do p.charge = m > 0 and n * ((p.maxcapacity or 0) / m) or 0 end
+local function isaSpread(_, net, left, _, total) net[1].charge = math.max(0, net[1].charge - (total - left)) end
+local function isaWrite(_, w, u)
+    for j = 1, #w.items, 2 do w.items[j]:setCurrentUsesFloat(u) end
 end
 local K = {
     psr = { label = "PSR battery bank", gos = "psr_powerbank", capKey = "PSR_maxCapacity",
         sysApi = { "getLuaObjectAt", "getNetwork", "getNetworkStats", "distributeCharge" },
+        bankApi = { "getIsoObject", "calculateBatteryStats", "updateBatteries", "updateGenerator", "saveData" },
         network = function(sys, pb) return sys:getNetwork(pb) end,
         stats = function(sys, net) return sys:getNetworkStats(net) end,
         spread = function(sys, net, n, m) sys:distributeCharge(net, n, m) end,
+        write = function(m, _, u) m:updateBatteries(m:getIsoObject():getContainer(), u) end,
         -- PSR's consumption sandbox (PowerBankObject_Server.lua:185)
         mul = function()
             local psr = SandboxVars.PSR
@@ -40,7 +49,9 @@ local K = {
         end },
     -- ISA has no consumption multiplier (user 2026-12-13 handoff)
     isa = { label = "ISA battery bank", gos = "isa_powerbank", capKey = "ISA_maxCapacity",
-        sysApi = { "getLuaObjectAt" }, network = oneBank, stats = ownStats, spread = ownSpread,
+        sysApi = { "getLuaObjectAt" },
+        bankApi = { "getIsoObject", "calculateBatteryStats", "updateGenerator", "saveData" },
+        network = function(_, pb) return { pb } end, stats = isaStats, spread = isaSpread, write = isaWrite,
         mul = function() return 1 end },
 }
 local broken = {} -- per mod, set once for the session: its names no longer match these
@@ -90,8 +101,9 @@ local function banks(k, g)
     if not pb.on or (pb.conGenerator and pb.conGenerator.ison) then return nil end
     local live, held = {}, {}
     for _, m in ipairs(K[k].network(sys, pb)) do
-        if not (has(m, { "getIsoObject", "calculateBatteryStats", "updateBatteries", "updateGenerator", "saveData" })
-            and type(m.charge) == "number" and type(m.maxcapacity) == "number") then return mismatch(k, "bank API") end
+        if not (has(m, K[k].bankApi) and type(m.charge) == "number" and type(m.maxcapacity) == "number") then
+            return mismatch(k, "bank API")
+        end
         local iso = m:getIsoObject()
         if iso and iso:getContainer() then -- PSR skips a bank with no container (:1667, :1721), ISA (:283)
             live[#live + 1] = m
@@ -103,8 +115,8 @@ end
 
 -- The network's totals; nil when they are no numbers, the mod then locked out (mismatch, not error(): one a pcall
 -- catches still lands in the engine's error list, pitfalls.md)
-local function stats(k, sys, live)
-    local total, cap = K[k].stats(sys, live)
+local function stats(k, sys, live, held)
+    local total, cap = K[k].stats(sys, live, held)
     if type(total) == "number" and type(cap) == "number" then return total, cap end
     mismatch(k, "network stats are no numbers")
 end
@@ -114,8 +126,8 @@ function S.avail(g)
     local k = T.solarKind(g)
     if not k then return 0 end
     local ok, a = pcall(function()
-        local sys, live = banks(k, g)
-        return sys and (stats(k, sys, live)) or 0
+        local sys, live, held = banks(k, g)
+        return sys and (stats(k, sys, live, held)) or 0
     end)
     if not ok then mismatch(k, a) return 0 end
     return a
@@ -138,11 +150,12 @@ end
 -- every call (PowerBankObject_Server.lua:1886-1894) and in ISA resets the fuel (:353): only when the bank runs dry, the
 -- mods' rule for an empty bank; ISA's charge sprite follows on its next pass.
 -- The batteries get what they hold minus what the record lost, not the record: after a swap the mod missed (any swap
--- for the same capacity in MP, see recount), its next pass rereads them (:831-843); a bank just back keeps its record on
--- that pass and the mod rewrites them from it. shortcut: clamped to empty and full, so batteries swapped for emptier
--- ones before the mod's next pass give the car up to the charge swapped out, each time a player does it; telling a bank
--- that stayed loaded from one just back (PSR's psrWasReachable is local to its file) would let such a bank pay from
--- them. A write that fails partway is put back (restore): the car got nothing, so the bank pays nothing.
+-- for the same capacity in MP, see recount), PSR's next pass rereads them (:831-843); a bank just back keeps its record
+-- on that pass and PSR rewrites them from it. shortcut (PSR): clamped to empty and full, so batteries swapped for
+-- emptier ones before PSR's next pass give the car up to the charge swapped out, each time a player does it; telling a
+-- bank that stayed loaded from one just back (PSR's psrWasReachable is local to its file) would let such a bank pay from
+-- them. ISA pays the lower of record and batteries (K.isa above). A write that fails partway is put back (restore): the
+-- car got nothing, so the bank pays nothing.
 function S.take(g, ah)
     local k = T.solarKind(g)
     if ah <= 0 or not k then return 0 end
@@ -164,17 +177,17 @@ function S.take(g, ah)
             end
             was[i] = w
         end
-        local total, cap = stats(k, sys, live)
+        local total, cap = stats(k, sys, live, held)
         if not total then return nil end
         if total <= 0 then return 0 end
         local left = total - ah
         if left < 1e-6 then left = 0 end
         dry = left <= 0
-        K[k].spread(sys, live, left, cap)
+        K[k].spread(sys, live, left, cap, total)
         for i = 1, #live do
             local m = live[i]
             local u = m.maxcapacity > 0 and (held[i] - was[i].charge + m.charge) / m.maxcapacity or 0
-            m:updateBatteries(m:getIsoObject():getContainer(), math.max(0, math.min(1, u)))
+            K[k].write(m, was[i], math.max(0, math.min(1, u)))
             if dry then m:updateGenerator(nil) end
             m:saveData(true)
         end

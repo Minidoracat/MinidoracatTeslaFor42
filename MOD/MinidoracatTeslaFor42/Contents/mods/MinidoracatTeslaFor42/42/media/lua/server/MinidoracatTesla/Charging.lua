@@ -1056,8 +1056,13 @@ C.aroundGenerator(ISActivateGenerator, "ISActivateGenerator")
 if PSR_ActivatePowerBank then C.aroundGenerator(PSR_ActivatePowerBank, "PSR_ActivatePowerBank") end
 if ISA_ActivatePowerBank then C.aroundGenerator(ISA_ActivatePowerBank, "ISA_ActivatePowerBank") end
 -- ISA's status window switches its bank by a client command instead (PowerBankSystem_Commands.lua:132-141): wrapped
--- the same way. Its system class is required only with ISA_42 loaded, once every file has (OnInitGlobalModData);
--- require returns the module already run (LuaManager.java:1350-1351), it does not run it again.
+-- the same way, but settled only when it flips a bank ISA knows (its Update button resends the state it has,
+-- ISAStatusWindowDetailsView.lua:139-141) and at most once a game minute: the command skips the timed action and
+-- Tesla's rate limit, and with LG on a settle reaches every plugged-in charger. shortcut: a flip within a minute of the
+-- last one books at the chargers' next settle (switched off: the stretch as no power; on: nopower until then). Its
+-- system class is required only with ISA_42 loaded, once every file has (OnInitGlobalModData); require returns the
+-- module already run (LuaManager.java:1350-1351), it does not run it again.
+local isaBookedAt = -HUGE
 function C.aroundIsaCommand()
     if not getActivatedMods():contains("ISA_42") then return end
     local ok, P = pcall(require, "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server")
@@ -1068,11 +1073,20 @@ function C.aroundIsaCommand()
         return
     end
     cmds.activatePowerbank = function(player, args)
-        local pb = type(args) == "table" and type(args.pb) == "table" and args.pb or nil
-        local at = pb and type(pb.x) == "number" and type(pb.y) == "number" and type(pb.z) == "number"
-        if at then settleSwitch(pb.x, pb.y, pb.z, false) end
+        local ok, pb = pcall(function()
+            local at = type(args) == "table" and type(args.pb) == "table" and args.pb or nil
+            local valid = at and type(at.x) == "number" and type(at.y) == "number" and type(at.z) == "number"
+            if not valid then return nil end
+            local rec = type(P.instance) == "table" and P.instance:getLuaObjectAt(at.x, at.y, at.z)
+            local now = T.hours()
+            if not rec or not args.activate == not rec.on or now - isaBookedAt < 1 / 60 then return nil end
+            isaBookedAt = now
+            return at
+        end)
+        pb = ok and pb or nil
+        if pb then settleSwitch(pb.x, pb.y, pb.z, false) end
         local r = orig(player, args)
-        if at then settleSwitch(pb.x, pb.y, pb.z, false) end
+        if pb then settleSwitch(pb.x, pb.y, pb.z, false) end
         return r
     end
 end

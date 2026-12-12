@@ -877,7 +877,23 @@ dk = gain(lo7, v7, 1)
 check(near(dk, 11.5, 1e-6) and ib.batteries == 2 and ib.maxcapacity == 5800 and near(ib.charge, 1001 - 11.5 * AH, 1e-6),
     string.format("a 1000 Ah battery ISA has not counted: counted first, the car +%.2f kWh", dk))
 ib.box.items[2] = nil
-ib.batteries, ib.maxcapacity, ib.charge, ib.box.items[1].uses = 1, 4800, 100, 100 / 4800
+ib.batteries, ib.maxcapacity = 1, 4800
+-- record and battery apart with the same count and capacity, which ISA cannot tell apart (Codex review 2026-12-13):
+-- swapped for an emptier battery its refresh has not counted, the record still full: the battery's 480 Ah pays
+B.part(v7):setContainerContentAmount(10)
+ib.charge, ib.box.items[1].uses = 4800, 0.1
+C.settle(lo7, H.hours())
+dk = gain(lo7, v7, 1)
+check(near(dk, 480 / AH, 1e-6) and near(ib.charge, 4320, 1e-6) and ib.box.items[1].uses == 0 and c7.paused == "nopower",
+    string.format("a swap to a 480 Ah battery ISA has not counted: the car +%.2f kWh, not the record's 4800 Ah", dk))
+-- back loaded after ISA's unloaded pass grew only the record: the battery's half pays, both lose the take
+ib.charge, ib.box.items[1].uses = 4800, 0.5
+C.settle(lo7, H.hours())
+dk = gain(lo7, v7, 1)
+check(near(dk, 11.5, 1e-6) and near(ib.charge, 4800 - 11.5 * AH, 1e-6)
+    and near(ib.box.items[1].uses, (2400 - 11.5 * AH) / 4800, 1e-9),
+    "the record ahead of a half battery (a reload): 11.5 kWh, the record and the battery each less 958 Ah")
+ib.charge, ib.box.items[1].uses, ib.regens = 100, 100 / 4800, 0
 -- run dry: the car gets what the bank had; ISA's own rule (updateGenerator) switches it off
 B.part(v7):setContainerContentAmount(10)
 dk = gain(lo7, v7, 1)
@@ -910,7 +926,7 @@ local cmds = { activatePowerbank = function(_, args)
 end }
 local req0 = require
 require = function(name)
-    if name == "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server" then return { Commands = cmds } end
+    if name == "ImmersiveSolarArrays/PowerBank/PowerBankSystem_Server" then return { Commands = cmds, instance = isa } end
     return req0(name)
 end
 C.aroundIsaCommand()
@@ -922,7 +938,17 @@ H.setHours(H.hours() + 0.5)
 cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = false })
 check(near(a7 - ib.charge, 5.75 * AH, 1e-6) and c7.paused == "nopower",
     "switched off by its status window 30 min in: those 30 min paid, nopower from then")
-cmds.activatePowerbank(nil, { pb = "junk" }) -- a client's malformed command: ISA's own handler runs, no settle
+local settles, around0 = 0, C.settleAround
+C.settleAround = function(...) settles = settles + 1 return around0(...) end
+H.setHours(H.hours() + 0.5)
+cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = false }) -- its Update button
+cmds.activatePowerbank(nil, { pb = { x = 4100, y = 3000, z = 0 }, activate = true }) -- no bank there
+cmds.activatePowerbank(nil, { pb = "junk" })
+check(settles == 0, "its Update button resending the state, a square with no bank, a malformed command: no settle")
+cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = true })
+cmds.activatePowerbank(nil, { pb = { x = 4005, y = 3000, z = 0 }, activate = false })
+check(settles == 2 and not ib.on, "two flips in one game minute: the first settles before and after, the second not")
+C.settleAround = around0
 ib.on, ig.on = true, true
 -- fail closed per mod: an ISA whose names do not match locks ISA out, logged once; PSR keeps paying
 logs = {}
