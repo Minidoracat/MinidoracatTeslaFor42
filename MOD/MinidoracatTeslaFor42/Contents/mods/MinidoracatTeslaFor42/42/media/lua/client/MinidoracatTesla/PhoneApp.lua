@@ -50,6 +50,14 @@ App.NAV_API = 12 -- MinidoracatMiniMapAPI.navApiVersion with setNavTarget (MiniM
 App.SUMMON_API = 1 -- MinidoracatAutoDriveAPI.summonApiVersion: summon with its three modes
 App.SUMMON_MS = 500 -- the summon view (AutoDrive's canSummon / summonState) is read this often, and after each change
 local ZOOM_STEP, ZOOM_MIN, ZOOM_MAX = 0.75, -1.5, 3.0
+-- the summon map's real zoom limits: PickMap's setMaxZoom(21), and WorldMapRenderer.setZoom clamps below at
+-- getBaseZoom (12 or more, WorldMapRenderer.java:412-429)
+local MAP_ZMIN, MAP_ZMAX = 12, 21
+local EARTH_M = 40075016.68557849 -- a map at zoom z is EARTH_M / 2^z squares tall (MapProjection, getWorldScale)
+local LOG2 = math.log(2)
+-- the ready / pick map's zoom before the player's delta: the summon range (16 squares at least) and 15 % around it
+-- fill the map's height
+local function rangeZoom(R) return math.log(EARTH_M / (2.3 * math.max(16, R or 0))) / LOG2 end
 -- the client's last view of each car, by keyId: what the car list's grey lines and the MiniMap marker show.
 -- ponytail: one table for all split-screen players (only player 0 gets MiniMap markers); key it by playerNum if
 -- split-screen phone keys ever matter.
@@ -117,11 +125,9 @@ local TITLE = { controls = "Controls", location = "Location", security = "Securi
 -- the summon pages' buttons (blue main, white stop, bordered secondary) and the summon each starts
 local SUM_BTNS = { "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go" }
 local SUM_ID = { come = "come", target = "pick" } -- a running summon's button (dumb: fwd / rev by dir)
-local GRID = { "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip",
-    "backflip" }
 -- car-specific extra controls shown below flash/horn on the controls page (when Specs has their field)
 local EXTRA_GRID = { "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip", "backflip" }
--- a control cell only for cars whose Specs entry (Core.lua T.Specs) has this field; the page shows self.cells (read).
+-- a control cell only for cars whose Specs entry (Core.lua T.Specs) has this field (read: self.extraCells).
 -- The frunk cell: not on a car without a front trunk (T.hasFrunk)
 local GRID_NEED = { tonneau = "tonneau", falcon = "falcon", butterfly = "butterfly", softtop = "softTop", wing = "wing",
     powershare = "powershare", kickflip = "thruster", backflip = "thruster" }
@@ -231,7 +237,7 @@ function App.cars(playerNum, p)
         local models = item:hasModData() and item:getModData()[K.PAIRED_CARS]
         for j, id in ipairs(K.pairedIds(item)) do
             if not byKey[id] then
-                local e = { key = id, car = type(models) == "table" and models[j] or nil, pairIdx = j }
+                local e = { key = id, car = type(models) == "table" and models[j] or nil, pairNumber = K.pairNumber(list:size() > 1 and i + 1 or nil, j) }
                 out[#out + 1], byKey[id] = e, e
             end
         end
@@ -534,9 +540,19 @@ function App:onJoypadDown(button)
     end
 end
 
+-- the zoom delta's limits for this summon range: inside ZOOM_MIN..ZOOM_MAX and where the map really zooms
+-- (MAP_ZMIN..MAP_ZMAX), so every press the buttons, the wheel or the bumpers take moves the map
+function App:zoomBounds()
+    local z = rangeZoom(self.sumR)
+    local hi = math.min(ZOOM_MAX, MAP_ZMAX - z)
+    return math.min(hi, math.max(ZOOM_MIN, MAP_ZMIN - z)), hi
+end
 function App:zoomMap(delta)
-    local nextZ = math.max(ZOOM_MIN, math.min(ZOOM_MAX, (self.mapZoomDelta or 0) + delta))
-    if nextZ == (self.mapZoomDelta or 0) then return end
+    if self.page == "summon" and self.sumRun then return end -- a running summon frames its own map (PickMap)
+    local lo, hi = self:zoomBounds()
+    local cur = self.mapZoomDelta or 0
+    local nextZ = math.max(lo, math.min(hi, cur + delta))
+    if math.abs(nextZ - cur) < 1e-4 then return end
     self.mapZoomDelta, self.sig = nextZ, nil
     if self.S then self:read(); self:layout() end
 end
@@ -751,6 +767,14 @@ local function enable(b, on, isOn, icon, tip)
     b.borderColor.a = 0
     b.on, b.icon, b.tipKey, b.lit, b.hint = isOn == true, icon, tip, on == true, nil
 end
+-- every summon read: the delta inside the range's limits (the range changed: at once) and the -/+ buttons with them
+function App:zoomButtons()
+    local lo, hi = self:zoomBounds()
+    local zd = math.max(lo, math.min(hi, self.mapZoomDelta or 0))
+    self.mapZoomDelta = zd
+    enable(self.b.zoomIn, zd < hi - 1e-4, false, nil, TIP .. "ZoomIn")
+    enable(self.b.zoomOut, zd > lo + 1e-4, false, nil, TIP .. "ZoomOut")
+end
 
 -- ---------------------------------------------------------------- summon (AutoDrive's unmanned mode)
 -- AutoDrive's summon API in this game (build-1027 §3), or nil: no Summon row, no summon pages
@@ -818,6 +842,7 @@ function App:summonSend(on, ...)
     end
     self:send("appAction", { act = "summon", on = true, mode = m.mode, x = m.x, y = m.y, dir = m.dir })
     self.sum = { phase = "starting", mode = m.mode, x = m.x, y = m.y, dir = m.dir }
+    self.mapZoomDelta = 0 -- the run frames its own map; after it the range's view again
     App.sumReq[self.key] = { mode = m.mode, x = m.x, y = m.y, dir = m.dir }
 end
 -- the server's answer to a press (appDone act = "summon"): on its way (the states after this one show it), refused,
@@ -918,6 +943,7 @@ function App:summonRead(api)
     -- grid down: the phone talks to the car over Bluetooth only, so the ring and the spot stay within it too
     if not self.grid then R = math.min(R, K.btRange()) end
     self.sumR = R
+    self:zoomButtons()
     local d, ci = 0, 1
     if cx then d, ci = K.bearing(p:getX(), p:getY(), cx, cy) end
     local where = cx and (d < 3 and txt("Here") or txt("DirDist", txt("Dir_" .. DIRS[ci]), distText(d))) or nil
@@ -1070,18 +1096,14 @@ function App:read()
     self.carTex = (lv and type(lv.picture) == "string" and getTexture(lv.picture)) or (pic and carTexture(spec.appCar .. pic))
     -- the controls page's cells for this car (GRID_NEED; no frunk cell without a front trunk, no liftgate cell without
     -- a rear trunk: T.hasFrunk, T.hasTrunk)
-    local grid, extra = {}, {}
+    local extra = {}
     local frunk, trunk = T.hasFrunk(spec), T.hasTrunk(spec)
     self.hasFrunk, self.hasTrunk = frunk, trunk
-    for _, id in ipairs(GRID) do
-        local need = GRID_NEED[id]
-        if (id ~= "frunk" or frunk) and (id ~= "trunk" or trunk) and (not need or (spec and spec[need])) then grid[#grid + 1] = id end
-    end
     for _, id in ipairs(EXTRA_GRID) do
         local need = GRID_NEED[id]
         if not need or (spec and spec[need]) then extra[#extra + 1] = id end
     end
-    self.cells, self.extraCells = grid, extra
+    self.extraCells = extra
     self.quick = { "lock", "qcharge", frunk and "qfrunk" or nil }
     if trunk then self.quick[#self.quick + 1] = "qtrunk" end
     local sep = getText("IGUI_MinidoracatTesla_Sep")
@@ -1133,7 +1155,8 @@ function App:read()
     local state = chg == "charging" and txt("ChargingNow") or chg == "full" and txt("ChargeFull", tostring(st.target or 90))
         or chg == "nopower" and txt("ChargeNoPower") or chg == "stopped" and txt("ChargeStopped") or (rec and txt("NotPlugged"))
     self.sKw = chg == "charging" and st.kw and txt("Kw", tostring(st.kw)) or nil -- stopped / full: no power flows
-    self.sEta = chg == "charging" and st.mins and txt("ToTarget", tostring(st.target or 90), tostring(st.mins)) or nil
+    self.sEta = rec and st.atLimit and getText("IGUI_MinidoracatTesla_Tip_CardFull")
+        or chg == "charging" and st.mins and txt("ToTarget", tostring(st.target or 90), tostring(st.mins)) or nil
     self.sChgState = state or self.sSub
     if chg == "charging" then
         em.charging, sub.charging = state, sep .. txt("Kw", tostring(st.kw or 0)) .. (self.sEta and (sep .. self.sEta) or "")
@@ -1147,10 +1170,11 @@ function App:read()
     local locked = rec and st.locked == true
     enable(b.lock, live, locked, locked and "i_lockfill" or "i_unlock",
         carKey(self.script, TIP .. (locked and "Unlock" or "Lock")))
-    local plugged = chg == "charging" or chg == "stopped"
-    local chgTip = chg == "charging" and (TIP .. "ChargeStop") or chg and (TIP .. "ChargeStart") or (P .. "NotPlugged")
+    local plugged = chg == "charging" or (chg == "stopped" and not st.atLimit)
+    local chgTip = rec and st.atLimit and "IGUI_MinidoracatTesla_Tip_CardFull"
+        or chg == "charging" and (TIP .. "ChargeStop") or chg and (TIP .. "ChargeStart") or (P .. "NotPlugged")
     enable(b.qcharge, live and plugged, chg == "charging", "i_bolt", chgTip)
-    enable(b.charge, live, chg == "charging", nil, chgTip)
+    enable(b.charge, live and plugged, chg == "charging", nil, chgTip)
     self.sChargeBtn = chg == "charging" and txt("ChargeStop") or txt("ChargeStart")
     for _, id in ipairs(LIDS) do
         local open = rec and st[id] == true
@@ -1206,9 +1230,6 @@ function App:read()
     enable(b.close, true, false, "i_close", TIP .. "Close")
     enable(b.back, true, false, "i_back", TIP .. "Back")
     enable(b.cars, true, false, "i_chevdown", TIP .. "Cars")
-    local zd = self.mapZoomDelta or 0
-    enable(b.zoomIn, zd < ZOOM_MAX - 1e-4, false, nil, TIP .. "ZoomIn")
-    enable(b.zoomOut, zd > ZOOM_MIN + 1e-4, false, nil, TIP .. "ZoomOut")
     for _, id in ipairs(LIST) do enable(b[id], true, false, LIST_ICON[id], nil) end
     if vmOnly then -- dim, but a press says how to add this car to the phone
         for _, id in ipairs(REMOTE) do
@@ -1469,6 +1490,8 @@ local function layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
     end
     -- Compute bottom sheet text & required height before sizing the upper 60% map so narrow/split screens never hide the map
     local sheetNeed, sheetTopH, btnH = 0, 0, u(40)
+    local mapMin = u(110)
+    local top, mid, btm = u(16), u(14), u(10) -- a running summon's sheet: above its state, above and below its Stop
     local stateStr = self.sSumState or ""
     if page == "pick" then
         self.sPickCarFit = self.sSumCar and fitText(self.sSumCar, tw) or nil
@@ -1485,9 +1508,18 @@ local function layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
         self.sSumSubFit = fitText(self.sSumSub or "", tw)
         self.sSumNotes = self.sSumNote and wrapN(self.sSumNote, tw, 2) or nil
         local headH = self.sumHeadFont == UIFont.Large and FHL or FHM
-        sheetTopH = u(16) + headH + u(4) + FH + u(14)
         btnH = u(48)
-        sheetNeed = sheetTopH + btnH + (self.sSumNotes and (u(8) + FH * #self.sSumNotes) or 0) + u(10)
+        local function need()
+            return top + headH + (self.sSumSubFit ~= "" and (u(4) + FH) or 0) + mid + btnH
+                + (self.sSumNotes and (u(8) + FH * #self.sSumNotes) or 0) + btm
+        end
+        -- a short window (split screen, a big font, a toast): the whole Stop, the state and the map stay on screen
+        -- without scrolling; the hint under Stop goes first, then the sheet tightens, then the distance line goes. The
+        -- placing below uses the same numbers
+        if availH - need() < mapMin then self.sSumNotes = nil end
+        if availH - need() < mapMin then top, mid, btm, btnH, mapMin = u(8), u(8), u(6), u(40), u(72) end
+        if availH - need() < mapMin then self.sSumSubFit = "" end
+        sheetNeed = need()
     else
         self.sumHeadFont = phase == "ready" and UIFont.Medium
             or (tm:MeasureStringX(UIFont.Large, stateStr) <= tw and UIFont.Large or UIFont.Medium)
@@ -1506,7 +1538,7 @@ local function layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
     if wantMap + math.max(sheetNeed, minSheet) <= availH then
         mh, sheetH = wantMap, math.max(sheetNeed, minSheet)
     else
-        mh = math.max(u(110), math.min(wantMap, availH - sheetNeed))
+        mh = math.max(mapMin, math.min(wantMap, availH - sheetNeed))
         mh = math.min(mh, math.max(u(72), availH - u(4)))
         sheetH = sheetNeed
     end
@@ -1573,15 +1605,18 @@ local function layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
         sbtn("go", pad + half + gap, by, half, btnH, txt("SummonGo"), "main", self.pinOk and not run, TIP .. "SummonGo")
         return by + btnH + u(12)
     elseif run then
-        local ty = sy + u(16)
+        local ty = sy + top
         self.ySumState = ty
-        ty = ty + (self.sumHeadFont == UIFont.Large and FHL or FHM) + u(4)
-        self.ySumSub = ty
+        ty = ty + (self.sumHeadFont == UIFont.Large and FHL or FHM)
+        if self.sSumSubFit ~= "" then
+            self.ySumSub = ty + u(4)
+            ty = self.ySumSub + FH
+        end
         local noteH = self.sSumNotes and (u(8) + FH * #self.sSumNotes) or 0
-        local by = math.max(ty + FH + u(14), sheetBottom - u(10) - noteH - btnH)
+        local by = math.max(ty + mid, sheetBottom - btm - noteH - btnH)
         sbtn(run, pad, by, tw, btnH, txt("SummonStop"), "stop", true, TIP .. "SummonStop")
         self.ySumNote = by + btnH + u(8)
-        return by + btnH + noteH + u(10)
+        return by + btnH + noteH + btm
     else
         local ty = sy + u(12)
         self.ySumState = ty
@@ -1632,30 +1667,15 @@ local function layoutCars(self, w, y, pad, tw, u, place, tm)
         baseLabels[i] = lbl
         counts[lbl] = (counts[lbl] or 0) + 1
     end
-    -- Prefer phone pairing index (e.pairIdx, matching KeysUI's "Remove from phone" #1/#2 order);
-    -- fall back to per-label sequence if multiple phones collide on the same pairIdx or a VM row has none.
-    local idxOk, seenIdx, seenN = {}, {}, {}
-    for i, e in ipairs(list) do
-        local lbl = baseLabels[i]
-        if counts[lbl] > 1 then
-            if idxOk[lbl] == nil then idxOk[lbl] = true; seenIdx[lbl] = {} end
-            local p = e.pairIdx
-            if not p or seenIdx[lbl][p] then idxOk[lbl] = false else seenIdx[lbl][p] = true end
-        end
-    end
+
     for i, e in ipairs(list) do
         local b = self:pickButton(i)
         place(b.id, pad / 2, y, w - pad, rh)
         b.pick = e
         b.cur = (e.key ~= nil and e.key == self.key) or (e.key == nil and e.oid == self.oid)
         if b.cur then self.curPick = b.id end
-        local label, suffix = baseLabels[i], ""
-        if counts[label] > 1 then
-            local n
-            if idxOk[label] then n = e.pairIdx
-            else seenN[label] = (seenN[label] or 0) + 1; n = seenN[label] end
-            suffix = " #" .. tostring(n)
-        end
+        local label = baseLabels[i]
+        local suffix = counts[label] > 1 and (" " .. (e.pairNumber or ("VM " .. tostring(i)))) or ""
         b.titleFont = tm:MeasureStringX(UIFont.Medium, label .. suffix) <= rw and UIFont.Medium or UIFont.Small -- long paint names
         b.sTitle = fitText(label, rw - tm:MeasureStringX(b.titleFont, suffix), b.titleFont) .. suffix
         b.sSub = fitText(self:carLine(e), rw)
@@ -1797,7 +1817,7 @@ function App:layout()
         self.yEta, self.sEtaFit = self.sEta and y, self.sEta and fitText(self.sEta, tw)
         if self.sEta then y = y + FH + u(4) end
         y = y + u(14)
-        if self.chg == "charging" or self.chg == "stopped" then
+        if self.chg == "charging" or (self.chg == "stopped" and not self.st.atLimit) then
             local b = place("charge", pad, y, tw, u(40))
             b.sTitle = fitText(self.sChargeBtn, tw - u(16))
             y = y + u(40) + u(14)
@@ -1972,23 +1992,30 @@ local function drawScrollBar(self)
     local tw = math.max(2, math.floor(3 * S))
     HUD.rrect(self, self.width - tw - math.floor(3 * S), ty, tw, thumbH, tw / 2, C.weak, 0.75)
 end
--- Liang-Barsky clip of a line segment to [0, maxX] x [0, maxY] (pure numbers, zero allocation)
+-- Liang-Barsky clip of a line segment to [0, maxX] x [0, maxY] (pure numbers, zero allocation): one edge narrows the
+-- segment's [t0, t1] (p * t <= q), nil when the segment misses it
+local function clipEdge(p, q, t0, t1)
+    if p == 0 then
+        if q < 0 then return nil end
+        return t0, t1
+    end
+    local r = q / p
+    if p < 0 then
+        if r > t1 then return nil end
+        if r > t0 then t0 = r end
+    else
+        if r < t0 then return nil end
+        if r < t1 then t1 = r end
+    end
+    return t0, t1
+end
 local function clipLine(x1, y1, x2, y2, maxX, maxY)
     local dx, dy = x2 - x1, y2 - y1
-    local t0, t1 = 0, 1
-    local function edge(p, q)
-        if p == 0 then return q >= 0 end
-        local r = q / p
-        if p < 0 then
-            if r > t1 then return false end
-            if r > t0 then t0 = r end
-        else
-            if r < t0 then return false end
-            if r < t1 then t1 = r end
-        end
-        return true
-    end
-    if not (edge(-dx, x1) and edge(dx, maxX - x1) and edge(-dy, y1) and edge(dy, maxY - y1)) then return nil end
+    local t0, t1 = clipEdge(-dx, x1, 0, 1)
+    if t0 then t0, t1 = clipEdge(dx, maxX - x1, t0, t1) end
+    if t0 then t0, t1 = clipEdge(-dy, y1, t0, t1) end
+    if t0 then t0, t1 = clipEdge(dy, maxY - y1, t0, t1) end
+    if not t0 then return nil end
     return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
 end
 
@@ -2563,7 +2590,6 @@ end
 -- "pick": D-pad moves it (App:move), A moves on to "Go" (or "Cancel"), LB/RB zoom. Made the first time a map page opens.
 local PickMap = ISUIElement:derive("MinidoracatTeslaPickMap")
 App.PickMap = PickMap
-local EARTH_M = 40075016.68557849 -- MapProjection.zoomAtMetersPerPixel (zoom = log2(EARTH_M / (metres per pixel * px)))
 function PickMap:instantiate()
     local jo = UIWorldMap.new(self)
     self.javaObject = jo
@@ -2591,16 +2617,42 @@ function PickMap:instantiate()
     api:setBoolean("Isometric", false)
     MapUtils.initDefaultStyleV1(self)
 end
--- the player in the middle, 2.3 x the range top to bottom (+ user zoom delta, clamped to [12, 21]).
+-- where the map shows the car: the car loaded here, else the summon view's last place of it
+local function carAt(app)
+    local v = app:summonCar()
+    if v then return v:getX(), v:getY() end
+    return app.sumCarX, app.sumCarY
+end
+-- Ready and pick: the player in the middle, the range filling the map's height (rangeZoom) plus the player's delta
+-- (App:zoomBounds). A running summon: the player, the car and its spot (target) all in view under the status pill,
+-- without the ready page's zoom (no zoom buttons while it runs).
 function PickMap:prerender()
     local app = self.app
     local p = app.player
     if not p then return end
-    local m = math.max(16, app.sumR or 0) * 1.15
-    self.mapAPI:centerOn(p:getX(), p:getY())
-    local baseZ = math.log(EARTH_M / (2 * m)) / math.log(2)
-    local z = math.max(12, math.min(21, baseZ + (app.mapZoomDelta or 0)))
-    self.mapAPI:setZoom(z)
+    local api, px, py = self.mapAPI, p:getX(), p:getY()
+    if not (app.page == "summon" and app.sumRun) then
+        api:centerOn(px, py)
+        api:setZoom(math.max(MAP_ZMIN, math.min(MAP_ZMAX, rangeZoom(app.sumR) + (app.mapZoomDelta or 0))))
+        return
+    end
+    local x0, y0, x1, y1 = px, py, px, py
+    local cx, cy = carAt(app)
+    if cx then x0, y0, x1, y1 = math.min(x0, cx), math.min(y0, cy), math.max(x1, cx), math.max(y1, cy) end
+    local sum = app.sum
+    if sum and sum.mode == "target" and sum.x then
+        x0, y0, x1, y1 = math.min(x0, sum.x), math.min(y0, sum.y), math.max(x1, sum.x), math.max(y1, sum.y)
+    end
+    -- their room: below the status pill, a marker's radius in from the edges
+    local mw, mh, edge = self.width, self.height, 13 * app.S
+    local top = math.min(mh * 0.4, (app.pillBottom or app.mapY) - app.mapY + edge)
+    local aw, ah = math.max(8, mw - 2 * edge), math.max(8, mh - top - edge)
+    -- squares to pixels at zoom z: 2^z * height / EARTH_M (WorldMapRenderer.getWorldScale)
+    local k = math.min(aw / math.max(1, x1 - x0), ah / math.max(1, y1 - y0))
+    local z = math.max(MAP_ZMIN, math.min(MAP_ZMAX, math.log(k * EARTH_M / mh) / LOG2))
+    k = 2 ^ z * mh / EARTH_M
+    api:centerOn((x0 + x1) / 2, (y0 + y1) / 2 - (top - edge) / 2 / k)
+    api:setZoom(z)
 end
 local function disc(jo, tex, e, x, y, d, c)
     jo:DrawSubTextureRGBA(tex, e[1], e[2], e[3], e[4], x - d / 2, y - d / 2, d, d, c[1], c[2], c[3], 1)
@@ -2632,9 +2684,7 @@ function PickMap:render()
         pin, pinCol = app.sum, C.pin
     end
     -- Live car position (from loaded vehicle when available, else record)
-    local cx, cy = app.sumCarX, app.sumCarY
-    local v = app:summonCar()
-    if v then cx, cy = v:getX(), v:getY() end
+    local cx, cy = carAt(app)
     -- Straight guidance line during an active summon (car -> target pin or car -> player)
     if app.page == "summon" and app.sumRun and cx then
         local tx, ty

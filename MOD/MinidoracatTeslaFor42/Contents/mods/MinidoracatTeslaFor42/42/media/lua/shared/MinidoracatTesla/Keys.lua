@@ -66,6 +66,12 @@ function K.pairedWith(item, keyId)
     for i = 1, #ids do if ids[i] == keyId then return true end end
     return false
 end
+-- Same inventory order in the App and the removal menu. Never expose the item's or vehicle's id.
+function K.pairNumber(phoneIndex, slot)
+    if phoneIndex then return "#" .. tostring(phoneIndex) .. "." .. tostring(slot) end
+    return "#" .. tostring(slot)
+end
+
 -- every car this phone key opens, in pairing order (a new table: menus, pairing and the inventory list's names
 -- (KeysUI.lua UI.nameOf), never per frame)
 function K.pairedIds(item)

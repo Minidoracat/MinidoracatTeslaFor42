@@ -94,10 +94,11 @@ function R.remember(v, ...)
     r.frunk, r.trunk = (T.hasFrunk(s) or nil) and doorOpen(v, "EngineDoor"), doorOpen(v, "TrunkDoor")
     r.tonneau = doorOpen(v, "TrunkTonneau") -- Cybertruck; false on a car without one
     r.chg = chargeState(chg)
-    r.kw, r.target, r.mins = nil, nil, nil
+    r.kw, r.target, r.mins, r.atLimit = nil, nil, nil, nil
     if chg then
         r.kw = math.floor(T.Battery.chargeKwAt(chg, cap, kwh) * 10 + 0.5) / 10 -- a Supercharger's on its curve now
         r.target = chg.target or 90
+        if r.chg == "stopped" and T.atChargeLimit(cap, kwh, r.target) then r.atLimit = true end
         if r.chg == "charging" and (chg.kw or 0) > 0 then r.mins = math.floor(left * 60 + 0.5) end
     end
     -- Model X falcon wings (Specs falcon): either one open; nil on other cars, whose rear doors are ordinary doors

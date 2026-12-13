@@ -366,6 +366,9 @@ check(h.st.chg == 4 and h.msgId == 11 and h.msgTitle == "IGUI_MinidoracatTesla_C
     and h.msgSub == "IGUI_MinidoracatTesla_HUD_ChargeStoppedSub"
     and h.msgIcon == "i_plug" and h.msgColor == HUD.C.text2 and h.msgClick == true,
     "F2: paused='stopped' -> msgId 11 (Card_Stopped / ChargeStoppedSub, i_plug, text2), not NoPower")
+part:getModData().chg.target = 50
+h:update(); h:update(); h:update()
+check(h.msgId == 11 and h.msgSub == "IGUI_MinidoracatTesla_Tip_CardFull", "manual stop at the limit: raise it first")
 part:getModData().chg = { kw = 0, last = H.hours(), added = 0, target = 90, paused = "nopower" }
 h:update(); h:update(); h:update()
 check(h.st.chg == 3 and h.msgId == 2 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_NoPower"
@@ -899,18 +902,22 @@ local nOff = h.n
 tesla.running = true
 h:update()
 check(h.n == nOff + 12, "motor on: the power key gets its blue underline (one more quad)")
--- the thrusters' air (Thruster.lua H.air): hovering the cell's area (its %, the cell, the air bar) says how much and
+-- The air readout shows how much is left and
 -- when it is full again; full: no "full in"; a car without thrusters: no such tip
 local realAir, realWatch = T.Thruster.air, T.Thruster.watch
 T.Thruster.air, T.Thruster.watch = function() return 0.65 end, function() end
 h:update(); h:update(); h:update()
+mx, my = h.batX + h.batW / 2, h.batY + h.batH / 2
+h:render()
+check(h.batY + h.batH <= h.airY and lastText == "IGUI_MinidoracatTesla_Tip_ChargeStatus",
+    "Rocket: the battery tip describes its click action above the air gauge")
 mx, my = h.airX + 1, h.airY + 2
 h:render()
 local airLow = lastText
 mx = h.airX + h.airW - 1
 h:render()
 check(airLow == "IGUI_MinidoracatTesla_Tip_ThrustTankRefill" and lastText == airLow and h.airPct == 65,
-    "hover the cell area, air 65 %: the air tip with when it is full again (its % and the cell both)")
+    "hover either end of the air readout: air 65%, with the time to refill")
 collectgarbage("collect")
 collectgarbage("stop")
 h:render()
@@ -1233,19 +1240,124 @@ HaloTextHelper.addBadText = realBad
 -- ---------------------------------------------------------------- chargeCardRect (AutoDrive stacks its FSD card on it)
 H.section("chargeCardRect")
 ISPanelJoypad = ISUIElement:derive("ISPanelJoypad")
-function ISPanelJoypad:instantiate() ISUIElement.instantiate(self); if self.createChildren then self:createChildren() end end
+function ISPanelJoypad:instantiate()
+    ISUIElement.instantiate(self)
+    self.joypadButtonsY, self.allJoypadButtons = {}, {}
+    self.joypadIndex, self.joypadIndexY = 1, 1
+    if self.createChildren then self:createChildren() end
+end
 function ISPanelJoypad:update() end
 function ISPanelJoypad:addChild() end
-function ISPanelJoypad:insertNewLineOfButtons() end
+function ISPanelJoypad:clearJoypadButtonsList()
+    self.joypadIndex, self.joypadIndexY = 1, 1
+    self.joypadButtons, self.joypadButtonsY, self.allJoypadButtons = {}, {}, {}
+end
+function ISPanelJoypad:insertNewLineOfButtons(...)
+    local row = {}
+    for i = 1, select("#", ...) do
+        local b = select(i, ...)
+        if b then row[#row + 1] = b; self.allJoypadButtons[#self.allJoypadButtons + 1] = b end
+    end
+    self.joypadButtons = row
+    self.joypadButtonsY[#self.joypadButtonsY + 1] = row
+    return row
+end
+function ISPanelJoypad:getVisibleChildren(y)
+    local out, row = {}, self.joypadButtonsY[y]
+    if row then for i = 1, #row do if row[i]:isVisible() then out[#out + 1] = row[i] end end end
+    return out
+end
+function ISPanelJoypad:getMinVisibleRow()
+    for i = 1, #self.joypadButtonsY do if #self:getVisibleChildren(i) > 0 then return i end end
+    return -1
+end
+function ISPanelJoypad:getMaxVisibleRow()
+    for i = #self.joypadButtonsY, 1, -1 do if #self:getVisibleChildren(i) > 0 then return i end end
+    return -1
+end
+function ISPanelJoypad:getJoypadFocus() return self:getVisibleChildren(self.joypadIndexY)[self.joypadIndex] end
+function ISPanelJoypad:clearJoypadFocus()
+    for _, row in ipairs(self.joypadButtonsY) do
+        for _, b in ipairs(row) do if b.joypadFocused then b:setJoypadFocused(false) end end
+    end
+end
+function ISPanelJoypad:setJoypadFocus(child)
+    for iy, row in ipairs(self.joypadButtonsY) do
+        for ix, b in ipairs(self:getVisibleChildren(iy)) do
+            if b == child then
+                self:clearJoypadFocus()
+                self.joypadIndexY, self.joypadIndex, self.joypadButtons = iy, ix, row
+                child:setJoypadFocused(true)
+                return true
+            end
+        end
+    end
+    return false
+end
+function ISPanelJoypad:onGainJoypadFocus(jd) self.joyfocus = jd end
+function ISPanelJoypad:onLoseJoypadFocus() self.joyfocus = nil end
+function ISPanelJoypad:setISButtonForB(b) self.ISButtonB = b; b:setJoypadButton("B") end
+function ISPanelJoypad:clearISButtonB() if self.ISButtonB then self.ISButtonB:clearJoypadButton(); self.ISButtonB = nil end end
+function ISPanelJoypad:onJoypadDirUp(jd)
+    if self.joypadIndexY > self:getMinVisibleRow() then
+        local c = self:getVisibleChildren(self.joypadIndexY - 1)[1]
+        if c then self:setJoypadFocus(c, jd) end
+    end
+end
+function ISPanelJoypad:onJoypadDirDown(jd)
+    if self.joypadIndexY < self:getMaxVisibleRow() then
+        local c = self:getVisibleChildren(self.joypadIndexY + 1)[1]
+        if c then self:setJoypadFocus(c, jd) end
+    end
+end
+function ISPanelJoypad:drawTextRight(str, x, y)
+    drawCalls = drawCalls + 1
+    if type(x) ~= "number" or type(y) ~= "number" then badText = (badText or 0) + 1 end
+end
+function ISPanelJoypad:drawTextCentre(str, x, y)
+    drawCalls = drawCalls + 1
+    if type(x) ~= "number" or type(y) ~= "number" then badText = (badText or 0) + 1 end
+end
+function ISPanelJoypad:setStencilRect(x, y, w, hh)
+    self.stencilDepth = (self.stencilDepth or 0) + 1
+    self.stencilRect = { x = x, y = y, w = w, h = hh }
+end
+function ISPanelJoypad:clearStencilRect() self.stencilDepth = (self.stencilDepth or 0) - 1 end
+function ISPanelJoypad:getAbsoluteX() return self.x end
+function ISPanelJoypad:getAbsoluteY() return self.y end
 function ISPanelJoypad:bringToTop() end
 ISButton = ISUIElement:derive("ISButton")
 function ISButton:new(x, y, w, hh, title)
     local o = ISUIElement.new(self, x, y, w, hh)
-    o.title, o.enable = title, true
+    o.title, o.enable, o.joypadTextureWH = title, true, 32
+    o.borderColor = { r = 0.7, g = 0.7, b = 0.7, a = 1 }
+    o.backgroundColor = { r = 0, g = 0, b = 0, a = 1 }
     return o
 end
 function ISButton:setTitle(t) self.title = t end
-function ISButton:setEnable(e) self.enable = e end
+function ISButton:isMouseOver() return false end
+function ISButton:setJoypadFocused(f) self.joypadFocused = f end
+function ISButton:setJoypadButton(tex) self.isJoypad, self.joypadTexture = true, tex end
+function ISButton:clearJoypadButton() self.isJoypad, self.joypadTexture = false, nil end
+-- mirrors vanilla ISButton.lua:416-439 (disabled sets red borderColor.a = 0.7) and :144-146 (joypadFocused draws it)
+function ISButton:setEnable(e)
+    self.enable = e
+    if not self.borderColorEnabled then
+        self.borderColorEnabled = { r = self.borderColor.r, g = self.borderColor.g, b = self.borderColor.b, a = self.borderColor.a }
+        self.backgroundColorEnabled = { r = self.backgroundColor.r, g = self.backgroundColor.g, b = self.backgroundColor.b, a = self.backgroundColor.a }
+    end
+    if e then
+        local bc, bg = self.borderColorEnabled, self.backgroundColorEnabled
+        self.borderColor.r, self.borderColor.g, self.borderColor.b, self.borderColor.a = bc.r, bc.g, bc.b, bc.a
+        self.backgroundColor.r, self.backgroundColor.g, self.backgroundColor.b, self.backgroundColor.a = bg.r, bg.g, bg.b, bg.a
+    else
+        self.borderColor.r, self.borderColor.g, self.borderColor.b, self.borderColor.a = 0.7, 0.1, 0.1, 0.7
+        self.backgroundColor.r, self.backgroundColor.g, self.backgroundColor.b, self.backgroundColor.a = 0, 0, 0, 1
+    end
+end
+function ISButton:prerender()
+    if self.joypadFocused and self.borderColor.a > 0 then self.rectBorders = (self.rectBorders or 0) + 1 end
+end
 JoypadState = { players = {} }
 H.stub("ISUI/ISPanelJoypad")
 H.stub("ISUI/ISButton")
@@ -1636,6 +1748,211 @@ cardState()
 check(not card.btnToggle.enable and card.btnUnplug.enable, "card, the charger's owner, stopped: resuming is the target's rule, greyed; unplug works")
 cmd.chg.paused = nil
 T.Charge.chargerAt = realChargerAt
+-- paused kW must display 0.0 kW even while chg.kw keeps the charger's nominal rating; stopped + reached blocks Start
+;(function()
+    local partB = T.Battery.part(tesla)
+    local savedAmt, savedLocked = partB:getContainerContentAmount(), tesla.locked
+    tesla.locked = false
+    for _, pstate in ipairs({ "stopped", "full", "nopower" }) do
+        cmd.chg = { kind = "Supercharger", x = 0, y = 0, z = 0, kw = 250, peak = 250, target = 90, last = T.hours(), paused = pstate }
+        card.key = ""
+        card:read()
+        check(card.sKw == "0.0 kW", "card paused (" .. pstate .. "): displayed kW is 0.0 kW, not charger peak (" .. tostring(card.sKw) .. ")")
+    end
+    local cap50 = T.Battery.capacity(partB) * 0.5
+    partB:setContainerContentAmount(cap50)
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 50, last = T.hours(), paused = "stopped" }
+    local from = #H.clientSent
+    card.key = ""
+    card:read()
+    card:onToggle()
+    check(not card.btnToggle.enable and card.btnToggle.tip == "IGUI_MinidoracatTesla_Tip_CardFull" and #H.clientSent == from,
+        "card stopped + reached: Start disabled with CardFull tip and sends nothing")
+    cmd.chg.target = 60
+    card.key = ""
+    card:read()
+    check(card.btnToggle.enable and card.btnToggle.tip == "IGUI_MinidoracatTesla_Tip_CardStart",
+        "card stopped + target raised above charge: Start re-enabled")
+    partB:setContainerContentAmount(savedAmt)
+    tesla.locked = savedLocked
+end)()
+-- vanilla ISButton:setEnable(false) reset + joypad focus: no red rectangular border, rounded focus ring kept
+;(function()
+    local probe = ISButton:new(0, 0, 40, 40, "x")
+    probe.borderColor = { r = 1, g = 1, b = 1, a = 0 }
+    probe:setEnable(false)
+    probe:setJoypadFocused(true)
+    probe:prerender()
+    check(probe.borderColor.a == 0.7 and probe.rectBorders == 1, "vanilla ISButton fake: disabled + joypadFocused draws red rect border")
+    local jd = { id = 0 }
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 100, last = T.hours(), paused = "full" }
+    tesla.locked, cardPlayer.key = false, nil
+    card.key = ""
+    card:read()
+    card:layout()
+    card:onGainJoypadFocus(jd)
+    local allZero, redBorders, accentQuad = true, 0, false
+    for _, b in ipairs(card.buttons) do
+        if b.borderColor.a ~= 0 then allZero = false end
+        b.rectBorders = 0
+    end
+    local realDrawSub = card.javaObject.DrawSubTextureRGBA
+    card.javaObject.DrawSubTextureRGBA = function(jo, tex, sx, sy, sw, sh, dx, dy, dw, dh, r, g, b, a)
+        local ac = HUD.C.accent
+        if math.abs(r - ac[1]) < 1e-4 and math.abs(g - ac[2]) < 1e-4 and math.abs(b - ac[3]) < 1e-4 then accentQuad = true end
+        return realDrawSub(jo, tex, sx, sy, sw, sh, dx, dy, dw, dh, r, g, b, a)
+    end
+    card:prerender(); card:render()
+    for _, b in ipairs(card.buttons) do if b:isVisible() then b:prerender(); redBorders = redBorders + (b.rectBorders or 0) end end
+    card:setJoypadFocus(card.btnPlus, jd)
+    card:prerender()
+    for _, b in ipairs(card.buttons) do if b:isVisible() then b:prerender(); redBorders = redBorders + (b.rectBorders or 0) end end
+    card.javaObject.DrawSubTextureRGBA = realDrawSub
+    cmd.chg.paused, cmd.chg.target = nil, 90
+    card.key = ""; card:read()
+    cmd.chg.paused, cmd.chg.target = "full", 100
+    card.key = ""; card:read()
+    for _, b in ipairs(card.buttons) do if b.borderColor.a ~= 0 then allZero = false end end
+    card:onLoseJoypadFocus(jd)
+    check(allZero and redBorders == 0 and accentQuad and not card.btnClose.isJoypad,
+        "card joypad focus on disabled buttons: borderColor.a cleared after every setEnable, no red rect border, rounded accent focus kept")
+end)()
+-- split-screen 960x504 regression (Small 26, Medium >= 26, HUD + 1-line alert -> avail ~223): never overlaps HUD
+;(function()
+    local realTM, realGT, realIN = getTextManager, getText, getItemName
+    local savedUnplug, savedClose, savedLimit = card.btnUnplug.label, card.btnClose.title, card.sLimit
+    local fSm, fMd, fLg = 26, 26, 32
+    local fontSizes = { Small = function() return fSm end, Medium = function() return fMd end, Large = function() return fLg end }
+    getTextManager = function()
+        return {
+            getFontHeight = function(_, f) return (fontSizes[f] and fontSizes[f]()) or fSm end,
+            MeasureStringX = function(_, f, s)
+                local fh = (fontSizes[f] and fontSizes[f]()) or fSm
+                return math.floor(#s * fh * 0.42 + 0.5)
+            end,
+        }
+    end
+    getItemName = function() return "Wall Connector" end
+    local shortWords = {
+        IGUI_MinidoracatTesla_HUD_Charging = "Charging",
+        IGUI_MinidoracatTesla_HUD_ChargingSub = "+7 km, 1:08 to 90%",
+        IGUI_MinidoracatTesla_HUD_NoPower = "No Power",
+        IGUI_MinidoracatTesla_HUD_NoPowerSub = "Check charger",
+        IGUI_MinidoracatTesla_Card_Charging = "Charging",
+        IGUI_MinidoracatTesla_Card_NoPower = "No Power",
+        IGUI_MinidoracatTesla_Card_NotPlugged = "Not Plugged In",
+        IGUI_MinidoracatTesla_Card_Stop = "Stop",
+        IGUI_MinidoracatTesla_Card_Start = "Start",
+        IGUI_MinidoracatTesla_Card_Unplug = "Unplug",
+        IGUI_MinidoracatTesla_Card_Close = "Close",
+        IGUI_MinidoracatTesla_Card_Limit = "Limit",
+        IGUI_MinidoracatTesla_Card_Target = "Target 90%",
+        IGUI_MinidoracatTesla_Card_Daily = "Daily",
+        IGUI_MinidoracatTesla_Card_Trip = "Trip",
+        IGUI_MinidoracatTesla_Card_AddedKwh = "+1.2 kWh",
+        IGUI_MinidoracatTesla_Card_ToTarget = "to 90%",
+        IGUI_MinidoracatTesla_Card_SrcGrid = "Grid",
+        IGUI_MinidoracatTesla_Card_NoPowerHint = "No power reaches this charger right now. Turn on a nearby generator or wait for grid power to return before charging.",
+        IGUI_MinidoracatTesla_Card_NotPluggedHint = "Park next to a Wall Connector, Mobile Connector, or V4 Supercharger and plug in the charge cable from the charger menu.",
+    }
+    getText = function(k) return shortWords[k] or k end
+    card.btnUnplug.label, card.btnClose.title, card.sLimit = "Unplug", "Close", "Limit"
+    local function buttonsOk(c)
+        local vis = {}
+        for _, b in ipairs(c.buttons) do
+            if b:isVisible() then
+                if b.x < 0 or b.y < 0 or b.x + b.width > c.width or b.y + b.height > c.height or b.width <= 0 or b.height <= 0 then
+                    return false, "button out of bounds"
+                end
+                vis[#vis + 1] = b
+            end
+        end
+        for i = 1, #vis do
+            for j = i + 1, #vis do
+                local a, b = vis[i], vis[j]
+                if a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height then
+                    return false, "buttons overlap"
+                end
+            end
+        end
+        return true
+    end
+    SCREEN_W, SCREEN_H = 960, 504
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours(), src = "grid" }
+    h:layout(); h:update(); h:update(); h:update()
+    local _, hy960, _, _, hv960 = MinidoracatTeslaAPI.hudRect(0)
+    card.key = ""; card:read(); card:layout()
+    local cx1, cy1, cw1, ch1, cv1 = MinidoracatTeslaAPI.chargeCardRect(0)
+    local bOk1, bErr1 = buttonsOk(card)
+    badText = 0
+    card.stencilDepth = 0
+    card:prerender(); card:render()
+    check(hv960 and cv1 and card.slim and card.singleRow and cy1 >= 0 and cy1 + ch1 == hy960 - math.floor(8 * card.S)
+        and cy1 + ch1 <= hy960 and cx1 == math.floor((960 - cw1) / 2) and bOk1 and badText == 0 and card.stencilDepth == 0,
+        "960x504 Small=26 Medium=26 plugged: single-row slim fits above HUD (" .. ch1 .. " px, y=" .. cy1 .. ", hy=" .. hy960 .. ", " .. tostring(bErr1) .. ")")
+
+    -- plugged + multi-line warning + taller Medium=34 -> detail area scrolls, controls stay usable and clear of HUD
+    fMd, fLg = 34, 40
+    shortWords.IGUI_MinidoracatTesla_Card_NoPowerHint = string.rep("No power reaches this charger right now. ", 6)
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours(), paused = "nopower" }
+    h:layout(); h:update(); h:update(); h:update()
+    local _, hyWarn = MinidoracatTeslaAPI.hudRect(0)
+    card.key = ""; card:read(); card:layout()
+    local _, cy2, _, ch2 = MinidoracatTeslaAPI.chargeCardRect(0)
+    local bOk2, bErr2 = buttonsOk(card)
+    local smax = card.scrollMax
+    card:onMouseWheel(1)
+    local sAfterWheel = card.scroll
+    card:onJoypadDirUp({ id = 0 })
+    local sAfterUp = card.scroll
+    card:onJoypadDirDown({ id = 0 })
+    local sAfterDown = card.scroll
+    card.stencilDepth = 0
+    badText = 0
+    card:prerender(); card:render()
+    check(card.slim and card.singleRow and cy2 >= 0 and cy2 + ch2 == hyWarn - math.floor(8 * card.S) and smax > 0 and sAfterWheel > 0
+        and sAfterUp < sAfterWheel and sAfterDown > sAfterUp and bOk2 and card.stencilDepth == 0 and badText == 0,
+        "960x504 Medium=34 multi-line warning: scrolls detail only (scrollMax=" .. smax .. "), bottom flush above HUD (" .. cy2 .. "+" .. ch2 .. "==" .. (hyWarn - math.floor(8 * card.S)) .. ", " .. tostring(bErr2) .. ")")
+
+    -- long button strings forcing two-row controls in 960x504: still fits above HUD with no button overlap
+    shortWords.IGUI_MinidoracatTesla_Card_Stop = "Stop Charging Right Now Long Label"
+    card.btnUnplug.label = "Unplug Charge Cable Long Label"
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours() }
+    card.key = ""; card:read(); card:layout()
+    local _, cy2r, _, ch2r = MinidoracatTeslaAPI.chargeCardRect(0)
+    local _, hy2r = MinidoracatTeslaAPI.hudRect(0)
+    local bOk2r, bErr2r = buttonsOk(card)
+    check(card.slim and not card.singleRow and cy2r >= 0 and cy2r + ch2r == hy2r - math.floor(8 * card.S) and bOk2r,
+        "960x504 long buttons (2-row fallback): fits above HUD, no overlap (" .. tostring(bErr2r) .. ")")
+
+    -- unplugged with multi-line hint in 960x504
+    card.btnUnplug.label = "Unplug"
+    cmd.chg = nil
+    shortWords.IGUI_MinidoracatTesla_Card_NotPluggedHint = string.rep("Park next to a charger to plug in the cable. ", 5)
+    h:layout(); h:update(); h:update(); h:update()
+    local _, hyNone = MinidoracatTeslaAPI.hudRect(0)
+    card.key = ""; card:read(); card:layout()
+    local _, cy3, _, ch3 = MinidoracatTeslaAPI.chargeCardRect(0)
+    local bOk3, bErr3 = buttonsOk(card)
+    card.stencilDepth = 0
+    card:prerender(); card:render()
+    check(cy3 >= 0 and cy3 + ch3 == hyNone - math.floor(8 * card.S) and card.btnClose:isVisible() and not card.btnToggle:isVisible()
+        and bOk3 and card.stencilDepth == 0,
+        "960x504 unplugged multi-line hint: fits above HUD, close usable (" .. tostring(bErr3) .. ")")
+
+    -- restore wide screen 1920x1080 Small=19 -> full wide-screen (a) layout restored
+    card.btnUnplug.label, card.btnClose.title, card.sLimit = savedUnplug, savedClose, savedLimit
+    getTextManager, getText, getItemName = realTM, realGT, realIN
+    SCREEN_W, SCREEN_H, fontH = 1920, 1080, 19
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours(), src = "grid" }
+    h:layout(); h:update(); h:update(); h:update()
+    card.key = ""; card:read(); card:layout()
+    local _, cyW, _, chW = MinidoracatTeslaAPI.chargeCardRect(0)
+    local _, hyW = MinidoracatTeslaAPI.hudRect(0)
+    check(not card.slim and card.showScale and not card.singleRow and card.scrollMax == 0
+        and cyW + chW == hyW - math.floor(8 * card.S) and card.btnMinus.y + card.btnMinus.height < card.btnToggle.y,
+        "1920x1080 wide screen restored: original (a) layout, no scroll, bottom 8*S above HUD")
+end)()
 tesla.locked, cardPlayer.key, cardPlayer.getInventory, cmd.chg = false, nil, nil, nil
 card.key = ""
 card:read()

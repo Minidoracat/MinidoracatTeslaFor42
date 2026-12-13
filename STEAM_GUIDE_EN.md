@@ -256,7 +256,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Roadster Rocket only[/b]: modelled on the cold-gas thrusters Tesla showed (Cold-Gas Thrusters), with four moves: Kickflip, Backflip, Boost and Fly; a fall from high up is also caught with an automatic soft landing.
 [*] [b]How to use them[/b]: sit in the driver's seat with the car started, press V, pick Thrusters, then a move; the Thrusters slice shows how much air the tank has left ("Air N%").
 [*] [b]Keys[/b]: the four moves have no key by default; bind them under Thrusters on the Mods tab of the game's Options (the flight one is called Fly / land). Fly higher and Fly lower, which set the height while flying, default to Space and C.
-[*] [b]Air[/b]: every move uses air from the tank: Kickflip and Backflip each need a full tank, Boost and the soft landing each use a third, and by default a full tank flies for 8 seconds. Hovering over the battery area of the dashboard shows "Thruster air N% · Full again in M min".
+[*] [b]Air[/b]: every move uses air from the tank: Kickflip and Backflip each need a full tank, Boost and the soft landing each use a third, and by default a full tank flies for 8 seconds. Hovering over the air gauge of the dashboard shows "Thruster air N% · Full again in M min".
 [*] [b]Refilling[/b]: the tank refills slowly by itself, empty to full in 30 game minutes by default, using 40 kWh of the High Voltage Battery (both can be changed in the sandbox). Off a charger, it stops refilling once the battery is below 5%.
 [*] [b]Loud[/b]: the jets carry as far as the horn and draw zombies; a flight sounds again every game minute.
 [*] [b]Camera[/b]: the camera zooms out as the car takes off and back in when it lands.
@@ -404,7 +404,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Open it[/b]: in the car press V and choose Charging Status, or right-click the charger and choose the same.
 [*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, Live Wire, a generator, a solar battery bank (Plysken Solar Revolution or Immersive Solar Arrays [B42 MP]), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
 [*] [b]Target[/b]: − / + move it 10% at a time, 50–100%; Daily is 50–90%, Trip 90–100%.
-[*] [b]Resume[/b]: If you pressed Stop Charging, changing the target won’t restart the charger. Press Start Charging when you’re ready. If the car stopped because it reached its target, raise the target with + to keep charging. Start Charging never raises it for you.
+[*] [b]Resume[/b]: If you pressed Stop Charging, changing the target won’t restart the charger. Press Start Charging when the battery is below the target. If the car stopped because it reached its target, raise the target with + to keep charging. Start Charging never raises it for you.
 [*] [b]Buttons[/b]: stop / start charging, unplug, close; a controller works too. Without the right (car locked, no key) the target and these buttons are grey and the hover help says why.
 [/list]
 === 🧰 V4 Supercharger
@@ -499,7 +499,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]One phone, several cars[/h3]
 [list]
 [*] [b]Add a car[/b]: sit in another Tesla with that car's key card, right-click the phone key and choose Add This Car (N Paired).
-[*] [b]Remove a car[/b]: outside the car, right-click the phone key, choose Remove from Phone ▸, pick the car by its pairing number and confirm. Remove the last car to turn the key back into a plain phone.
+[*] [b]Remove a car[/b]: outside the car, right-click the phone key, choose Remove from Phone ▸, pick the car by its pairing number and confirm. With multiple phone keys, #2.1 means the first car on the second phone in your current inventory. Remove the last car to turn the key back into a plain phone.
 [*] [b]The cars go with the phone[/b]: hand the phone to someone and the cars it opens go with it, like a vanilla key.
 [/list]
 === 🧰 The Tesla app

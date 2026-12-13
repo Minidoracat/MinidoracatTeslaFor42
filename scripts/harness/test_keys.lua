@@ -2406,6 +2406,22 @@ H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-scre
     check(not sub.options[1].label:find(tostring(k1), 1, true) and not sub.options[2].label:find(tostring(k2), 1, true),
         "F5: submenu labels never expose keyId")
 
+    do
+        local other = makePhone({ 9103 }, { "MinidoracatTesla_ModelY" })
+        local inv = p1.inv
+        p1.inv = container(other, phone1)
+        local _, two = UI.unpairOption(p1, ISContextMenu:getNew(), phone1)
+        local pick = two.options[1]
+        local dialog = pick.fn(pick.target, pick.a1, pick.a2)
+        check(pick.label == "#2.1 Model Y · Pearl White" and dialog.text == "CONFIRM_UNPAIR:" .. pick.label,
+            "same colour on two phones: phone 2 slot 1 matches both the list and confirmation")
+        dialog.yes:forceClick()
+        local req = H.clientSent[#H.clientSent]
+        check(req.command == "phoneUnpair" and req.args.id == phone1:getID() and req.args.key == k1,
+            "phone 2 slot 1 removes that precise pairing, not slot 2")
+        p1.inv, phone1.cont = inv, inv
+    end
+
     -- fallback when PhoneApp is absent (known model vs unknown/nil model)
     T.PhoneApp = nil
     local phFb = makePhone({ k1, k2 }, { "MinidoracatTesla_ModelY", "UnknownModel" })

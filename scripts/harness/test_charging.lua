@@ -175,6 +175,12 @@ check(B.kwh(B.part(v)) == k, "no energy while stopped")
 for _, target in ipairs({ 80, 100 }) do
     H.fire("OnClientCommand", "MinidoracatTesla", "chargeTarget", owner, { vid = v:getId(), pct = target })
     check(chg.paused == "stopped" and chg.target == target and not chg.src, "manual stop survives setting " .. target .. "%")
+    if target == 80 then
+        local resumed, why = C.setStopped(v, false)
+        check(not resumed and why == "FULL" and chg.paused == "stopped", "phone Start above the new limit keeps the manual stop")
+        H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", owner, { vid = v:getId() })
+        check(chg.paused == "stopped" and chg.target == 80, "the card cannot clear a manual stop above the limit either")
+    end
 end
 H.setHours(H.hours() + 0.1)
 owner.x = 500

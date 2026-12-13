@@ -881,6 +881,18 @@ check(sr.kw == math.floor(T.Battery.chargeKwAt(gas:getModData().chg, scap, sk) *
     and sr.mins == math.floor(sh * 60 + 0.5), string.format("Supercharger: the app shows %.1f kW and %d min, the card's curve",
         sr.kw, sr.mins or -1))
 end
+do
+    local c = gas:getModData().chg
+    local amount = T.Battery.kwh(gas)
+    gas:setContainerContentAmount(T.Battery.capacity(gas) * 0.85)
+    c.paused, c.target = "stopped", 80
+    check(R.remember(v).atLimit == true, "phone snapshot blocks resume above the new limit")
+    c.target = 90
+    local stopped = R.remember(v)
+    check(not stopped.atLimit and stopped.chg == "stopped", "raising the limit permits Start but does not press it")
+    c.paused = nil
+    gas:setContainerContentAmount(amount)
+end
 local wasRunning = v.running
 v.running = true
 check(R.remember(v).drive == false, "motor on while plugged in: the app says Parked, like the HUD's P")
@@ -1239,23 +1251,25 @@ function UI:onGainJoypadFocus(jd) self.joyfocus = jd end
 function UI:onLoseJoypadFocus() self.joyfocus = nil end
 ISPanelJoypad = UI:derive("ISPanelJoypad")
 ISUIElement = UI:derive("ISUIElement")
--- the pick page's UIWorldMap (PickMap): 2 px a tile around the centre it is given
+-- the pick page's UIWorldMap (PickMap): the real projection (WorldMapRenderer.getWorldScale: 2^zoom * height / EARTH
+-- pixels a square; setZoom clamped to 12..max zoom), 2 px a square before any zoom
 local mapCalls = { data = 0, style = 0, zoom = nil, lines = 0 }
 UIWorldMap = { new = function(el)
-    local api = { el = el, cx = 0, cy = 0, k = 2 }
+    local api = { el = el, cx = 0, cy = 0, maxZ = 18 }
+    function api:k() return self.z and 2 ^ self.z * self.el.height / 40075016.68557849 or 2 end
     function api:setMapItem() end
-    function api:setMaxZoom() end
+    function api:setMaxZoom(z) self.maxZ = z end
     function api:addData() mapCalls.data = mapCalls.data + 1 end
     function api:endDirectoryData() end
     function api:addImages() end
     function api:setBoundsFromWorld() end
     function api:setBoolean(n, b) mapCalls[n] = b end
     function api:centerOn(x, y) self.cx, self.cy = x, y end
-    function api:setZoom(z) mapCalls.zoom = z end
-    function api:worldToUIX(x) return (x - self.cx) * self.k + self.el.width / 2 end
-    function api:worldToUIY(_, y) return (y - self.cy) * self.k + self.el.height / 2 end
-    function api:uiToWorldX(x) return self.cx + (x - self.el.width / 2) / self.k end
-    function api:uiToWorldY(_, y) return self.cy + (y - self.el.height / 2) / self.k end
+    function api:setZoom(z) self.z = math.max(12, math.min(self.maxZ, z)); mapCalls.zoom = self.z end
+    function api:worldToUIX(x) return (x - self.cx) * self:k() + self.el.width / 2 end
+    function api:worldToUIY(_, y) return (y - self.cy) * self:k() + self.el.height / 2 end
+    function api:uiToWorldX(x) return self.cx + (x - self.el.width / 2) / self:k() end
+    function api:uiToWorldY(_, y) return self.cy + (y - self.el.height / 2) / self:k() end
     local jo = {
         DrawSubTextureRGBA = function() end,
         DrawLine = function() mapCalls.lines = mapCalls.lines + 1 end,
@@ -1433,7 +1447,16 @@ check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_trunkLid_off", "Model 3: '
 -- tailgate's words, the lock tips naming the tonneau; the other cars have neither cell
 state({ car = "MinidoracatTesla_Cybertruck", skin = 0, tonneau = true })
 a.b.controls:forceClick()
-local cells = table.concat(a.cells, ",")
+-- the controls page's cells as placed on it (shown), in the page's order
+local function shownCells()
+    local out = {}
+    for _, id in ipairs({ "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing",
+        "powershare", "kickflip", "backflip" }) do
+        if a.b[id].shown then out[#out + 1] = id end
+    end
+    return table.concat(out, ",")
+end
+local cells = shownCells()
 check(cells == "flash,horn,chirp,frunk,trunk,tonneau,powershare" and a.b.tonneau.shown and a.b.tonneau.on
     and a.b.tonneau.icon == "i_tonneau" and a.b.tonneau.tipKey == "IGUI_MinidoracatTesla_Tip_AppTonneau"
     and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTailgate", "Cybertruck: cells " .. cells .. ", tonneau open and lit")
@@ -1442,6 +1465,9 @@ check(a.b.lock.tipKey == "IGUI_MinidoracatTesla_Tip_AppUnlockCybertruck"
 a.b.tonneau:forceClick()
 local tcmd, targs = sentLast()
 check(tcmd == "appAction" and targs.act == "tonneau" and targs.on == false, "tonneau cell on an open cover -> appAction tonneau, on = false")
+a:focusFirst("powershare")
+check(a.b.powershare.joypadFocused and a.b.powershare:isVisible(), "Cybertruck: the joypad reaches the Powershare cell, on screen")
+a:setFocus(nil)
 -- the bed outlet's how-to sentence runs long (EN 79 characters, DE 99, JP 44; a multiplayer font like CatLang draws
 -- German about 1.5 times as wide): up to four lines, nothing cut. The fake font is 8 px a character
 local longWhy = string.rep("Wort ", 21) .. "Wort" -- 109 characters, 22 words: four lines of the 31-character row
@@ -1527,7 +1553,7 @@ for _, c in ipairs(cs) do
 end
 check(#cs == 8 and #missing == 0, "Model S: a car picture for each of its 8 paints (" .. table.concat(missing, ",") .. ")")
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown, "Model S: no tonneau or Powershare cell")
+check(shownCells() == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown, "Model S: no tonneau or Powershare cell")
 a.b.back:forceClick()
 -- Model X: a falcon wing cell after the liftgate (Specs falcon), its title and tip through carKey, the controls line
 -- naming the falcon wings (T.CarPartNames); one press asks for both wings (Remote.lua ACT.falcon)
@@ -1535,7 +1561,7 @@ do
 getText = function(k, ...) if k == "IGUI_MinidoracatTesla_App_Falcon" then return "WINGS" end return realGT(k, ...) end
 state({ car = "MinidoracatTesla_ModelX", skin = 0, falcon = false })
 a.b.controls:forceClick()
-local xc = table.concat(a.cells, ",")
+local xc = shownCells()
 check(xc == "flash,horn,chirp,frunk,trunk,falcon" and a.b.falcon.shown and not a.b.falcon.on and not a.b.tonneau.shown
     and a.b.falcon.icon == "i_falcon" and a.b.falcon.tipKey == "IGUI_MinidoracatTesla_Tip_AppFalcon"
     and a.b.falcon.sTitle == "WINGS" and T.HUDAtlas[2].i_falcon ~= nil, "Model X: cells " .. xc .. ", the falcon wing cell, shut")
@@ -1558,7 +1584,7 @@ end
 do -- Roadster (Specs softTop): a soft top cell after the trunk; the trunk's and lock tip's words name the trunk lid and soft top
 state({ car = "MinidoracatTesla_Roadster", skin = 0, softtop = false })
 a.b.controls:forceClick()
-local rc = table.concat(a.cells, ",")
+local rc = shownCells()
 check(rc == "flash,horn,chirp,frunk,trunk,softtop" and a.b.softtop.shown and not a.b.softtop.on and not a.b.tonneau.shown
     and not a.b.falcon.shown and a.b.softtop.icon == "i_softtop" and T.HUDAtlas[1].i_softtop ~= nil and T.HUDAtlas[2].i_softtop ~= nil
     and a.b.softtop.tipKey == "IGUI_MinidoracatTesla_Tip_AppSofttop" and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTrunkLid",
@@ -1581,12 +1607,14 @@ check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_trunkLid_off", "Roadster: 
 check(App.carLabel(nil, "MinidoracatTesla_Roadster") == "Roadster" and a.model == "Roadster" and a.carSpr == "car_Roadster",
     "Roadster: named 'Roadster', its own top view")
 state({ car = "MinidoracatTesla_ModelY", skin = 0, softtop = true })
-check(not table.concat(a.cells, ","):find("softtop", 1, true), "Model Y: no soft top cell (a stray softtop field in its record too)")
+a.b.controls:forceClick()
+check(not shownCells():find("softtop", 1, true), "Model Y: no soft top cell (a stray softtop field in its record too)")
+a.b.back:forceClick()
 end
 do -- Cybercab (Specs butterfly, frunk = false): a doors cell, no frunk cell, no frunk quick button; trunk lid words
 state({ car = "MinidoracatTesla_Cybercab", skin = 0, butterfly = false })
 a.b.controls:forceClick()
-local cc = table.concat(a.cells, ",")
+local cc = shownCells()
 check(cc == "flash,horn,chirp,trunk,butterfly" and a.b.butterfly.shown and not a.b.frunk.shown and not a.b.butterfly.on
     and not a.b.falcon.shown and a.b.butterfly.icon == "i_butterfly" and T.HUDAtlas[1].i_butterfly ~= nil
     and T.HUDAtlas[2].i_butterfly ~= nil and a.b.butterfly.tipKey == "IGUI_MinidoracatTesla_Tip_AppButterfly"
@@ -1629,7 +1657,7 @@ check(App.carLabel(nil, "MinidoracatTesla_Cybercab") == "Cybercab" and a.model =
     and T.HUDAtlas[2].wm_Cybercab ~= nil and T.HUDAtlas[2].trim_Cybercab ~= nil, "Cybercab: named 'Cybercab', its own top view and wordmark")
 state({ car = "MinidoracatTesla_ModelY", skin = 0, butterfly = true })
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk", "Model Y: frunk cell, no doors cell (a stray butterfly field in its record too)")
+check(shownCells() == "flash,horn,chirp,frunk,trunk", "Model Y: frunk cell, no doors cell (a stray butterfly field in its record too)")
 a.b.back:forceClick()
 check(table.concat(a.quick, ",") == "lock,qcharge,qfrunk,qtrunk" and a.b.qfrunk.shown, "Model Y home: its frunk quick button")
 -- every car's controls joypad rows match its app-controls/b layout as drawn (all 10 cars)
@@ -1694,7 +1722,7 @@ end
 do -- Semi (frunk, trunk = false): flash, honk and chirp; the controls line and the lock tip name only those and two doors
 state({ car = "MinidoracatTesla_Semi", skin = 0 })
 a.b.controls:forceClick()
-local sc = table.concat(a.cells, ",")
+local sc = shownCells()
 check(sc == "flash,horn,chirp" and not a.b.frunk.shown and not a.b.trunk.shown and a.rowSub.controls == "IGUI_MinidoracatTesla_App_ControlsSubSemi"
     and a.b.lock.tipKey == "IGUI_MinidoracatTesla_Tip_AppUnlockSemi",
     "Semi: cells " .. sc .. ", its controls line, the (locked) lock tip names its two doors, no liftgate")
@@ -1702,7 +1730,7 @@ a.b.back:forceClick()
 end
 state({ car = "MinidoracatTesla_Model3", skin = 5 })
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown and not a.b.falcon.shown,
+check(shownCells() == "flash,horn,chirp,frunk,trunk" and not a.b.tonneau.shown and not a.b.falcon.shown,
     "Model 3: no tonneau or falcon wing cell")
 a.b.back:forceClick()
 a:onMap()
@@ -1800,6 +1828,11 @@ cmd, args = sentLast()
 check(args.act == "charge" and args.on == false, "quick bolt while charging -> stop charging")
 state()
 check(not a.b.qcharge.enable and a.b.qcharge.tipKey == "IGUI_MinidoracatTesla_App_NotPlugged", "not plugged: bolt greyed, its tip says why")
+state({ chg = "stopped", target = 80, pct = 85, atLimit = true })
+a:setPage("charging")
+check(not a.b.charge.shown and not a.b.qcharge.enable and a.sEta == "IGUI_MinidoracatTesla_Tip_CardFull",
+    "manual stop above the limit: both shortcuts stay off and the charge page explains why")
+a:setPage("home")
 state({ chg = "full", target = 90 })
 check(not a.b.qcharge.enable and a.b.qcharge.tipKey == "IGUI_MinidoracatTesla_Tip_AppChargeStart", "charged full: bolt greyed, tip is its function (still plugged in)")
 state()
@@ -2502,7 +2535,8 @@ check(map.joypadFocused and not bs.go.enable and a.sPickNote == P .. "SummonPick
 map:prerender()
 check(map.mapAPI.cx == 1000 and map.mapAPI.cy == 1990 and mapCalls.zoom > 17 and mapCalls.zoom < 19,
     "the map on the player, zoomed to the range (" .. tostring(mapCalls.zoom) .. ")")
-map:onMouseUp(map.width / 2 + 20, map.height / 2 - 30) -- 10 tiles east, 15 north
+-- 10.2 squares east, 14.8 north at the map's real scale (the pin: the middle of that square)
+map:onMouseUp(map.width / 2 + 10.2 * map.mapAPI:k(), map.height / 2 - 14.8 * map.mapAPI:k())
 sread()
 local lastPin = CL.asked[#CL.asked]
 check(a.pin.x == 1010.5 and a.pin.y == 1975.5 and lastPin.mode == "target" and lastPin.x == 1010.5 and bs.go.enable
@@ -2574,16 +2608,64 @@ sread()
     local prevPin = a.pin
     check(m:onMouseDown() == false and m:onMouseUp(10, 10) == false and a.pin == prevPin,
         "summon page: map click does not drop a pin")
-    -- zoom buttons, limits, wheel and joypad LB/RB
+    -- zoom buttons, limits, wheel and joypad LB/RB: every press a key takes moves the map's real zoom (mapAPI)
     m:prerender()
     local z0 = mapCalls.zoom
     bs.zoomIn:forceClick()
     m:prerender()
     check(mapCalls.zoom > z0 and a.mapZoomDelta > 0, "zoomIn button increases map zoom")
-    for _ = 1, 8 do bs.zoomIn:forceClick() end
-    check(not bs.zoomIn.enable and bs.zoomOut.enable, "zoomIn disabled at upper zoom limit")
+    local zMoved, zPrev, zn = true, mapCalls.zoom, 0
+    local function pressAll(id, sign) -- presses `id` while it is enabled; false once a press leaves the zoom as it was
+        zn = 0
+        while bs[id].enable and zn < 12 do
+            bs[id]:forceClick()
+            m:prerender()
+            if (mapCalls.zoom - zPrev) * sign < 1e-6 then zMoved = false end
+            zPrev, zn = mapCalls.zoom, zn + 1
+        end
+    end
+    pressAll("zoomIn", 1)
+    check(zMoved and not bs.zoomIn.enable and bs.zoomOut.enable,
+        "zoomIn: every press zooms the map in, disabled at the upper limit (zoom " .. zPrev .. ")")
+    pressAll("zoomOut", -1)
+    check(zMoved and not bs.zoomOut.enable and bs.zoomIn.enable,
+        "zoomOut: every press zooms the map out, disabled at the lower limit (zoom " .. zPrev .. ")")
+    -- a short summon range (16): the map reaches its real 21 before the delta's limit; + goes off there, - works at once
+    CL.reach = 16
+    sread()
+    m:prerender()
+    zPrev = mapCalls.zoom
+    pressAll("zoomIn", 1)
+    check(zMoved and zn >= 1 and math.abs(zPrev - 21) < 1e-6 and not bs.zoomIn.enable,
+        "range 16: every + moves the map, up to its real 21, then + is off (" .. zn .. " presses)")
+    bs.zoomOut:forceClick()
+    m:prerender()
+    check(mapCalls.zoom < 21 - 1e-6 and bs.zoomIn.enable, "range 16: at 21 the first - zooms out at once")
+    zPrev = mapCalls.zoom
+    local wheelOk = m:onMouseWheel(-1) == true
+    m:prerender()
+    check(wheelOk and mapCalls.zoom > zPrev, "range 16: the wheel zooms in within the same limits")
+    zPrev = mapCalls.zoom
+    m:onMouseWheel(-1)
+    m:prerender()
+    a:onJoypadDown(Joypad.LBumper)
+    local zLB = mapCalls.zoom
+    m:prerender()
+    check(zLB == zPrev and mapCalls.zoom < zPrev, "range 16: the wheel stops at 21, LB zooms out at once")
+    -- the range shrinks under a map zoomed in all the way: the delta inside the new limits at once
+    CL.reach = 64
+    sread()
+    pressAll("zoomIn", 1)
+    CL.reach = 16
+    sread()
+    m:prerender()
+    zPrev = mapCalls.zoom
+    bs.zoomOut:forceClick()
+    m:prerender()
+    check(math.abs(zPrev - 21) < 1e-6 and mapCalls.zoom < zPrev, "range 64 -> 16 zoomed in: clamped to 21, the first - zooms out")
+    CL.reach = 64
+    sread()
     for _ = 1, 10 do bs.zoomOut:forceClick() end
-    check(not bs.zoomOut.enable and bs.zoomIn.enable, "zoomOut disabled at lower zoom limit")
     a:zoomMap(1.5)
     local zMid = a.mapZoomDelta
     check(m:onMouseWheel(-1) == true and a.mapZoomDelta > zMid, "mouse wheel up on map zooms in when page does not scroll")
@@ -2637,6 +2719,123 @@ sread()
     a:setPage("home")
     check(a.mapZoomDelta == 0, "leaving summon/pick resets mapZoomDelta to 0")
     a:setPage("summon")
+    sread()
+end)()
+;(function() -- a running summon frames its own map (no garbage); a short window keeps its whole Stop, state and map
+    local m = bs.spot
+    local api = m.mapAPI
+    local function inMap(x, y) -- inside the map below the status pill, at the map's real projection
+        local ux, uy = api:worldToUIX(x, y), api:worldToUIY(x, y)
+        return ux >= 0 and ux <= m.width and uy >= a.pillBottom - a.mapY and uy <= m.height
+    end
+    local function garbage()
+        recording = false
+        collectgarbage("collect"); collectgarbage("stop")
+        a:prerender(); a:render(); m:prerender(); m:render()
+        local kb = collectgarbage("count")
+        for _ = 1, 200 do a:prerender(); a:render(); m:prerender(); m:render() end
+        local grew = collectgarbage("count") - kb
+        collectgarbage("restart")
+        recording = true
+        return grew
+    end
+    local function stopRun()
+        bs[a.sumRun]:forceClick()
+        T.ClientCommands.appDone({ key = 9001, act = "summon", on = false })
+        CL.st = nil
+        sread()
+    end
+    local vy = v.y
+    CL.reach = 64
+    v.y = 1960 -- 30 squares north of the player (1990)
+    sread()
+    bs.zoomIn:forceClick()
+    bs.zoomIn:forceClick()
+    m:prerender()
+    check(a.mapZoomDelta == 1.5 and not inMap(v.x, v.y), "range 64, zoomed in twice: the car 30 squares north is off the ready map")
+    bs.come:forceClick()
+    CL.st = { vid = VID, phase = "driving", dist = 30, mode = "come" }
+    sread()
+    m:prerender()
+    local zRun = mapCalls.zoom
+    check(a.sumRun == "come" and inMap(v.x, v.y) and inMap(me:getX(), me:getY()) and m:isVisible() and not bs.zoomIn:isVisible(),
+        "running come: the car and the player inside the map, under the pill; no zoom keys (zoom " .. tostring(zRun) .. ")")
+    a.mapZoomDelta = 1.5 -- a stale ready zoom
+    m:prerender()
+    check(mapCalls.zoom == zRun and inMap(v.x, v.y), "running: the ready page's zoom is not used")
+    a.mapZoomDelta = 0
+    a:onJoypadDown(Joypad.RBumper)
+    m:onMouseWheel(-1)
+    m:prerender()
+    check(mapCalls.zoom == zRun and a.mapZoomDelta == 0, "running: bumpers and wheel leave the framing alone")
+    local g = garbage()
+    check(g < 1, "running come: 200 redraws with the guidance line allocate nothing (" .. string.format("%.2f", g) .. " KB)")
+    stopRun()
+    a:summonSend(true, { mode = "target", x = 1040.5, y = 2010.5 })
+    CL.st = { vid = VID, phase = "driving", dist = 40, mode = "target" }
+    sread()
+    m:prerender()
+    check(a.sumRun == "pick" and inMap(1040.5, 2010.5) and inMap(v.x, v.y) and inMap(me:getX(), me:getY()),
+        "running target: the spot, the car and the player inside the map")
+    g = garbage()
+    check(g < 1, "running target: 200 redraws with the guidance line allocate nothing (" .. string.format("%.2f", g) .. " KB)")
+    stopRun()
+    -- 640x360 split screen, Small font 26: the ready page scrolls; started from Come to me with a two-line toast, the
+    -- run shows its whole Stop, its state and the map without scrolling, and the Stop takes the press
+    local oldSW, oldSH, oldFH = SW, SH, FONT_H.Small
+    SW, SH, FONT_H.Small = 640, 360, 26
+    sread()
+    a:onGainJoypadFocus(jd)
+    a:focusFirst("come")
+    local long = string.rep("toast ", 12)
+    a:showToast(long, true)
+    sread()
+    check(a.scrollMax > 0 and bs.come.joypadFocused and bs.come:isVisible(), "small window, ready: the page scrolls, Come to me on screen")
+    local function runShown(what)
+        local st = bs.come
+        local sy = st.cy - a.dy
+        local stateIn, subDrawn, noteDrawn, allIn = false, false, false, true
+        st.joypadFocused = false -- (its help text would draw the hint's words too)
+        drawn = {}
+        a:prerender()
+        a:render()
+        st.joypadFocused = true
+        for _, d in ipairs(drawn) do
+            if d.el == a then
+                if d.s == a.sSumStateFit and d.y >= a.yBody and d.y + FONT_H[d.font] <= a.yBodyEnd then stateIn = true end
+                if a.sSumSubFit ~= "" and d.s == a.sSumSubFit then subDrawn = true end
+                if d.s == a.sSumNote then noteDrawn = true end
+                if d.y < 0 or d.y + FONT_H[d.font] > a.height then allIn = false end
+            end
+        end
+        check(st.style == "stop" and st:isVisible() and sy >= a.yBody and sy + st.ch <= a.yBodyEnd and a.scrollMax == 0
+            and a.scroll == 0 and m:isVisible() and m.height == a.mapH and a.mapH >= math.floor(72 * a.S) and stateIn and allIn
+            and subDrawn == (a.sSumSubFit ~= "") and noteDrawn == (a.sSumNotes ~= nil),
+            "small window, running, " .. what .. ": whole Stop, state and map on screen, no scroll; what is laid out is drawn (map "
+            .. a.mapH .. ", Stop " .. sy .. "-" .. (sy + st.ch) .. " in " .. a.yBody .. "-" .. a.yBodyEnd .. ", scroll "
+            .. a.scrollMax .. ", state " .. tostring(stateIn) .. ", inside " .. tostring(allIn) .. ", sub " .. tostring(subDrawn)
+            .. "/" .. a.sSumSubFit .. ", note " .. tostring(noteDrawn) .. ")")
+        return subDrawn
+    end
+    a:onJoypadDown(Joypad.AButton)
+    T.ClientCommands.appDone({ key = 9001, act = "summon", on = true })
+    CL.st = { vid = VID, phase = "driving", dist = 30, mode = "come" }
+    a:showToast(long, true)
+    sread()
+    check(a.toast and a.toast.l2 and not runShown("two-line toast"), "small window, two-line toast: the distance line gives way")
+    a.toast = nil
+    sread()
+    check(runShown("no toast"), "small window, no toast: the distance line back")
+    a:onJoypadDown(Joypad.AButton)
+    local scmd, sargs = sentLast()
+    check(scmd == "appAction" and sargs.act == "summon" and sargs.on == false, "small window: the Stop takes the press")
+    T.ClientCommands.appDone({ key = 9001, act = "summon", on = false })
+    CL.st = nil
+    sread()
+    check(a.sumPhase == "ready" and a.sum == nil, "small window: stopped, ready again")
+    SW, SH, FONT_H.Small = oldSW, oldSH, oldFH
+    a:onLoseJoypadFocus(jd)
+    a.toast, v.y = nil, vy
     sread()
 end)()
 -- a summonEnd with the app closed: over the player's head
@@ -2782,7 +2981,7 @@ check(a.paintName == "Test Mark" and a.script == LKEY and a.model == "Cybertruck
     "livery record: its paint name, the Cybertruck's name, model and first picture (" .. tostring(a.carTex and a.carTex.path) .. ")")
 check(App.carLabel(9001) == "Cybertruck" .. getText("IGUI_MinidoracatTesla_Sep") .. "Test Mark", "car list label: Cybertruck · Test Mark")
 a.b.controls:forceClick()
-check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk,tonneau,powershare"
+check(shownCells() == "flash,horn,chirp,frunk,trunk,tonneau,powershare"
     and a.b.trunk.tipKey == "IGUI_MinidoracatTesla_Tip_AppTailgate", "livery: the Cybertruck's cells and tailgate words")
 a:setPage("home")
 state({ car = "MinidoracatTesla_Cybertruck", script = false, skin = 0, tonneau = true })
@@ -2871,13 +3070,14 @@ end
         and not a.b.pick2.sTitle:find("#", 1, true) and a.b.pick3.sTitle:sub(-3) == " #3"
         and a.b.pick4.sTitle == "Model 3 #4" and a.b.pick5.sTitle == "Model 3 #5",
         "F5: duplicate labels carry phone pairing slot (#1/#3, #4/#5) matching KeysUI unpair order; unique paint unchanged")
-    -- Two separate phones both pairing an Ultra Red Model Y at slot #1: fallback to #1/#2 so they stay distinct
-    local f5pA, f5pB = multiPhone({ 9101 }), multiPhone({ 9103 })
+    local f5pA, f5pB = multiPhone({ 9101 }), multiPhone({ 9103, 9102 })
+    App.seen[9102].skin = 4
     myInv = container(f5pA, f5pB)
     a = App.open(0, { keyId = 9101 })
     a:setPage("cars")
-    check(a.b.pick1.sTitle:sub(-3) == " #1" and a.b.pick2.sTitle:sub(-3) == " #2",
-        "F5: duplicate labels across two phones colliding at slot #1 fall back to distinct #1/#2")
+    check(a.b.pick1.sTitle:sub(-5) == " #1.1" and a.b.pick2.sTitle:sub(-5) == " #2.1"
+        and a.b.pick3.sTitle:sub(-5) == " #2.2" and a.b.pick2.pick.key == 9103,
+        "same paint on two phones: list numbers match the removal menu's phone and pairing slot")
     local leaked = false
     for i = 1, 2 do
         local row = a.b["pick" .. i]

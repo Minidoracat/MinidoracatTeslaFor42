@@ -501,7 +501,7 @@ function HUD:syncMessage(warn, added, mins)
     elseif cs == 2 then
         id, a1 = 5, st.target
     elseif cs == 4 then
-        id = 11
+        id, a1 = 11, T.atChargeLimit(T.Battery.capacity(part), T.Battery.kwh(part), st.target)
     elseif st.camp then
         id = 6
     elseif st.sentry then
@@ -747,7 +747,7 @@ function HUD:setMessage()
             getText("IGUI_MinidoracatTesla_HUD_PackDeadSub"), "i_warn", C.warn
     elseif id == 11 then -- F2: manual stop charging
         title, sub, icon, color = getText("IGUI_MinidoracatTesla_Card_Stopped"),
-            getText("IGUI_MinidoracatTesla_HUD_ChargeStoppedSub"), "i_plug", C.text2
+            getText(a1 and "IGUI_MinidoracatTesla_Tip_CardFull" or "IGUI_MinidoracatTesla_HUD_ChargeStoppedSub"), "i_plug", C.text2
     end
     self.msgTitle, self.msgSub, self.msgIcon, self.msgColor = title, sub, icon, color
     self:measureMessage()
@@ -1073,9 +1073,8 @@ function HUD:buildRight()
             local fw = math.max(bh, bw * st.air / 100)
             pill(self, barX, barY, fw, bh, st.air >= 100 and C.accent or C.text, 1)
         end
-        -- hover area spans the battery readout and the air gauge beneath it (r2ui-sp checks pct, cell, bar)
-        local ax = math.min(pctX, barX, self.airLblX)
-        self.airX, self.airY, self.airW, self.airH = ax, ry, R - ax, (barY + bh) - ry
+        local ax = math.min(barX, self.airLblX)
+        self.airX, self.airY, self.airW, self.airH = ax, airTop, R - ax, (barY + bh) - airTop
     end
 end
 
@@ -1274,9 +1273,7 @@ function HUD:render()
         drawQ(self, tipQ)
         return HUD.drawTip(self, on and TIP_OFF or TIP_ON, self.pwrX, self.pwrY, self.pwrS, self.pwrS)
     end
-    if (self.st.chg or 0) > 0 and self:batAt(mx, my) then
-        return HUD.drawTip(self, TIP_CHARGE, self.batX, self.batY, self.batW, self.batH)
-    end
+
     local ax = self.airX
     if ax and mx >= ax and mx < ax + self.airW and my >= self.airY and my < self.airY + self.airH then
         return HUD.drawTip(self, nil, ax, self.airY, self.airW, self.airH, self.airTip)

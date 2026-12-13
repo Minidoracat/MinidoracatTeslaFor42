@@ -210,6 +210,9 @@ end
 -- kWh a pack reading counts as at a mark (a target, a discharge limit): the pack is a float (VehiclePart.java:375-387),
 -- 90 % of 78.4 reads back 70.5599976 and 20 % of 123 reads back 24.6000004
 T.KWH_EPS = 1e-3
+function T.atChargeLimit(cap, kwh, target)
+    return cap * target / 100 - kwh <= T.KWH_EPS
+end
 -- kWh above the discharge limit of a Cybertruck's pack; 0 within T.KWH_EPS of it (Powershare PS.avail, T.outletWhy)
 function T.psAbove(part)
     if not (part and part:getInventoryItem()) then return 0 end

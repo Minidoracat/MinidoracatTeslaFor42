@@ -1178,6 +1178,7 @@ end
 local function setStopped(part, chg, o, stop)
     C.settle(o, T.hours())
     if not part:getModData().chg then return false, B.dead(part) and "PACK_DEAD" or "NOT_PLUGGED" end
+    if not stop and T.atChargeLimit(B.capacity(part), B.kwh(part), chg.target) then return false, "FULL" end
     if stop then chg.paused = "stopped" elseif chg.paused == "stopped" then chg.paused = nil end
     C.settle(o, T.hours())
     return true
