@@ -1653,7 +1653,8 @@ local cmd = T.Battery.part(tesla):getModData()
 cardPlayer.getInventory = function()
     return { haveThisKeyId = function(_, id) return cardPlayer.key == id and {} or nil end,
         getFirstTypeEvalArgRecurse = function() return nil end }
-end-- the driver on the charge card's buttons twice a second for a minute (+, -, stop, start), each request through the
+end
+-- the driver on the charge card's buttons twice a second for a minute (+, -, stop, start), each request through the
 -- server's dispatch (Commands.lua CommandRate, the `default` budget the camp key and the rest share): none dropped,
 -- and the busiest 10 s keeps half its budget again to spare
 tesla.locked = false
