@@ -3,7 +3,7 @@
 
 [hr][/hr]
 
-把特斯拉 Model S、Model 3、Model X、Model Y、Model Y L、Roadster、Roadster Rocket、Cybertruck、Cybercab 與 Semi 開進末日：用電池行駛、在家充電或到加油站超充，還能用手機 App 遠端控制。之後會陸續加入更多車款與充電設備。
+開著十款特斯拉探索末日世界，在家或路邊充電，還能用手機遠端控制車輛。
 
 [h2]📦 需要安裝[/h2]
 [list]
@@ -17,24 +17,22 @@
 
 [h2]🚀 快速上手[/h2]
 [olist]
-[*] 在停車場或高級住宅區找到特斯拉（Model S、Model X、Roadster、Roadster Rocket、Cybertruck 主要在高級住宅區，停車場很少見；Model Y L 兩處都有；Cybercab 只在停車場；Semi 與拖車只在夠長的停車場），拿到它的車鑰匙就會變成卡片鑰匙
+[*] 在停車場或高級住宅區找到特斯拉，拿到車鑰匙就會變成卡片鑰匙
 [*] 坐上駕駛座，點儀表左上角的電源鍵發動
-[*] 電工 3 級做一座壁掛式充電座裝上有電的牆、把行動充電器放在地上，或到加油站找超級充電座，右鍵它插上充電線
-[*] 找一支智慧型手機（本 MOD 的新物品，電器行最常見，特斯拉的手套箱裡也可能有），帶著卡片坐在車上，右鍵手機選「設為手機鑰匙」，就能用 Tesla App
+[*] 右鍵壁掛式充電座、行動充電器或加油站的超級充電座，插上充電線
+[*] 帶著卡片坐進車裡，右鍵智慧型手機選「設為手機鑰匙」
 [/olist]
 
 [h2]✨ 主要功能[/h2]
 [list]
-[*] [b]十台特斯拉[/b]：Model Y、Model Y L、Model 3 Performance，Model S、Model X Plaid，Roadster 2.5 Sport、Roadster Rocket、Cybertruck Cyberbeast、Cybercab 與 Semi
-[*] [b]各車特色[/b]：Model X 鷹翼門、Model Y L 六座、Roadster 敞篷軟頂篷，Roadster Rocket 單座與尾翼，Cybertruck 車斗、裝甲玻璃與 Powershare 住宅供電，Cybercab 上掀門、沒有方向盤，Semi 中置駕駛座與 53 呎拖車
-[*] [b]推進器[/b]：Roadster Rocket 能側翻、後空翻、推進起步與飛行
-[*] [b]電池與充電[/b]：煞車回收電力，壁掛式、行動充電器與加油站超充都能充
-[*] [b]特斯拉風格儀表[/b]：車速、電量與續航，點車子圖就能開關車門
-[*] [b]手機鑰匙與 Tesla App[/b]：走近解鎖、走遠上鎖，遠端上鎖、找車、看充電
-[*] [b]哨兵與露營模式[/b]：有人碰車、破窗或掛走車會通知你，露營時空調照常運作
-[*] [b]生物武器防禦與舒適模式[/b]：HEPA 濾網擋住屍臭病，加速也能切成平順
-[*] [b]升級件[/b]：車用冰箱能冷藏、冷凍食物；防護件先替車門、車窗、車燈這些零件吃下損傷，自己跟著損耗，拆下修好能再用；Cybertruck 的車頂架多 60 的置物空間
-[*] [b]家族 MOD 連動[/b]：AutoDrive 的 FSD 畫面與召喚、綁車權限、小地圖車標
+[*] [b]車款[/b]：從六座 Model Y L 到能拖掛半拖車的 Semi
+[*] [b]推進器[/b]：Roadster Rocket 能翻轉、推進起步與飛行
+[*] [b]充電[/b]：煞車可回收電力，充電時能設定目標電量
+[*] [b]儀表[/b]：查看車速與續航，點車身圖就能開關車門
+[*] [b]Tesla 控制[/b]：按 V 看運作中的功能，點進去切換開關
+[*] [b]手機 App[/b]：可綁快捷鍵，搭配 AutoDrive 在地圖上召喚車輛
+[*] [b]哨兵與露營[/b]：車窗被打破時收到通知，露營時可保持空調
+[*] [b]升級件[/b]：加裝冰箱、防護件或 Cybertruck 車頂架
 [/list]
 [b]搭配 AutoDrive：[/b]自動駕駛卡片會疊在特斯拉儀表上方。
 [url=https://images.steamusercontent.com/ugc/16700533977953792943/DAB4A84023F3D47717A63960B692CAE31F394CBE/][img]https://images.steamusercontent.com/ugc/16700533977953792943/DAB4A84023F3D47717A63960B692CAE31F394CBE/[/img][/url]
@@ -42,6 +40,7 @@
 
 [h2]🔗 Minidoracat 全系列[/h2]
 其他作品都在[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]，依需求自選訂閱。
+作者的伺服器：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE 伺服器 MOD 合集[/url]（台灣主機、純 PVE）。
 
 [h2]💬 回報與交流[/h2]
 [list]
