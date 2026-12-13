@@ -187,6 +187,13 @@ def ic_unlock(c):
     c.circle(8.0, 10.7, 0.85, fill="#FFFFFF")
 
 
+def ic_tesla(c):
+    c.fill([("M", 0.6, 2.3), ("Q", 8, -0.4, 15.4, 2.3), ("L", 15, 3.3), ("Q", 8, 0.8, 1, 3.3), ("Z",)])
+    c.fill([("M", 1.3, 3.9), ("Q", 4, 2.9, 6.6, 2.8), ("L", 8, 4.4), ("L", 9.4, 2.8),
+            ("Q", 12, 2.9, 14.7, 3.9), ("Q", 14.3, 5.1, 12.7, 5.6), ("Q", 12.6, 4.5, 9.6, 4.6),
+            ("L", 8, 15.4), ("L", 6.4, 4.6), ("Q", 3.4, 4.5, 3.3, 5.6), ("Q", 1.7, 5.1, 1.3, 3.9), ("Z",)])
+
+
 def ic_tent(c):
     c.stroke([("M", 1.5, 13.5), ("L", 8, 3), ("L", 14.5, 13.5), ("Z",)])
     c.stroke([("M", 5.5, 13.5), ("L", 8, 9.5), ("L", 10.5, 13.5)])
@@ -1097,7 +1104,8 @@ def pack(sprites, width, pad):
 
 def radial_icons():
     out = {}
-    for key, fn, color in (("radial_camp", ic_tent, "#F3F5F7"), ("radial_camp_off", ic_tent, "#6B737C"),
+    for key, fn, color in (("radial_tesla", ic_tesla, "#F3F5F7"), ("radial_back", ic_back, "#F3F5F7"),
+                           ("radial_camp", ic_tent, "#F3F5F7"), ("radial_camp_off", ic_tent, "#6B737C"),
                            ("radial_charge", ic_plug, "#F3F5F7"), ("radial_lightbar", ic_lightbar, "#F3F5F7"),
                            ("radial_powershare", ic_house, "#F3F5F7"), ("radial_powershare_off", ic_house, "#6B737C"),
                            ("radial_outlet", ic_outlet, "#F3F5F7"), ("radial_outlet_off", ic_outlet, "#6B737C"),

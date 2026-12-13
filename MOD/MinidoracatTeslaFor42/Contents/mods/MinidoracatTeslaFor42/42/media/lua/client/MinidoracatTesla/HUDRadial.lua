@@ -1,9 +1,5 @@
--- V key / D-pad up vehicle radial menu: adds "Camp Mode" and "Charging status" for Teslas, Bioweapon Defense Mode for
--- a car with HEPA (Specs hepa), Chill for the driver, Powershare, the bed outlet and the light bar for a Cybertruck
--- (Specs powershare / bedOutlet, part RoofLight), the car fridge once fitted (part TeslaFridge), and the bed quality
--- under vanilla "Sleep" (an average bed while camping, Camp.bedType).
--- ISVehicleMenu.showRadialMenu is a toggle (ISVehicleMenu.lua:70-76); remember whether the menu was
--- open BEFORE the vanilla call, because isReallyVisible() lies right after addToUIManager (pitfalls.md UI).
+-- The vehicle radial keeps vanilla actions, a single Tesla Controls entry, and Rocket's separate thruster ring.
+-- Rebuild each ring on selection: seats, power and equipment can change while the previous ring is open.
 require "Vehicles/ISUI/ISVehicleMenu"
 require "ISUI/ISWorldObjectContextMenu"
 require "MinidoracatTesla/Core"
@@ -74,6 +70,112 @@ local function addSwitch(menu, player, vehicle, id, cmd, on, note)
     end
 end
 
+local function back(player, vehicle)
+    if player:getVehicle() ~= vehicle then return end
+    -- undisplay queues removal. Until UIManager.update, the vanilla toggle would close the menu again.
+    local menu = getPlayerRadialMenu(player:getPlayerNum())
+    menu:setVisible(false)
+    ISVehicleMenu.showRadialMenu(player)
+    menu:setVisible(true)
+end
+
+-- Without a menu, only describe the active controls. Don't build commands or check permissions until selected.
+local function controls(player, vehicle, part, menu)
+    local spec, md = T.spec(vehicle), part:getModData()
+    local driver = vehicle:isDriver(player)
+    local roof = driver and vehicle:getPartById("RoofLight")
+    local lit = roof and T.Truck and T.Truck.roofLightOn(vehicle)
+    local fp = T.Fridge and T.Fridge.part(vehicle)
+    local f = fp and fp:getModData().fridge
+    local on = md.camp ~= nil
+    local ps = spec.powershare and md.ps ~= nil and md.ps.on == true
+    local stop = ps and T.psStopWhy(part)
+    local outlet = spec.bedOutlet and md.outlet == true
+    local whyOff = outlet and T.outletWhy(vehicle, part)
+    if not menu then
+        local title = T.wrapText(getText("IGUI_MinidoracatTesla_Radial_Controls"), LINE_W, UIFont.Medium)
+        local active = {}
+        local function add(id)
+            active[#active + 1] = getText("IGUI_MinidoracatTesla_Radial_Active" .. id)
+        end
+        if on then add("Camp") end
+        if ps and not stop then add("Powershare") end
+        if outlet and not whyOff then add("Outlet") end
+        if lit then add("RoofLight") end
+        if spec.hepa and md.bdm then add("Bdm") end
+        if driver and md.chill then add("Chill") end
+        if f then add("Fridge") end
+        if #active == 0 then return title end
+        return title .. line2(getText("IGUI_MinidoracatTesla_Radial_Active", table.concat(active, ", ")))
+    end
+
+    local ok, why = true, nil
+    local Camp = T.Camp
+    if Camp and Camp.canEnable then
+        if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
+    end
+    if ok then
+        switch(menu, "camp", "Camp", on, "IGUI_MinidoracatTesla_HUD_CampSub", onCamp, player, vehicle)
+    else
+        local label = getText(on and "IGUI_MinidoracatTesla_Radial_CampOff" or "IGUI_MinidoracatTesla_Radial_CampOn")
+        control(menu, "camp", label, nil, why and T.denyText(why), nil)
+    end
+    menu:addSlice(getText("IGUI_MinidoracatTesla_Radial_ChargeStatus") .. line2(getText("IGUI_MinidoracatTesla_Tip_ChargeStatus")),
+        getTexture(TEX .. "radial_charge.png"), onChargeStatus, player, vehicle)
+    if spec.powershare then
+        local note = stop == "spot" and getText("IGUI_MinidoracatTesla_App_PsStoppedSpot")
+            or stop and getText("IGUI_MinidoracatTesla_App_PsStoppedSub", tostring(T.psFloor(part))) or nil
+        addSwitch(menu, player, vehicle, "Powershare", "ps", ps, note)
+    end
+    if spec.bedOutlet then
+        addSwitch(menu, player, vehicle, "Outlet", "outlet", outlet,
+            whyOff and getText("IGUI_MinidoracatTesla_App_OutletWhy_" .. whyOff) or nil)
+    end
+    if roof then
+        switch(menu, "lightbar", "RoofLight", lit, "IGUI_MinidoracatTesla_Tip_RoofLight", onRoofLight, player, vehicle)
+    end
+    -- Bioweapon Defense Mode: anyone inside, like its switch on the climate screen (owner's manuals). The official names
+    -- run past the ring in French, Spanish, Polish, Russian ("Activer le mode de défense contre les armes
+    -- biologiques"): the title breaks to the ring's width too.
+    if spec.hepa then
+        switch(menu, "bdm", "Bdm", md.bdm == true, "IGUI_MinidoracatTesla_Tip_Bdm", onCommand, player, vehicle, "bdm")
+    end
+    -- Chill: the driver, moving too (Controls > Dynamics on the real car)
+    if driver then
+        switch(menu, "chill", "Chill", md.chill == true, "IGUI_MinidoracatTesla_Tip_Chill", onCommand, player, vehicle, "chill")
+    end
+    if fp then
+        local mode = not f and "cool" or f.mode == "cool" and "freeze" or false
+        local label = getText(FRIDGE_KEY[mode] or "IGUI_MinidoracatTesla_Radial_FridgeOff")
+        local ok, why = T.Fridge.canSet(player, vehicle, mode, true)
+        local state = not f and "Off" or f.mode == "cool" and "Cool" or "Freeze"
+        if ok then
+            control(menu, "fridge", label, state, nil, onFridge, player, vehicle, mode)
+        else
+            control(menu, "fridge", label, state, why and T.denyText(why), nil)
+        end
+    end
+    local label = T.wrapText(getText("IGUI_MinidoracatTesla_Radial_Back"), LINE_W, UIFont.Medium)
+    menu:addSlice(label, getTexture(TEX .. "radial_back.png"), back, player, vehicle)
+end
+
+local function openControls(player, vehicle)
+    if player:getVehicle() ~= vehicle then return end
+    local part = T.Battery.part(vehicle)
+    if not part then return end
+    local pn = player:getPlayerNum()
+    local menu = getPlayerRadialMenu(pn)
+    menu:clear()
+    controls(player, vehicle, part, menu)
+    menu:center()
+    menu:addToUIManager()
+    if JoypadState.players[pn + 1] then
+        menu:setHideWhenButtonReleased(Joypad.DPadUp)
+        setJoypadFocus(pn, menu)
+        player:setJoypadIgnoreAimUntilCentered(true)
+    end
+end
+
 local function addSlices(menu, player, vehicle)
     local part = T.Battery.part(vehicle)
     if not part then return end
@@ -95,65 +197,10 @@ local function addSlices(menu, player, vehicle)
             menu:addSlice(text, tex, ISVehicleMenu.onStartEngine, player)
         end
     end
-    local on = part:getModData().camp ~= nil
-    local ok, why = true, nil
-    local Camp = T.Camp
-    if Camp and Camp.canEnable then
-        if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
-    end
-    if ok then
-        switch(menu, "camp", "Camp", on, "IGUI_MinidoracatTesla_HUD_CampSub", onCamp, player, vehicle)
-    else
-        local label = getText(on and "IGUI_MinidoracatTesla_Radial_CampOff" or "IGUI_MinidoracatTesla_Radial_CampOn")
-        control(menu, "camp", label, nil, why and T.denyText(why), nil)
-    end
-    menu:addSlice(getText("IGUI_MinidoracatTesla_Radial_ChargeStatus") .. line2(getText("IGUI_MinidoracatTesla_Tip_ChargeStatus")),
-        getTexture(TEX .. "radial_charge.png"), onChargeStatus, player, vehicle)
-    local spec, md = T.spec(vehicle), part:getModData()
-    if spec.powershare then
-        local stop = T.psStopWhy(part)
-        local note = stop == "spot" and getText("IGUI_MinidoracatTesla_App_PsStoppedSpot")
-            or stop and getText("IGUI_MinidoracatTesla_App_PsStoppedSub", tostring(T.psFloor(part))) or nil
-        addSwitch(menu, player, vehicle, "Powershare", "ps", md.ps ~= nil and md.ps.on == true, note)
-    end
-    if spec.bedOutlet then
-        local why = md.outlet and T.outletWhy(vehicle, part)
-        addSwitch(menu, player, vehicle, "Outlet", "outlet", md.outlet == true,
-            why and getText("IGUI_MinidoracatTesla_App_OutletWhy_" .. why) or nil)
-    end
-    -- the light bar, for the driver like the headlights (Truck.lua roofLight)
-    if vehicle:getPartById("RoofLight") and vehicle:isDriver(player) then
-        local lit = T.Truck and T.Truck.roofLightOn(vehicle)
-        switch(menu, "lightbar", "RoofLight", lit, "IGUI_MinidoracatTesla_Tip_RoofLight", onRoofLight, player, vehicle)
-    end
-    -- Bioweapon Defense Mode: anyone inside, like its switch on the climate screen (owner's manuals). The official names
-    -- run past the ring in French, Spanish, Polish, Russian ("Activer le mode de défense contre les armes
-    -- biologiques"): the title breaks to the ring's width too.
-    if spec.hepa then
-        switch(menu, "bdm", "Bdm", md.bdm == true, "IGUI_MinidoracatTesla_Tip_Bdm", onCommand, player, vehicle, "bdm")
-    end
-    -- Chill: the driver, moving too (Controls > Dynamics on the real car)
-    if vehicle:isDriver(player) then
-        switch(menu, "chill", "Chill", md.chill == true, "IGUI_MinidoracatTesla_Tip_Chill", onCommand, player, vehicle, "chill")
-    end
+    menu:addSlice(controls(player, vehicle, part, nil), getTexture(TEX .. "radial_tesla.png"), openControls, player, vehicle)
     -- thrusters (Roadster Rocket): the driver; opens its own ring (Thruster.lua H.openRing)
     local thr = T.Thruster and T.Thruster.radialSlice
     if thr then thr(menu, player, vehicle) end
-    -- the car fridge (Upgrades.lua), once fitted: anyone inside steps it off -> cool -> freeze -> off; greyed with the
-    -- server's reason (Fridge.canSet)
-    local fp = T.Fridge and T.Fridge.part(vehicle) -- shared Upgrades.lua (shared loads before client)
-    if fp then
-        local f = fp:getModData().fridge
-        local mode = not f and "cool" or f.mode == "cool" and "freeze" or false
-        local label = getText(FRIDGE_KEY[mode] or "IGUI_MinidoracatTesla_Radial_FridgeOff")
-        local ok, why = T.Fridge.canSet(player, vehicle, mode, true)
-        local state = not f and "Off" or f.mode == "cool" and "Cool" or "Freeze"
-        if ok then
-            control(menu, "fridge", label, state, nil, onFridge, player, vehicle, mode)
-        else
-            control(menu, "fridge", label, state, why and T.denyText(why), nil)
-        end
-    end
     -- vanilla's own "Sleep" slice (ISVehicleMenu.lua:225): second line = vanilla's bed tooltip (Tooltip_BedType)
     for i, s in ipairs(menu.slices) do
         if s.command[1] == ISVehicleMenu.onSleep then

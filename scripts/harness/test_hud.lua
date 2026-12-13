@@ -73,22 +73,50 @@ local vanillaSetVehicle = ISVehicleDashboard.setVehicle
 H.stub("ISUI/ISUIElement")
 H.stub("Vehicles/ISUI/ISVehicleDashboard")
 
--- radial menu: vanilla toggles (ISVehicleMenu.lua:67-76) and adds its own "Sleep" slice (:225); `hotwireSlice` set =
--- vanilla's hotwire slice for a keyless driver (:109-121) before Sleep
-local menu, hotwireSlice = { slices = {}, open = false }, nil
-function menu:isReallyVisible() return self.open end
-function menu:addSlice(text, tex, fn, a1, a2, a3)
-    self.slices[#self.slices + 1] = { text = text, tex = tex, fn = fn, a1 = a1, a2 = a2, a3 = a3, command = { fn, a1, a2, a3 } }
+-- radial menu: vanilla's ISRadialMenu (ISRadialMenu.lua:37-53 clear/addSlice, :78-89 center, :117-126 undisplay) and its
+-- toggle (ISVehicleMenu.lua:57-79,225-241): cleared first, a press while shown hides it; else vanilla's slices and its
+-- own "Sleep" (:225), shown, a controller's focus on it. `hotwireSlice` set = vanilla's hotwire slice for a keyless
+-- driver (:109-121) before Sleep. A pick hides the ring BEFORE its command runs (onMouseDown :18-26,
+-- onJoypadButtonReleased :106-115): `pick` below. UIManager adds and removes at its next update (UIManager.java:112-123,
+-- 494-503) and isReallyVisible = visible and in its list (UIElement.java:1782-1790): a command run by a pick still sees
+-- the ring shown, a ring just added is not shown yet; `frame()` is that update
+local menu, hotwireSlice = { slices = {}, inUI = false, visible = true, playerNum = 0 }, nil
+function menu:isReallyVisible() return self.visible and self.inUI end
+function menu:setVisible(v) self.visible = v end
+function menu:addSlice(text, tex, fn, a1, a2, a3, a4, a5, a6)
+    self.slices[#self.slices + 1] = { text = text, tex = tex, fn = fn, a1 = a1, a2 = a2, a3 = a3,
+        command = { fn, a1, a2, a3, a4, a5, a6 } }
 end
 function menu:setSliceText(i, text) self.slices[i].text = text end -- ISRadialMenu.lua:55
 function menu:setSliceTexture(i, tex) self.slices[i].tex = tex end
+function menu:clear() self.slices = {} end
+function menu:getWidth() return 400 end
+function menu:getHeight() return 400 end
+function menu:setX(x) self.x = x end
+function menu:setY(y) self.y = y end
+function menu:center() self:setX(SCREEN_W / 2 - 200); self:setY(SCREEN_H / 2 - 200) end
+function menu:addToUIManager() self.pending = "add" end
+function menu:removeFromUIManager() self.pending = "remove" end
+function menu:setHideWhenButtonReleased(b) self.hideWhenButtonReleased = b end
+function menu:undisplay() self:removeFromUIManager(); if self.joyfocus then self.joyfocus.focus = nil end end
+function setJoypadFocus(_, el) menu.focusTo = el end -- what took the controller's focus
+Joypad = Joypad or { DPadUp = "DPadUp" }
 function getPlayerRadialMenu() return menu end
-ISVehicleMenu = { onSleep = function() end, onHotwire = function() end, onStartEngine = function() end }
-ISVehicleMenu.showRadialMenu = function()
-    if menu.open then menu.open = false; menu.slices = {}; return end
-    menu.slices = {}; menu:addSlice("vanilla")
+ISVehicleMenu = { onSleep = function() end, onHotwire = function() end, onStartEngine = function() end,
+    showRadialMenuOutside = function() end }
+ISVehicleMenu.showRadialMenu = function(pl)
+    if not pl:getVehicle() then ISVehicleMenu.showRadialMenuOutside(pl); return end -- :61-65
+    menu:clear()
+    if menu:isReallyVisible() then menu:undisplay(); return end
+    menu:addSlice("vanilla")
     if hotwireSlice then menu:addSlice(hotwireSlice.text, nil, hotwireSlice.fn) end
-    menu:addSlice("Sleep", nil, ISVehicleMenu.onSleep); menu.open = true
+    menu:addSlice("Sleep", nil, ISVehicleMenu.onSleep)
+    menu:addToUIManager()
+    if JoypadState and JoypadState.players[pl:getPlayerNum() + 1] then
+        menu:setHideWhenButtonReleased(Joypad.DPadUp)
+        setJoypadFocus(pl:getPlayerNum(), menu)
+        pl:setJoypadIgnoreAimUntilCentered(true)
+    end
 end
 H.stub("Vehicles/ISUI/ISVehicleMenu")
 ISWorldObjectContextMenu = { getBedQuality = function() return "badBed" end } -- vanilla: any car seat (ISWorldObjectContextMenu.lua:2923-2934)
@@ -1964,11 +1992,108 @@ getSpecificPlayer = realGetSpecific
 
 -- ---------------------------------------------------------------- radial menu
 H.section("radial menu")
+;(function() -- its own function: the file's main chunk is at Lua's 200 locals
+-- V's main ring keeps vanilla's slices (Sleep, the ignition), the Roadster Rocket's thrusters and one "Tesla Controls"
+-- slice (radial_tesla.png, its line naming the switches running now); picking it opens the Tesla switches as a ring of
+-- their own with one slice back to the main ring (user 2026-12-14)
+-- UIManager's next update (the menu fake above)
+local function frame()
+    if menu.pending then menu.inUI, menu.pending = menu.pending == "add", nil end
+end
+-- the ring gone, nothing pending (a test starting from a closed ring)
+local function hideMenu() menu.inUI, menu.pending, menu.visible = false, nil, true end
+-- a pick, mouse or controller: the ring hidden, then the slice's command, then the frame
+local function pick(s)
+    menu:undisplay()
+    local c = s.command
+    if c[1] then c[1](c[2], c[3], c[4], c[5], c[6], c[7]) end
+    frame()
+end
 local p = H.player({ keys = { [tesla.keyId] = true } })
 p.vehicle = tesla
 p.getPlayerNum = function() return 0 end
+function p:setJoypadIgnoreAimUntilCentered(b) self.ignoreAim = b end
 tesla.running = false
-ISVehicleMenu.showRadialMenu(p)
+local CONTROLS, ACTIVE = "IGUI_MinidoracatTesla_Radial_Controls", "IGUI_MinidoracatTesla_Radial_Active"
+-- the harness's getText drops arguments; the running list ("On: %1") keeps its names
+local plainText = getText
+getText = function(k, ...)
+    if k == ACTIVE then return k .. ": " .. tostring((...)) end
+    return plainText(k, ...)
+end
+-- the Tesla switches by icon and title key: none of them on the main ring
+local GENERAL_ICON = { "camp", "charge", "powershare", "outlet", "lightbar", "bdm", "chill", "fridge" }
+local GENERAL_KEY = { "Camp", "ChargeStatus", "Powershare", "Outlet", "RoofLight", "Bdm", "Chill", "Fridge" }
+local ACTIVE_IDS = { "Camp", "Powershare", "Outlet", "RoofLight", "Bdm", "Chill", "Fridge" }
+local function texIs(s, name) return s.tex ~= nil and s.tex.path:find("/" .. name .. ".png", 1, true) ~= nil end
+local function isGeneral(s)
+    local text = s.text:gsub("\n", "")
+    for _, k in ipairs(GENERAL_KEY) do if text:find("IGUI_MinidoracatTesla_Radial_" .. k, 1, true) == 1 then return true end end
+    for _, icon in ipairs(GENERAL_ICON) do if s.tex and s.tex.path:find("/radial_" .. icon .. "[_%.]") then return true end end
+    return false
+end
+local function refersTo(s, v) for i = 2, 7 do if s.command[i] == v then return true end end return false end
+-- the switches the Tesla Controls slice names as running (ACTIVE_IDS order)
+local function active(e)
+    local text, on = e and e.text:gsub("\n", "") or "", {}
+    for _, id in ipairs(ACTIVE_IDS) do if text:find(ACTIVE .. id, 1, true) then on[#on + 1] = id end end
+    return table.concat(on, ",")
+end
+local function entryOf()
+    local e, n = nil, 0
+    for _, s in ipairs(menu.slices) do if texIs(s, "radial_tesla") then e, n = s, n + 1 end end
+    return e, n
+end
+-- every main ring and Tesla ring opened below: what is wrong with one is kept here, checked once at the end
+local ringFaults = {}
+local function checkMain(who)
+    local e, n = entryOf()
+    if n > 1 then ringFaults[#ringFaults + 1] = who .. ": " .. n .. " Tesla Controls slices" end
+    for _, s in ipairs(menu.slices) do
+        if isGeneral(s) then ringFaults[#ringFaults + 1] = who .. ": a Tesla switch on the main ring (" .. s.text .. ")" end
+    end
+    return e
+end
+local function checkSub(who, v)
+    local backs = 0
+    if not menu:isReallyVisible() then ringFaults[#ringFaults + 1] = who .. ": the Tesla ring not shown" end
+    for _, s in ipairs(menu.slices) do
+        if texIs(s, "radial_back") then
+            backs = backs + 1
+        elseif texIs(s, "radial_tesla") or s.command[1] == ISVehicleMenu.onSleep or s.text == "vanilla" then
+            ringFaults[#ringFaults + 1] = who .. ": a main-ring slice on the Tesla ring (" .. s.text .. ")"
+        elseif s.command[1] and not refersTo(s, v) then
+            ringFaults[#ringFaults + 1] = who .. ": a slice not for this car (" .. s.text .. ")"
+        end
+    end
+    if backs ~= 1 then ringFaults[#ringFaults + 1] = who .. ": " .. backs .. " back slices" end
+end
+-- V pressed on a closed ring, then the frame it shows in -> the Tesla Controls slice or nil
+local function openMain(pl, who)
+    hideMenu()
+    ISVehicleMenu.showRadialMenu(pl)
+    frame()
+    return checkMain(who)
+end
+-- the main ring, then its Tesla Controls slice picked -> that slice (the Tesla ring now in `menu`)
+local function openControls(pl, who)
+    local e = openMain(pl, who)
+    if not e then ringFaults[#ringFaults + 1] = who .. ": no Tesla Controls slice"; return nil end
+    pick(e)
+    checkSub(who, pl:getVehicle())
+    return e
+end
+-- the main ring: vanilla's slices, vanilla's Sleep with the bed quality line, one Tesla Controls slice
+local entry = openMain(p, "Model Y passenger")
+check(entry ~= nil and entry.command[1] ~= nil and entry.text:gsub("\n", ""):find(CONTROLS, 1, true) == 1
+    and active(entry) == "" and menu.slices[1].text == "vanilla",
+    "radial main ring: vanilla's slices and one Tesla Controls slice (radial_tesla.png); nothing running, nothing listed")
+local sleep = menu.slices[2]
+check(sleep.text == "Sleep\nTooltip_BedType" and sleep.fn == ISVehicleMenu.onSleep, "radial: vanilla Sleep slice gets the bed quality line")
+pick(entry)
+checkSub("Model Y passenger", tesla)
+check(menu:isReallyVisible() and menu.visible and entryOf() == nil,
+    "Tesla Controls picked (the ring hidden first, as vanilla does): the Tesla ring shown in its place")
 -- a slice's text with its second line's breaks taken out (HUDRadial.lua line2 breaks it to the icon ring's 220 px;
 -- this harness's getText returns the long keys, cut where they reach it)
 local function flat(text) local head, rest = text:match("^([^\n]*)\n(.*)$"); return head and (head .. "|" .. rest:gsub("\n", "")) or text end
@@ -1986,8 +2111,10 @@ getText = function(k, ...)
     if k == "IGUI_MinidoracatTesla_Tip_ChargeStatus" then return "Charge level, power and time to target, all in one card" end
     return realGetText(k, ...)
 end
-ISVehicleMenu.showRadialMenu(p) -- closes
-ISVehicleMenu.showRadialMenu(p)
+ISVehicleMenu.showRadialMenu(p) -- V on the Tesla ring
+frame()
+check(not menu:isReallyVisible() and #menu.slices == 0, "V on the Tesla ring closes it, nothing re-added")
+openControls(p, "Model Y passenger")
 getText = realGetText
 local tipLines, tipOk = {}, true
 for _, s in ipairs(menu.slices) do
@@ -2011,8 +2138,6 @@ do
     l1, rest = T.cutLine(s, 10 * 8, UIFont.Medium)
     check(l1 == "aa word \194\183" and rest == "next", "cutLine: room for the dot: broken after it (" .. l1 .. "|" .. rest .. ")")
 end
-local sleep = menu.slices[2]
-check(sleep.text == "Sleep\nTooltip_BedType" and sleep.fn == ISVehicleMenu.onSleep, "radial: vanilla Sleep slice gets the bed quality line")
 check(ISWorldObjectContextMenu.getBedQuality(p, nil) == "badBed", "bed: not camping -> vanilla bad bed")
 T.Battery.part(tesla):getModData().camp = { by = "x" }
 p.getPrimaryHandItem = function() return nil end
@@ -2020,8 +2145,7 @@ p.getSecondaryHandItem = function() return nil end
 tesla.getSeat = function() return 0 end
 tesla.getPartForSeatContainer = function() return { getItemContainer = function() return { containsTag = function() return false end } end } end
 check(ISWorldObjectContextMenu.getBedQuality(p, nil) == "averageBed", "bed: camping -> average bed (wrapped getBedQuality)")
-menu.open = false
-ISVehicleMenu.showRadialMenu(p)
+local campEntry = openControls(p, "camping")
 for _, s in ipairs(menu.slices) do
     if s.text:gsub("\n", ""):find("Radial_CampOff", 1, true) then
         camp = s
@@ -2029,11 +2153,13 @@ for _, s in ipairs(menu.slices) do
 end
 check(camp.tex.path:find("radial_camp_on.png", 1, true) and camp.text:gsub("\n", ""):find("HUD_CampSub", 1, true),
     "camping: underlined switch keeps the climate explanation")
+check(active(campEntry) == "Camp", "Tesla Controls while camping: its line names Camp mode (" .. active(campEntry) .. ")")
 T.Battery.part(tesla):getModData().camp = nil
 ISVehicleMenu.showRadialMenu(p)
-check(#menu.slices == 0, "radial: second press closes, nothing re-added")
+frame()
+check(#menu.slices == 0 and not menu:isReallyVisible(), "radial: second press closes, nothing re-added")
 tesla.running, tesla.speed = true, 30
-ISVehicleMenu.showRadialMenu(p)
+openControls(p, "Model Y passenger, moving")
 local grey
 for _, s in ipairs(menu.slices) do
     if s.text:gsub("\n", ""):find("Radial_CampOn", 1, true) then grey = s end
@@ -2059,21 +2185,22 @@ for _, c in ipairs({
     { name = "greyed hotwire (no skill)", slice = { text = "ContextMenu_VehicleHotwireSkill" } },
     { name = "no hotwire slice" },
 }) do
-    hotwireSlice, menu.open = c.slice, false
-    ISVehicleMenu.showRadialMenu(p)
+    hotwireSlice = c.slice
+    openMain(p, "Model Y driver, key in a bag")
     local starts, hotwire, at = startSlices()
     local s = menu.slices[at or 0]
+    -- added: after vanilla's own slices (its Sleep is 2nd here); where among the Tesla slices is HUDRadial's to choose
     check(starts == 1 and not hotwire and s.text == "ContextMenu_VehicleStartEngine" and s.command[2] == p
-        and (s.tex or {}).path == "media/ui/vehicles/vehicle_ignitionON.png" and at == (c.slice and 2 or 3),
+        and (s.tex or {}).path == "media/ui/vehicles/vehicle_ignitionON.png" and (c.slice and at == 2 or not c.slice and at > 2),
         "radial, key in a bag, " .. c.name .. ": one Start Engine " .. (c.slice and "in that slot" or "added") .. ", no hotwiring")
 end
-bagKey, hotwireSlice, menu.open = false, { text = "ContextMenu_VehicleHotwire", fn = ISVehicleMenu.onHotwire }, false
-ISVehicleMenu.showRadialMenu(p)
+bagKey, hotwireSlice = false, { text = "ContextMenu_VehicleHotwire", fn = ISVehicleMenu.onHotwire }
+openMain(p, "Model Y driver, no key")
 local starts, hotwire = startSlices()
-check(starts == 0 and hotwire and menu.slices[2].command[1] == ISVehicleMenu.onHotwire,
-    "radial, no key: vanilla hotwiring stays, no Start Engine")
+check(starts == 0 and hotwire and menu.slices[2].command[1] == ISVehicleMenu.onHotwire and entryOf() ~= nil,
+    "radial, no key: vanilla hotwiring stays, no Start Engine; Tesla Controls beside it")
 T.Keys, hotwireSlice, tesla.driver, tesla.isEngineWorking = realKeys, nil, nil, nil
-menu.open = false
+hideMenu()
 
 -- Bioweapon Defense Mode (Specs hepa: anyone inside) and Chill (the driver). The official French name stands in for the
 -- long ones (fr_fr owner's manual): the title breaks inside the ring like the second line
@@ -2098,19 +2225,19 @@ local function fits(s, nLines)
     return n >= nLines
 end
 tesla.driver, tesla.isEngineWorking = nil, nil
-ISVehicleMenu.showRadialMenu(p)
+openControls(p, "Model Y passenger")
 local bdmSlice = sliceOf(FR_ON)
 check(bdmSlice and bdmSlice.text:gsub("\n", " "):find(FR_ON .. " ", 1, true) == 1 and bdmSlice.text:gsub("\n", ""):find("IGUI_MinidoracatTesla_Tip_Bdm", 1, true) and fits(bdmSlice, 3)
     and bdmSlice.tex.path:find("radial_bdm.png", 1, true) and sliceOf("IGUI_MinidoracatTesla_Radial_Chill") == nil,
     "radial, Model Y passenger: Bioweapon Defense Mode, its long title in lines inside the ring, its line; no Chill (driver only)")
 local sent0 = #H.clientSent
-bdmSlice.fn(bdmSlice.a1, bdmSlice.a2, bdmSlice.a3)
+pick(bdmSlice)
 check(#H.clientSent == sent0 + 1 and H.clientSent[#H.clientSent].command == "bdm"
     and H.clientSent[#H.clientSent].args.vid == tesla:getId(), "radial: the slice sends bdm { vid }")
-menu.open = false
+hideMenu()
 tesla.driver, tesla.isEngineWorking = p, function() return false end -- no Start Engine slice in the way
 T.Battery.part(tesla):getModData().bdm = true
-ISVehicleMenu.showRadialMenu(p)
+local bdmEntry = openControls(p, "Model Y driver, BDM on")
 local chillSlice = sliceOf("IGUI_MinidoracatTesla_Radial_ChillOn")
 local offSlice = sliceOf(FR_OFF)
 check(offSlice and fits(offSlice, 3) and offSlice.tex.path:find("radial_bdm_on.png", 1, true)
@@ -2118,20 +2245,21 @@ check(offSlice and fits(offSlice, 3) and offSlice.tex.path:find("radial_bdm_on.p
     and chillSlice and chillSlice.text:gsub("\n", ""):find("Radial_StateOff", 1, true)
     and chillSlice.text:gsub("\n", ""):find("Tip_Chill", 1, true),
     "radial: BDM active, Chill inactive; both explain the effect and show the next action")
+check(active(bdmEntry) == "Bdm", "Tesla Controls, BDM on and Chill off: its line names BDM only (" .. active(bdmEntry) .. ")")
 getText = textOf
-chillSlice.fn(chillSlice.a1, chillSlice.a2, chillSlice.a3)
+pick(chillSlice)
 check(H.clientSent[#H.clientSent].command == "chill" and H.clientSent[#H.clientSent].args.vid == tesla:getId(),
     "radial: the Chill slice sends chill { vid }")
-menu.open = false
+hideMenu()
 T.Battery.part(tesla):getModData().bdm = nil
 local m3car = car({ script = "Base.MinidoracatTesla_Model3", kwh = 30 })
 local p3 = H.player({ keys = { [m3car.keyId] = true } })
 p3.vehicle, p3.getPlayerNum, m3car.driver = m3car, function() return 0 end, p3
 m3car.isEngineWorking = function() return false end
-ISVehicleMenu.showRadialMenu(p3)
+openControls(p3, "Model 3 driver")
 check(sliceOf("IGUI_MinidoracatTesla_Radial_Bdm") == nil and sliceOf("IGUI_MinidoracatTesla_Radial_ChillOn") ~= nil,
     "radial, Model 3 (no HEPA in its manuals): no Bioweapon Defense Mode slice; Chill for its driver")
-menu.open = false
+hideMenu()
 
 ;(function()
     local truck = car({ script = "Base.MinidoracatTesla_Cybertruck", kwh = 80 })
@@ -2152,31 +2280,33 @@ menu.open = false
             "radial: " .. id .. " shows " .. (state or tip) .. " with " .. icon)
         return s
     end
-    local function show()
-        menu.open = false
-        ISVehicleMenu.showRadialMenu(p)
-    end
+    local function show() return openControls(p, "Cybertruck driver") end
     local function fridgeAction(id, icon, state, mode)
         local s = toggle(id, icon, state, nil, true)
-        s.fn(s.a1, s.a2, s.a3)
+        pick(s)
         local req = H.clientSent[#H.clientSent]
         check(req.command == "fridge" and req.args.mode == mode, "radial: fridge requests " .. tostring(mode))
     end
     p.vehicle = truck
-    show()
+    local e = show()
+    check(active(e) == "", "Tesla Controls, Cybertruck, all off: nothing listed (" .. active(e) .. ")")
     toggle("PowershareOn", "powershare", "Off", "HUD_PowershareSub", true)
     toggle("OutletOn", "outlet", "Off", "HUD_OutletSub", true)
     toggle("RoofLightOn", "lightbar", "Off", "Tip_RoofLight", true)
     fridgeAction("FridgeCool", "fridge", "Off", "cool")
     lit, md.chill, md.ps, md.outlet, fridge.fridge = true, true, { on = true }, true, { mode = "cool" }
-    show()
+    e = show()
+    check(active(e) == "Powershare,Outlet,RoofLight,Chill,Fridge",
+        "Tesla Controls, Cybertruck, all on: its line names each running switch (" .. active(e) .. ")")
     toggle("ChillOff", "chill_on", "On", "Tip_Chill", true)
     toggle("RoofLightOff", "lightbar_on", "On", "Tip_RoofLight", true)
     toggle("PowershareOff", "powershare_on", "On", "HUD_PowershareSub", true)
     toggle("OutletOff", "outlet_on", "On", "HUD_OutletSub", true)
     fridgeAction("FridgeFreeze", "fridge_on", "Cool", "freeze")
     stopped, fridge.fridge.mode = true, "freeze"
-    show()
+    e = show()
+    check(active(e) == "RoofLight,Chill,Fridge",
+        "Tesla Controls: Powershare and the outlet on but giving nothing are not listed (" .. active(e) .. ")")
     toggle("PowershareOff", "powershare", nil, "PsStoppedSpot", true)
     toggle("OutletOff", "outlet", nil, "OutletWhy_Gate", true)
     fridgeAction("FridgeOff", "fridge_on", "Freeze", false)
@@ -2188,8 +2318,99 @@ menu.open = false
     T.Truck, T.Fridge, T.mayUseCable, T.psStopWhy, T.outletWhy = oldTruck, oldFridge, may, ps, out
     p.vehicle = tesla
 end)()
-menu.open = false
+hideMenu()
+
+-- back from the Tesla ring: picked like any slice, its removal still waiting for UIManager's update, so vanilla's toggle
+-- must not take the ring as shown and close it; the main ring comes back, its Tesla Controls slice opens the Tesla ring
+-- again
+do
+    tesla.driver, tesla.isEngineWorking = p, function() return false end
+    openControls(p, "Model Y driver")
+    local back
+    for _, s in ipairs(menu.slices) do if texIs(s, "radial_back") then back = s end end
+    if back then pick(back) end
+    local e = checkMain("Model Y driver, back")
+    local sleepOn = false
+    for _, s in ipairs(menu.slices) do if s.command[1] == ISVehicleMenu.onSleep then sleepOn = true end end
+    check(back ~= nil and back.command[1] ~= nil and menu:isReallyVisible() and menu.visible and e ~= nil and sleepOn
+        and menu.slices[1].text == "vanilla",
+        "back (radial_back.png): the main ring again (vanilla's, Sleep, Tesla Controls), shown, not toggled shut")
+    if e then pick(e) end
+    checkSub("Model Y driver, again", tesla)
+    check(e ~= nil and menu:isReallyVisible() and sliceOf("IGUI_MinidoracatTesla_Radial_ChillOn") ~= nil,
+        "back, then Tesla Controls again: the Tesla ring again, the driver's Chill on it")
+    hideMenu()
+end
+-- a controller: the Tesla ring takes its focus as vanilla's own ring does (ISVehicleMenu.lua:237-241)
+do
+    JoypadState.players[1] = { id = 0 }
+    local e = openMain(p, "Model Y driver, controller")
+    menu.hideWhenButtonReleased, menu.focusTo, p.ignoreAim = nil, nil, nil -- vanilla's, for the main ring
+    if e then pick(e) end
+    check(e ~= nil and menu:isReallyVisible() and menu.hideWhenButtonReleased ~= nil and menu.focusTo == menu and p.ignoreAim == true,
+        "a controller: the Tesla ring hides on release, holds its focus, aim ignored until centred")
+    JoypadState.players[1] = nil
+    hideMenu()
+end
+-- a Tesla Controls slice picked after its player left that car, or sat in another: never that car's ring
+do
+    local e = openMain(p, "Model Y driver")
+    local sent = #H.clientSent
+    local function shownFor(v)
+        if not menu:isReallyVisible() then return false end
+        for _, s in ipairs(menu.slices) do if refersTo(s, v) then return true end end
+        return false
+    end
+    p.vehicle = nil
+    if e then pick(e) end
+    check(e ~= nil and not shownFor(tesla) and #H.clientSent == sent, "out of the car, then Tesla Controls: no ring for that car, nothing sent")
+    p.vehicle = tesla
+    e = openMain(p, "Model Y driver")
+    p.vehicle = m3car
+    if e then pick(e) end
+    check(e ~= nil and not shownFor(tesla) and #H.clientSent == sent, "in another car, then the first car's Tesla Controls: not the first car's ring")
+    p.vehicle = tesla
+    hideMenu()
+end
+-- a vanilla car: vanilla's ring only
+do
+    local van = car({ script = "Base.CarNormal" })
+    local pv = H.player({})
+    pv.vehicle, pv.getPlayerNum = van, function() return 0 end
+    openMain(pv, "vanilla car")
+    check(#menu.slices == 2 and menu.slices[1].text == "vanilla" and menu.slices[2].text == "Sleep" and entryOf() == nil,
+        "a vanilla car: vanilla's ring, no Tesla Controls, Sleep without the bed line")
+    hideMenu()
+end
+-- Roadster Rocket: the thrusters keep their own main-ring slice (client Thruster.lua H.radialSlice, its own text and
+-- ring in test_thruster; only the shared Thruster.lua loads here, so a stand-in adds it), not in Tesla Controls
+do
+    local realThr = T.Thruster.radialSlice
+    T.Thruster.radialSlice = function(m, pl, v)
+        if v:isDriver(pl) then m:addSlice("Thrusters", getTexture("media/textures/MinidoracatTesla/HUD/radial_thrust.png"), function() end, pl, v) end
+    end
+    local rr = car({ script = "Base.MinidoracatTesla_Roadster2", kwh = 50 })
+    local pr = H.player({ keys = { [rr.keyId] = true } })
+    pr.vehicle, pr.getPlayerNum, rr.driver, rr.isEngineWorking = rr, function() return 0 end, pr, function() return false end
+    local function thrusters()
+        local n = 0
+        for _, s in ipairs(menu.slices) do if s.tex and s.tex.path:find("/radial_thrust", 1, true) then n = n + 1 end end
+        return n
+    end
+    local e = openMain(pr, "Roadster Rocket driver")
+    local onMain = thrusters()
+    if e then pick(e) end
+    checkSub("Roadster Rocket driver", rr)
+    check(onMain == 1 and e ~= nil and thrusters() == 0,
+        "Roadster Rocket driver: Thrusters stays one slice of its own on the main ring, none in Tesla Controls")
+    T.Thruster.radialSlice = realThr
+    hideMenu()
+end
+check(#ringFaults == 0, "every ring above: one Tesla Controls slice and no Tesla switch on the main ring; on the Tesla ring "
+    .. "one back and only that car's slices" .. (#ringFaults > 0 and (" (" .. table.concat(ringFaults, "; ") .. ")") or ""))
 tesla.driver, tesla.isEngineWorking = nil, nil
+getText = plainText
+end)()
 
 -- the HUD's Chill badge: shown while md.chill, its text drawn in prerender
 dash:setVehicle(tesla)
