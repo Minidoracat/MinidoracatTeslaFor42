@@ -251,8 +251,7 @@ if not isServer() then
     end
     -- One sample per WASH_MS. On the way down, replace that sample (never add another)
     -- with a thicker puff once the car is on the ground's level. Only the server signals a landing.
-    F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.70, 900
-    F.DESCENT = true
+    F.WASH_H, F.WASH_MS, F.WASH_PEAK, F.WASH_LIFE = 1.6, 300, 0.55, 900
     local fanA, fanB, punch, boil, wake = mist("FanA"), mist("FanB"), mist("Punch"), mist("Boil"), mist("Wake")
     -- The dense boost trail (2026-12-02): stay on the actual path, thin after 60%, stop at TRAIL_FADE.
     F.TRAIL_MS, F.TRAIL_PEAK, F.TRAIL_FADE, F.TRAIL_LIFE = 80, 0.9, 1300, 2600
@@ -267,7 +266,7 @@ if not isServer() then
         local dropping = false
         if not trail then
             -- getZ() falls back to zero over a missing square. Use the physical level as in floorAhead.
-            dropping = F.DESCENT and s.sample and ms > s.sample and ms - s.sample <= 550 and s.ground == g
+            dropping = s.sample and ms > s.sample and ms - s.sample <= 550 and s.ground == g
                 and h >= 0 and s.height - h >= 0.3 and math.floor(dz + 0.05) == g
             s.sample, s.height, s.ground = ms, h, g
         end

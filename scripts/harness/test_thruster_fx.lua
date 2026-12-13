@@ -76,7 +76,7 @@ check(shown(v) == "Rear" and #markers == 1 + nb and fog.tex == mist .. "Knot.png
 F.set(v, "land")
 local nl = #F.PUFFS.land
 check(shown(v) == "" and #v.stopped == 1 and v.played[2] == F.SOUND_END and #markers == 1 + nb + nl
-    and markers[2 + nb].sq.x == 100 + F.PUFFS.land[1][1] and markers[2 + nb].sq.y == 100 + F.PUFFS.land[1][2]
+    and markers[2 + nb].sq.x == 99 and markers[2 + nb].sq.y == 99
     and markers[#markers].tex ~= F.GLOW and minutes() == 0 and F.stats.fog == 2,
     "land: all hidden, hiss stopped with its tail, puffs around the car, no glow, minute check off")
 F.set(v, nil)
@@ -90,6 +90,7 @@ for i = 2 + nb, #markers do
     local m = markers[i]
     local z = m.sq.x + m.sq.y
     check(z >= depth, "fog: nearer banks blend over farther ones")
+    check(z <= 200 or math.abs(m.sq.x - m.sq.y) >= 4, "fog: the near banks clear the centre in front of the car")
     depth, banks[m.tex] = z, m
 end
 local centre, outer = banks[mist .. "Punch.png"], banks[mist .. "BreakR.png"]
@@ -542,7 +543,7 @@ do
     F.set(c, "flip")
     H.fire("OnTick")
     local w = markers[#markers]
-    local peak = F.WASH_PEAK * (1 - 0.5 / F.WASH_H)
+    local peak = 0.55 * (1 - 0.5 / F.WASH_H)
     check(#markers == m0 + 1 and w.tex == mist .. "FanA.png" and w.sq.x == 100 and w.sq.y == 140 and w.sq.z == 0
         and math.abs(w.r - 0.8) < 1e-6 and math.abs(w.g - 0.56) < 1e-6 and math.abs(w.b - 0.416) < 1e-6
         and F.stats.wash == w0 + 1 and F.stats.fog == f0,
@@ -655,12 +656,6 @@ do
     sample(2.4)
     F.set(c, "flip")
     check(thin(sample(1.4)) and thick(sample(0.8, 550)), "descent: a changed mode needs a fresh sample")
-    F.set(c, nil)
-    local descent = F.DESCENT
-    F.DESCENT = false
-    F.set(c, "flip")
-    check(not sample(2.4) and thin(sample(1.2)), "descent off: preserve the original thin wash window")
-    F.DESCENT = descent
     F.set(c, nil)
 
     c.dz = rest + 0.5 / FL
