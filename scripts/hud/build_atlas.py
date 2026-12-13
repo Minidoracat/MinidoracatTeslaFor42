@@ -8,8 +8,7 @@
 
 Outputs (overwritten):
   media/textures/MinidoracatTesla/HUD/atlas1x.png, atlas2x.png
-  media/textures/MinidoracatTesla/HUD/radial_camp.png, radial_camp_off.png, radial_charge.png, radial_lightbar.png,
-  radial_powershare(_off).png, radial_outlet(_off).png, radial_bdm.png, radial_chill.png, radial_fridge(_off).png
+  media/textures/MinidoracatTesla/HUD/radial_*.png (white, _on underlined, _off disabled)
   media/textures/MinidoracatTesla/HUD/app_arrow1x.png, app_arrow2x.png (phone app location page arrow, drawn rotated)
   media/textures/MinidoracatTesla/HUD/app_ring.png (phone app summon range: radar and pick map, tinted when drawn)
   media/textures/MinidoracatTesla/HUD/map_car.png, map_round.png (MiniMap car marker and its disc)
@@ -1117,6 +1116,11 @@ def radial_icons():
         tint = Image.new("RGBA", im.size, (r, g, b, 255))
         tint.putalpha(im.getchannel("A"))
         out[key] = tint
+        if key in {"radial_camp", "radial_lightbar", "radial_powershare", "radial_outlet", "radial_bdm", "radial_chill", "radial_fridge"}:
+            active = Image.new("RGBA", im.size)
+            active.paste(tint, (0, -2))
+            ImageDraw.Draw(active).rounded_rectangle((12, 44, 35, 47), radius=2, fill=PAL["accent"])
+            out[key + "_on"] = active
     return out
 
 

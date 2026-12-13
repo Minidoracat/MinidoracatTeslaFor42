@@ -19,6 +19,20 @@ local LINE_W = 220
 -- a slice's second line, broken to the ring's width (Core.lua T.wrapText)
 local function line2(s) return "\n" .. T.wrapText(s, LINE_W, UIFont.Medium) end
 
+-- Label = next action. A blue underline marks an active switch without tinting the white glyph.
+local function control(menu, icon, label, state, desc, fn, ...)
+    local text = T.wrapText(label, LINE_W, UIFont.Medium)
+    if state then text = text .. line2(getText("IGUI_MinidoracatTesla_Radial_State" .. state)) end
+    if desc then text = text .. line2(desc) end
+    local suffix = not fn and "_off" or (state and state ~= "Off" and "_on" or "")
+    menu:addSlice(text, getTexture(TEX .. "radial_" .. icon .. suffix .. ".png"), fn, ...)
+end
+
+local function switch(menu, icon, id, on, tip, fn, ...)
+    local label = getText("IGUI_MinidoracatTesla_Radial_" .. id .. (on and "Off" or "On"))
+    control(menu, icon, label, on and "On" or "Off", getText(tip), fn, ...)
+end
+
 local function onCamp(player, vehicle)
     T.HUD.toggleCamp(player, vehicle)
 end
@@ -50,12 +64,13 @@ end
 local function addSwitch(menu, player, vehicle, id, cmd, on, note)
     local label = getText("IGUI_MinidoracatTesla_Radial_" .. id .. (on and "Off" or "On"))
     local ok, why = T.mayUseCable(player, vehicle, true)
-    local icon = TEX .. "radial_" .. id:lower()
-    if ok then
-        local desc = on and (note and line2(note) or "") or line2(getText("IGUI_MinidoracatTesla_HUD_" .. id .. "Sub"))
-        menu:addSlice(label .. desc, getTexture(icon .. ".png"), onSwitch, player, vehicle, cmd, on)
+    local icon = id:lower()
+    if not ok then
+        control(menu, icon, label, nil, T.denyText(why), nil)
     else
-        menu:addSlice(label .. line2(T.denyText(why)), getTexture(icon .. "_off.png"), nil)
+        local state = on and "On" or "Off"
+        control(menu, icon, label, not note and state or nil, note or getText("IGUI_MinidoracatTesla_HUD_" .. id .. "Sub"),
+            onSwitch, player, vehicle, cmd, on)
     end
 end
 
@@ -81,21 +96,16 @@ local function addSlices(menu, player, vehicle)
         end
     end
     local on = part:getModData().camp ~= nil
-    local label = getText(on and "IGUI_MinidoracatTesla_Radial_CampOff" or "IGUI_MinidoracatTesla_Radial_CampOn")
     local ok, why = true, nil
     local Camp = T.Camp
     if Camp and Camp.canEnable then
         if on then ok, why = Camp.canDisable(player, vehicle, true) else ok, why = Camp.canEnable(player, vehicle, true) end
     end
-    -- the menu shows the hovered slice's text in its centre, one line per \n (RadialMenu.java:157-198):
-    -- second line = what turning it on does, or why it is greyed
     if ok then
-        local desc = on and "" or line2(getText("IGUI_MinidoracatTesla_HUD_CampSub"))
-        menu:addSlice(label .. desc, getTexture(TEX .. "radial_camp.png"), onCamp, player, vehicle)
+        switch(menu, "camp", "Camp", on, "IGUI_MinidoracatTesla_HUD_CampSub", onCamp, player, vehicle)
     else
-        -- greyed: no command
-        local reason = why and line2(T.denyText(why)) or ""
-        menu:addSlice(label .. reason, getTexture(TEX .. "radial_camp_off.png"), nil)
+        local label = getText(on and "IGUI_MinidoracatTesla_Radial_CampOff" or "IGUI_MinidoracatTesla_Radial_CampOn")
+        control(menu, "camp", label, nil, why and T.denyText(why), nil)
     end
     menu:addSlice(getText("IGUI_MinidoracatTesla_Radial_ChargeStatus") .. line2(getText("IGUI_MinidoracatTesla_Tip_ChargeStatus")),
         getTexture(TEX .. "radial_charge.png"), onChargeStatus, player, vehicle)
@@ -114,24 +124,17 @@ local function addSlices(menu, player, vehicle)
     -- the light bar, for the driver like the headlights (Truck.lua roofLight)
     if vehicle:getPartById("RoofLight") and vehicle:isDriver(player) then
         local lit = T.Truck and T.Truck.roofLightOn(vehicle)
-        menu:addSlice(getText(lit and "IGUI_MinidoracatTesla_Radial_RoofLightOff" or "IGUI_MinidoracatTesla_Radial_RoofLightOn")
-            .. line2(getText("IGUI_MinidoracatTesla_Tip_RoofLight")), getTexture(TEX .. "radial_lightbar.png"), onRoofLight, player, vehicle)
+        switch(menu, "lightbar", "RoofLight", lit, "IGUI_MinidoracatTesla_Tip_RoofLight", onRoofLight, player, vehicle)
     end
     -- Bioweapon Defense Mode: anyone inside, like its switch on the climate screen (owner's manuals). The official names
     -- run past the ring in French, Spanish, Polish, Russian ("Activer le mode de défense contre les armes
     -- biologiques"): the title breaks to the ring's width too.
     if spec.hepa then
-        local on = md.bdm == true
-        local title = getText(on and "IGUI_MinidoracatTesla_Radial_BdmOff" or "IGUI_MinidoracatTesla_Radial_BdmOn")
-        menu:addSlice(T.wrapText(title, LINE_W, UIFont.Medium) .. (on and "" or line2(getText("IGUI_MinidoracatTesla_Tip_Bdm"))),
-            getTexture(TEX .. "radial_bdm.png"), onCommand, player, vehicle, "bdm")
+        switch(menu, "bdm", "Bdm", md.bdm == true, "IGUI_MinidoracatTesla_Tip_Bdm", onCommand, player, vehicle, "bdm")
     end
     -- Chill: the driver, moving too (Controls > Dynamics on the real car)
     if vehicle:isDriver(player) then
-        local on = md.chill == true
-        menu:addSlice(getText(on and "IGUI_MinidoracatTesla_Radial_ChillOff" or "IGUI_MinidoracatTesla_Radial_ChillOn")
-            .. (on and "" or line2(getText("IGUI_MinidoracatTesla_Tip_Chill"))), getTexture(TEX .. "radial_chill.png"),
-            onCommand, player, vehicle, "chill")
+        switch(menu, "chill", "Chill", md.chill == true, "IGUI_MinidoracatTesla_Tip_Chill", onCommand, player, vehicle, "chill")
     end
     -- thrusters (Roadster Rocket): the driver; opens its own ring (Thruster.lua H.openRing)
     local thr = T.Thruster and T.Thruster.radialSlice
@@ -144,11 +147,11 @@ local function addSlices(menu, player, vehicle)
         local mode = not f and "cool" or f.mode == "cool" and "freeze" or false
         local label = getText(FRIDGE_KEY[mode] or "IGUI_MinidoracatTesla_Radial_FridgeOff")
         local ok, why = T.Fridge.canSet(player, vehicle, mode, true)
-        -- one icon for every mode like the other switches (the centre text names the mode); _off only when greyed
+        local state = not f and "Off" or f.mode == "cool" and "Cool" or "Freeze"
         if ok then
-            menu:addSlice(label, getTexture(TEX .. "radial_fridge.png"), onFridge, player, vehicle, mode)
+            control(menu, "fridge", label, state, nil, onFridge, player, vehicle, mode)
         else
-            menu:addSlice(label .. (why and line2(T.denyText(why)) or ""), getTexture(TEX .. "radial_fridge_off.png"), nil)
+            control(menu, "fridge", label, state, why and T.denyText(why), nil)
         end
     end
     -- vanilla's own "Sleep" slice (ISVehicleMenu.lua:225): second line = vanilla's bed tooltip (Tooltip_BedType)

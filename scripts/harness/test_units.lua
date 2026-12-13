@@ -52,9 +52,14 @@ H.section("units: the mod option")
 -- Units.lua again with a PZAPI.ModOptions (PZAPI/ModOptions.lua: create, addDescription, addComboBox, addItem)
 local created, boot = {}, nil
 local savedPZAPI, savedUI, savedAdd = PZAPI, MinidoracatUI, Events.OnGameBoot.Add
+local keyboard = Keyboard
+Keyboard = { KEY_NONE = 0 }
 PZAPI = { ModOptions = { create = function(_, id, name)
     local o = { id = id, name = name, texts = {}, combos = {} }
     function o:addDescription(text) self.texts[#self.texts + 1] = text end
+    function o:addKeyBind(id, label, key)
+        return { id = id, label = label, getValue = function() return key end }
+    end
     function o:addComboBox(cid, cname, tooltip)
         local c = { id = cid, name = cname, tooltip = tooltip, items = {} }
         function c:addItem(iname, selected) self.items[#self.items + 1] = { iname, selected } end
@@ -68,6 +73,8 @@ Events.OnGameBoot.Add = function(fn) boot = fn end
 dofile(FILE)
 Events.OnGameBoot.Add = savedAdd
 local o = created[1]
+Keyboard = keyboard
+check(T.Units.appKey:getValue() == 0, "the phone app leaves every key free by default")
 local c = o and o.combos[1]
 check(#created == 1 and o.id == "MinidoracatTesla" and o.name == "IGUI_MinidoracatTesla_Options",
     "one options section, id MinidoracatTesla (in players' ModOptions.ini)")

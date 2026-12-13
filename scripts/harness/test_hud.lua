@@ -1974,7 +1974,9 @@ ISVehicleMenu.showRadialMenu(p)
 local function flat(text) local head, rest = text:match("^([^\n]*)\n(.*)$"); return head and (head .. "|" .. rest:gsub("\n", "")) or text end
 local camp, status
 for _, s in ipairs(menu.slices) do
-    if flat(s.text) == "IGUI_MinidoracatTesla_Radial_CampOn|IGUI_MinidoracatTesla_HUD_CampSub" then camp = s end
+    local text = s.text:gsub("\n", "")
+    if text:find("Radial_CampOn", 1, true) and text:find("Radial_StateOff", 1, true)
+        and text:find("HUD_CampSub", 1, true) then camp = s end
     if flat(s.text) == "IGUI_MinidoracatTesla_Radial_ChargeStatus|IGUI_MinidoracatTesla_Tip_ChargeStatus" then status = s end
 end
 check(camp ~= nil and camp.fn ~= nil and status ~= nil, "radial: camp (enabled) and charging status, each with a what-it-does line")
@@ -2018,6 +2020,15 @@ p.getSecondaryHandItem = function() return nil end
 tesla.getSeat = function() return 0 end
 tesla.getPartForSeatContainer = function() return { getItemContainer = function() return { containsTag = function() return false end } end } end
 check(ISWorldObjectContextMenu.getBedQuality(p, nil) == "averageBed", "bed: camping -> average bed (wrapped getBedQuality)")
+menu.open = false
+ISVehicleMenu.showRadialMenu(p)
+for _, s in ipairs(menu.slices) do
+    if s.text:gsub("\n", ""):find("Radial_CampOff", 1, true) then
+        camp = s
+    end
+end
+check(camp.tex.path:find("radial_camp_on.png", 1, true) and camp.text:gsub("\n", ""):find("HUD_CampSub", 1, true),
+    "camping: underlined switch keeps the climate explanation")
 T.Battery.part(tesla):getModData().camp = nil
 ISVehicleMenu.showRadialMenu(p)
 check(#menu.slices == 0, "radial: second press closes, nothing re-added")
@@ -2025,9 +2036,9 @@ tesla.running, tesla.speed = true, 30
 ISVehicleMenu.showRadialMenu(p)
 local grey
 for _, s in ipairs(menu.slices) do
-    if s.text:find("Radial_CampOn", 1, true) then grey = s end
+    if s.text:gsub("\n", ""):find("Radial_CampOn", 1, true) then grey = s end
 end
-check(grey ~= nil and grey.fn == nil and flat(grey.text):find("|IGUI_MinidoracatTesla_Deny_MOVING", 1, true) ~= nil,
+check(grey ~= nil and grey.fn == nil and grey.text:gsub("\n", ""):find("Deny_MOVING", 1, true) ~= nil,
     "radial: camp greyed with the deny reason while driving")
 
 -- key in a bag (Keys.lua bagKeyStarts): vanilla's hotwire slice, either kind, becomes Start Engine in place
@@ -2074,7 +2085,8 @@ getText = function(k, ...)
     return textOf(k, ...)
 end
 local function sliceOf(key)
-    for _, s in ipairs(menu.slices) do if s.text:gsub("\n", " "):find(key, 1, true) == 1 then return s end end
+    local sep = key:find(" ", 1, true) and " " or ""
+    for _, s in ipairs(menu.slices) do if s.text:gsub("\n", sep):find(key, 1, true) == 1 then return s end end
 end
 -- every line inside the ring's 220 px but the harness's untranslated tip key (no space to break at)
 local function fits(s, nLines)
@@ -2101,9 +2113,11 @@ T.Battery.part(tesla):getModData().bdm = true
 ISVehicleMenu.showRadialMenu(p)
 local chillSlice = sliceOf("IGUI_MinidoracatTesla_Radial_ChillOn")
 local offSlice = sliceOf(FR_OFF)
-check(offSlice and offSlice.text:gsub("\n", " ") == FR_OFF and fits(offSlice, 2)
-    and chillSlice and flat(chillSlice.text) == "IGUI_MinidoracatTesla_Radial_ChillOn|IGUI_MinidoracatTesla_Tip_Chill",
-    "radial, driver, BDM on: Turn off (no second line), and Chill with its line")
+check(offSlice and fits(offSlice, 3) and offSlice.tex.path:find("radial_bdm_on.png", 1, true)
+    and offSlice.text:gsub("\n", ""):find("Radial_StateOn", 1, true) and offSlice.text:gsub("\n", ""):find("Tip_Bdm", 1, true)
+    and chillSlice and chillSlice.text:gsub("\n", ""):find("Radial_StateOff", 1, true)
+    and chillSlice.text:gsub("\n", ""):find("Tip_Chill", 1, true),
+    "radial: BDM active, Chill inactive; both explain the effect and show the next action")
 getText = textOf
 chillSlice.fn(chillSlice.a1, chillSlice.a2, chillSlice.a3)
 check(H.clientSent[#H.clientSent].command == "chill" and H.clientSent[#H.clientSent].args.vid == tesla:getId(),
@@ -2117,6 +2131,63 @@ m3car.isEngineWorking = function() return false end
 ISVehicleMenu.showRadialMenu(p3)
 check(sliceOf("IGUI_MinidoracatTesla_Radial_Bdm") == nil and sliceOf("IGUI_MinidoracatTesla_Radial_ChillOn") ~= nil,
     "radial, Model 3 (no HEPA in its manuals): no Bioweapon Defense Mode slice; Chill for its driver")
+menu.open = false
+
+;(function()
+    local truck = car({ script = "Base.MinidoracatTesla_Cybertruck", kwh = 80 })
+    local md = T.Battery.part(truck):getModData()
+    local oldTruck, oldFridge, may, ps, out = T.Truck, T.Fridge, T.mayUseCable, T.psStopWhy, T.outletWhy
+    local lit, denied, stopped, fridge = false, false, false, {}
+    truck.driver, truck.isEngineWorking, truck.parts.RoofLight = p, function() return false end, {}
+    T.Truck = { roofLightOn = function() return lit end }
+    T.mayUseCable = function() return not denied, "MOVING" end
+    T.psStopWhy = function() return stopped and "spot" or nil end
+    T.outletWhy = function() return stopped and "Gate" or nil end
+    T.Fridge = { part = function() return { getModData = function() return fridge end } end, canSet = T.mayUseCable }
+    local function toggle(id, icon, state, tip, action)
+        local s = sliceOf("IGUI_MinidoracatTesla_Radial_" .. id)
+        local txt = s and s.text:gsub("\n", "") or ""
+        check(s and s.tex.path:find("radial_" .. icon .. ".png", 1, true) and (s.fn ~= nil) == action
+            and (not state or txt:find("Radial_State" .. state, 1, true)) and (not tip or txt:find(tip, 1, true)),
+            "radial: " .. id .. " shows " .. (state or tip) .. " with " .. icon)
+        return s
+    end
+    local function show()
+        menu.open = false
+        ISVehicleMenu.showRadialMenu(p)
+    end
+    local function fridgeAction(id, icon, state, mode)
+        local s = toggle(id, icon, state, nil, true)
+        s.fn(s.a1, s.a2, s.a3)
+        local req = H.clientSent[#H.clientSent]
+        check(req.command == "fridge" and req.args.mode == mode, "radial: fridge requests " .. tostring(mode))
+    end
+    p.vehicle = truck
+    show()
+    toggle("PowershareOn", "powershare", "Off", "HUD_PowershareSub", true)
+    toggle("OutletOn", "outlet", "Off", "HUD_OutletSub", true)
+    toggle("RoofLightOn", "lightbar", "Off", "Tip_RoofLight", true)
+    fridgeAction("FridgeCool", "fridge", "Off", "cool")
+    lit, md.chill, md.ps, md.outlet, fridge.fridge = true, true, { on = true }, true, { mode = "cool" }
+    show()
+    toggle("ChillOff", "chill_on", "On", "Tip_Chill", true)
+    toggle("RoofLightOff", "lightbar_on", "On", "Tip_RoofLight", true)
+    toggle("PowershareOff", "powershare_on", "On", "HUD_PowershareSub", true)
+    toggle("OutletOff", "outlet_on", "On", "HUD_OutletSub", true)
+    fridgeAction("FridgeFreeze", "fridge_on", "Cool", "freeze")
+    stopped, fridge.fridge.mode = true, "freeze"
+    show()
+    toggle("PowershareOff", "powershare", nil, "PsStoppedSpot", true)
+    toggle("OutletOff", "outlet", nil, "OutletWhy_Gate", true)
+    fridgeAction("FridgeOff", "fridge_on", "Freeze", false)
+    denied = true
+    show()
+    toggle("PowershareOff", "powershare_off", nil, "Deny_MOVING", false)
+    toggle("OutletOff", "outlet_off", nil, "Deny_MOVING", false)
+    toggle("FridgeOff", "fridge_off", "Freeze", "Deny_MOVING", false)
+    T.Truck, T.Fridge, T.mayUseCable, T.psStopWhy, T.outletWhy = oldTruck, oldFridge, may, ps, out
+    p.vehicle = tesla
+end)()
 menu.open = false
 tesla.driver, tesla.isEngineWorking = nil, nil
 

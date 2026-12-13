@@ -40,6 +40,8 @@ if PZAPI and PZAPI.ModOptions then
     U.opt = o:addComboBox("Units", "IGUI_MinidoracatTesla_Units")
     U.opt:addItem("IGUI_MinidoracatTesla_UnitsMetric", true)
     U.opt:addItem("IGUI_MinidoracatTesla_UnitsImperial")
+    -- Before the Thrusters section. Vanilla matches the rebind button by its translated label (issue #9).
+    U.appKey = o:addKeyBind("OpenApp", getText("ContextMenu_MinidoracatTesla_OpenApp"), Keyboard.KEY_NONE)
     -- vanilla wipes ModOptions.ini when Apply is pressed with no mod's options at the main menu; the family UI
     -- framework (not required: only when installed) restores this mod's lines. OnGameBoot: every mod's Lua is
     -- loaded and vanilla's load comes after

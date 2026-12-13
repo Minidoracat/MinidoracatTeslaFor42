@@ -1323,6 +1323,48 @@ local me = { getX = function() return 1000 end, getY = function() return 1990 en
 local realSpecific = getSpecificPlayer
 getSpecificPlayer = function() return me end
 local function sentLast() local m = H.clientSent[#H.clientSent]; return m and m.command, m and m.args end
+;(function()
+    local screen, handler, players = MainScreen, ISUIHandler, getNumActivePlayers
+    local menu, dead, inv, oldDead = false, false, myInv, me.isDead
+    local bind = 0
+    MainScreen = { instance = { getIsVisible = function() return menu end } }
+    ISUIHandler = { allUIVisible = true }
+    getNumActivePlayers = function() return 2 end
+    T.Units.appKey = { getValue = function() return bind end }
+    me.isDead = function() return dead end
+    local sent = #H.clientSent
+    H.fire("OnKeyPressed", 0)
+    H.fire("OnKeyPressed", 46)
+    bind = 46
+    menu = true
+    H.fire("OnKeyPressed", 46)
+    menu, ISUIHandler.allUIVisible = false, false
+    H.fire("OnKeyPressed", 46)
+    ISUIHandler.allUIVisible, dead = true, true
+    H.fire("OnKeyPressed", 46)
+    dead, myInv = false, container()
+    H.fire("OnKeyPressed", 46)
+    myInv, bind = inv, 47
+    H.fire("OnKeyPressed", 46)
+    check(not App.get(0) and not App.get(1) and #H.clientSent == sent,
+        "no app or request for unbound, old key, Esc, hidden UI, dead or missing phone key")
+    JoypadState.players[1] = {}
+    files["MinidoracatTesla_phone1.txt"] = "120 80"
+    H.fire("OnKeyPressed", 47)
+    local phone = App.get(1)
+    check(phone and phone.pos and phone.x == 120 and phone.y == 80,
+        "another split-screen player: their own file, read when their app is made")
+    check(not App.get(0) and phone and phone.active and phone.key == 9001 and phone.page == "home",
+        "new binding opens the keyboard player's first paired car, not the controller player's")
+    App.open(1, { keyId = 9002, page = "location" })
+    sent = #H.clientSent
+    H.fire("OnKeyPressed", 47)
+    check(phone.active and phone.page == "location" and phone.key == 9002 and #H.clientSent == sent,
+        "a second press keeps the selected car and page without another request")
+    phone:close()
+    JoypadState.players[1], me.isDead, T.Units.appKey = nil, oldDead, nil
+    MainScreen, ISUIHandler, getNumActivePlayers = screen, handler, players
+end)()
 local a = App.open(0, { keyId = 9001 })
 local function state(t)
     local s = { key = 9001, link = "net", grid = true, car = "MinidoracatTesla_ModelY", x = 1000, y = 2000, pct = 80, km = 600,
@@ -2138,9 +2180,8 @@ a:onMouseDown(5, 5)
 a:close() -- closed mid-drag: no mouse-up will come
 App.open(0, { keyId = 9001 })
 check(not a.moving and a.x == 300, "closed mid-drag: reopened at its spot, not stuck moving")
-files["MinidoracatTesla_phone1.txt"] = "120 80"
 local b2 = App.open(1, { keyId = 9001 })
-check(b2 ~= a and b2.pos and b2.x == 120 and b2.y == 80, "another split-screen player: their own file, read when their app is made")
+check(b2 ~= a and b2.pos and b2.x == 120 and b2.y == 80, "moving the first player's phone leaves the second player's position alone")
 b2:close()
 a.pos = nil
 a:layout()

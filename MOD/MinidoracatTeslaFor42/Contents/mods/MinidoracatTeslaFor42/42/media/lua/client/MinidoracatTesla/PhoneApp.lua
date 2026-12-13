@@ -1,7 +1,7 @@
 -- Tesla app on the phone key (design: plan-phone-app-1027, user answers 2026-10-27; looks after the real Tesla app,
--- decisions.md "手機 App 第一版", mock temp/app-style/restyle.html). Opened from the phone key's right-click menu
--- (KeysUI.lua). While open it asks the server for its car every POLL_MS; the server (server/MinidoracatTesla/Remote.lua)
--- answers holders of that phone key only and checks every command again. Players without the app open cost nothing.
+-- decisions.md "手機 App 第一版", mock temp/app-style/restyle.html). Open from the phone key's right-click menu
+-- (KeysUI.lua) or the optional OpenApp key. While open it polls every POLL_MS. The server (Remote.lua) answers
+-- holders of that phone key only and checks every command again. Players without the app open cost nothing.
 -- The car is named by keyId (self.key) in every request.
 -- One phone key, several cars (decisions.md "手機 App 第二版"): the car name on the home page opens the car list
 -- ("cars" page): every car the phone keys on the player are paired with, then the Teslas VehicleManager lists for this
@@ -357,6 +357,24 @@ function App.open(playerNum, opts)
     return a
 end
 function App.get(playerNum) return apps[playerNum or 0] end
+
+Events.OnKeyPressed.Add(function(key)
+    if key == 0 or not U.appKey or U.appKey:getValue() ~= key then return end
+    if not ISUIHandler.allUIVisible or (MainScreen.instance and MainScreen.instance:getIsVisible()) then return end
+    for pn = 0, getNumActivePlayers() - 1 do
+        local p = getSpecificPlayer(pn)
+        if p and not JoypadState.players[pn + 1] then
+            if p:isDead() then return end
+            local a = apps[pn]
+            if a and a.active then
+                a:bringToTop() -- keep the current car and page, especially during Summon
+            else
+                App.open(pn, {})
+            end
+            return
+        end
+    end
+end)
 
 -- show car `e` (an App.cars entry): its last view at once, then the server's (keyed cars are polled right away)
 function App:select(e)
