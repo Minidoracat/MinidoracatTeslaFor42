@@ -68,13 +68,12 @@ for (const src of [html, i18nSrc.slice(i18nSrc.indexOf("const own ="))]) {
     /\bsetStatus\(\s*[\w.]+,\s*"([^"]+)"/g,
     /\bsetPreviewBadge\([^,]+,\s*"([^"]+)"/g,
     /\bdisable3dPreview\(\s*"([^"]+)"/g,
-    /(?<!\w|searchParams\.)has\(\s*"([^"]+)"/g,
+    /(?:\bi18n\.|(?<![\w.]))has\(\s*"([^"]+)"/g,
   ]) {
     for (const m of src.matchAll(re)) note(m[1]);
   }
 }
 for (const v of ["left", "right", "top", "front", "rear"]) literal.add("view." + v);
-// S3b now throws packNotEmpty from index.html directly.
 for (const k of literal) assert(enKeys.has(k), `index.html uses unknown key "${k}"`);
 for (const p of prefixes) assert([...enKeys].some((k) => k.startsWith(p)), `no key under prefix "${p}"`);
 for (const k of enKeys) {

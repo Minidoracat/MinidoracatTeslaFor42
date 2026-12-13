@@ -76,7 +76,7 @@ function makeFakeModelB64(car) {
   p1.fire("input-mod-id", "input", "ReloadMod28");
   p1.fire("input-mod-name", "input", "Reload Mod 28");
   p1.fire("input-mod-desc", "input", "Original description line");
-  p1.fire("select-base", "change", "red");
+  p1.get("paint-swatches").children.find((b) => b.dataset.paint === "red").click();
   p1.fire("input-livery-suffix", "input", "UnitA");
   p1.fire("input-livery-name", "input", "Unit Alpha");
   p1.tick("checkbox-lightbar", true);
@@ -84,7 +84,7 @@ function makeFakeModelB64(car) {
   p1.api.addCurrentToPack();
 
   await p1.api.loadCarPack("model_3");
-  p1.fire("select-base", "change", "blue");
+  p1.get("paint-swatches").children.find((b) => b.dataset.paint === "blue").click();
   p1.fire("input-livery-suffix", "input", "CabB");
   p1.fire("input-livery-name", "input", "Cab Beta");
   p1.tick("checkbox-taxi-sign", true);
@@ -103,8 +103,9 @@ function makeFakeModelB64(car) {
       teslaLiveryLastMod: JSON.stringify({ modId: "OtherSavedMod", modName: "Other Saved Name" }),
     },
   });
-  assert.equal(p2.get("input-mod-id").value, "OtherSavedMod");
-  assert.equal(p2.get("input-mod-name").value, "Other Saved Name");
+  assert.notEqual(p2.get("input-mod-id").value, "OtherSavedMod");
+  assert.equal(p2.get("input-mod-name").value, "");
+  assert(p2.get("recent-file").textContent.includes("OtherSavedMod.zip"));
 
   await p2.api.loadExistingZip(initialZipBytes, "ReloadMod28.zip");
   assert.equal(p2.get("input-mod-id").value, "ReloadMod28", "Existing zip overrides localStorage Mod ID");
@@ -125,14 +126,14 @@ function makeFakeModelB64(car) {
     assert.equal(buttons.length, 0, "Existing pack entries must not have individual Remove buttons");
   }
 
-  // Non-empty pack list must reject another zip with err.packNotEmpty
-  await assert.rejects(() => p2.api.loadExistingZip(initialZipBytes, "Another.zip"), (e) => e && e.code === "packNotEmpty");
-  assert.equal(p2.get("zip-drop-status").className, "status err");
-  assert.equal(p2.get("zip-drop-status").textContent, p2.i18n.t("err.packNotEmpty"));
+  // Cancelling a switch leaves the original list, its source and its IDs untouched.
+  assert.equal(await p2.api.loadExistingZip(initialZipBytes, "Another.zip"), null);
+  assert.equal(p2.api.getPackEntries()[0].sourceFile, "ReloadMod28.zip");
+  assert.equal(p2.api.getPackEntries().length, 2);
 
   // Add a 3rd livery (Model Y) and verify newly added entry label & Remove button + merged 3-car zip
   await p2.api.loadCarPack("model_y");
-  p2.fire("select-base", "change", "olive");
+  p2.get("paint-swatches").children.find((b) => b.dataset.paint === "olive").click();
   p2.fire("input-livery-suffix", "input", "NewY");
   p2.fire("input-livery-name", "input", "New Y Livery");
   p2.api.addCurrentToPack();
@@ -217,7 +218,7 @@ function makeFakeModelB64(car) {
   const stale = await oldUvBadges(2);
   assert(stale.length === 1 && /uv 1\b.*\b2\b/.test(stale[0].textContent), "uv 1 entry, car now uv 2: one badge naming both");
   assert.equal((await oldUvBadges(1)).length, 0, "an entry at the car's uv: no badge");
-  console.log("PASS (A): 2-car -> reload -> 3-car merge, byte preservation, Mod ID lock/unlock, packNotEmpty, and Step 2 zip routing");
+  console.log("PASS (A): 2-car -> reload -> 3-car merge, byte preservation, Mod ID lock/unlock, cancel switch, and Step 2 zip routing");
 
   // =========================================================================
   // Part B: Hand-edited 42/mod.info + extraFiles (42/poster.png) preserved & missing lines shown
@@ -346,7 +347,7 @@ function makeFakeModelB64(car) {
   // Invisible 3D tab skips setSkin on bake, then flushes on tab switch back
   rt.calls.length = 0;
   p3d.api.setPreviewTab("flat");
-  p3d.fire("select-base", "change", "red");
+  p3d.get("paint-swatches").children.find((b) => b.dataset.paint === "red").click();
   p3d.api.flushBake();
   assert.equal(rt.calls.filter((c) => c[0] === "setSkin").length, 0, "setSkin must not be called while 3D tab is hidden");
   p3d.api.setPreviewTab("3d");
@@ -403,6 +404,7 @@ function makeFakeModelB64(car) {
   const r2Zip = p3d.api.downloadPackZip();
   assert(r2Zip instanceof Uint8Array && r2Zip.length > 100, "Downloading still works when model is null");
 
+  p3d.api.addCurrentToPack();
   // Switching back to model_y re-enables 3D preview because userPreferredPreview remained "3d"
   await p3d.api.loadCarPack("model_y");
   await new Promise((r) => setTimeout(r, 25));
@@ -503,7 +505,7 @@ function makeFakeModelB64(car) {
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(pBoom.api.getPreviewState().viewerModelCarId, "cybertruck");
   rtBoom.state.failSkin = true;
-  pBoom.fire("select-base", "change", "red");
+  pBoom.get("paint-swatches").children.find((b) => b.dataset.paint === "red").click();
   pBoom.fire("input-mod-id", "input", "BoomMod");
   pBoom.fire("input-livery-suffix", "input", "Boom");
   pBoom.fire("input-livery-name", "input", "Boom");
@@ -565,7 +567,8 @@ function makeFakeModelB64(car) {
   pD.fire("input-livery-name", "input", "First");
   pD.api.downloadPackZip();
   assert.notEqual(pD.get("done-draft-note").style.display, "none", "The done box warns that the livery on screen is not in the list");
-  assert(pD.get("done-draft-note").textContent.includes(pD.i18n.t("btn.addToPack")), "The warning names the add button");
+  assert.equal(pD.get("done-draft-note").textContent, pD.i18n.t("done.draftNotInList"));
+  assert(!pD.get("done-actions").hidden);
   pD.api.addCurrentToPack();
   pD.api.downloadPackZip();
   assert.equal(pD.get("done-draft-note").style.display, "none", "No warning when everything downloaded is in the list");

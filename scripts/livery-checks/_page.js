@@ -16,7 +16,12 @@ const inHtml = new Map(
   [...html.matchAll(/<(\w+)\b([^>]*?)\bid="([^"]+)"([^>]*)>/g)].map((m) => {
     const opts = m[1] === "select" ? html.slice(m.index, html.indexOf("</select>", m.index)) : "";
     const first = opts.match(/<option\b[^>]*\bvalue="([^"]*)"/);
-    return [m[3], { tag: m[1], disabled: /\sdisabled\b/.test(m[2] + m[4]), value: first ? first[1] : "" }];
+    const attrs = m[2] + m[4];
+    return [m[3], {
+      tag: m[1], disabled: /\sdisabled\b/.test(attrs), hidden: /\shidden(?:\s|$)/.test(attrs),
+      radio: attrs.match(/type="radio" name="([^"]+)"/)?.[1],
+      value: first ? first[1] : attrs.match(/\svalue="([^"]*)"/)?.[1] || "",
+    }];
   })
 );
 
@@ -155,7 +160,12 @@ async function bootPage(opts = {}) {
       src: "",
       href: "",
       download: "",
-      style: {},
+      style: { setProperty(k, v) { this[k] = v; } },
+      focus() { fakeDoc.activeElement = el; },
+      showModal() {
+        el.returnValue = opts.onDialog?.(el) || "cancel";
+        el.onclose();
+      },
       dataset: {},
       children: [],
       options: [],
@@ -266,7 +276,7 @@ async function bootPage(opts = {}) {
     const h = inHtml.get(id);
     if (!h) return made.find((e) => e.id === id) || null;
     if (!byId.has(id)) {
-      byId.set(id, Object.assign(makeElement(h.tag), { id, disabled: h.disabled, value: h.value }));
+      byId.set(id, Object.assign(makeElement(h.tag), { id, disabled: h.disabled, hidden: h.hidden, value: h.value }));
     }
     return byId.get(id);
   };
@@ -308,6 +318,8 @@ async function bootPage(opts = {}) {
 
   const sandbox = {
     window: null,
+    crypto,
+    confirm: opts.confirm || (() => true),
     document: fakeDoc,
     localStorage: fakeLocalStorage,
     navigator: {
@@ -373,6 +385,10 @@ async function bootPage(opts = {}) {
   };
   const tick = (boxOrId, on) => {
     const el = typeof boxOrId === "string" ? get(boxOrId) : boxOrId;
+    const group = inHtml.get(el.id)?.radio;
+    if (on && group) {
+      for (const [id, attr] of inHtml) if (attr.radio === group) get(id).checked = false;
+    }
     el.checked = Boolean(on);
     if (el.listeners.change) el.listeners.change({ target: el });
   };

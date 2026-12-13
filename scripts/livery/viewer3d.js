@@ -698,7 +698,21 @@
       controls.minDistance = size * 0.35;
       controls.maxDistance = size * 4.5;
       controls.update();
+      controls.saveState();
       render();
+    }
+
+    function adjustView(action) {
+      const step = Math.PI / 12;
+      switch (action) {
+        case "left": controls.rotateLeft(step); break;
+        case "right": controls.rotateLeft(-step); break;
+        case "up": controls.rotateUp(step); break;
+        case "down": controls.rotateUp(-step); break;
+        case "in": controls.dollyIn(0.8); break;
+        case "out": controls.dollyOut(0.8); break;
+        case "reset": controls.reset(); break;
+      }
     }
 
     function setSkin(rgba, w, h) {
@@ -787,6 +801,7 @@
       setSkin,
       setFinish,
       setParts,
+      adjustView,
       dispose,
     };
   }

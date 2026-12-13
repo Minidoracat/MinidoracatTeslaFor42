@@ -807,7 +807,8 @@
     return lines.join("\n") + "\n";
   }
 
-  function buildReadmeText(modId, modName, validatedEntries) {
+  // legacy: the README as written before the enable / spawn / keep-the-ZIP notes, still recognised as the tool's own
+  function buildReadmeText(modId, modName, validatedEntries, legacy) {
     const hasNonCommercial = validatedEntries.some((e) => e.info.nonCommercial);
     const uniqueCars = [];
     const seenCar = new Set();
@@ -843,6 +844,20 @@
       `   (Ensure "${modId}/42/mod.info" exists.)`,
       "3. Multiplayer server: upload this mod to Steam Workshop (or copy it to the server's mods folder) and add both mods in server .ini:",
       `   Mods=\\MinidoracatTeslaFor42;\\${modId}`,
+      ...(legacy ? [] : [
+        `4. In the Mods menu, enable BOTH Tesla Collection (MinidoracatTeslaFor42) and ${modName} (${modId}).`,
+        "",
+        "Spawning Your Vehicles",
+        "----------------------",
+        "- Vehicles from this pack do NOT appear in the world automatically. Spawn each one by its full vehicle ID (the Base. IDs under Included Liveries above).",
+        `- Singleplayer: start the game in debug mode and use the vehicle spawner with the full ID, e.g. Base.${validatedEntries[0].vehicleId}`,
+        "- Multiplayer: ask a server admin to enable both mods on the server and spawn the vehicle by its full ID.",
+        "",
+        "Adding More Liveries Later",
+        "--------------------------",
+        "- Keep the original ZIP of this pack. Open it in the livery tool again to add liveries; the vehicles already in it keep their IDs.",
+        "- Extract the new ZIP over the old folder. Never replace this pack with one that is missing its earlier liveries.",
+      ]),
       "",
       "WARNING: Removing This Mod From an Existing Save",
       "-----------------------------------------------",
@@ -1231,20 +1246,23 @@
     const readmeBytes = read("README.txt");
     if (readmeBytes) {
       const readme = decodeUtf8(readmeBytes).replace(/\r\n/g, "\n");
-      if (readme !== textOf(now, "README.txt")) {
-        // the README carries the name it was written with: a name changed in mod.info alone leaves the tool's own README
-        const title = readme.split("\n", 1)[0];
-        const tail = ` (${parsed.modId})`;
-        let own = false;
-        if (title.endsWith(tail)) {
-          try {
-            own = readme === textOf(built(title.slice(0, -tail.length)), "README.txt");
-          } catch {}
+      // the tool's own README, current or legacy, is written again. It carries the name it was written with:
+      // a name changed in mod.info alone leaves the tool's own README
+      const title = readme.split("\n", 1)[0];
+      const tail = ` (${parsed.modId})`;
+      const names = title.endsWith(tail) ? [parsed.modName, title.slice(0, -tail.length)] : [parsed.modName];
+      const validated = parsed.entries.map((e) => validateEntry(parsed.modId, e));
+      const own = names.some((name) => {
+        try {
+          const clean = validateSingleLine(name, "Mod name");
+          return [false, true].some((legacy) => readme === buildReadmeText(parsed.modId, clean, validated, legacy));
+        } catch {
+          return false;
         }
-        if (!own) {
-          parsed.keep.push("README.txt");
-          parsed.keepBytes["README.txt"] = readmeBytes instanceof Uint8Array ? readmeBytes : new Uint8Array(readmeBytes);
-        }
+      });
+      if (!own) {
+        parsed.keep.push("README.txt");
+        parsed.keepBytes["README.txt"] = readmeBytes instanceof Uint8Array ? readmeBytes : new Uint8Array(readmeBytes);
       }
     }
 

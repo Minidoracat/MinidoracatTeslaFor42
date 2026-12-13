@@ -5,39 +5,52 @@
 A livery pack is a separate mod that adds special looks (police, taxi, camouflage, a company fleet...) to the cars of
 [Minidoracat Tesla Collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237). Each livery is a new
 vehicle that takes a Tesla's body, so it drives, charges, locks and shows up in the phone app like the factory car;
-only the paint is yours. You draw five flat pictures of the car; the tool turns them into the car's texture and writes
-the mod files.
+only the paint is yours. Pick a colour, or draw five flat pictures of the car; the tool turns them into the car's
+texture and writes the mod files.
 
 You need: a Tesla Collection version with livery support (its change notes say "livery packs"; `42.22.2-0.15.5` and
-older do not have it), and an image editor that saves PNG with transparency.
+older do not have it). For graphics, also an image editor that saves PNG with transparency; a plain colour and the
+accessories need none.
 
-First time? Start with the illustrated [tutorial](TUTORIAL.md): from a template to a black-and-white police Cybertruck
-in game, one picture per step.
+First time? Start with the illustrated [tutorial](TUTORIAL.md): a pink Cybertruck without drawing, then a template
+turned into a black-and-white police Cybertruck in game, one picture per step.
 
 ## 1. Make a pack with the web tool
 
 Open the tool: https://minidoracat.github.io/MinidoracatTeslaFor42/livery/
 
 It runs in your browser; your pictures are not uploaded anywhere. The interface language and the light / dark theme
-follow your system by default; switch them in the top-right corner.
+follow your system by default; switch them in the top-right corner (the **Menu** on a narrow screen).
 
-1. **Vehicle & Finish**: pick the car, the base paint (what shows where you draw nothing) and the paint finish (Gloss,
-   Stainless, Matte / Satin, Soft Gloss or Extra Soft; the semi trailer has Trailer Paint only).
-   Press **Download 5 Wireframe Templates (.zip)** for the car's five line-art templates (left, right, top, front,
-   rear) and draw on them. Keep each picture at its template's size and leave the areas you do not paint transparent.
-2. **Views & Accessories**: drop your five PNGs in together; each goes to its slot by the view name in its file name.
-   A view you leave empty stays base paint. Tick the light bar (and pick its lenses: red and blue, red only or blue
-   only), push bar or taxi sign if you want them (section 3; the last two show only for the cars that have them). The
-   preview on the right updates by itself: **3D Car Preview** (drag to turn) or **Flat Texture**.
-3. **Name & Download**: give the livery the name players see in the phone app and an ID suffix (`A-Z a-z 0-9 _`),
-   fill in the Mod ID (every vehicle id starts with it) and the pack's name, and press **Download Mod Pack (.zip)**.
-   For more liveries in the same pack, on the same car or others, press **+ Add Another Livery to Pack** and repeat
-   steps 1-3 before you download. To add to a pack you made before, drop its zip on **Already have a livery pack?**
-   first: the Mod ID stays locked to it and its liveries are kept.
+1. **Car & paint**: pick the car, the base paint (what shows where you draw nothing: a named colour or **Custom** with
+   a hex code such as `#EE91AF`) and the paint finish (Gloss, Stainless, Matte / Satin, Soft Gloss or Extra Soft; the
+   semi trailer has Trailer Paint only). Just changing the paint? Go straight to step 3.
+2. **Graphics & accessories (optional)**: open **Add graphics · templates & PNG**, press **Download 5 Wireframe
+   Templates (.zip)** for the car's five line-art templates (left, right, top, front, rear) and draw on them. That zip
+   is for drawing only; it is not a mod. Keep each picture at its template's size and leave the areas you do not
+   paint transparent, then drop your PNGs in together; each goes to its slot by the view name in its file name. A
+   view you leave empty stays base paint. Under **Add accessories**, pick the light bar (and its lenses: red and
+   blue, red only or blue only), the taxi sign or **No roof accessory** (both sit on the roof), and the push bar
+   (section 3; each shows only for the cars that have it). The preview on the right updates by itself: **3D Car
+   Preview** (drag to turn, or **Rotation & zoom**) or **Flat Texture**.
+3. **Name & Download**: give the livery the name players see in the phone app and press **Download Mod Pack
+   (.zip)**. A new pack gets a Mod ID of `Paint_` and six random letters or digits; a named livery gets the suffix
+   `L01`, `L02`... (skipping every vehicle id already in the list, whatever the case). To choose them yourself, open
+   **Customize IDs & mod name** and set the Mod ID (every vehicle id starts with it), the ID suffix
+   (`A-Z a-z 0-9 _`) and the pack's name before you first add or download the livery; the pack keeps them after
+   that. The download holds the livery on screen; for more liveries in the same pack, on the same car or others,
+   press **Add to list & make another** (the pictures and accessories stay until you clear them) and repeat steps
+   1-3. A livery you change but leave unnamed is not downloaded.
+
+Keep the zip: the tool does not keep your liveries. To add to a pack you made before, press **Open existing .zip**
+(or drop the zip on **Drop your original .zip here to add more liveries.**) first: the Mod ID stays locked to it and
+its liveries are kept, read-only. The tool only reminds you of the last zip's name; without the zip you can only
+start a new pack.
 
 Unzip into `%USERPROFILE%\Zomboid\mods\` (over the old folder when you added to a pack), enable both mods and start a
-game. The pack does not put its cars in the world by itself: spawn one from the debug or admin vehicle spawner
-(`Base.<ModId>_<Car>_<Suffix>`), or add it to the spawn tables (section 4).
+game. The pack does not put its cars in the world by itself: spawn one with the vehicle spawner (solo: in debug mode;
+multiplayer: an admin, with both mods on the server) using its id (`Base.<ModId>_<Car>_<Suffix>`), or add it to the
+spawn tables (section 4).
 
 ### Drawing tips
 

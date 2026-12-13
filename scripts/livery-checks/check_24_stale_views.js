@@ -27,7 +27,7 @@ const { bootPage, metaOf, pngFile } = require("./_page.js");
 
   // 1) Paint changes immediately drop lastResult and flushBake produces the updated pixels
   const origRgba = Buffer.from(api.getLastResult().rgba);
-  fire("select-base", "change", get("select-base").options.find((o) => o.value === "red").value);
+  get("paint-swatches").children.find((b) => b.dataset.paint === "red").click();
   checkInvalidated("base paint changed");
   const redRes = api.flushBake();
   assert(redRes && !Buffer.from(redRes.rgba).equals(origRgba), "flushBake updated pixels for red");
@@ -36,8 +36,6 @@ const { bootPage, metaOf, pngFile } = require("./_page.js");
   checkInvalidated("finish changed");
   assert.equal(api.flushBake().finishAlpha, 252, "matte finish alpha applied");
 
-  fire("select-base", "change", "__custom__");
-  api.flushBake();
   fire("input-custom-color", "input", "#112233");
   checkInvalidated("custom colour changed");
   assert(api.flushBake(), "custom colour re-baked");
@@ -51,6 +49,9 @@ const { bootPage, metaOf, pngFile } = require("./_page.js");
   assert(bake.textContent.includes(`${front.width * 2}x${front.height}`), "the error names the size it got");
 
   api.flushBake();
+  fire("input-livery-name", "input", "Invalid front");
+  assert.throws(() => api.downloadPackZip(), (e) => e.code === "viewSize");
+  assert.equal(downloads.length, 0);
   await dropSlot("front", pngFile(front.width, front.height));
   assert.equal(api.getLoadedViews()[3], true, "a front view of the template size loads");
   assert.equal(get("slot-front").classList.contains("bad"), false, "loading valid view clears bad class");

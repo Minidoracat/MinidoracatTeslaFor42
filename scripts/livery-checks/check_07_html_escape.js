@@ -8,31 +8,24 @@ const { bootPage, collectNodes } = require("./_page.js");
   const { api, get, fire } = await bootPage({ embedded: ["cybertruck"] });
   assert.equal(api.isReady(), true, "App did not finish initializing");
 
-  get("input-mod-id").value = "CleanMod";
-  get("input-livery-suffix").value = "Camo";
-  get("input-livery-name").value = "Urban Camo";
-  api.flushBake();
+  const unsafe = "<img src=x onerror=1>";
+  fire("input-mod-id", "input", unsafe);
+  fire("input-livery-suffix", "input", "Camo");
+  fire("input-livery-name", "input", unsafe);
+  assert(get("preview-vehicle-id").textContent.includes(unsafe));
+  assert.throws(() => api.addCurrentToPack(), /Invalid Mod ID/);
+  fire("input-mod-id", "input", "CleanMod");
   api.addCurrentToPack();
-
-  // Case 1: Clear Mod ID -> <ModId> must be shown literally in textContent, no non-empty innerHTML
   fire("input-mod-id", "input", "");
-  let nodes = collectNodes(get("pack-list"));
-  assert.equal(nodes.some((n) => n.assignedNonEmptyHtml), false, "renderPackList must not assign non-empty innerHTML");
-  assert(
-    nodes.some((n) => n.textContent === "<ModId>_Cybertruck_Camo"),
-    `Expected literal "<ModId>_Cybertruck_Camo" in textContent, got: ${nodes.map((n) => n.textContent).join(" | ")}`
-  );
-
-  // Case 2: HTML injection string in Mod ID -> must stay literal textContent
-  fire("input-mod-id", "input", "<img src=x onerror=1>");
-  nodes = collectNodes(get("pack-list"));
-  assert.equal(nodes.some((n) => n.assignedNonEmptyHtml), false, "renderPackList must not assign non-empty innerHTML");
-  assert(
-    nodes.some((n) => n.textContent === "<img src=x onerror=1>_Cybertruck_Camo"),
-    "Expected raw string in textContent"
-  );
-
-  console.log("PASS: renderPackList uses textContent and preserves literal <ModId>");
+  assert.equal(get("input-mod-id").value, "CleanMod");
+  api.downloadPackZip();
+  for (const target of ["pack-list", "done-id-list"]) {
+    const nodes = collectNodes(get(target));
+    assert(!nodes.some((n) => n.assignedNonEmptyHtml), target + " must not assign non-empty innerHTML");
+    assert(nodes.some((n) => n.textContent.includes(unsafe)), target + " preserves the raw name as text");
+    assert(nodes.some((n) => n.textContent.includes("CleanMod_Cybertruck_Camo")));
+  }
+  console.log("PASS: untrusted names stay literal in the list and the receipt");
 })().catch((err) => {
   console.error(err);
   process.exit(1);
