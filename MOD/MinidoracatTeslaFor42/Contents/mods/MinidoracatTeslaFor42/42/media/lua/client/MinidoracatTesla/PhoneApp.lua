@@ -45,10 +45,11 @@ App.TOAST_MS = 4000
 App.stats = { polls = 0, states = 0, sent = 0, batches = 0 }
 local apps = {} -- [playerNum]
 
-local W, PAD = 340, 20
+local W, PAD = 340, 16
 App.NAV_API = 12 -- MinidoracatMiniMapAPI.navApiVersion with setNavTarget (MiniMap docs/addon-api.md)
 App.SUMMON_API = 1 -- MinidoracatAutoDriveAPI.summonApiVersion: summon with its three modes
 App.SUMMON_MS = 500 -- the summon view (AutoDrive's canSummon / summonState) is read this often, and after each change
+local ZOOM_STEP, ZOOM_MIN, ZOOM_MAX = 0.75, -1.5, 3.0
 -- the client's last view of each car, by keyId: what the car list's grey lines and the MiniMap marker show.
 -- ponytail: one table for all split-screen players (only player 0 gets MiniMap markers); key it by playerNum if
 -- split-screen phone keys ever matter.
@@ -59,11 +60,14 @@ local DIRS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
 local function rgb(hex)
     return { tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255 }
 end
--- the real Tesla app's colours (decisions.md): blue only for main actions, no card fills, a 1 px frame on the control
--- tiles. build_atlas.py PAL app* holds the same hex values and asserts their contrast: change both.
-local C = { bg = rgb("#161718"), text = rgb("#F3F3F3"), text2 = rgb("#8A8B8B"), weak = rgb("#454546"),
-    line = rgb("#2E2F30"), blue = rgb("#3268FE"), ok = HUD.C.ok, warn = HUD.C.warn, white = HUD.C.white,
-    pin = rgb("#E0463B") } -- the summon mock's map pin
+-- Official Tesla mobile app charcoal palette (official/DESIGN.md): flat surfaces, restrained blue, charging green.
+local C = {
+    bg = rgb("#161718"), card = rgb("#1B1C1D"), elev = rgb("#222324"),
+    line = rgb("#2D2D2D"), border = rgb("#3C3C3C"), weak = rgb("#505152"),
+    text = rgb("#F3F3F3"), text2 = rgb("#989999"), text3 = rgb("#8A8B8B"),
+    blue = rgb("#3268FE"), accent = rgb("#4371F4"), mapRing = rgb("#668AEC"),
+    ok = HUD.C.ok, warn = HUD.C.warn, white = HUD.C.white, pin = rgb("#FF3131"),
+}
 
 -- hit areas: id -> { page, server action }; the list rows open the page of their own name. The car list's rows are
 -- made on demand (App:pickButton, ids pick1, pick2, ...).
@@ -82,23 +86,23 @@ local BTN = {
     powershare = { "controls" }, psToggle = { "powershare", "powershare" }, floorDown = { "powershare", "psFloor" },
     floorUp = { "powershare", "psFloor" }, outlet = { "powershare", "outlet" },
     come = { "summon" }, pick = { "summon" }, fwd = { "summon" }, rev = { "summon" }, again = { "summon" },
-    finish = { "summon" }, cancel = { "pick" }, go = { "pick" },
+    finish = { "summon" }, cancel = { "pick" }, go = { "pick" }, zoomIn = { "map" }, zoomOut = { "map" },
 }
 local BTN_ORDER = { "close", "cars", "lock", "qcharge", "qfrunk", "qtrunk", "controls", "location", "summon", "security",
     "charging", "back", "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "map", "navcar", "sentry",
-    "charge", "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go", "powershare", "psToggle", "floorDown",
+    "charge", "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go", "zoomIn", "zoomOut", "powershare", "psToggle", "floorDown",
     "floorUp", "outlet", "kickflip", "backflip" }
--- the joypad's rows per page, top to bottom (buttons not shown are skipped); "cars" and "controls" are built (navRows)
+-- the joypad's rows per page, top to bottom (buttons not shown are skipped); "cars" and "controls" are built (layout)
 local NAV = {
     home = { { "cars", "close" }, { "lock", "qcharge", "qfrunk", "qtrunk" }, { "controls" }, { "location" }, { "summon" },
         { "security" }, { "charging" } },
-    controls = { { "back" } }, -- then the cells two to a row (navRows)
+    controls = { { "back", "close" } }, -- built per car by layoutControls
     location = { { "back" }, { "map" }, { "navcar" } },
     security = { { "back" }, { "sentry" } },
     charging = { { "back" }, { "charge" } },
     cars = { { "back" } },
-    summon = { { "back" }, { "come" }, { "pick" }, { "fwd", "rev" }, { "again" }, { "finish" } },
-    pick = { { "back" }, { "spot" }, { "cancel", "go" } }, -- spot: the map (D-pad moves the pin)
+    summon = { { "back", "zoomIn", "zoomOut", "close" }, { "come" }, { "pick" }, { "fwd", "rev" }, { "again" }, { "finish" } },
+    pick = { { "back", "zoomIn", "zoomOut" }, { "spot" }, { "cancel", "go" } }, -- spot: the map (D-pad moves the pin)
     powershare = { { "back" }, { "floorDown", "floorUp" }, { "psToggle" }, { "outlet" } },
 }
 -- the server actions: dimmed but pressable for a car this phone is not paired with (they say how to add it)
@@ -110,16 +114,18 @@ local LIST = { "controls", "location", "summon", "security", "charging" }
 local LIST_ICON = { controls = "i_carfront", location = "i_nav", summon = "i_wheel", security = "i_shield", charging = "i_bolt" }
 local TITLE = { controls = "Controls", location = "Location", security = "Security", charging = "ChargingTitle", cars = "Cars",
     summon = "Summon", pick = "SummonPick", powershare = "Powershare" }
--- the summon pages' buttons (drawn as the mock's buttons: blue main, white stop, 1 px frame) and the summon each starts
+-- the summon pages' buttons (blue main, white stop, bordered secondary) and the summon each starts
 local SUM_BTNS = { "come", "pick", "fwd", "rev", "again", "finish", "cancel", "go" }
 local SUM_ID = { come = "come", target = "pick" } -- a running summon's button (dumb: fwd / rev by dir)
 local GRID = { "flash", "horn", "chirp", "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip",
     "backflip" }
+-- car-specific extra controls shown below flash/horn on the controls page (when Specs has their field)
+local EXTRA_GRID = { "tonneau", "falcon", "butterfly", "softtop", "wing", "powershare", "kickflip", "backflip" }
 -- a control cell only for cars whose Specs entry (Core.lua T.Specs) has this field; the page shows self.cells (read).
 -- The frunk cell: not on a car without a front trunk (T.hasFrunk)
 local GRID_NEED = { tonneau = "tonneau", falcon = "falcon", butterfly = "butterfly", softtop = "softTop", wing = "wing",
     powershare = "powershare", kickflip = "thruster", backflip = "thruster" }
-local GRID_ICON = { flash = "i_headlight", horn = "i_horn", chirp = "i_horn", frunk = "i_frunk", trunk = "i_trunk", tonneau = "i_tonneau",
+local GRID_ICON = { flash = "i_headlight", horn = "i_horn", chirp = "i_chirp", frunk = "i_frunk", trunk = "i_trunk", tonneau = "i_tonneau",
     falcon = "i_falcon", butterfly = "i_butterfly", softtop = "i_softtop", wing = "i_wing", powershare = "i_powershare" }
 -- the thruster shows (Thruster.lua H.APP) draw the radial ring's icons (build_atlas.py radial_icons), tinted: no i_*
 -- icons of their own in the app's set
@@ -127,7 +133,8 @@ local GRID_TEX = { kickflip = "radial_thrust_kickflip", backflip = "radial_thrus
 -- the tonneau, the Model X's falcon wing doors (both at once, Remote.lua ACT.falcon), the Cybercab's doors (both,
 -- ACT.butterfly), the Roadster's soft top and the Roadster Rocket's wing have no quick button on the home page
 local LIDS = { "frunk", "trunk", "tonneau", "falcon", "butterfly", "softtop", "wing" }
-local HEAD = { "close", "back" } -- header buttons (never scroll)
+local HEAD = { "close", "back" } -- header buttons (never scroll on non-map pages)
+local MAP_FLOAT = { "back", "close", "zoomIn", "zoomOut" } -- floating buttons over the summon/pick map
 local MAIN = { "map", "charge" } -- the blue main actions
 
 local function txt(key, ...) return getText(P .. key, ...) end
@@ -224,7 +231,7 @@ function App.cars(playerNum, p)
         local models = item:hasModData() and item:getModData()[K.PAIRED_CARS]
         for j, id in ipairs(K.pairedIds(item)) do
             if not byKey[id] then
-                local e = { key = id, car = type(models) == "table" and models[j] or nil }
+                local e = { key = id, car = type(models) == "table" and models[j] or nil, pairIdx = j }
                 out[#out + 1], byKey[id] = e, e
             end
         end
@@ -354,7 +361,7 @@ function App:select(e)
         self.st = e.key and App.seen[e.key] or (e.vm and vmState(e)) or nil
         self.stAt = getTimestampMs()
         self.alerts, self.alertsWhy, self.distKey = nil, nil, nil
-        self.sum, self.pin = nil, nil -- the summon view and the picked spot belong to the old car
+        self.sum, self.pin, self.mapZoomDelta = nil, nil, 0 -- the summon view and the picked spot belong to the old car
         self.stLive, self.sumEndAt = false, nil -- the state above is the client's last copy, not the server's word
     end
     self.nextPoll, self.sig = 0, nil
@@ -400,6 +407,7 @@ end
 function App:setPage(page)
     local from = self.page
     self.page, self.scroll, self.sig = page, 0, nil
+    if page ~= "summon" and page ~= "pick" then self.mapZoomDelta = 0 end
     if page == "security" and self.key then self:send("appAlerts", {}) end
     if page == "cars" then self:openList() end
     self:read()
@@ -439,14 +447,11 @@ function App:sendList()
     T.request(self.player, "appStatusAll", { keys = keys })
 end
 
--- this page's joypad rows: NAV, except the car list's (built per app by layout) and the controls page's: its cells two
--- to a row, as layout places them
+-- this page's joypad rows: NAV, except the car list's and controls' (built per app by layout)
 function App:navRows()
     if self.page == "cars" then return self.navCars end
-    if self.page ~= "controls" then return NAV[self.page] end
-    local rows, grid = { NAV.controls[1] }, self.cells or GRID
-    for i = 1, #grid, 2 do rows[#rows + 1] = { grid[i], grid[i + 1] } end
-    return rows
+    if self.page == "controls" then return self.navControls or NAV.controls end
+    return NAV[self.page]
 end
 
 -- ---------------------------------------------------------------- joypad: own rows (NAV), not ISPanelJoypad's grid
@@ -523,7 +528,17 @@ function App:onJoypadDown(button)
         if b and b.shown then b:forceClick() end -- the click sound; nothing when disabled (ISButton.lua forceClick)
     elseif button == Joypad.BButton then
         if self.page == "home" then self:close() else self:setPage(self:upPage()) end
+    elseif (self.page == "pick" or self.page == "summon") and self.useWorldMap then
+        if Joypad.LBumper and button == Joypad.LBumper then self:zoomMap(-ZOOM_STEP)
+        elseif Joypad.RBumper and button == Joypad.RBumper then self:zoomMap(ZOOM_STEP) end
     end
+end
+
+function App:zoomMap(delta)
+    local nextZ = math.max(ZOOM_MIN, math.min(ZOOM_MAX, (self.mapZoomDelta or 0) + delta))
+    if nextZ == (self.mapZoomDelta or 0) then return end
+    self.mapZoomDelta, self.sig = nextZ, nil
+    if self.S then self:read(); self:layout() end
 end
 
 function App:onMouseWheel(del)
@@ -544,6 +559,8 @@ function App:onButton(b)
     local id = b.id
     if id == "close" then return self:close() end
     if id == "back" then return self:setPage(self:upPage()) end
+    if id == "zoomIn" then return self:zoomMap(ZOOM_STEP) end
+    if id == "zoomOut" then return self:zoomMap(-ZOOM_STEP) end
     if BTN[id] and (BTN[id][1] == "summon" or BTN[id][1] == "pick") then return self:onSummon(id) end
     if TITLE[id] then return self:setPage(id) end
     if id == "map" then return self:onMap() end
@@ -904,9 +921,12 @@ function App:summonRead(api)
     local d, ci = 0, 1
     if cx then d, ci = K.bearing(p:getX(), p:getY(), cx, cy) end
     local where = cx and (d < 3 and txt("Here") or txt("DirDist", txt("Dir_" .. DIRS[ci]), distText(d))) or nil
+    self.sSumCar = where and txt("SummonCarAt", where) or nil
+    self.sSumRange = R <= 0 and "" or (U.imperial() and txt("SummonRangeFt", tostring(U.feet(R))) or txt("SummonRange", tostring(R)))
     local phase = sum and sum.phase or "ready"
     local s1, s2, note, why = nil, "", txt("SummonNote"), nil
     self.sumCome, self.sumDumb, self.pinOk, self.sPickNote = false, false, false, txt("SummonPickHint")
+    self.sPickSpot, self.pickSpotOk = nil, false
     if phase == "ready" then
         if not (self.rec and st.link and not self.vmOnly) then
             why = self.sSub2 or self.sSub -- can't reach the car / not on this phone / no record yet
@@ -932,29 +952,31 @@ function App:summonRead(api)
                 self.pinOk = ok == true
                 self.sPickNote = self.pinOk and txt("SummonSpotAt", txt("DirDist", txt("Dir_" .. DIRS[pci]), distText(pd)))
                     or (w and getText(w)) or ""
+                self.sPickSpot, self.pickSpotOk = self.sPickNote, self.pinOk
             end
         end
         if not self.sumCome then self.sPickNote = why or "" end -- the pick page says why too
-        s1 = where and txt("SummonCarAt", where) or self.sSub or ""
-        s2 = R <= 0 and "" or U.imperial() and txt("SummonRangeFt", tostring(U.feet(R))) or txt("SummonRange", tostring(R))
+        s1 = self.sSumCar or self.sSub or ""
+        s2 = self.sSumRange
         note = why or note
     elseif phase == "starting" then
-        s1, s2 = txt("SummonStarting"), txt("SummonChecking")
+        s1, s2, note = txt("SummonStarting"), txt("SummonChecking"), getText(TIP .. "SummonStop")
     elseif phase == "driving" then
         s1 = sum.mode == "target" and txt("SummonToSpot") or sum.mode ~= "dumb" and txt("SummonComing")
             or sum.dir == -1 and txt("SummonRevNow") or sum.dir == 1 and txt("SummonFwdNow") or txt("Driving")
         local dist = ss and ss.vid == vid and tonumber(ss.dist) or d
         local kmh = v and math.floor(math.abs(v:getCurrentSpeedKmHour()) + 0.5) or 0
         s2 = distText(dist) .. sep .. txt(U.imperial() and "SummonMph" or "SummonKmh", tostring(U.len(kmh)))
+        note = getText(TIP .. "SummonStop")
     elseif phase == "arrived" then
         s1 = txt("SummonArrived")
         s2 = where and (d < 3 and where or txt("SummonParkedAt", where)) or ""
         if v and not v:isEngineRunning() then s2 = s2 .. sep .. txt("SummonEngineOff") end
         note = nil
     elseif sum.why then -- refused before it started: the reason in full under the buttons
-        s1, s2, note = txt("SummonRefused"), where and txt("SummonCarAt", where) or "", denyText(sum.why)
+        s1, s2, note = txt("SummonRefused"), self.sSumCar or "", denyText(sum.why)
     else -- stopped on the way: the reason under the buttons too (one headline line cuts AutoDrive's longer ones)
-        s1, s2, note = txt("Done_summon_off"), where and txt("SummonCarAt", where) or "", App.summonText(sum.code)
+        s1, s2, note = txt("Done_summon_off"), self.sSumCar or "", App.summonText(sum.code)
     end
     self.sumPhase, self.sSumState, self.sSumSub, self.sSumNote, self.sumWhy = phase, s1, s2, note, why
     -- the running summon's button (it reads "Stop")
@@ -971,7 +993,7 @@ function App:summonRead(api)
         self.rowAlt.summon = why and txt("SummonRefused") or txt("SummonReady")
     end
     return phase .. "/" .. s1 .. "/" .. s2 .. "/" .. tostring(note) .. "/" .. tostring(self.sumCome) .. tostring(self.sumDumb)
-        .. tostring(self.pinOk) .. "/" .. self.sPickNote
+        .. tostring(self.pinOk) .. "/" .. self.sPickNote .. "/" .. tostring(self.sPickSpot) .. "/" .. tostring(self.sSumRange)
 end
 
 -- the radar's dots (summon page): the car from the player, north up like the world map, inside the circle. Every
@@ -1020,7 +1042,8 @@ function App:read()
     end
     local alertsN = self.alerts and #self.alerts or -1
     local sig = self.page .. hh .. ":" .. mm .. "/" .. tostring(self.toast and self.toast.text) .. "/" .. alertsN .. "/"
-        .. tostring(self.stAt) .. "/" .. tostring(self.alertsWhy) .. (self.page == "cars" and ("/" .. App.seenRev) or "")
+        .. tostring(self.stAt) .. "/" .. tostring(self.alertsWhy) .. "/" .. tostring(self.joyfocus ~= nil) .. "/"
+        .. tostring(self.mapZoomDelta or 0) .. (self.page == "cars" and ("/" .. App.seenRev) or "")
     if sig == self.sig then return self:summonTick(now, false) end
     self.sig = sig
     self.sTime = string.format("%02d:%02d", hh, mm)
@@ -1047,13 +1070,18 @@ function App:read()
     self.carTex = (lv and type(lv.picture) == "string" and getTexture(lv.picture)) or (pic and carTexture(spec.appCar .. pic))
     -- the controls page's cells for this car (GRID_NEED; no frunk cell without a front trunk, no liftgate cell without
     -- a rear trunk: T.hasFrunk, T.hasTrunk)
-    local grid = {}
+    local grid, extra = {}, {}
     local frunk, trunk = T.hasFrunk(spec), T.hasTrunk(spec)
+    self.hasFrunk, self.hasTrunk = frunk, trunk
     for _, id in ipairs(GRID) do
         local need = GRID_NEED[id]
         if (id ~= "frunk" or frunk) and (id ~= "trunk" or trunk) and (not need or (spec and spec[need])) then grid[#grid + 1] = id end
     end
-    self.cells = grid
+    for _, id in ipairs(EXTRA_GRID) do
+        local need = GRID_NEED[id]
+        if not need or (spec and spec[need]) then extra[#extra + 1] = id end
+    end
+    self.cells, self.extraCells = grid, extra
     self.quick = { "lock", "qcharge", frunk and "qfrunk" or nil }
     if trunk then self.quick[#self.quick + 1] = "qtrunk" end
     local sep = getText("IGUI_MinidoracatTesla_Sep")
@@ -1077,8 +1105,11 @@ function App:read()
         or (rec and not link and txt("FootOff")) or nil
     self.packDead = rec and st.soh ~= nil and st.soh <= 0
     -- no km: no range limit (Gas Consumption 0, Remote.lua record); the game fonts have no ∞
+    local rangeStr = rec and txt(imp and "Miles" or "Km", st.km and tostring(U.len(st.km)) or "--") or ""
+    self.sPct = rec and (tostring(st.pct) .. "%") or ""
+    self.sRange = rangeStr
     self.sBat = self.packDead and getText("IGUI_MinidoracatTesla_HUD_PackDead")
-        or rec and (txt(imp and "Miles" or "Km", st.km and tostring(U.len(st.km)) or "--") .. sep .. tostring(st.pct) .. "%") or ""
+        or rec and (rangeStr .. sep .. self.sPct) or ""
     self.pct = rec and st.pct or 0
     self.sWhen = hasPos and (link and txt("JustNow") or ageText(ageH)) or ""
     self.sTitle = TITLE[self.page] and txt(TITLE[self.page]) or ""
@@ -1175,6 +1206,9 @@ function App:read()
     enable(b.close, true, false, "i_close", TIP .. "Close")
     enable(b.back, true, false, "i_back", TIP .. "Back")
     enable(b.cars, true, false, "i_chevdown", TIP .. "Cars")
+    local zd = self.mapZoomDelta or 0
+    enable(b.zoomIn, zd < ZOOM_MAX - 1e-4, false, nil, TIP .. "ZoomIn")
+    enable(b.zoomOut, zd > ZOOM_MIN + 1e-4, false, nil, TIP .. "ZoomOut")
     for _, id in ipairs(LIST) do enable(b[id], true, false, LIST_ICON[id], nil) end
     if vmOnly then -- dim, but a press says how to add this car to the phone
         for _, id in ipairs(REMOTE) do
@@ -1260,6 +1294,380 @@ end
 
 -- ---------------------------------------------------------------- layout (design units x S; y below the header
 -- is in page coordinates, drawn and placed minus self.dy)
+local function layoutHome(self, w, y, pad, tw, u, place, tm)
+    local FH, FHM = self.FH, self.FHM
+    self.yBat = y
+    if self.packDead then
+        self.sBatFit = fitText(self.sBat, tw)
+    else
+        local xPct = pad + u(33)
+        self.xPct = xPct
+        self.sPctFit = fitText(self.sPct or "", math.max(0, tw - u(33)))
+        local pctW = tm:MeasureStringX(UIFont.Small, self.sPctFit)
+        self.xRange = xPct + pctW + u(6)
+        local remW = w - pad - self.xRange
+        local minDot = tm:MeasureStringX(UIFont.Small, "...")
+        self.sRangeFit = (self.sRange and self.sRange ~= "" and remW >= minDot) and fitText(self.sRange, remW) or ""
+        self.sBatFit = fitText(self.sBat, tw - u(33))
+    end
+    y = y + FH + u(4)
+    self.ySub, self.sSubFit = y, fitText(self.sSub, tw)
+    y = y + FH
+    -- why the controls are grey (not reached: last record shown; not on this phone): two lines at most
+    self.sSub2s = self.sSub2 and wrapN(self.sSub2, tw, 2)
+    if self.sSub2 then self.ySub2 = y; y = y + FH * #self.sSub2s end
+    local cw = math.floor(w * 0.72)
+    y = y + u(10)
+    self.yCar = y
+    y = y + math.floor(cw / 2) + u(12)
+    local quick = self.quick or QUICK
+    local slot, qw, qh = tw / #quick, u(48), u(44)
+    for i, id in ipairs(quick) do place(id, pad + (i - 0.5) * slot - qw / 2, y, qw, qh) end
+    y = y + qh + u(14)
+    local rh = math.max(FHM + u(2) + FH, u(36)) + u(16)
+    local rx = pad + u(36)
+    local rw = w - rx - pad - u(20)
+    for _, id in ipairs(LIST) do
+        if id ~= "summon" or self.sumApi then -- no AutoDrive summon API: no Summon row
+            local b = place(id, pad / 2, y, w - pad, rh) -- inset: the focus ring stays inside the phone
+            b.sTitle = fitText(txt(TITLE[id]), rw, UIFont.Medium)
+            local e = self.rowEm[id]
+            b.sEm = e and fitText(e, rw) or nil
+            b.emW = b.sEm and tm:MeasureStringX(UIFont.Small, b.sEm) or 0
+            local s, alt = self.rowSub[id] or "", self.rowAlt[id]
+            if alt and tm:MeasureStringX(UIFont.Small, s) > rw - b.emW then s = alt end
+            b.sSub = fitText(s, rw - b.emW)
+            y = y + rh
+        end
+    end
+    y = y + u(8)
+    self.yLine = y
+    y = y + 1 + u(14)
+    local A = self.A
+    local wm, trim = self.model and A["wm_" .. self.model], self.model and A["trim_" .. self.model]
+    self.wmSpr, self.trimSpr = wm, trim
+    self.yWm = y
+    y = y + (wm and math.floor(wm[4] * self.f) or 0) + u(8)
+    self.yTrim = y
+    y = y + (trim and math.floor(trim[4] * self.f) or 0) + u(6)
+    return y, cw
+end
+
+local function layoutControls(self, w, y, pad, tw, u, place, tm)
+    local FH, FHM = self.FH, self.FHM
+    -- Centered callouts above hood (frunk), roof (lock) and rear (trunk/liftgate) with leader lines
+    local lw = u(64)
+    local bw = math.floor((tw - lw - u(8)) / 2)
+    local callH = FH + u(2) + FH + u(10)
+    local yCall = y + u(4)
+    local callRow = {}
+    if self.hasFrunk ~= false then
+        local fb = place("frunk", pad, yCall, bw, callH)
+        fb.sTitle = fitText(getText(carKey(self.script, P .. "Frunk")), bw - u(4))
+        fb.sSubFit = fitText(fb.sub or "", bw - u(4))
+        callRow[#callRow + 1] = "frunk"
+    end
+    place("lock", math.floor((w - lw) / 2), yCall, lw, callH)
+    callRow[#callRow + 1] = "lock"
+    if self.hasTrunk ~= false then
+        local tb = place("trunk", w - pad - bw, yCall, bw, callH)
+        tb.sTitle = fitText(getText(carKey(self.script, P .. "Trunk")), bw - u(4))
+        tb.sSubFit = fitText(tb.sub or "", bw - u(4))
+        callRow[#callRow + 1] = "trunk"
+    end
+    local cw = math.floor(w * 0.75)
+    local ch = math.floor(cw / 2)
+    local yCar = yCall + callH + u(42)
+    self.yCar = yCar
+    self.ctlLineTop = yCall + callH + u(2)
+    self.ctlLineFrunk = yCar + math.floor(ch * 0.42)
+    self.ctlLineLock = yCar + math.floor(ch * 0.14)
+    self.ctlLineTrunk = yCar + math.floor(ch * 0.28)
+    y = yCar + ch + u(12)
+    -- Borderless two-column flash & horn strip
+    local gap = u(8)
+    local half = math.floor((tw - gap) / 2)
+    local actH = u(6) + u(24) + u(6) + FHM + u(2) + FH + u(6)
+    local fl = place("flash", pad, y, half, actH)
+    fl.titleFont = tm:MeasureStringX(UIFont.Medium, txt("Flash")) <= half - u(8) and UIFont.Medium or UIFont.Small
+    fl.sTitle = fitText(txt("Flash"), half - u(8), fl.titleFont)
+    fl.sSubFit = fitText(fl.sub or "", half - u(8))
+    local hn = place("horn", pad + half + gap, y, half, actH)
+    hn.titleFont = tm:MeasureStringX(UIFont.Medium, txt("Horn")) <= half - u(8) and UIFont.Medium or UIFont.Small
+    hn.sTitle = fitText(txt("Horn"), half - u(8), hn.titleFont)
+    hn.sSubFit = fitText(hn.sub or "", half - u(24))
+    hn.subW = tm:MeasureStringX(UIFont.Small, hn.sSubFit)
+    y = y + actH + u(14)
+    local rows = { { "back", "close" }, callRow, { "flash", "horn" } }
+    -- Car-specific extra controls (tonneau, falcon, butterfly, softtop, wing, powershare, thruster shows)
+    local extras = self.extraCells or {}
+    if #extras > 0 then
+        local exGap = u(10)
+        local exW = math.floor((tw - exGap) / 2)
+        local exH = u(12) + u(22) + u(6) + FH + u(2) + FH + u(10)
+        local exRowH = math.max(FHM + u(2) + FH, u(36)) + u(16)
+        local i = 1
+        while i <= #extras do
+            if i == #extras then
+                local id = extras[i]
+                local eb = place(id, pad, y, tw, exRowH)
+                eb.exFull = true
+                local erw = tw - u(28) - u(32) - (id == "powershare" and u(20) or u(6))
+                eb.sTitle = fitText(getText(carKey(self.script, P .. id:sub(1, 1):upper() .. id:sub(2))), erw, UIFont.Medium)
+                eb.sSubFit = fitText(eb.sub or "", erw)
+                rows[#rows + 1] = { id }
+                y = y + exRowH + exGap
+                i = i + 1
+            else
+                local r = {}
+                for col = 0, 1 do
+                    local id = extras[i + col]
+                    local eb = place(id, pad + col * (exW + exGap), y, exW, exH)
+                    eb.exFull = false
+                    eb.sTitle = fitText(getText(carKey(self.script, P .. id:sub(1, 1):upper() .. id:sub(2))), exW - u(24))
+                    eb.sSubFit = fitText(eb.sub or "", exW - u(24))
+                    r[#r + 1] = id
+                end
+                rows[#rows + 1] = r
+                y = y + exH + exGap
+                i = i + 2
+            end
+        end
+        y = y + u(4)
+    else
+        y = y + u(14)
+    end
+    -- Dedicated lock confirmation sound (F7) toggle card
+    local crw = tw - u(28) - u(32) - u(52)
+    local cb = self.b.chirp
+    cb.sTitle = fitText(txt("Chirp"), crw, UIFont.Medium)
+    cb.sSubs = wrapN(getText(TIP .. "Chirp"), crw, 3)
+    local chH = math.max(FHM + u(2) + FH * #cb.sSubs, u(36)) + u(24)
+    place("chirp", pad, y, tw, chH)
+    rows[#rows + 1] = { "chirp" }
+    self.navControls = rows
+    y = y + chH + u(8)
+    return y, cw
+end
+
+local function layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
+    local FH, FHM, FHL = self.FH, self.FHM, self.FHL
+    local page = self.page
+    local run, phase = self.sumRun, self.sumPhase or "ready"
+    local gap = u(8)
+    local half = math.floor((tw - gap) / 2)
+    local useMap = ISWorldMap.IsAllowed() == true
+    self.useWorldMap = useMap
+    local function sbtn(id, x, by, bw, bh, label, style, on, tip)
+        local b = place(id, x, by, bw, bh)
+        local font = style == "stop" and UIFont.Medium or UIFont.Small
+        b.sTitle, b.style, b.lit, b.tipKey = fitText(label, bw - (style == "stop" and u(36) or u(16)), font), style, on == true, tip
+        b.titleW = style == "stop" and tm:MeasureStringX(font, b.sTitle) or 0
+        b:setEnable(on == true)
+        b.borderColor.a = 0
+        return b
+    end
+    -- Compute bottom sheet text & required height before sizing the upper 60% map so narrow/split screens never hide the map
+    local sheetNeed, sheetTopH, btnH = 0, 0, u(40)
+    local stateStr = self.sSumState or ""
+    if page == "pick" then
+        self.sPickCarFit = self.sSumCar and fitText(self.sSumCar, tw) or nil
+        self.sPickSpotFit = self.sPickSpot and fitText(self.sPickSpot, tw) or nil
+        local hint = (not self.sumCome and self.sumWhy) or (self.joyfocus and txt("SummonPickHintPad") or txt("SummonPickHint"))
+        self.sPickNotes = wrapN(hint or "", tw, 3)
+        sheetTopH = u(14) + (self.sPickCarFit and (FH + u(4)) or 0) + (self.sPickSpotFit and (FH + u(4)) or 0)
+            + u(4) + FH * math.max(1, #self.sPickNotes) + u(14)
+        btnH = u(44)
+        sheetNeed = sheetTopH + btnH + u(12)
+    elseif run then
+        self.sumHeadFont = tm:MeasureStringX(UIFont.Large, stateStr) <= tw and UIFont.Large or UIFont.Medium
+        self.sSumStateFit = fitText(stateStr, tw, self.sumHeadFont)
+        self.sSumSubFit = fitText(self.sSumSub or "", tw)
+        self.sSumNotes = self.sSumNote and wrapN(self.sSumNote, tw, 2) or nil
+        local headH = self.sumHeadFont == UIFont.Large and FHL or FHM
+        sheetTopH = u(16) + headH + u(4) + FH + u(14)
+        btnH = u(48)
+        sheetNeed = sheetTopH + btnH + (self.sSumNotes and (u(8) + FH * #self.sSumNotes) or 0) + u(10)
+    else
+        self.sumHeadFont = phase == "ready" and UIFont.Medium
+            or (tm:MeasureStringX(UIFont.Large, stateStr) <= tw and UIFont.Large or UIFont.Medium)
+        self.sSumStateFit = fitText(stateStr, tw, self.sumHeadFont)
+        self.sSumSubFit = phase ~= "ready" and fitText(self.sSumSub or "", tw) or ""
+        self.sSumNotes = self.sSumNote and wrapN(self.sSumNote, tw, 3) or nil
+        local headH = self.sumHeadFont == UIFont.Large and FHL or FHM
+        sheetTopH = u(12) + headH + (self.sSumSubFit ~= "" and (u(2) + FH) or 0) + u(8)
+        local btnRows = phase == "arrived" and 1 or (phase == "stopped" and ((self.sum and self.sum.adopted) and 1 or 2)
+            or (useMap and 3 or 2))
+        sheetNeed = sheetTopH + btnRows * (btnH + gap) + (self.sSumNotes and (u(2) + FH * #self.sSumNotes) or 0) + u(8)
+    end
+    local wantMap = u(360)
+    local minSheet = (page == "pick" or run) and u(240) or sheetNeed
+    local mh, sheetH
+    if wantMap + math.max(sheetNeed, minSheet) <= availH then
+        mh, sheetH = wantMap, math.max(sheetNeed, minSheet)
+    else
+        mh = math.max(u(110), math.min(wantMap, availH - sheetNeed))
+        mh = math.min(mh, math.max(u(72), availH - u(4)))
+        sheetH = sheetNeed
+    end
+    self.mapY, self.mapH = y, mh
+    if useMap then
+        self:pickMap()
+        place("spot", 0, y, w, mh)
+    end
+    self.radR = math.max(u(24), math.floor(math.min(w - u(32), mh - u(64)) / 2))
+    self.radCX, self.radCY = math.floor(w / 2), y + math.floor(mh / 2) + u(12)
+    if page == "summon" then self:radarPlace() end
+    -- Floating map overlay controls (back, centered status pill, zoom +/- or close)
+    local fb = u(34)
+    local fPad = u(12)
+    place("back", fPad, y + fPad, fb, fb)
+    if (page == "summon" and run) or not useMap then
+        place("close", w - fPad - fb, y + fPad, fb, fb)
+    else
+        place("zoomIn", w - fPad - fb, y + fPad, fb, fb)
+        place("zoomOut", w - fPad - fb, y + fPad + fb + u(4), fb, fb)
+    end
+    local pillHead = page == "pick" and txt("SummonPick") or txt("Summon")
+    local pillSub = self.sSumRange or ""
+    local sep = getText("IGUI_MinidoracatTesla_Sep")
+    local maxPW = math.max(u(60), w - 2 * (fPad + fb + u(6)))
+    local pillTextMax = math.max(u(24), maxPW - u(20))
+    local minDot = tm:MeasureStringX(UIFont.Small, "...")
+    local sHead, sRest, hw, rw2
+    if pillSub ~= "" then
+        sHead = fitText(pillHead, math.floor(pillTextMax * 0.45))
+        hw = tm:MeasureStringX(UIFont.Small, sHead)
+        local rem = pillTextMax - hw
+        if rem >= minDot then
+            sRest = fitText(sep .. pillSub, rem)
+            rw2 = tm:MeasureStringX(UIFont.Small, sRest)
+            if hw + rw2 > pillTextMax then sRest, rw2 = "", 0 end
+        else
+            sRest, rw2 = "", 0
+        end
+    else
+        sHead = fitText(pillHead, pillTextMax)
+        hw = tm:MeasureStringX(UIFont.Small, sHead)
+        sRest, rw2 = "", 0
+    end
+    self.pillHead, self.pillRest, self.pillHW = sHead, sRest, hw
+    self.pillW = math.min(maxPW, hw + rw2 + u(20))
+    self.pillH = math.max(FH + u(10), u(28))
+    self.pillX = math.floor((w - self.pillW) / 2)
+    self.pillY = y + fPad + math.floor((fb - self.pillH) / 2)
+    self.pillBottom = self.pillY + self.pillH
+    -- Bottom control sheet
+    local sy = y + mh
+    self.ySheet = sy
+    local sheetBottom = sy + sheetH
+    if page == "pick" then
+        local ty = sy + u(14)
+        self.yPickCar = self.sPickCarFit and ty or nil
+        if self.sPickCarFit then ty = ty + FH + u(4) end
+        self.yPickSpot = self.sPickSpotFit and ty or nil
+        if self.sPickSpotFit then ty = ty + FH + u(4) end
+        self.yPickNote = ty + u(4)
+        local by = math.max(self.yPickNote + FH * math.max(1, #self.sPickNotes) + u(10), sheetBottom - u(12) - btnH)
+        sbtn("cancel", pad, by, half, btnH, txt("SummonCancel"), "frame", true, nil)
+        sbtn("go", pad + half + gap, by, half, btnH, txt("SummonGo"), "main", self.pinOk and not run, TIP .. "SummonGo")
+        return by + btnH + u(12)
+    elseif run then
+        local ty = sy + u(16)
+        self.ySumState = ty
+        ty = ty + (self.sumHeadFont == UIFont.Large and FHL or FHM) + u(4)
+        self.ySumSub = ty
+        local noteH = self.sSumNotes and (u(8) + FH * #self.sSumNotes) or 0
+        local by = math.max(ty + FH + u(14), sheetBottom - u(10) - noteH - btnH)
+        sbtn(run, pad, by, tw, btnH, txt("SummonStop"), "stop", true, TIP .. "SummonStop")
+        self.ySumNote = by + btnH + u(8)
+        return by + btnH + noteH + u(10)
+    else
+        local ty = sy + u(12)
+        self.ySumState = ty
+        ty = ty + (self.sumHeadFont == UIFont.Large and FHL or FHM) + u(2)
+        self.ySumSub = ty
+        if self.sSumSubFit ~= "" then ty = ty + FH + u(6) else ty = ty + u(6) end
+        if phase == "arrived" then
+            sbtn("finish", pad, ty, tw, btnH, txt("SummonDone"), "main", true, nil)
+            ty = ty + btnH + gap
+        elseif phase == "stopped" then
+            local sum = self.sum or { adopted = true }
+            if not sum.adopted then
+                local tip = sum.mode == "target" and "SummonGo" or sum.mode == "dumb"
+                    and (sum.dir == -1 and "SummonRev" or "SummonFwd") or "SummonCome"
+                sbtn("again", pad, ty, tw, btnH, txt("SummonAgain"), "main", true, TIP .. tip)
+                ty = ty + btnH + gap
+            end
+            sbtn("finish", pad, ty, tw, btnH, txt("SummonDone"), sum.adopted and "main" or "frame", true, nil)
+            ty = ty + btnH + gap
+        else
+            sbtn("come", pad, ty, tw, btnH, txt("SummonCome"), "main", self.sumCome, TIP .. "SummonCome")
+            ty = ty + btnH + gap
+            if useMap then
+                sbtn("pick", pad, ty, tw, btnH, txt("SummonPick"), "frame", self.sumCome, TIP .. "SummonPick")
+                ty = ty + btnH + gap
+            end
+            sbtn("fwd", pad, ty, half, btnH, txt("SummonFwd"), "frame", self.sumDumb, TIP .. "SummonFwd")
+            sbtn("rev", pad + half + gap, ty, half, btnH, txt("SummonRev"), "frame", self.sumDumb, TIP .. "SummonRev")
+            ty = ty + btnH + gap
+        end
+        self.ySumNote = ty + u(2)
+        return ty + u(2) + (self.sSumNotes and FH * #self.sSumNotes or 0) + u(8)
+    end
+end
+
+local function layoutCars(self, w, y, pad, tw, u, place, tm)
+    local FH, FHM = self.FH, self.FHM
+    -- one row per car (App.cars order = pairing order); append #1/#2 only when identical labels cannot be told apart
+    local rows = { { "back" } }
+    self.navCars = rows
+    local rh = math.max(FHM + u(2) + FH, u(36)) + u(16)
+    local rw = tw - u(24) -- room for the current car's check mark
+    self.curPick = nil
+    local list = self.carList or {}
+    local baseLabels, counts = {}, {}
+    for i, e in ipairs(list) do
+        local lbl = App.carLabel(e.key, e.car)
+        baseLabels[i] = lbl
+        counts[lbl] = (counts[lbl] or 0) + 1
+    end
+    -- Prefer phone pairing index (e.pairIdx, matching KeysUI's "Remove from phone" #1/#2 order);
+    -- fall back to per-label sequence if multiple phones collide on the same pairIdx or a VM row has none.
+    local idxOk, seenIdx, seenN = {}, {}, {}
+    for i, e in ipairs(list) do
+        local lbl = baseLabels[i]
+        if counts[lbl] > 1 then
+            if idxOk[lbl] == nil then idxOk[lbl] = true; seenIdx[lbl] = {} end
+            local p = e.pairIdx
+            if not p or seenIdx[lbl][p] then idxOk[lbl] = false else seenIdx[lbl][p] = true end
+        end
+    end
+    for i, e in ipairs(list) do
+        local b = self:pickButton(i)
+        place(b.id, pad / 2, y, w - pad, rh)
+        b.pick = e
+        b.cur = (e.key ~= nil and e.key == self.key) or (e.key == nil and e.oid == self.oid)
+        if b.cur then self.curPick = b.id end
+        local label, suffix = baseLabels[i], ""
+        if counts[label] > 1 then
+            local n
+            if idxOk[label] then n = e.pairIdx
+            else seenN[label] = (seenN[label] or 0) + 1; n = seenN[label] end
+            suffix = " #" .. tostring(n)
+        end
+        b.titleFont = tm:MeasureStringX(UIFont.Medium, label .. suffix) <= rw and UIFont.Medium or UIFont.Small -- long paint names
+        b.sTitle = fitText(label, rw - tm:MeasureStringX(b.titleFont, suffix), b.titleFont) .. suffix
+        b.sSub = fitText(self:carLine(e), rw)
+        rows[#rows + 1] = { b.id }
+        y = y + rh
+    end
+    y = y + u(10)
+    self.yHint = y
+    self.sHints = wrapN(txt("AddCarHint"), tw, 3)
+    return y + FH * #self.sHints + u(12)
+end
+
 function App:layout()
     local tm = getTextManager()
     self.tipKey = nil
@@ -1268,6 +1676,7 @@ function App:layout()
     self.S = S
     local FH, FHM, FHL = tm:getFontHeight(UIFont.Small), tm:getFontHeight(UIFont.Medium), tm:getFontHeight(UIFont.Large)
     self.FH, self.FHM, self.FHL = FH, FHM, FHL
+    self.nWidth = tm:MeasureStringX(UIFont.Small, "N")
     self.A = T.HUDAtlas[2] -- 2x at every S: the 24-unit icons and the wordmark stay sharp at S = 1
     self.tex = getTexture(self.A.tex)
     self.f = S / 2
@@ -1287,13 +1696,14 @@ function App:layout()
         return b
     end
     local page = self.page
-    local y = u(12)
+    local mapPage = page == "summon" or page == "pick"
+    local y = mapPage and u(8) or u(14)
     self.yBar = y
-    y = y + FH + u(14)
+    y = y + FH + (mapPage and u(6) or u(8))
     if page == "home" then
-        local cs = u(28)
+        local cs = u(30)
         self.yName = y
-        place("close", w - pad - cs + u(6), y + math.floor((FHL - cs) / 2), cs, cs)
+        place("close", w - pad - cs + u(4), y + math.floor((FHL - cs) / 2), cs, cs)
         -- the car name + a down chevron: the car list (the real app's vehicle switcher)
         local chev = u(22)
         self.sHead = fitText(self.sName, w - 2 * pad - cs - chev, UIFont.Large)
@@ -1301,76 +1711,30 @@ function App:layout()
         self.xChev = pad + nw + u(4)
         place("cars", pad - u(4), y - u(2), nw + u(8) + chev, FHL + u(4))
         y = y + FHL + u(4)
-    else
+    elseif not mapPage then
         local bs = u(32)
-        place("back", pad - u(8), y, bs, bs)
-        self.xTitle = pad - u(8) + bs + u(4)
+        place("back", pad - u(6), y, bs, bs)
+        local rightReserve = 0
+        if page == "controls" then
+            place("close", w - pad - bs + u(4), y, bs, bs)
+            rightReserve = bs
+        end
+        self.xTitle = pad - u(6) + bs + u(4)
         self.yName = y + math.floor((bs - FHM) / 2)
-        self.sHead = fitText(self.sTitle, w - pad - self.xTitle, UIFont.Medium)
-        y = y + bs + u(12)
+        self.sHead = fitText(self.sTitle, w - pad - self.xTitle - rightReserve, UIFont.Medium)
+        y = y + bs + u(10)
     end
     self.yBody = y
+    -- the toast sits at the bottom, outside the scrolled part
+    local toastH = self.toast and (FH * (self.toast.l2 and 2 or 1) + u(16)) or 0
+    local bottom = mapPage and u(4) or u(12)
+    local availH = math.max(u(96), (sh - 8) - y - toastH - bottom)
     local cw -- the car picture's width
     local tw = w - 2 * pad
     if page == "home" then
-        self.yBat = y
-        self.sBatFit = fitText(self.sBat, self.packDead and tw or (tw - u(30)))
-        y = y + FH + u(2)
-        self.ySub, self.sSubFit = y, fitText(self.sSub, tw)
-        y = y + FH
-        -- why the controls are grey (not reached: last record shown; not on this phone): two lines at most
-        self.sSub2s = self.sSub2 and wrapN(self.sSub2, tw, 2)
-        if self.sSub2 then self.ySub2 = y; y = y + FH * #self.sSub2s end
-        cw = math.floor(w * 0.68)
-        y = y + u(12)
-        self.yCar = y
-        y = y + math.floor(cw / 2) + u(8)
-        local quick = self.quick or QUICK
-        local slot, qw, qh = tw / #quick, u(48), u(40)
-        for i, id in ipairs(quick) do place(id, pad + (i - 0.5) * slot - qw / 2, y, qw, qh) end
-        y = y + qh + u(10)
-        local rh = math.max(FHM + u(2) + FH, u(36)) + u(20)
-        local rx = pad + u(40)
-        local rw = w - rx - pad - u(22)
-        for _, id in ipairs(LIST) do
-            if id ~= "summon" or self.sumApi then -- no AutoDrive summon API: no Summon row
-                local b = place(id, pad / 2, y, w - pad, rh) -- inset: the focus ring stays inside the phone
-                b.sTitle = fitText(txt(TITLE[id]), rw, UIFont.Medium)
-                local e = self.rowEm[id]
-                b.sEm = e and fitText(e, rw) or nil
-                b.emW = b.sEm and tm:MeasureStringX(UIFont.Small, b.sEm) or 0
-                local s, alt = self.rowSub[id] or "", self.rowAlt[id]
-                if alt and tm:MeasureStringX(UIFont.Small, s) > rw - b.emW then s = alt end
-                b.sSub = fitText(s, rw - b.emW)
-                y = y + rh
-            end
-        end
-        y = y + u(8)
-        self.yLine = y
-        y = y + 1 + u(16)
-        local A = self.A
-        local wm, trim = self.model and A["wm_" .. self.model], self.model and A["trim_" .. self.model]
-        self.yWm = y
-        y = y + (wm and math.floor(wm[4] * self.f) or 0) + u(8)
-        self.yTrim = y
-        y = y + (trim and math.floor(trim[4] * self.f) or 0) + u(6)
+        y, cw = layoutHome(self, w, y, pad, tw, u, place, tm)
     elseif page == "controls" then
-        cw = math.floor(w * 0.56)
-        y = y + u(4)
-        self.yCar = y
-        y = y + math.floor(cw / 2) + u(16)
-        local gap = u(12)
-        local cellW = math.floor((tw - gap) / 2)
-        local cellH = u(14) + u(22) + u(8) + FH + u(2) + FH + u(12)
-        local grid = self.cells or GRID
-        for i, id in ipairs(grid) do
-            local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-            local b = place(id, pad + col * (cellW + gap), y + row * (cellH + gap), cellW, cellH)
-            b.sTitle = fitText(getText(carKey(self.script, P .. id:sub(1, 1):upper() .. id:sub(2))), cellW - u(28))
-            b.sSubFit = fitText(b.sub, cellW - u(28))
-        end
-        local rows = math.ceil(#grid / 2)
-        y = y + rows * cellH + (rows - 1) * gap + u(16)
+        y, cw = layoutControls(self, w, y, pad, tw, u, place, tm)
     elseif page == "location" then
         if self.hasPos and self.sDist then
             self.yArrow = y + u(28)
@@ -1426,7 +1790,7 @@ function App:layout()
     elseif page == "charging" then
         self.yState, self.sStateFit = y, fitText(self.sChgState, tw, UIFont.Large)
         y = y + FHL + u(6)
-        self.yBat, self.sBatFit = y, fitText(self.sBat, tw - u(30))
+        self.yBat, self.sBatFit = y, fitText(self.sBat, tw - u(33))
         y = y + FH + u(12)
         self.yKw, self.sKwFit = self.sKw and y, self.sKw and fitText(self.sKw, tw)
         if self.sKw then y = y + FH + u(4) end
@@ -1463,7 +1827,7 @@ function App:layout()
         b.sTitle = fitText(self.sPsBtn, tw - u(16))
         y = y + u(40) + u(16)
         if self.hasOutlet then
-            local rw = tw - u(52)
+            local rw = tw - u(60)
             -- the how-to sentence: 44 characters in Japanese, 99 in German; four lines leave room for a wider
             -- multiplayer font (CatLang draws German about 1.5 times as wide as zomboidSmall)
             local subs = wrapN(self.sOutletSub, rw, 4)
@@ -1473,98 +1837,12 @@ function App:layout()
             ob.sSubs = subs
             y = y + rh + u(10)
         end
-    elseif page == "summon" or page == "pick" then
-        -- the mock's buttons: style "main" (blue), "stop" (white), "frame" (1 px line); lit = usable
-        local bh, gap = u(40), u(8)
-        local function sbtn(id, x, by, bw, label, style, on, tip)
-            local b = place(id, x, by, bw, bh)
-            b.sTitle, b.style, b.lit, b.tipKey = fitText(label, bw - u(16)), style, on == true, tip
-            b:setEnable(on == true)
-            b.borderColor.a = 0
-        end
-        local half = math.floor((tw - gap) / 2)
-        local run, phase = self.sumRun, self.sumPhase or "ready"
-        if page == "summon" then
-            local D = math.min(tw, u(180))
-            self.radR = math.floor(D / 2)
-            self.radCX, self.radCY = math.floor(w / 2), y + u(4) + self.radR
-            y = y + u(4) + D + u(12)
-            self.ySumState, self.sSumStateFit = y, fitText(self.sSumState or "", tw, UIFont.Medium)
-            y = y + FHM + u(2)
-            self.ySumSub, self.sSumSubFit = y, fitText(self.sSumSub or "", tw)
-            y = y + FH + u(8)
-            local stop = txt("SummonStop")
-            if run then -- one button: the running summon's, as "Stop"
-                sbtn(run, pad, y, tw, stop, "stop", true, TIP .. "SummonStop")
-                y = y + bh + gap
-            elseif phase == "arrived" then
-                sbtn("finish", pad, y, tw, txt("SummonDone"), "main", true, nil)
-                y = y + bh + gap
-            elseif phase == "stopped" then
-                local sum = self.sum or { adopted = true } -- (layout between a clear and the next read)
-                if not sum.adopted then -- try again: the same summon (an adopted one lacks its x, y or dir)
-                    local tip = sum.mode == "target" and "SummonGo" or sum.mode == "dumb"
-                        and (sum.dir == -1 and "SummonRev" or "SummonFwd") or "SummonCome"
-                    sbtn("again", pad, y, tw, txt("SummonAgain"), "main", true, TIP .. tip)
-                    y = y + bh + gap
-                end
-                sbtn("finish", pad, y, tw, txt("SummonDone"), sum.adopted and "main" or "frame", true, nil)
-                y = y + bh + gap
-            else
-                sbtn("come", pad, y, tw, txt("SummonCome"), "main", self.sumCome, TIP .. "SummonCome")
-                y = y + bh + gap
-                if ISWorldMap.IsAllowed() then -- same rule as "Show on map" (sandbox Map.AllowWorldMap)
-                    sbtn("pick", pad, y, tw, txt("SummonPick"), "frame", self.sumCome, TIP .. "SummonPick")
-                    y = y + bh + gap
-                end
-                sbtn("fwd", pad, y, half, txt("SummonFwd"), "frame", self.sumDumb, TIP .. "SummonFwd")
-                sbtn("rev", pad + half + gap, y, half, txt("SummonRev"), "frame", self.sumDumb, TIP .. "SummonRev")
-                y = y + bh + gap
-            end
-            self.ySumNote = y + u(2)
-            self.sSumNotes = self.sSumNote and wrapN(self.sSumNote, tw, 3) or nil -- the why in full (AutoDrive's reasons run long)
-            y = y + u(2) + (self.sSumNotes and FH * #self.sSumNotes or 0) + u(8)
-        else
-            local mh = math.floor(tw * 0.8)
-            self:pickMap()
-            place("spot", pad, y, tw, mh)
-            y = y + mh + u(8)
-            self.yPickNote = y
-            self.sPickNotes = wrapN(self.sPickNote or "", tw, 3)
-            y = y + FH * math.max(2, #self.sPickNotes) + u(8) -- two lines kept: the buttons stay put as the note changes
-            sbtn("cancel", pad, y, half, txt("SummonCancel"), "frame", true, nil)
-            sbtn("go", pad + half + gap, y, half, txt("SummonGo"), "main", self.pinOk and not run, TIP .. "SummonGo")
-            y = y + bh + u(8)
-        end
+    elseif mapPage then
+        y = layoutSummon(self, w, y, pad, tw, u, place, tm, availH)
     elseif page == "cars" then
-        -- one row per car (App.cars order); the joypad's rows follow them
-        local rows = { { "back" } } -- this app's own rows (split screen: each player's list is its own length)
-        self.navCars = rows
-        local rh = math.max(FHM + u(2) + FH, u(36)) + u(20)
-        local rw = tw - u(24) -- room for the current car's check mark (18 units, centred 10 in from the edge)
-        self.curPick = nil
-        for i, e in ipairs(self.carList or {}) do
-            local b = self:pickButton(i)
-            place(b.id, pad / 2, y, w - pad, rh)
-            b.pick = e
-            b.cur = (e.key ~= nil and e.key == self.key) or (e.key == nil and e.oid == self.oid)
-            if b.cur then self.curPick = b.id end
-            local label = App.carLabel(e.key, e.car)
-            b.titleFont = tm:MeasureStringX(UIFont.Medium, label) <= rw and UIFont.Medium or UIFont.Small -- long paint names
-            b.sTitle = fitText(label, rw, b.titleFont)
-            b.sSub = fitText(self:carLine(e), rw)
-            rows[#rows + 1] = { b.id }
-            y = y + rh
-        end
-        y = y + u(10)
-        self.yHint = y
-        self.sHints = wrapN(txt("AddCarHint"), tw, 3)
-        y = y + FH * #self.sHints + u(12)
+        y = layoutCars(self, w, y, pad, tw, u, place, tm)
     end
     if cw then self.carX, self.carW, self.carH = math.floor((w - cw) / 2), cw, math.floor(cw / 2) end
-    -- the toast sits at the bottom, outside the scrolled part
-    local toastH = self.toast and (FH * (self.toast.l2 and 2 or 1) + u(16)) or 0
-    local bottom = u(12)
     local h = math.min(y + toastH + bottom, sh - 8)
     self.yBodyEnd = h - toastH - bottom
     self.yToast = self.toast and (self.yBodyEnd + u(8)) or nil
@@ -1617,98 +1895,485 @@ local function flush(self)
     self.n = 0
 end
 
--- a t-px rounded frame (no card fill: the inside is the phone's background again)
-local function frame(self, x, y, w, h, r, t, c, a)
+-- a t-px rounded frame; `...` optional interior fill color (default: phone background C.bg)
+local function frame(self, x, y, w, h, r, t, c, a, ...)
+    local fill = ...
     HUD.rrect(self, x, y, w, h, r, c, a)
-    HUD.rrect(self, x + t, y + t, w - 2 * t, h - 2 * t, math.max(0, r - t), C.bg, 1)
+    HUD.rrect(self, x + t, y + t, w - 2 * t, h - 2 * t, math.max(0, r - t), fill or C.bg, 1)
 end
+-- hollow rectangular outline (never paints over card/map interiors)
+local function boxOutline(self, x, y, w, h, t, c, a)
+    HUD.rect(self, x, y, w, t, c, a)
+    HUD.rect(self, x, y + h - t, w, t, c, a)
+    HUD.rect(self, x, y + t, t, math.max(0, h - 2 * t), c, a)
+    HUD.rect(self, x + w - t, y + t, t, math.max(0, h - 2 * t), c, a)
+end
+-- joypad focus ring: 2 px accent blue (#4371F4), distinct from active/selected state indicators
 local function focusRing(self, b)
     local S = self.S
-    local g = math.floor(3 * S)
-    frame(self, b.x - g, b.y - g, b.width + 2 * g, b.height + 2 * g, 8 * S, math.max(1, math.floor(2 * S)), C.text, 1)
+    local t = math.max(1, math.floor(2 * S))
+    if b.id == "spot" then
+        boxOutline(self, b.x, b.y, b.width, b.height, t, C.accent, 1)
+        return
+    end
+    local g = math.floor(2 * S)
+    local x = math.max(0, b.x - g)
+    local y = math.max(0, b.y - g)
+    local rw = math.min(self.width - x, b.width + 2 * g)
+    local rh = math.min(self.height - y, b.height + 2 * g)
+    boxOutline(self, x, y, rw, rh, t, C.accent, 1)
 end
--- an 18-unit atlas icon scaled to `size` units, centred on (cx, cy)
+-- an 18-unit atlas icon scaled to `size` units, centred on (cx, cy). Falls back from i_chirp to i_horn until atlas rebuild.
 local function icon(self, name, cx, cy, size, c, a)
+    local spr = self.A[name] or (name == "i_chirp" and self.A.i_horn)
+    if not spr then return end
     local S = self.S
-    HUD.spr(self, self.A[name], cx - size * S / 2, cy - size * S / 2, c, a, size / 18)
+    HUD.spr(self, spr, cx - size * S / 2, cy - size * S / 2, c, a, size / 18)
 end
+-- official app-home/af2 green battery glyph (24x11 rounded shell + 2x5 terminal + green/low-warn fill)
 local function batteryBar(self, x, y)
     local S = self.S
-    local bw, bh = math.floor(22 * S), math.max(2, math.floor(9 * S))
+    local bw, bh = math.floor(24 * S), math.max(6, math.floor(11 * S))
     local by = y + math.floor((self.FH - bh) / 2)
-    HUD.rrect(self, x, by, bw, bh, 2 * S, C.weak, 1)
-    HUD.rrect(self, x, by, math.max(2 * S, bw * self.pct / 100), bh, 2 * S, self.pct < 20 and C.warn or C.text2, 1)
+    local padIn = math.max(1, math.floor(1.5 * S))
+    HUD.rrect(self, x, by, bw, bh, 2.5 * S, C.border, 1)
+    HUD.rrect(self, x + 1, by + 1, math.max(1, bw - 2), math.max(1, bh - 2), 1.5 * S, C.elev, 1)
+    local capW, capH = math.max(2, math.floor(2 * S)), math.max(3, math.floor(5 * S))
+    HUD.rect(self, x + bw + 1, by + math.floor((bh - capH) / 2), capW, capH, C.weak, 1)
+    local innerW = math.max(0, bw - 2 * padIn)
+    local fillW = math.floor(innerW * math.max(0, math.min(100, self.pct or 0)) / 100 + 0.5)
+    if fillW > 0 then
+        local fc = (self.pct or 0) < 20 and C.warn or C.ok
+        HUD.rrect(self, x + padIn, by + padIn, math.max(2, fillW), math.max(2, bh - 2 * padIn), 1.5 * S, fc, 1)
+    end
 end
--- a row's on / off switch at its right end (Sentry Mode, the bed outlet)
-local function switchKnob(self, b, o)
-    local S, pad = self.S, self.pad
+-- a row's on / off pill switch at its right end; optional inset from phone edge (cards pass card inset)
+local function switchKnob(self, b, o, ...)
+    local S = self.S
+    local rightInset = ...
     local tw, th = math.floor(40 * S), math.floor(22 * S)
-    local tx, ty = self.width - pad - tw, b.cy - o + math.floor((b.ch - th) / 2)
+    local tx = rightInset and (b.cx + b.cw - rightInset - tw) or (self.width - self.pad - tw)
+    local ty = b.cy - o + math.floor((b.ch - th) / 2)
     local a = b.lit and 1 or 0.4
     HUD.rrect(self, tx, ty, tw, th, th / 2, b.on and C.blue or C.weak, a)
     local k = th - math.floor(4 * S)
     HUD.rrect(self, b.on and (tx + tw - k - 2 * S) or (tx + 2 * S), ty + 2 * S, k, k, k / 2, b.on and C.white or C.text2, a)
 end
+-- slim 3 px scroll thumb on the right edge when the page scrolls
+local function drawScrollBar(self)
+    if self.scrollMax <= 0 then return end
+    local S = self.S
+    local viewH = self.yBodyEnd - self.yBody
+    local totalH = viewH + self.scrollMax
+    if viewH <= 0 or totalH <= 0 then return end
+    local thumbH = math.max(math.floor(20 * S), math.floor(viewH * viewH / totalH))
+    local travel = math.max(0, viewH - thumbH)
+    local ty = self.yBody + math.floor(travel * (self.scroll / self.scrollMax))
+    local tw = math.max(2, math.floor(3 * S))
+    HUD.rrect(self, self.width - tw - math.floor(3 * S), ty, tw, thumbH, tw / 2, C.weak, 0.75)
+end
+-- Liang-Barsky clip of a line segment to [0, maxX] x [0, maxY] (pure numbers, zero allocation)
+local function clipLine(x1, y1, x2, y2, maxX, maxY)
+    local dx, dy = x2 - x1, y2 - y1
+    local t0, t1 = 0, 1
+    local function edge(p, q)
+        if p == 0 then return q >= 0 end
+        local r = q / p
+        if p < 0 then
+            if r > t1 then return false end
+            if r > t0 then t0 = r end
+        else
+            if r < t0 then return false end
+            if r < t1 then t1 = r end
+        end
+        return true
+    end
+    if not (edge(-dx, x1) and edge(dx, maxX - x1) and edge(-dy, y1) and edge(dy, maxY - y1)) then return nil end
+    return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
+end
+
 local PS_ADJ = { "floorDown", "floorUp" } -- the Powershare page's discharge limit -/+
+local CALLOUTS = { "frunk", "lock", "trunk" }
+
+local function drawHomePre(self, S, w, o, pad)
+    if self.rec and not self.packDead then batteryBar(self, pad, self.yBat - o) end
+    local uw, uh = math.floor(12 * S), math.max(2, math.floor(2 * S))
+    for _, id in ipairs(self.quick or QUICK) do
+        local b = self.b[id]
+        local active = b.lit and b.on
+        local c = not b.lit and C.weak or (id == "qcharge" and active and C.ok or (active and C.white or C.text2))
+        local cx, cy = b.cx + b.cw / 2, b.cy - o + b.ch / 2
+        icon(self, b.icon, cx, cy - (active and math.floor(2 * S) or 0), 24, c, 1)
+        if active then
+            local uc = id == "qcharge" and C.ok or C.accent
+            HUD.rrect(self, cx - uw / 2, b.cy - o + b.ch - math.floor(5 * S), uw, uh, uh / 2, uc, 1)
+        end
+    end
+    for _, id in ipairs(LIST) do
+        local b = self.b[id]
+        if b.shown then
+            local cy = b.cy - o + b.ch / 2
+            icon(self, b.icon, pad + 10 * S, cy, 20, C.text2, 1)
+            icon(self, "i_chev", w - pad - 8 * S, cy, 16, C.weak, 1)
+        end
+    end
+    HUD.rect(self, pad, self.yLine - o, w - 2 * pad, 1, C.line, 1)
+    if self.wmSpr then HUD.spr(self, self.wmSpr, pad, self.yWm - o, C.white, 1) end
+    if self.trimSpr then HUD.spr(self, self.trimSpr, pad, self.yTrim - o, C.text3, 1) end
+end
+
+local function drawHomeText(self, S, o, pad, jo, c, c2)
+    local Sm = UIFont.Small
+    if self.packDead then
+        jo:DrawText(Sm, self.sBatFit, pad, self.yBat - o, C.warn[1], C.warn[2], C.warn[3], 1)
+    elseif self.rec then
+        jo:DrawText(Sm, self.sPctFit, self.xPct, self.yBat - o, c[1], c[2], c[3], 1)
+        if self.sRangeFit ~= "" then jo:DrawText(Sm, self.sRangeFit, self.xRange, self.yBat - o, c2[1], c2[2], c2[3], 1) end
+    end
+    jo:DrawText(Sm, self.sSubFit, pad, self.ySub - o, c2[1], c2[2], c2[3], 1)
+    if self.sSub2s then
+        for i = 1, #self.sSub2s do jo:DrawText(Sm, self.sSub2s[i], pad, self.ySub2 + (i - 1) * self.FH - o, c2[1], c2[2], c2[3], 1) end
+    end
+    local rx = pad + math.floor(36 * S + 0.5)
+    local cw2 = C.white
+    for _, id in ipairs(LIST) do
+        local b = self.b[id]
+        if b.shown then
+            local ty = b.cy - o + math.floor((b.ch - self.FHM - math.floor(2 * S) - self.FH) / 2)
+            jo:DrawText(UIFont.Medium, b.sTitle, rx, ty, cw2[1], cw2[2], cw2[3], 1)
+            local sy = ty + self.FHM + math.floor(2 * S)
+            if b.sEm then jo:DrawText(Sm, b.sEm, rx, sy, cw2[1], cw2[2], cw2[3], 1) end
+            jo:DrawText(Sm, b.sSub, rx + b.emW, sy, c2[1], c2[2], c2[3], 1)
+        end
+    end
+end
+
+local function drawControlsPre(self, S, o)
+    local uw, uh = math.floor(14 * S), math.max(2, math.floor(2 * S))
+    -- Vertical leader lines from centered callouts down to hood, roof and rear (car texture covers the tips)
+    local topY = self.ctlLineTop - o
+    for _, id in ipairs(CALLOUTS) do
+        local b = self.b[id]
+        if b.shown then
+            local cx = math.floor(b.cx + b.cw / 2)
+            local botY = (id == "frunk" and self.ctlLineFrunk or id == "trunk" and self.ctlLineTrunk or self.ctlLineLock) - o
+            if botY > topY then HUD.rect(self, cx, topY, 1, botY - topY, C.weak, 0.9) end
+            if id == "lock" then
+                local lc = not b.lit and C.weak or (b.on and C.white or C.text2)
+                icon(self, b.icon, cx, b.cy - o + b.ch / 2 - (b.lit and b.on and math.floor(2 * S) or 0), 24, lc, 1)
+                if b.lit and b.on then HUD.rrect(self, cx - uw / 2, b.cy - o + b.ch - math.floor(5 * S), uw, uh, uh / 2, C.accent, 1) end
+            elseif b.lit and b.on then
+                HUD.rrect(self, cx - uw / 2, b.cy - o + b.ch - math.floor(4 * S), uw, uh, uh / 2, C.accent, 1)
+            end
+        end
+    end
+    -- Borderless flash & horn icons (+ yellow warning triangle beside horn subtitle)
+    local fl, hn = self.b.flash, self.b.horn
+    if fl.shown then icon(self, fl.icon, fl.cx + fl.cw / 2, fl.cy - o + math.floor(18 * S), 24, fl.lit and C.white or C.weak, 1) end
+    if hn.shown then
+        local hcx = hn.cx + hn.cw / 2
+        icon(self, hn.icon, hcx, hn.cy - o + math.floor(18 * S), 24, hn.lit and C.white or C.weak, 1)
+        local subY = hn.cy - o + math.floor(36 * S) + self.FHM + math.floor(2 * S)
+        local tot = math.floor(16 * S) + (hn.subW or 0)
+        icon(self, "i_warn", hcx - tot / 2 + math.floor(6 * S), subY + self.FH / 2, 12, hn.lit and C.warn or C.weak, 1)
+    end
+    -- Car-specific extra control cards
+    local extras = self.extraCells
+    if extras then
+        local r8 = 8 * S
+        for i = 1, #extras do
+            local id = extras[i]
+            local b = self.b[id]
+            if b.shown then
+                local by = b.cy - o
+                local active = b.lit and b.on
+                frame(self, b.cx, by, b.cw, b.ch, r8, 1, active and C.accent or C.line, 1, C.card)
+                local ic = not b.lit and C.weak or (active and C.accent or C.white)
+                if b.exFull then
+                    if b.icon then icon(self, b.icon, b.cx + math.floor(26 * S), by + b.ch / 2, 22, ic, 1) end
+                    if id == "powershare" then icon(self, "i_chev", b.cx + b.cw - math.floor(16 * S), by + b.ch / 2, 16, C.weak, 1) end
+                else
+                    if b.icon then icon(self, b.icon, b.cx + math.floor(24 * S), by + math.floor(23 * S), 22, ic, 1) end
+                end
+                if active then HUD.rrect(self, b.cx + math.floor(14 * S), by + b.ch - math.floor(4 * S), math.floor(18 * S), uh, uh / 2, C.accent, 1) end
+            end
+        end
+    end
+    -- Dedicated lock confirmation sound (F7) toggle card
+    local cb = self.b.chirp
+    if cb.shown then
+        local by = cb.cy - o
+        frame(self, cb.cx, by, cb.cw, cb.ch, 8 * S, 1, C.line, 1, C.card)
+        icon(self, cb.icon, cb.cx + math.floor(26 * S), by + cb.ch / 2, 22, cb.lit and C.white or C.weak, 1)
+        switchKnob(self, cb, o, math.floor(14 * S))
+    end
+end
+
+local function drawControlsText(self, S, o, jo, c2, cw)
+    local Sm, Md = UIFont.Small, UIFont.Medium
+    -- Callout labels (frunk & trunk)
+    for _, id in ipairs(CALLOUTS) do
+        local b = self.b[id]
+        if id ~= "lock" and b.shown then
+            local cx = b.cx + b.cw / 2
+            local ty = b.cy - o + math.floor(2 * S)
+            local active = b.lit and b.on
+            local tc = not b.lit and cw or (active and C.accent or C.white)
+            local sc = not b.lit and cw or (active and C.accent or c2)
+            self:drawTextCentre(b.sTitle, cx, ty, tc[1], tc[2], tc[3], 1, Sm)
+            self:drawTextCentre(b.sSubFit, cx, ty + self.FH + math.floor(2 * S), sc[1], sc[2], sc[3], 1, Sm)
+        end
+    end
+    -- Flash & horn labels
+    local fl, hn = self.b.flash, self.b.horn
+    if fl.shown then
+        local cx, ty = fl.cx + fl.cw / 2, fl.cy - o + math.floor(36 * S)
+        local tc, sc = fl.lit and C.white or cw, fl.lit and c2 or cw
+        self:drawTextCentre(fl.sTitle, cx, ty, tc[1], tc[2], tc[3], 1, fl.titleFont)
+        self:drawTextCentre(fl.sSubFit, cx, ty + self.FHM + math.floor(2 * S), sc[1], sc[2], sc[3], 1, Sm)
+    end
+    if hn.shown then
+        local cx, ty = hn.cx + hn.cw / 2, hn.cy - o + math.floor(36 * S)
+        local tc, sc = hn.lit and C.white or cw, hn.lit and C.warn or cw
+        self:drawTextCentre(hn.sTitle, cx, ty, tc[1], tc[2], tc[3], 1, hn.titleFont)
+        local tot = math.floor(16 * S) + (hn.subW or 0)
+        jo:DrawText(Sm, hn.sSubFit, cx - tot / 2 + math.floor(16 * S), ty + self.FHM + math.floor(2 * S), sc[1], sc[2], sc[3], 1)
+    end
+    -- Extra car-specific control cards
+    local extras = self.extraCells
+    if extras then
+        for i = 1, #extras do
+            local id = extras[i]
+            local b = self.b[id]
+            if b.shown then
+                local by = b.cy - o
+                local active = b.lit and b.on
+                local tc = not b.lit and cw or (active and C.accent or C.white)
+                local sc = not b.lit and cw or (active and C.accent or c2)
+                local tex = self.gridTex[id]
+                if b.exFull then
+                    if tex then self:drawTextureScaled(tex, b.cx + 15 * S, by + (b.ch - 22 * S) / 2, 22 * S, 22 * S, 1, tc[1], tc[2], tc[3]) end
+                    local tx = b.cx + math.floor(46 * S)
+                    local ty = by + math.floor((b.ch - self.FHM - math.floor(2 * S) - self.FH) / 2)
+                    jo:DrawText(Md, b.sTitle, tx, ty, tc[1], tc[2], tc[3], 1)
+                    jo:DrawText(Sm, b.sSubFit, tx, ty + self.FHM + math.floor(2 * S), sc[1], sc[2], sc[3], 1)
+                else
+                    if tex then self:drawTextureScaled(tex, b.cx + 13 * S, by + 12 * S, 22 * S, 22 * S, 1, tc[1], tc[2], tc[3]) end
+                    local tx, ty = b.cx + math.floor(12 * S), by + math.floor(40 * S)
+                    jo:DrawText(Sm, b.sTitle, tx, ty, tc[1], tc[2], tc[3], 1)
+                    jo:DrawText(Sm, b.sSubFit, tx, ty + self.FH + math.floor(2 * S), sc[1], sc[2], sc[3], 1)
+                end
+            end
+        end
+    end
+    -- Dedicated chirp card text
+    local cb = self.b.chirp
+    if cb.shown then
+        local subs = cb.sSubs
+        local tx = cb.cx + math.floor(46 * S)
+        local ty = cb.cy - o + math.floor((cb.ch - self.FHM - math.floor(2 * S) - self.FH * #subs) / 2)
+        local tc, sc = cb.lit and C.white or cw, cb.lit and c2 or cw
+        jo:DrawText(Md, cb.sTitle, tx, ty, tc[1], tc[2], tc[3], 1)
+        local sy = ty + self.FHM + math.floor(2 * S)
+        for i = 1, #subs do jo:DrawText(Sm, subs[i], tx, sy + (i - 1) * self.FH, sc[1], sc[2], sc[3], 1) end
+    end
+end
+
+local function drawSummonPre(self, S, w, o, page)
+    -- Map fallback surface when world maps are disallowed on this server (no map leakage)
+    if not self.useWorldMap and self.mapH then
+        HUD.rect(self, 0, self.mapY - o, w, self.mapH, C.elev, 1)
+        if self.radR then
+            flush(self)
+            local r, cx, cy = self.radR, self.radCX, self.radCY - o
+            local rc = (self.sumR or 0) > 0 and C.mapRing or C.weak
+            self:drawTextureScaled(self.ringTex, cx - r, cy - r, 2 * r, 2 * r, 0.9, rc[1], rc[2], rc[3])
+            if self.sumRun and self.radCarX then
+                local sum = self.sum
+                local tx, ty
+                if sum and sum.mode == "target" and self.radPinX then tx, ty = self.radPinX, self.radPinY - o
+                elseif sum and sum.mode == "come" then tx, ty = cx, cy end
+                if tx then
+                    local thick = math.max(2, math.floor(2.5 * S))
+                    self.javaObject:DrawLine(nil, self.radCarX, self.radCarY - o, tx, ty, thick, C.mapRing[1], C.mapRing[2], C.mapRing[3], 0.9)
+                end
+            end
+            if self.radPinX then icon(self, "i_pin", self.radPinX, self.radPinY - o - 8 * S, 18, C.pin, 1) end
+            if self.radCarX then
+                local x, y = self.radCarX, self.radCarY - o
+                local dim = self.sumPhase == "ready" and not self.sumCome
+                HUD.rrect(self, x - 12 * S, y - 12 * S, 24 * S, 24 * S, 12 * S, C.white, 1)
+                HUD.rrect(self, x - 10 * S, y - 10 * S, 20 * S, 20 * S, 10 * S, dim and C.weak or C.blue, 1)
+                local car, k = self.carSpr and self.A[self.carSpr], 0.1
+                if car then HUD.spr(self, car, x - car[3] * self.f * k / 2, y - car[4] * self.f * k / 2, C.white, 1, k) end
+            end
+            HUD.rrect(self, cx - 7 * S, cy - 7 * S, 14 * S, 14 * S, 7 * S, C.white, 1)
+            HUD.rrect(self, cx - 5 * S, cy - 5 * S, 10 * S, 10 * S, 5 * S, C.blue, 1)
+        end
+    end
+    -- Bottom action sheet + top hairline divider
+    if self.ySheet then
+        local sy = self.ySheet - o
+        HUD.rect(self, 0, sy, w, math.max(0, self.height - sy), C.bg, 1)
+        HUD.rect(self, 0, sy, w, 1, C.line, 1)
+    end
+    local r8 = 8 * S
+    for _, id in ipairs(SUM_BTNS) do
+        local b = self.b[id]
+        if b.shown and BTN[id][1] == page then
+            local by = b.cy - o
+            if b.style == "main" then
+                HUD.rrect(self, b.cx, by, b.cw, b.ch, r8, C.blue, b.lit and 1 or 0.4)
+            elseif b.style == "stop" then
+                HUD.rrect(self, b.cx, by, b.cw, b.ch, r8, C.white, 1)
+                -- Geometric stop square centred alongside the "Stop" label
+                local sq = math.max(8, math.floor(11 * S))
+                local gap = math.floor(8 * S)
+                local sx = b.cx + (b.cw - (sq + gap + (b.titleW or 0))) / 2
+                HUD.rrect(self, sx, by + (b.ch - sq) / 2, sq, sq, 2 * S, C.bg, 1)
+            else
+                frame(self, b.cx, by, b.cw, b.ch, r8, 1, b.lit and C.border or C.line, 1, C.card)
+            end
+        end
+    end
+end
+
+local function drawSummonText(self, S, w, o, pad, jo, c, c2, cw, page)
+    local Sm, Md = UIFont.Small, UIFont.Medium
+    if not self.useWorldMap and self.mapY and self.pillBottom then
+        local ny = math.min(self.mapY + self.mapH - self.FH - math.floor(4 * S), self.pillBottom + math.floor(6 * S)) - o
+        jo:DrawText(Sm, "N", w / 2 - (self.nWidth or 8) / 2, ny, c2[1], c2[2], c2[3], 0.9)
+    end
+    if page == "pick" then
+        if self.yPickCar and self.sPickCarFit then
+            jo:DrawText(Sm, self.sPickCarFit, pad, self.yPickCar - o, c2[1], c2[2], c2[3], 1)
+        end
+        if self.yPickSpot and self.sPickSpotFit then
+            local sc = self.pickSpotOk and C.white or C.warn
+            jo:DrawText(Sm, self.sPickSpotFit, pad, self.yPickSpot - o, sc[1], sc[2], sc[3], 1)
+        end
+        if self.sPickNotes then
+            for i = 1, #self.sPickNotes do jo:DrawText(Sm, self.sPickNotes[i], pad, self.yPickNote - o + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
+        end
+    else
+        local headFont = self.sumHeadFont or Md
+        local run = self.sumRun ~= nil
+        if run then
+            self:drawTextCentre(self.sSumStateFit, w / 2, self.ySumState - o, C.white[1], C.white[2], C.white[3], 1, headFont)
+            if self.sSumSubFit ~= "" then
+                self:drawTextCentre(self.sSumSubFit, w / 2, self.ySumSub - o, c2[1], c2[2], c2[3], 1, Sm)
+            end
+            if self.sSumNotes then
+                for i = 1, #self.sSumNotes do
+                    self:drawTextCentre(self.sSumNotes[i], w / 2, self.ySumNote - o + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1, Sm)
+                end
+            end
+        else
+            jo:DrawText(headFont, self.sSumStateFit, pad, self.ySumState - o, C.white[1], C.white[2], C.white[3], 1)
+            if self.sSumSubFit ~= "" then
+                jo:DrawText(Sm, self.sSumSubFit, pad, self.ySumSub - o, c2[1], c2[2], c2[3], 1)
+            end
+            if self.sSumNotes then
+                for i = 1, #self.sSumNotes do jo:DrawText(Sm, self.sSumNotes[i], pad, self.ySumNote - o + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
+            end
+        end
+    end
+    for _, id in ipairs(SUM_BTNS) do
+        local b = self.b[id]
+        if b.shown and BTN[id][1] == page then
+            local by = b.cy - o
+            if b.style == "stop" then
+                local sq = math.max(8, math.floor(11 * S))
+                local gap = math.floor(8 * S)
+                local sx = b.cx + (b.cw - (sq + gap + (b.titleW or 0))) / 2
+                jo:DrawText(Md, b.sTitle, sx + sq + gap, by + math.floor((b.ch - self.FHM) / 2), C.bg[1], C.bg[2], C.bg[3], 1)
+            else
+                local tc = b.style == "main" and C.white or (b.lit and c or cw)
+                local a = (b.style == "main" and not b.lit) and 0.5 or 1
+                self:drawTextCentre(b.sTitle, b.cx + b.cw / 2, by + (b.ch - self.FH) / 2, tc[1], tc[2], tc[3], a, Sm)
+            end
+        end
+    end
+end
+
+-- Drawn in App:render() so floating map controls and focus outlines always appear above the child UIWorldMap
+local function drawMapOverlay(self, S, o, jo, c2)
+    self.n = 0
+    local r8 = 8 * S
+    for _, id in ipairs(MAP_FLOAT) do
+        local b = self.b[id]
+        if b:isVisible() then
+            frame(self, b.x, b.y, b.width, b.height, r8, 1, C.border, 1, C.bg)
+            local cx, cy = b.x + b.width / 2, b.y + b.height / 2
+            local ic = b.lit and C.white or C.weak
+            if id == "zoomIn" or id == "zoomOut" then
+                local bar = math.max(8, math.floor(12 * S))
+                local t = math.max(2, math.floor(2 * S))
+                HUD.rect(self, cx - bar / 2, cy - t / 2, bar, t, ic, 1)
+                if id == "zoomIn" then HUD.rect(self, cx - t / 2, cy - bar / 2, t, bar, ic, 1) end
+            else
+                icon(self, b.icon, cx, cy, 18, ic, 1)
+            end
+        end
+    end
+    -- Centered status pill over the upper map
+    local py = self.pillY - o
+    local showPill = self.pillW and py >= self.yBody and py + self.pillH <= self.yBodyEnd
+    if showPill then
+        frame(self, self.pillX, py, self.pillW, self.pillH, self.pillH / 2, 1, C.border, 1, C.bg)
+    end
+    -- Focus outline for map and floating controls
+    local fb = self.focusB
+    if fb and fb:isVisible() and (fb.id == "spot" or fb.id == "back" or fb.id == "close" or fb.id == "zoomIn" or fb.id == "zoomOut") then
+        focusRing(self, fb)
+    end
+    flush(self)
+    if showPill then
+        local ty = py + math.floor((self.pillH - self.FH) / 2)
+        local tx = self.pillX + math.floor(10 * S)
+        jo:DrawText(UIFont.Small, self.pillHead, tx, ty, C.white[1], C.white[2], C.white[3], 1)
+        if self.pillRest ~= "" then
+            jo:DrawText(UIFont.Small, self.pillRest, tx + self.pillHW, ty, c2[1], c2[2], c2[3], 1)
+        end
+    end
+end
 
 function App:prerender()
     if not self.S then return end
     self.n = 0
-    local S, w, A, o, pad = self.S, self.width, self.A, self.dy, self.pad
+    local S, w, o, pad = self.S, self.width, self.dy, self.pad
+    local page = self.page
+    local mapPage = page == "summon" or page == "pick"
     HUD.rrect(self, 0, 0, w, self.height, 24 * S, C.bg, 0.98)
     if self.grid then -- signal bars
         local bx = w - pad - math.floor(16 * S)
         local by = self.yBar + (self.FH - 12 * S) / 2
         for i = 0, 3 do
             local hh = (4 + i * 2.7) * S
-            HUD.rect(self, bx + i * 4.3 * S, by + 12 * S - hh, 3 * S, hh, C.text, 1)
+            HUD.rect(self, bx + i * 4.3 * S, by + 12 * S - hh, 3 * S, hh, C.text2, 1)
         end
     end
-    for _, id in ipairs(HEAD) do
-        local b = self.b[id]
-        if b:isVisible() then
-            if b.joypadFocused then focusRing(self, b) end
-            icon(self, b.icon, b.x + b.width / 2, b.y + b.height / 2, 20, id == "close" and C.text2 or C.text, 1)
+    if not mapPage then
+        for _, id in ipairs(HEAD) do
+            local b = self.b[id]
+            if b:isVisible() then
+                icon(self, b.icon, b.x + b.width / 2, b.y + b.height / 2, 20, id == "close" and C.text2 or C.white, 1)
+                if b.joypadFocused then focusRing(self, b) end
+            end
         end
     end
     local nb = self.b.cars -- the home header: car name + down chevron (the car list)
     if nb:isVisible() then
-        if nb.joypadFocused then focusRing(self, nb) end
         icon(self, "i_chevdown", self.xChev + 9 * S, self.yName + self.FHL / 2, 18, C.text2, 1)
+        if nb.joypadFocused then focusRing(self, nb) end
     end
     flush(self)
     local clip = self.scrollMax > 0
     if clip then self:setStencilRect(0, self.yBody, w, self.yBodyEnd - self.yBody) end
-    local page = self.page
-    for _, b in ipairs(self.buttons) do
-        if b.joypadFocused and b:isVisible() and b.cy >= self.yBody then focusRing(self, b) end
-    end
     if page == "home" then
-        if self.rec and not self.packDead then batteryBar(self, pad, self.yBat - o) end
-        for _, id in ipairs(self.quick or QUICK) do
-            local b = self.b[id]
-            local c = not b.lit and C.weak or (b.on and C.text or C.text2)
-            icon(self, b.icon, b.x + b.width / 2, b.y + b.height / 2, 24, c, 1)
-        end
-        for _, id in ipairs(LIST) do
-            local b = self.b[id]
-            if b.shown then
-                local cy = b.cy - o + b.ch / 2
-                icon(self, b.icon, pad + 10 * S, cy, 20, C.text2, 1)
-                icon(self, "i_chev", w - pad - 8 * S, cy, 16, C.weak, 1)
-            end
-        end
-        HUD.rect(self, pad, self.yLine - o, w - 2 * pad, 1, C.line, 1)
-        local wm, trim = self.model and A["wm_" .. self.model], self.model and A["trim_" .. self.model]
-        if wm then HUD.spr(self, wm, pad, self.yWm - o, C.text, 1) end
-        if trim then HUD.spr(self, trim, pad, self.yTrim - o, C.text2, 1) end
+        drawHomePre(self, S, w, o, pad)
     elseif page == "controls" then
-        for _, id in ipairs(self.cells or GRID) do
-            local b = self.b[id]
-            local by = b.cy - o
-            frame(self, b.cx, by, b.cw, b.ch, 6 * S, 1, b.on and b.lit and C.text or C.line, 1)
-            if b.icon then icon(self, b.icon, b.cx + 14 * S + 11 * S, by + 14 * S + 11 * S, 22, b.lit and C.text or C.weak, 1) end
-        end
+        drawControlsPre(self, S, o)
     elseif page == "security" then
         switchKnob(self, self.b.sentry, o)
     elseif page == "charging" then
@@ -1721,60 +2386,45 @@ function App:prerender()
         HUD.rect(self, pad + math.floor(tw * self.psFloor / 100) - mw / 2, by - math.floor(3 * S), mw, bh + math.floor(6 * S), C.warn, 1)
         for _, id in ipairs(PS_ADJ) do
             local fb = self.b[id]
-            if fb.shown then frame(self, fb.cx, fb.cy - o, fb.cw, fb.ch, 6 * S, 1, fb.lit and C.text2 or C.line, 1) end
+            if fb.shown then frame(self, fb.cx, fb.cy - o, fb.cw, fb.ch, 6 * S, 1, fb.lit and C.border or C.line, 1) end
         end
-        local tb = self.b.psToggle -- off: the blue main action (mock "開啟"); on: a frame (mock "gr")
-        if self.psOn then frame(self, tb.cx, tb.cy - o, tb.cw, tb.ch, 6 * S, 1, tb.lit and C.text2 or C.line, 1)
+        local tb = self.b.psToggle
+        if self.psOn then frame(self, tb.cx, tb.cy - o, tb.cw, tb.ch, 6 * S, 1, tb.lit and C.border or C.line, 1)
         else HUD.rrect(self, tb.cx, tb.cy - o, tb.cw, tb.ch, 6 * S, C.blue, tb.lit and 1 or 0.4) end
         if self.b.outlet.shown then switchKnob(self, self.b.outlet, o) end
     elseif page == "location" then
         local b = self.b.navcar -- the second action: a frame, not blue
-        if b.shown then frame(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, 1, b.lit and C.text2 or C.line, 1) end
-    elseif page == "summon" or page == "pick" then
-        for _, id in ipairs(SUM_BTNS) do
-            local b = self.b[id]
-            if b.shown and BTN[id][1] == page then
-                if b.style == "main" then HUD.rrect(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, C.blue, b.lit and 1 or 0.4)
-                elseif b.style == "stop" then HUD.rrect(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, C.text, 1)
-                else frame(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, 1, C.line, 1) end
-            end
-        end
-        if page == "summon" and self.radR then
-            -- the range: the ring texture (over the background, so the batch so far goes first), then the dots
-            flush(self)
-            local r, cx, cy = self.radR, self.radCX, self.radCY - o
-            local rc = (self.sumR or 0) > 0 and C.blue or C.weak
-            self:drawTextureScaled(self.ringTex, cx - r, cy - r, 2 * r, 2 * r, 1, rc[1], rc[2], rc[3])
-            if self.radPinX then icon(self, "i_pin", self.radPinX, self.radPinY - o - 8 * S, 18, C.pin, 1) end
-            if self.radCarX then -- the car: a disc with the dashboard's top view (the pick map's car marker)
-                local x, y = self.radCarX, self.radCarY - o
-                local dim = self.sumPhase == "ready" and not self.sumCome
-                HUD.rrect(self, x - 12 * S, y - 12 * S, 24 * S, 24 * S, 12 * S, C.text, 1)
-                HUD.rrect(self, x - 10 * S, y - 10 * S, 20 * S, 20 * S, 10 * S, dim and C.weak or C.blue, 1)
-                local car, k = self.carSpr and A[self.carSpr], 0.1 -- 300 x 170 at 2x: 15 x 8.5 units
-                if car then HUD.spr(self, car, x - car[3] * self.f * k / 2, y - car[4] * self.f * k / 2, C.white, 1, k) end
-            end
-            HUD.rrect(self, cx - 7 * S, cy - 7 * S, 14 * S, 14 * S, 7 * S, C.text, 1) -- the player
-            HUD.rrect(self, cx - 5 * S, cy - 5 * S, 10 * S, 10 * S, 5 * S, C.blue, 1)
-        end
+        if b.shown then frame(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, 1, b.lit and C.border or C.line, 1) end
+    elseif mapPage then
+        drawSummonPre(self, S, w, o, page)
     elseif page == "cars" then
         local i = 1
         local b = self.b.pick1
         while b and b.shown do
-            if b.cur then icon(self, "i_check", w - pad - 10 * S, b.cy - o + b.ch / 2, 18, C.text, 1) end
+            if b.cur then icon(self, "i_check", w - pad - 10 * S, b.cy - o + b.ch / 2, 18, C.accent, 1) end
             i = i + 1
             b = self.b["pick" .. i]
         end
     end
     for _, id in ipairs(MAIN) do -- the main actions: blue
         local b = self.b[id]
-        if b.shown and BTN[id][1] == page then HUD.rrect(self, b.cx, b.cy - o, b.cw, b.ch, 6 * S, C.blue, b.enable and 1 or 0.4) end
+        if b.shown and BTN[id][1] == page then HUD.rrect(self, b.cx, b.cy - o, b.cw, b.ch, 8 * S, C.blue, b.enable and 1 or 0.4) end
+    end
+    -- Hollow blue focus outline on body controls (map & floating buttons draw theirs in App:render() above the map)
+    local fb = self.focusB
+    if fb and fb:isVisible() and fb.cy >= self.yBody
+        and not (mapPage and (fb.id == "spot" or fb.id == "back" or fb.id == "close" or fb.id == "zoomIn" or fb.id == "zoomOut")) then
+        focusRing(self, fb)
     end
     flush(self)
     if self.carW and (page == "home" or page == "controls") and self.carTex then
         self.javaObject:DrawTextureScaled(self.carTex, self.carX, self.yCar - o, self.carW, self.carH, (self.rec or self.vmOnly) and 1 or 0.5)
     end
-    if clip then self:clearStencilRect() end
+    if clip then
+        drawScrollBar(self)
+        flush(self)
+        self:clearStencilRect()
+    end
     if self.yToast then
         local t = self.toast
         icon(self, t.ok and "i_check" or "i_warn", pad + 9 * S, self.yToast + (t.l2 and self.FH or self.FH / 2), 18, t.ok and C.ok or C.warn, 1)
@@ -1785,54 +2435,27 @@ end
 function App:render()
     if not self.S then return end
     local S, w, o, pad = self.S, self.width, self.dy, self.pad
-    local jo, c, c2, cw = self.javaObject, C.text, C.text2, C.weak
+    local jo, c, c2, c3, cw = self.javaObject, C.text, C.text2, C.text3, C.weak
     local Sm = UIFont.Small
-    jo:DrawText(Sm, self.sTime, pad, self.yBar, c[1], c[2], c[3], 1)
-    self:drawTextRight(self.sNet, w - pad - (self.grid and math.floor(22 * S) or 0), self.yBar, c[1], c[2], c[3], 1, Sm)
     local page = self.page
+    local mapPage = page == "summon" or page == "pick"
+    jo:DrawText(Sm, self.sTime, pad, self.yBar, c3[1], c3[2], c3[3], 1)
+    self:drawTextRight(self.sNet, w - pad - (self.grid and math.floor(22 * S) or 0), self.yBar, c3[1], c3[2], c3[3], 1, Sm)
     if page == "home" then
-        jo:DrawText(UIFont.Large, self.sHead, pad, self.yName, c[1], c[2], c[3], 1)
-    else
-        jo:DrawText(UIFont.Medium, self.sHead, self.xTitle, self.yName, c[1], c[2], c[3], 1)
+        jo:DrawText(UIFont.Large, self.sHead, pad, self.yName, C.white[1], C.white[2], C.white[3], 1)
+    elseif not mapPage then
+        jo:DrawText(UIFont.Medium, self.sHead, self.xTitle, self.yName, C.white[1], C.white[2], C.white[3], 1)
     end
     local clip = self.scrollMax > 0
     if clip then self:setStencilRect(0, self.yBody, w, self.yBodyEnd - self.yBody) end
     if page == "home" then
-        local bc = self.packDead and C.warn or c2
-        jo:DrawText(Sm, self.sBatFit, self.packDead and pad or (pad + math.floor(30 * S)), self.yBat - o, bc[1], bc[2], bc[3], 1)
-        jo:DrawText(Sm, self.sSubFit, pad, self.ySub - o, c2[1], c2[2], c2[3], 1)
-        if self.sSub2s then
-            for i = 1, #self.sSub2s do jo:DrawText(Sm, self.sSub2s[i], pad, self.ySub2 + (i - 1) * self.FH - o, c2[1], c2[2], c2[3], 1) end
-        end
-        local rx = pad + math.floor(40 * S)
-        for _, id in ipairs(LIST) do
-            local b = self.b[id]
-            if b.shown then
-                local ty = b.cy - o + math.floor((b.ch - self.FHM - math.floor(2 * S) - self.FH) / 2)
-                jo:DrawText(UIFont.Medium, b.sTitle, rx, ty, c[1], c[2], c[3], 1)
-                local sy = ty + self.FHM + math.floor(2 * S)
-                if b.sEm then jo:DrawText(Sm, b.sEm, rx, sy, c[1], c[2], c[3], 1) end
-                jo:DrawText(Sm, b.sSub, rx + b.emW, sy, c2[1], c2[2], c2[3], 1)
-            end
-        end
+        drawHomeText(self, S, o, pad, jo, c, c2)
     elseif page == "controls" then
-        for _, id in ipairs(self.cells or GRID) do
-            local b = self.b[id]
-            local tx, ty = b.cx + math.floor(14 * S), b.cy - o + math.floor(44 * S)
-            local tc = b.lit and c or cw
-            local tex = self.gridTex[id]
-            if tex then
-                local ic = b.lit and C.text or C.weak
-                self:drawTextureScaled(tex, b.cx + 14 * S, b.cy - o + 14 * S, 22 * S, 22 * S, 1, ic[1], ic[2], ic[3])
-            end
-            jo:DrawText(Sm, b.sTitle, tx, ty, tc[1], tc[2], tc[3], 1)
-            local sc = b.lit and c2 or cw
-            jo:DrawText(Sm, b.sSubFit, tx, ty + self.FH + math.floor(2 * S), sc[1], sc[2], sc[3], 1)
-        end
+        drawControlsText(self, S, o, jo, c2, cw)
     elseif page == "location" then
         if self.yArrow then
             jo:DrawTextureAngle(self.arrowTex, w / 2, self.yArrow - o, self.arrowAngle or 0, c[1], c[2], c[3], 1)
-            self:drawTextCentre(self.sDistFit, w / 2, self.yDist - o, c[1], c[2], c[3], 1, UIFont.Large)
+            self:drawTextCentre(self.sDistFit, w / 2, self.yDist - o, C.white[1], C.white[2], C.white[3], 1, UIFont.Large)
             self:drawTextCentre(self.sDirFit, w / 2, self.yDir - o, c2[1], c2[2], c2[3], 1, Sm)
             self:drawTextCentre(self.sWhenFit, w / 2, self.yWhen - o, c2[1], c2[2], c2[3], 1, Sm)
         else
@@ -1845,7 +2468,7 @@ function App:render()
     elseif page == "security" then
         local b = self.b.sentry
         local ty = b.cy - o + math.floor((b.ch - self.FHM - math.floor(2 * S) - self.FH) / 2)
-        jo:DrawText(UIFont.Medium, b.sTitle, pad, ty, c[1], c[2], c[3], 1)
+        jo:DrawText(UIFont.Medium, b.sTitle, pad, ty, C.white[1], C.white[2], C.white[3], 1)
         jo:DrawText(Sm, b.sSub, pad, ty + self.FHM + math.floor(2 * S), c2[1], c2[2], c2[3], 1)
         jo:DrawText(Sm, self.sAlertsHead, pad, self.yAlertsHead - o, c2[1], c2[2], c2[3], 1)
         local rows = self.alerts
@@ -1863,7 +2486,7 @@ function App:render()
         end
     elseif page == "powershare" then
         local ps = self.ps
-        local tc = (ps == "armed" or ps == "backup") and C.ok or (ps == "stopped" and C.warn or c)
+        local tc = (ps == "armed" or ps == "backup") and C.ok or (ps == "stopped" and C.warn or C.white)
         jo:DrawText(self.psFont, self.sPsStateFit, pad, self.yPsState - o, tc[1], tc[2], tc[3], 1)
         for i = 1, #self.sPsSubs do
             jo:DrawText(Sm, self.sPsSubs[i], pad, self.yPsSub + (i - 1) * self.FH - o, c2[1], c2[2], c2[3], 1)
@@ -1886,46 +2509,29 @@ function App:render()
         if ob.shown then
             local subs = ob.sSubs
             local ty = ob.cy - o + math.floor((ob.ch - self.FHM - math.floor(2 * S) - self.FH * #subs) / 2)
-            jo:DrawText(UIFont.Medium, ob.sTitle, pad, ty, c[1], c[2], c[3], 1)
+            jo:DrawText(UIFont.Medium, ob.sTitle, pad, ty, C.white[1], C.white[2], C.white[3], 1)
             local sy = ty + self.FHM + math.floor(2 * S)
             for i = 1, #subs do jo:DrawText(Sm, subs[i], pad, sy + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
         end
     elseif page == "charging" then
-        jo:DrawText(UIFont.Large, self.sStateFit, pad, self.yState - o, c[1], c[2], c[3], 1)
-        jo:DrawText(Sm, self.sBatFit, pad + math.floor(30 * S), self.yBat - o, c2[1], c2[2], c2[3], 1)
+        jo:DrawText(UIFont.Large, self.sStateFit, pad, self.yState - o, C.white[1], C.white[2], C.white[3], 1)
+        jo:DrawText(Sm, self.sBatFit, pad + math.floor(33 * S), self.yBat - o, c2[1], c2[2], c2[3], 1)
         if self.sKwFit then jo:DrawText(Sm, self.sKwFit, pad, self.yKw - o, c[1], c[2], c[3], 1) end
         if self.sEtaFit then jo:DrawText(Sm, self.sEtaFit, pad, self.yEta - o, c2[1], c2[2], c2[3], 1) end
-    elseif page == "summon" or page == "pick" then
-        local notes, ny
-        if page == "summon" then
-            self:drawTextCentre(self.sSumStateFit, w / 2, self.ySumState - o, c[1], c[2], c[3], 1, UIFont.Medium)
-            self:drawTextCentre(self.sSumSubFit, w / 2, self.ySumSub - o, c2[1], c2[2], c2[3], 1, Sm)
-            notes, ny = self.sSumNotes, self.ySumNote
-        else
-            notes, ny = self.sPickNotes, self.yPickNote
-        end
-        if notes then
-            for i = 1, #notes do jo:DrawText(Sm, notes[i], pad, ny - o + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
-        end
-        for _, id in ipairs(SUM_BTNS) do
-            local b = self.b[id]
-            if b.shown and BTN[id][1] == page then
-                local tc = b.style == "main" and C.white or b.style == "stop" and C.bg or (b.lit and c or cw)
-                local a = (b.style == "main" and not b.lit) and 0.5 or 1
-                self:drawTextCentre(b.sTitle, b.cx + b.cw / 2, b.cy - o + (b.ch - self.FH) / 2, tc[1], tc[2], tc[3], a, Sm)
-            end
-        end
+    elseif mapPage then
+        drawSummonText(self, S, w, o, pad, jo, c, c2, cw, page)
+        drawMapOverlay(self, S, o, jo, c2)
     elseif page == "cars" then
         local i, rx = 1, pad
         local b = self.b.pick1
         while b and b.shown do
             local ty = b.cy - o + math.floor((b.ch - self.FHM - math.floor(2 * S) - self.FH) / 2)
-            jo:DrawText(b.titleFont, b.sTitle, rx, ty, c[1], c[2], c[3], 1)
+            jo:DrawText(b.titleFont, b.sTitle, rx, ty, C.white[1], C.white[2], C.white[3], 1)
             jo:DrawText(Sm, b.sSub, rx, ty + self.FHM + math.floor(2 * S), c2[1], c2[2], c2[3], 1)
             i = i + 1
             b = self.b["pick" .. i]
         end
-        for i = 1, #self.sHints do jo:DrawText(Sm, self.sHints[i], pad, self.yHint - o + (i - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
+        for j = 1, #self.sHints do jo:DrawText(Sm, self.sHints[j], pad, self.yHint - o + (j - 1) * self.FH, c2[1], c2[2], c2[3], 1) end
     end
     for _, id in ipairs(MAIN) do
         local b = self.b[id]
@@ -1950,12 +2556,11 @@ function App:render()
     end
 end
 
--- ---------------------------------------------------------------- the pick page's map
+-- ---------------------------------------------------------------- the summon / pick map
 -- A vanilla UIWorldMap built like the mini map's (ISMiniMap.lua ISMiniMapInner:instantiate, InitPlayer: the same
 -- worldmap.xml data, default style, what the player has seen), held on the player with the summon range filling its
--- height. It is the "spot" control: a click drops the pin; joypad: the D-pad moves it (App:move), A goes on to "Go".
--- Over it: the range ring (AutoDrive's summonReach; grid down, no more than Bluetooth's Keys.btRange), the car, the pin
--- and the player. Made the first time the page opens.
+-- height. Shared by "summon" (ready & running) and "pick" (pin drop): a click drops the pin on "pick" only; joypad on
+-- "pick": D-pad moves it (App:move), A moves on to "Go" (or "Cancel"), LB/RB zoom. Made the first time a map page opens.
 local PickMap = ISUIElement:derive("MinidoracatTeslaPickMap")
 App.PickMap = PickMap
 local EARTH_M = 40075016.68557849 -- MapProjection.zoomAtMetersPerPixel (zoom = log2(EARTH_M / (metres per pixel * px)))
@@ -1986,15 +2591,16 @@ function PickMap:instantiate()
     api:setBoolean("Isometric", false)
     MapUtils.initDefaultStyleV1(self)
 end
--- the player in the middle, 2.3 x the range top to bottom. The zoom for a height of 2m tiles is log2(EARTH_M / 2m)
--- whatever the pixel height (UIWorldMapV3.setDisplayedArea), so it holds before the first frame sizes the map.
+-- the player in the middle, 2.3 x the range top to bottom (+ user zoom delta, clamped to [12, 21]).
 function PickMap:prerender()
     local app = self.app
     local p = app.player
     if not p then return end
     local m = math.max(16, app.sumR or 0) * 1.15
     self.mapAPI:centerOn(p:getX(), p:getY())
-    self.mapAPI:setZoom(math.log(EARTH_M / (2 * m)) / math.log(2))
+    local baseZ = math.log(EARTH_M / (2 * m)) / math.log(2)
+    local z = math.max(12, math.min(21, baseZ + (app.mapZoomDelta or 0)))
+    self.mapAPI:setZoom(z)
 end
 local function disc(jo, tex, e, x, y, d, c)
     jo:DrawSubTextureRGBA(tex, e[1], e[2], e[3], e[4], x - d / 2, y - d / 2, d, d, c[1], c[2], c[3], 1)
@@ -2004,46 +2610,84 @@ function PickMap:render()
     local api, p, A, tex = self.mapAPI, app.player, app.A, app.tex
     if not (p and A) then return end
     local jo, S = self.javaObject, app.S
+    local mw, mh = self.width, self.height
+    self:setStencilRect(0, 0, mw, mh)
     local px, py = p:getX(), p:getY()
     local ux, uy = api:worldToUIX(px, py), api:worldToUIY(px, py)
     local R = app.sumR or 0
-    if R > 0 then
+    if R > 0 then -- stroke-only blue range ring (no fill)
         local r = math.abs(api:worldToUIX(px + R, py) - ux)
-        local b = C.blue
-        self:drawTextureScaled(app.ringTex, ux - r, uy - r, 2 * r, 2 * r, 1, b[1], b[2], b[3])
+        local rc = C.mapRing
+        self:drawTextureScaled(app.ringTex, ux - r, uy - r, 2 * r, 2 * r, 0.9, rc[1], rc[2], rc[3])
+    end
+    -- North indicator below the centered status pill
+    local ny = (app.pillBottom and (app.pillBottom - app.mapY) or math.floor(46 * S)) + math.floor(6 * S)
+    ny = math.max(math.floor(4 * S), math.min(mh - app.FH - math.floor(4 * S), ny))
+    jo:DrawText(UIFont.Small, "N", mw / 2 - (app.nWidth or 8) / 2, ny, C.text2[1], C.text2[2], C.text2[3], 0.9)
+    -- Target pin: picked spot on "pick", or active target summon destination on "summon"
+    local pin, pinCol
+    if app.page == "pick" and app.pin then
+        pin, pinCol = app.pin, app.pinOk and C.pin or C.text2
+    elseif app.page == "summon" and app.sum and app.sum.mode == "target" and app.sum.x then
+        pin, pinCol = app.sum, C.pin
+    end
+    -- Live car position (from loaded vehicle when available, else record)
+    local cx, cy = app.sumCarX, app.sumCarY
+    local v = app:summonCar()
+    if v then cx, cy = v:getX(), v:getY() end
+    -- Straight guidance line during an active summon (car -> target pin or car -> player)
+    if app.page == "summon" and app.sumRun and cx then
+        local tx, ty
+        if pin then tx, ty = api:worldToUIX(pin.x, pin.y), api:worldToUIY(pin.x, pin.y)
+        elseif app.sum and app.sum.mode == "come" then tx, ty = ux, uy end
+        if tx then
+            local x1, y1, x2, y2 = clipLine(api:worldToUIX(cx, cy), api:worldToUIY(cx, cy), tx, ty, mw, mh)
+            if x1 then
+                local thick = math.max(2, math.floor(2.5 * S))
+                jo:DrawLine(nil, x1, y1, x2, y2, thick, C.mapRing[1], C.mapRing[2], C.mapRing[3], 0.9)
+            end
+        end
     end
     local e = A.round
-    local cx, cy = app.sumCarX, app.sumCarY
-    if cx then -- the car: a blue disc with the dashboard's top view, as the "Show on map" marker
+    if cx then -- the car: a blue disc with the dashboard's top view
         local x, y = api:worldToUIX(cx, cy), api:worldToUIY(cx, cy)
-        if x >= 0 and y >= 0 and x <= self.width and y <= self.height then
+        if x >= 0 and y >= 0 and x <= mw and y <= mh then
+            local dim = app.page == "summon" and app.sumPhase == "ready" and not app.sumCome
             disc(jo, tex, e, x, y, 22 * S, C.white)
-            disc(jo, tex, e, x, y, 18 * S, C.blue)
+            disc(jo, tex, e, x, y, 18 * S, dim and C.weak or C.blue)
             local car = app.carSpr and A[app.carSpr]
             if car then
                 jo:DrawSubTextureRGBA(tex, car[1], car[2], car[3], car[4], x - 7 * S, y - 4 * S, 14 * S, 8 * S, 1, 1, 1, 1)
             end
         end
     end
-    local pin = app.pin
     if pin then
         local x, y = api:worldToUIX(pin.x, pin.y), api:worldToUIY(pin.x, pin.y)
-        local i = A.i_pin
-        local c = app.pinOk and C.pin or C.text2
-        jo:DrawSubTextureRGBA(tex, i[1], i[2], i[3], i[4], x - 11 * S, y - 22 * S, 22 * S, 22 * S, c[1], c[2], c[3], 1)
+        if x >= 0 and y >= 0 and x <= mw and y <= mh then
+            local i = A.i_pin
+            jo:DrawSubTextureRGBA(tex, i[1], i[2], i[3], i[4], x - 11 * S, y - 22 * S, 22 * S, 22 * S, pinCol[1], pinCol[2], pinCol[3], 1)
+        end
     end
     disc(jo, tex, e, ux, uy, 14 * S, C.white) -- the player
     disc(jo, tex, e, ux, uy, 10 * S, C.blue)
+    self:clearStencilRect()
 end
-function PickMap:onMouseDown() return true end
+function PickMap:onMouseDown() return self.app.page == "pick" end
 function PickMap:onMouseUp(x, y)
+    if self.app.page ~= "pick" then return false end
     self.app:setPin(self.mapAPI:uiToWorldX(x, y), self.mapAPI:uiToWorldY(x, y))
     return true
 end
-function PickMap:onMouseWheel() return false end -- the page scrolls (the zoom follows the range)
-function PickMap:forceClick() -- joypad A on the map: on to "Go here"
+function PickMap:onMouseWheel(del)
+    if self.app.scrollMax > 0 then return false end -- split screen: let the page scroll
+    if self.app.page == "summon" and self.app.sumRun then return true end
+    self.app:zoomMap(del < 0 and ZOOM_STEP or -ZOOM_STEP)
+    return true
+end
+function PickMap:forceClick() -- joypad A on the map: on to "Go here" (or "Cancel" when Go is disabled)
     local app = self.app
-    if app.b.go.shown then app:focusAt(3, 2) end
+    if app.b.go.shown and app.b.go.enable then app:focusFirst("go")
+    elseif app.b.cancel.shown then app:focusFirst("cancel") end
 end
 function App:pickMap()
     local m = self.b.spot
@@ -2053,6 +2697,14 @@ function App:pickMap()
     m:initialise()
     m:instantiate()
     self:addChild(m)
+    -- Keep floating map controls on top of the map in child z-order so their clicks win over PickMap (UIElement.java:1231)
+    for _, id in ipairs(MAP_FLOAT) do
+        local fb = self.b[id]
+        if fb then
+            self:removeChild(fb)
+            self:addChild(fb)
+        end
+    end
     m:setVisible(false)
     self.b.spot = m
     self.buttons[#self.buttons + 1] = m

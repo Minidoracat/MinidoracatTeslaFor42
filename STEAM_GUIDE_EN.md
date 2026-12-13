@@ -404,6 +404,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Open it[/b]: in the car press V and choose Charging Status, or right-click the charger and choose the same.
 [*] [b]Shows[/b]: power, what this session added (km, kWh), time to the target, and what powers it: the grid, Live Wire, a generator, a solar battery bank (Plysken Solar Revolution or Immersive Solar Arrays [B42 MP]), Powershare or a Cybertruck bed outlet. At a Supercharger the title says Supercharging and the power keeps changing with the charge (a flat 16.8 kW for the Roadster).
 [*] [b]Target[/b]: − / + move it 10% at a time, 50–100%; Daily is 50–90%, Trip 90–100%.
+[*] [b]Resume[/b]: If you pressed Stop Charging, changing the target won’t restart the charger. Press Start Charging when you’re ready. If the car stopped because it reached its target, raise the target with + to keep charging. Start Charging never raises it for you.
 [*] [b]Buttons[/b]: stop / start charging, unplug, close; a controller works too. Without the right (car locked, no key) the target and these buttons are grey and the hover help says why.
 [/list]
 === 🧰 V4 Supercharger
@@ -467,8 +468,8 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Replaces the vanilla dashboard[/b]: in a Tesla you get the gear, speed, charge, range and live use / regen.
 [*] [b]Power button[/b]: top left; click to start, click again to power off; powering off needs the car stopped.
 [*] [b]Click the car to open doors[/b]: click the top view of the car on the dashboard to open or close that door, the liftgate or the hood (on the Cybertruck the bed is the tonneau cover, on the Model X the rear half is the falcon wing doors, on the Roadster the roof is the soft top, on the Roadster Rocket the tail is the rear wing and the part behind the seat the trunk lid, the Cybercab's and Roadster Rocket's hood does nothing, as they have no front trunk, and on the Semi only the two doors can be clicked; the Model Y L, Roadster, Roadster Rocket, Cybercab and Semi have their own top views, and a Semi with its trailer hitched has the trailer drawn behind it); a locked door unlocks first, and nothing opens while driving.
-[*] [b]Quick keys[/b]: headlights, climate controls, radio, Camp Mode; a key that is on turns blue with an underline.
-[*] [b]Reminders[/b]: a door open, charging, charged, no power at the charger, low battery, Camp or Sentry on show as one line below; a flying Roadster Rocket shows the seconds left and the keys (see Thrusters).
+[*] [b]Quick keys[/b]: the black strip along the bottom has headlights, climate controls, radio and Camp Mode. An underline shows what is on.
+[*] [b]Reminders[/b]: look above the shortcuts for open doors, charging status, low battery, Camp and Sentry. In flight the Roadster Rocket shows flight status instead of a selected gear, plus altitude, air remaining, the countdown and controls (see Thrusters).
 [*] [b]Hover help[/b]: every button and every area of the car picture says what it does when the mouse is over it.
 [*] [b]V radial menu[/b]: adds Turn on Camp Mode, Charging Status and Turn on Chill (driver only); a car with a HEPA filter also has Turn on Bioweapon Defense Mode (see Bioweapon Defense Mode and Chill); the Cybertruck also has Powershare, the bed outlets and the light bar (the light bar for the driver only); a Semi at a standstill also gives the driver hitch and unhitch; the Roadster Rocket also gives the driver Thrusters (see Thrusters); a car with a Car Fridge fitted also has the fridge switch (anyone in the car can use it; with Vehicle Manager and a claimed car it needs the Trunk permission, see Upgrades). When one is not available its icon is grey and the second line says why.
 [*] [b]With AutoDrive[/b]: AutoDrive's autopilot card sits above the Tesla dashboard, and above the charge card while that is open.
@@ -498,7 +499,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]One phone, several cars[/h3]
 [list]
 [*] [b]Add a car[/b]: sit in another Tesla with that car's key card, right-click the phone key and choose Add This Car (N Paired).
-[*] [b]Remove a car[/b]: outside the car, right-click the phone key, Remove from Phone ▸ and pick one; remove them all and it is a plain phone again.
+[*] [b]Remove a car[/b]: outside the car, right-click the phone key, choose Remove from Phone ▸, pick the car by its pairing number and confirm. Remove the last car to turn the key back into a plain phone.
 [*] [b]The cars go with the phone[/b]: hand the phone to someone and the cars it opens go with it, like a vanilla key.
 [/list]
 === 🧰 The Tesla app
@@ -512,7 +513,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [/list]
 [table]
 [tr][th]Page[/th][th]What it does[/th][/tr]
-[tr][td]Controls[/td][td]Flash the lights to find the car, honk for a second (like the car's horn: nearby zombies hear it), toggle Lock Sound (on by default; off mutes key card tap, app lock and walk-away lock), open / close the frunk and the liftgate; the Model X adds the falcon wing doors (both at once); the Cybertruck adds the tonneau cover and Powershare (see Powershare and the bed outlets); the Roadster adds the soft top (parked only); the Cybercab has no frunk and adds Doors (both at once); the Roadster Rocket has no frunk and adds Doors (both at once), Wing (parked only), Kickflip and Backflip (see Thrusters); the Semi has flash, honk and Lock Sound[/td][/tr]
+[tr][td]Controls[/td][td]Tap the labels on the car picture to operate it. Below it you can flash the lights to find the car, honk for a second (like the car's horn: nearby zombies hear it), toggle Lock Sound (on by default; off mutes key card tap, app lock and walk-away lock), open / close the frunk and the liftgate; the Model X adds the falcon wing doors (both at once); the Cybertruck adds the tonneau cover and Powershare (see Powershare and the bed outlets); the Roadster adds the soft top (parked only); the Cybercab has no frunk and adds Doors (both at once); the Roadster Rocket has no frunk and adds Doors (both at once), Wing (parked only), Kickflip and Backflip (see Thrusters); the Semi has flash, honk and Lock Sound[/td][/tr]
 [tr][td]Location[/td][td]Arrow, distance, compass direction; Show on Map opens the world map; Navigate to Car with the MiniMap[/td][/tr]
 [tr][td]Summon[/td][td]Only with AutoDrive; see Summon[/td][/tr]
 [tr][td]Security[/td][td]Turn Sentry Mode on / off, see this car's Sentry Alerts[/td][/tr]
@@ -547,8 +548,8 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] Pick a spot: tap a point inside the blue circle on the map, then press Go here
 [*] Forward / Reverse: the car creeps straight ahead or back a short way, no steering
 [/list]
-[*] [b]Start and stop[/b]: tap once to start, tap the same button again to stop.
-[*] [b]Screen[/b]: a small radar shows the car; below it, what the car is doing, how far it is and its speed; it says Arrived at the end, or why it stopped.
+[*] [b]Start and stop[/b]: choose a summon action to start. Press the wide white Stop button below the map to stop the car.
+[*] [b]Screen[/b]: the map shows you and the car. Use + / − to zoom. Watch the status, distance and speed during Summon. It says Arrived at the end, or tells you why it stopped.
 [*] [b]Range[/b]: 64 m by default (AutoDrive sandbox Summon range (tiles), 0 turns it off); below 1920×1080 the game computes car physics over a shorter distance, and the smaller of the two applies. After a power cut it is no further than the Bluetooth range (50 m by default), and the blue circle shrinks to match.
 [*] [b]When you cannot summon[/b]: you are in the car, someone is in it, it is plugged in, towing or towed, its Low Voltage Battery is flat, it will not start, someone else is summoning it, it is out of range, or it has no Autopilot Module; the button turns grey with the reason.
 [*] [b]While summoning[/b]: Sentry Mode turns off, the drive uses charge, and nearby players hear the motor and the pedestrian warning.
@@ -609,7 +610,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 === 🧰 Drive unit parts
 [list]
 [*] [b]Repair[/b]: right-click the Drive Unit in the mechanics window and choose Repair Drive Unit; it takes Drive Unit Parts. Mechanics level, wrench, time and repair per part are the same as vanilla engine repair.
-[*] [b]Take parts[/b]: Take Drive Unit Parts sets the drive unit's condition to 0 and gives you some parts.
+[*] [b]Take parts[/b]: Take Drive Unit Parts asks for confirmation. If you confirm, the drive unit's condition drops to 0 and you get some parts.
 [*] [b]Stalls below 50[/b]: with the drive unit under 50 condition, the car can stall at random while running, more often the lower it gets, as a vanilla engine does; repair it to 50 or more and it stops.
 [*] [b]No Spare Engine Parts[/b]: Teslas do not take vanilla Spare Engine Parts; other cars still do.
 [*] [b]Getting them[/b]: take them from another Tesla or craft them; they are not in loot.

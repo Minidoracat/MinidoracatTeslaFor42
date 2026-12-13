@@ -4,8 +4,38 @@
 -- queued actions (:418-493) follow vanilla.
 require "Vehicles/ISUI/ISVehicleMechanics"
 require "MinidoracatTesla/DriveUnit"
+require "MinidoracatTesla/Confirm"
 
 local T, DU = MinidoracatTesla, MinidoracatTesla.DriveUnit
+
+local function findWrench(pn)
+    local _, tagToItem = VehicleUtils.getItems(pn)
+    local list = tagToItem and tagToItem[ItemTag.WRENCH] or nil
+    if not list then return nil end
+    for i = 1, #list do
+        local it = list[i]
+        if it and (not it.isBroken or not it:isBroken()) and (not it.getCondition or it:getCondition() > 0) then
+            return it
+        end
+    end
+    return nil
+end
+
+local function validTake(playerObj, vehicle, part)
+    if not playerObj or not vehicle or not part then return nil end
+    local pn = playerObj:getPlayerNum()
+    local cur = getSpecificPlayer(pn)
+    if cur ~= playerObj or (cur.isDead and cur:isDead()) then return nil end
+    local curVeh = part:getVehicle()
+    if curVeh ~= vehicle or not T.isTesla(curVeh) then return nil end
+    if curVeh.isRemovedFromWorld and curVeh:isRemovedFromWorld() then return nil end
+    local vid = curVeh.getId and curVeh:getId() or nil
+    if vid and getVehicleById and getVehicleById(vid) ~= curVeh then return nil end
+    if part:getId() ~= "Engine" or curVeh:getPartById("Engine") ~= part then return nil end
+    local wrench = findWrench(pn)
+    if not wrench or not DU.canTake(cur, part, wrench) then return nil end
+    return cur
+end
 
 -- ISVehicleMechanics.onRepairEngine / onTakeEngineParts (:418-449, :463-493). VehicleManager refuses this work (repair:
 -- REPAIR, take: SALVAGE, as DriveUnit.lua registerVM gives its guard): its reason, nothing queued, before the hood's
@@ -16,9 +46,9 @@ local function queue(playerObj, part, cls, withParts, code)
         HaloTextHelper.addBadText(playerObj, T.denyText(refused))
         return
     end
+    local wrench = findWrench(playerObj:getPlayerNum())
+    if not wrench then return end
     if playerObj:getVehicle() then ISVehicleMenu.onExit(playerObj) end
-    local _, tagToItem = VehicleUtils.getItems(playerObj:getPlayerNum())
-    local wrench = tagToItem[ItemTag.WRENCH][1]
     ISVehiclePartMenu.toPlayerInventory(playerObj, wrench)
     if withParts then ISVehiclePartMenu.toPlayerInventory(playerObj, playerObj:getInventory():getFirstTypeRecurse(DU.ITEM)) end
     local vehicle = part:getVehicle()
@@ -36,7 +66,20 @@ local function queue(playerObj, part, cls, withParts, code)
 end
 
 function DU.onRepair(playerObj, part) queue(playerObj, part, ISMinidoracatTeslaRepairDriveUnit, true, "REPAIR") end
-function DU.onTake(playerObj, part) queue(playerObj, part, ISMinidoracatTeslaTakeDriveUnitParts, false, "SALVAGE") end
+function DU.onTake(playerObj, part)
+    local vehicle = part and part:getVehicle() or nil
+    if not validTake(playerObj, vehicle, part) then return end
+    local refused = T.vmRefusal(playerObj, vehicle, { "SALVAGE" }, true)
+    if refused then
+        HaloTextHelper.addBadText(playerObj, T.denyText(refused))
+        return
+    end
+    return T.Confirm.open(playerObj:getPlayerNum(), getText("IGUI_MinidoracatTesla_ConfirmTakeDriveUnit"), function()
+        local cur = validTake(playerObj, vehicle, part)
+        if not cur then return end
+        queue(cur, part, ISMinidoracatTeslaTakeDriveUnitParts, false, "SALVAGE")
+    end)
+end
 
 -- ISVehicleMechanics:doMenuTooltip "takeengineparts" / "repairengine" (:628-686) with our item and texts
 local function tooltip(chr, part, option, wrench, repair)

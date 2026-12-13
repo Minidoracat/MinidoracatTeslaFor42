@@ -13,6 +13,7 @@
 --     and before the driver leaves the seat (ISExitVehicle / ISSwitchVehicleSeat waitToStart); the card stays there.
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Keys"
+require "MinidoracatTesla/Confirm"
 require "MinidoracatTesla/EnterDoor" -- its door wait on ISExitVehicle is wrapped below: this file's wait comes first
 require "TimedActions/ISBaseTimedAction"
 require "TimedActions/ISTimedActionQueue"
@@ -431,14 +432,56 @@ function UI.phoneOption(player, context, phone)
     return opt
 end
 
-local function onUnpair(player, phone, keyId)
-    T.request(player, "phoneUnpair", { id = phone:getID(), key = keyId })
+local function carLabelAt(keyId, cars, i)
+    local App = T.PhoneApp
+    local car = type(cars) == "table" and cars[i] or nil
+    local base = (App and App.carLabel(keyId, car)) or carText(car) or getText("IGUI_MinidoracatTesla_App_Title")
+    return "#" .. tostring(i) .. " " .. base
 end
--- "Remove from phone >": one entry per car, in pairing order (the car names come from the item's mirror; the paint
--- from the app's last view of it, PhoneApp.carLabel). Greyed in a car: the server refuses there (KeyActions phoneUnpair)
+local function labelFor(item, keyId)
+    local ids = K.pairedIds(item)
+    local cars = item:hasModData() and item:getModData()[K.PAIRED_CARS] or nil
+    for i, id in ipairs(ids) do
+        if id == keyId then return carLabelAt(keyId, cars, i) end
+    end
+    return getText("IGUI_MinidoracatTesla_App_Title")
+end
+local function validUnpair(player, phone, phoneId, keyId)
+    if not player or not phone or not phoneId or not keyId then return nil, nil, nil end
+    local pn = player:getPlayerNum()
+    local cur = getSpecificPlayer(pn)
+    if cur ~= player or (cur.isDead and cur:isDead()) then return nil, nil, nil end
+    if cur:getVehicle() then return cur, nil, "NOT_OUTSIDE" end
+    local inv = cur:getInventory()
+    local item = inv and inv:getItemWithIDRecursiv(phoneId) or nil
+    if item ~= phone or item:getFullType() ~= K.PHONE_KEY or not K.pairedWith(item, keyId) then
+        return cur, nil, "NO_PHONE_KEY"
+    end
+    return cur, item, nil
+end
+local function onUnpair(player, phone, keyId)
+    local phoneId = phone and phone:getID() or nil
+    local cur, item, why = validUnpair(player, phone, phoneId, keyId)
+    if not item then
+        if cur and why and HaloTextHelper then HaloTextHelper.addBadText(cur, denyText(why)) end
+        return
+    end
+    local text = getText("IGUI_MinidoracatTesla_ConfirmUnpair", labelFor(item, keyId))
+    return T.Confirm.open(cur:getPlayerNum(), text, function()
+        local now, still, reason = validUnpair(player, phone, phoneId, keyId)
+        if not still then
+            if now and reason and HaloTextHelper then HaloTextHelper.addBadText(now, denyText(reason)) end
+            return
+        end
+        T.request(now, "phoneUnpair", { id = still:getID(), key = keyId })
+    end)
+end
+-- "Remove from phone >": one entry per car, in pairing order with #1, #2, ... so same-model same-paint cars stay
+-- distinct without exposing keyId (the car names come from the item's mirror; the paint from PhoneApp.carLabel).
+-- Greyed in a car: the server refuses there (KeyActions phoneUnpair).
 function UI.unpairOption(player, context, phone)
     local ids = K.pairedIds(phone)
-    local cars = phone:getModData()[K.PAIRED_CARS]
+    local cars = phone:hasModData() and phone:getModData()[K.PAIRED_CARS] or nil
     local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_Unpair"))
     if player:getVehicle() then
         tip(opt, denyText("NOT_OUTSIDE"), true)
@@ -446,11 +489,8 @@ function UI.unpairOption(player, context, phone)
     end
     local sub = ISContextMenu:getNew(context)
     context:addSubMenu(opt, sub)
-    local App = T.PhoneApp
     for i, keyId in ipairs(ids) do
-        local car = type(cars) == "table" and cars[i] or nil
-        local label = App and App.carLabel(keyId, car) or getText("IGUI_VehicleName" .. tostring(car))
-        sub:addOption(label, player, onUnpair, phone, keyId)
+        sub:addOption(carLabelAt(keyId, cars, i), player, onUnpair, phone, keyId)
     end
     return opt, sub
 end

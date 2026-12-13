@@ -133,8 +133,21 @@ local h = HUD.get(0)
 check(dash.inManager == true and dash.visible == false, "tesla: vanilla stays in UIManager but invisible")
 check(h.inManager == true and h.vehicle == tesla, "tesla: HUD shown and attached")
 local x, y, w, hh, vis = MinidoracatTeslaAPI.hudRect(0)
-check(vis == true and w == 506 and y + hh == SCREEN_H and x == (SCREEN_W - 506) / 2,
-    "hudRect: 506 wide at S=1 (four quick keys), bottom-centre of the player screen")
+check(vis == true and w == 506 and hh == 162 and h.dockY == 122 and y + hh == SCREEN_H and x == (SCREEN_W - 506) / 2,
+    "hudRect: 506x162 at S=1 (122 main + 40 black dock), bottom-centre of the player screen (" .. w .. "x" .. hh .. ")")
+-- shared HUD.C official palette contract (existing keys updated + black / disabled / control added)
+local function hexEq(c, r, g, b)
+    return c ~= nil and math.abs(c[1] - r / 255) < 1e-4 and math.abs(c[2] - g / 255) < 1e-4 and math.abs(c[3] - b / 255) < 1e-4
+end
+check(hexEq(HUD.C.bg, 0x17, 0x17, 0x17) and hexEq(HUD.C.surface, 0x1F, 0x20, 0x23)
+    and hexEq(HUD.C.track, 0x2A, 0x2B, 0x2E) and hexEq(HUD.C.text, 0xF3, 0xF3, 0xF3)
+    and hexEq(HUD.C.text2, 0x98, 0x99, 0x99) and hexEq(HUD.C.text3, 0x8A, 0x8B, 0x8B)
+    and hexEq(HUD.C.accent, 0x43, 0x71, 0xF4) and hexEq(HUD.C.accentFill, 0x32, 0x68, 0xFE)
+    and hexEq(HUD.C.ok, 0x33, 0xC7, 0x58) and hexEq(HUD.C.warn, 0xFD, 0xE4, 0x4A)
+    and hexEq(HUD.C.danger, 0xFF, 0x4D, 0x4F) and hexEq(HUD.C.red, 0xFF, 0x31, 0x31)
+    and hexEq(HUD.C.black, 0x00, 0x00, 0x00) and hexEq(HUD.C.disabled, 0x50, 0x51, 0x52)
+    and hexEq(HUD.C.control, 0x35, 0x35, 0x35),
+    "HUD.C matches official DESIGN.md palette tokens")
 
 dash:removeFromUIManager() -- joypad inventory opens (ISInventoryPage.lua:774)
 check(h.inManager == false and select(5, MinidoracatTeslaAPI.hudRect(0)) == false, "joypad inventory: HUD hidden, hudRect not visible")
@@ -320,7 +333,44 @@ kwh = T.Battery.chargeEstimate(part, chg, H.hours())
 check(H.near(kwh, 39.2), "paused: no projection")
 part:getModData().chg = { kw = 11.5, last = H.hours(), added = 0, target = 90 }
 h:update(); h:update(); h:update()
-check(h.st.chg == 1 and h.msgId == 4, "charging state and pill")
+check(h.st.chg == 1 and h.msgId == 4 and h.msgClick == true, "charging state and clickable charging pill")
+-- hud/af single-line alert height = 200 at S=1 (122 main + 30 pill + 8 gap + 40 dock)
+do
+    local realGT = getText
+    getText = function(k)
+        if k == "IGUI_MinidoracatTesla_HUD_Charging" then return "Charging" end
+        if k == "IGUI_MinidoracatTesla_HUD_ChargingSub" then return "+7 km, 1:08 to 90%" end
+        return realGT(k)
+    end
+    h:setMessage()
+    local _, hyChg, hwChg, hhChg = MinidoracatTeslaAPI.hudRect(0)
+    getText = realGT
+    h:setMessage()
+    check(hwChg == 506 and hhChg == 200 and hyChg + hhChg == SCREEN_H,
+        "hud/af: single-line charging pill grows HUD to 506x200 (" .. hwChg .. "x" .. hhChg .. ")")
+end
+-- clicking the battery readout or a charging alert pill opens ChargeCard
+do
+    local realCC, opened = T.ChargeCard, 0
+    T.ChargeCard = { open = function(pn, v) if pn == 0 and v == tesla then opened = opened + 1 end end }
+    local bx, by = h.batX + h.batW / 2, h.batY + h.batH / 2
+    local mxp, myp = 16 * h.S + 10, h.msgY + h.msgH / 2
+    check(h:onMouseDown(bx, by) and h:onMouseUp(bx, by) and opened == 1, "battery readout click opens ChargeCard")
+    check(h:onMouseDown(mxp, myp) and h:onMouseUp(mxp, myp) and opened == 2, "charging pill click opens ChargeCard")
+    T.ChargeCard = realCC
+end
+-- F2: manual stop charging is distinct from charger no-power
+part:getModData().chg = { kw = 0, last = H.hours(), added = 0, target = 90, paused = "stopped" }
+h:update(); h:update(); h:update()
+check(h.st.chg == 4 and h.msgId == 11 and h.msgTitle == "IGUI_MinidoracatTesla_Card_Stopped"
+    and h.msgSub == "IGUI_MinidoracatTesla_HUD_ChargeStoppedSub"
+    and h.msgIcon == "i_plug" and h.msgColor == HUD.C.text2 and h.msgClick == true,
+    "F2: paused='stopped' -> msgId 11 (Card_Stopped / ChargeStoppedSub, i_plug, text2), not NoPower")
+part:getModData().chg = { kw = 0, last = H.hours(), added = 0, target = 90, paused = "nopower" }
+h:update(); h:update(); h:update()
+check(h.st.chg == 3 and h.msgId == 2 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_NoPower"
+    and h.msgIcon == "i_warn" and h.msgColor == HUD.C.warn,
+    "F2: paused='nopower' still -> msgId 2 (HUD_NoPower, i_warn, warn)")
 part:getModData().chg = nil
 
 -- ---------------------------------------------------------------- redraw cost
@@ -367,11 +417,12 @@ local allOk = true
 for i = 1, 4 do allOk = allOk and tipOk(h, i) end
 check(allOk, "each of the 4 keys: tip on screen and not over the key")
 local function partName(id) local k = "IGUI_VehiclePart" .. id; return T.partNameKey(tesla:getScriptName(), k) or k end
-mx, my = h.keyX + 3 * h.keyStep + h.keyS + 4, h.keyY + h.keyS / 2 -- right of the camp key: no fifth key any more
+mx, my = h.keyX + 3 * h.keyStep + h.keyS + 4, h.keyY + h.keyS / 2 -- right of the camp key: no fifth key in dock
 drawCalls = 0
 h:render()
-check(h:keyAt(mx, my) == nil and drawCalls == 0 and h.keyX + 4 * h.keyStep - 6 >= 506 - 16,
-    "four keys only: nothing right of the camp key, the camp key ends at the right edge")
+check(h:keyAt(mx, my) == nil and drawCalls == 0 and h.keyY >= h.dockY
+    and h.keyX == 73 and (506 - (h.keyX + 3 * h.keyStep + h.keyS)) == 73,
+    "four bare dock keys evenly centred in bottom black dock, nothing right of camp key")
 mx, my = h.keyX - 5, h.keyY + 2
 drawCalls = 0
 h:render()
@@ -437,7 +488,7 @@ check(allZones(), "S=1: each of the 6 zones (liftgate, 4 doors, frunk lid) toggl
 toggled = {}
 check(h:onMouseDown(4, 4) == false and h:onMouseUp(4, 4) == false and select(1, clickAt(142, 30)) == false
     and #toggled == 0, "off the car picture and the keys: the click passes through")
-check(h.keyX == (172 + 140) * h.S, "the quick keys start where the car picture's zones end (x 312)")
+check(h.keyY >= h.dockY and h.dockY > (14 + 85) * h.S, "dock keys sit below the car picture (no overlap)")
 fontH = 38
 h:layout()
 check(h.S == 2 and allZones(), "S=2: the zones scale with S")
@@ -816,7 +867,7 @@ tesla.driver, tesla.running, tesla.speed = drv, false, 0
 dash:setVehicle(tesla)
 h.character = drv
 local px, py = h.pwrX + h.pwrS / 2, h.pwrY + h.pwrS / 2
-check(h.pwrX == 136 and h.pwrS == 28 and h.pwrY + h.pwrS < 36 and h.pwrX + h.pwrS + 8 <= 172 and h.pwrX > 110,
+check(h.pwrX == 108 and h.pwrS == 28 and h.pwrY + h.pwrS < 36 and h.pwrX + h.pwrS + 8 <= 172 and h.pwrX > 95,
     "power key: after the gear row, left of the car picture, above the speed digits")
 check(select(3, MinidoracatTeslaAPI.hudRect(0)) == 506, "power key fits: the strip stays 506 wide (AutoDrive FSD card)")
 check(h:onMouseDown(px, py) == true and h:onMouseUp(px, py) == true and started == 1 and shut == 0,
@@ -917,11 +968,25 @@ do
     T.Thruster.air = function() return 1 end
     h:update(); h:update(); h:update()
 end
--- flying (Thruster.lua H.flight): this driver's pill comes first, its seconds counting down, the last 3 a warning;
--- FreeFlight: no seconds; coming down: "Landing", no keys; a controller's driver: its keys; not flying: no pill
-local realFlight, realGT, realTip = T.Thruster.flight, getText, T.Thruster.flyTip
-local fl
-T.Thruster.flight = function(p, car) if p == h.character and car == h.vehicle then return fl end end
+-- flying (Thruster.lua H.flight) + hud/c + F4: true horizontal speed, no P highlight, blue flight tag, altitude m/ft,
+-- air bar label, countdown bar and live keycaps (keyboard, rebound, unbound, gamepad)
+local realFlight, realGT, realTip, realKeysFn, realKeysTbl = T.Thruster.flight, getText, T.Thruster.flyTip, T.Thruster.flyKeys, T.Thruster.KEYS
+local fl, flHm, flFrac
+local kUp, kDown, kExit = 57, 46, 18
+T.Thruster.flight = function(p, car) if p == h.character and car == h.vehicle then return fl, flHm, flFrac end end
+T.Thruster.KEYS = { up = { getValue = function() return kUp end }, down = { getValue = function() return kDown end } }
+local keyMap = { [57] = "Space", [46] = "C", [18] = "E", [19] = "R", [33] = "F", [34] = "G" }
+T.Thruster.flyKeys = function(p)
+    if p:getJoypadBind() ~= -1 then return true, getText("IGUI_MinidoracatTesla_HUD_FlyStick"), nil, "A" end
+    local function nm(k) return keyMap[k] or getText("IGUI_MinidoracatTesla_KeyUnbound") end
+    return false, nm(kUp), nm(kDown), nm(kExit)
+end
+local function drawsSpr(e)
+    for i = 1, h.n, 12 do
+        if h.L[i] == e[1] and h.L[i + 1] == e[2] and h.L[i + 2] == e[3] and h.L[i + 3] == e[4] then return true end
+    end
+    return false
+end
 getText = function(k, a) return a and (k .. "|" .. a) or k end
 -- the keys line is Thruster.lua H.flyTip's (test_thruster.lua: the keys bound now, the controller's words)
 T.Thruster.flyTip = function(p, key) return key .. (p:getJoypadBind() ~= -1 and "Pad" or "") end
@@ -929,45 +994,109 @@ h.character.getJoypadBind = function() return -1 end
 local function slow() h:update(); h:update(); h:update() end
 slow()
 local id0, title0 = h.msgId, h.msgTitle
-fl = 8
+-- F4: engine off in flight, speed2D = 24 km/h while getCurrentSpeedKmHour = 0 (or inflated by fake modifier)
+local realSpd2D, realFake = tesla.getSpeed2D, h.fake
+local spd2d = 24 / 3.6
+tesla.getSpeed2D = function() return spd2d end
+tesla.running, tesla.speed = false, 0
+h.fake = 2.0
+fl, flHm, flFrac = 8, 3.0, 1.0
+T.Thruster.air = function() return 0.95 end -- the takeoff used air; update the cached label
 slow()
 check(h.msgId == 8 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_Flying|8" and h.msgIcon == "i_wing"
     and h.msgColor == HUD.C.accent and h.msgSub == "IGUI_MinidoracatTesla_HUD_FlyKeys",
-    "flying: 'Flying, 8 s left', the car icon in accent, the keys below (" .. tostring(h.msgSub) .. ")")
-fl = 7
+    "flying: 'Flying, 8 s left', the wing icon in accent, msgSub kept (" .. tostring(h.msgSub) .. ")")
+check(h.st.kmh == 24 and h.st.gear == 1 and not drawsSpr(h.A.smb_P) and drawsSpr(h.A.sm_P)
+    and h.flyTagX ~= nil and h.flyTagText == "IGUI_MinidoracatTesla_HUD_FlyingFree"
+    and h.pwrX > h.flyTagX and h.altX ~= nil and h.altText == "IGUI_MinidoracatTesla_HUD_AltM|3.0"
+    and h.airLblX ~= nil and h.airLabel == "IGUI_MinidoracatTesla_Tip_ThrustAir|95"
+    and h.flyBarWIdx ~= nil and h.flyCapN == 5 and h.flyCaps[1].text == "Space"
+    and h.flyCaps[2].text == "C" and h.flyCaps[4].text == "E",
+    "F4 / hud/c: true 24 km/h, P not bold, blue flight tag, 3.0 m altitude, air label, countdown bar, Space/C/E keycaps")
+-- hud/c single-line height = 224 at S=1 (144 main + 32 pill + 8 gap + 40 dock)
+do
+    local gtSave = getText
+    getText = function(k, a)
+        if k == "IGUI_MinidoracatTesla_HUD_Flying" then return "Fly " .. tostring(a) .. "s" end
+        if k == "IGUI_MinidoracatTesla_HUD_FlyHeight" then return "Alt" end
+        if k == "IGUI_MinidoracatTesla_HUD_FlyLand" then return "Land" end
+        return gtSave(k, a)
+    end
+    h:setMessage()
+    local _, hyFly, hwFly, hhFly = MinidoracatTeslaAPI.hudRect(0)
+    local msgTwoFly = h.msgTwo
+    getText = gtSave
+    h:setMessage()
+    check(hwFly == 506 and hhFly == 224 and hyFly + hhFly == SCREEN_H and msgTwoFly == false,
+        "hud/c: single-line flying HUD is 506x224 (" .. hwFly .. "x" .. hhFly .. ")")
+end
+-- 10 Hz live flight updates (single update): altitude, speed, countdown bar in-place, and rebound/unbound keys
+fl, flHm, flFrac = 7, 4.2, 0.875
+spd2d = 36 / 3.6
+h:update()
+local barW1 = h.L[h.flyBarWIdx]
+check(h.msgTitle == "IGUI_MinidoracatTesla_HUD_Flying|7" and h.msgIcon == "i_wing"
+    and h.st.kmh == 36 and h.altText == "IGUI_MinidoracatTesla_HUD_AltM|4.2",
+    "10 Hz flight update: 7 s left, 36 km/h, 4.2 m on one update")
+-- countdown fraction shrinks in place without rebuilding quads
+local builds0, realBuild0 = 0, h.build
+h.build = function(self) builds0 = builds0 + 1; return realBuild0(self) end
+flFrac = 0.5
+h:update()
+h.build = realBuild0
+check(builds0 == 0 and h.L[h.flyBarWIdx] < barW1, "countdown bar shrinks in place at 10 Hz without quad rebuild")
+-- rebound and unbound keys refresh keycaps
+kUp, kDown, kExit = 19, 0, 34
 slow()
-check(h.msgTitle == "IGUI_MinidoracatTesla_HUD_Flying|7" and h.msgIcon == "i_wing", "a second later: 7 s left")
-fl = 3
+check(h.flyCaps[1].text == "R" and h.flyCaps[2].text == "IGUI_MinidoracatTesla_KeyUnbound" and h.flyCaps[4].text == "G",
+    "rebound / unbound keys update live keycaps (R / unbound / G)")
+kUp, kDown, kExit = 57, 46, 18
+fl, flFrac = 3, 0.375
 slow()
 check(h.msgTitle == "IGUI_MinidoracatTesla_HUD_Flying|3" and h.msgIcon == "i_warn" and h.msgColor == HUD.C.warn,
     "3 s left: the warning icon and colour (the pill's own warning level)")
-fl = true
+fl, flFrac = true, nil
 slow()
-check(h.msgId == 8 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_FlyingFree" and h.msgIcon == "i_wing",
-    "FreeFlight: 'Flying', no seconds, no warning")
+check(h.msgId == 8 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_FlyingFree" and h.msgIcon == "i_wing"
+    and h.flyBarWIdx == nil,
+    "FreeFlight: 'Flying', no seconds, no warning, no fake countdown bar")
 h.character.getJoypadBind = function() return 1 end
 slow()
-check(h.msgSub == "IGUI_MinidoracatTesla_HUD_FlyKeysPad", "a controller's driver: the controller's keys")
+check(h.msgSub == "IGUI_MinidoracatTesla_HUD_FlyKeysPad" and h.flyCapN == 4
+    and h.flyCaps[1].text == "IGUI_MinidoracatTesla_HUD_FlyStick" and h.flyCaps[3].text == "A",
+    "a controller's driver: gamepad keycaps (Right stick + A) and msgSub")
+-- narrow split-screen + big font: keycap pill wraps cleanly inside view width
+SCREEN_W, fontH = 640, 33
+h:layout()
+check(h.msgW <= 632 and h.width <= 632, "640 px split view at font 4x: flying keycap pill fits (" .. h.msgW .. " px)")
+SCREEN_W, fontH = 1920, 19
+h:layout()
 collectgarbage("collect")
 collectgarbage("stop")
 before = collectgarbage("count")
 for _ = 1, 1000 do h:prerender() end
 grew = collectgarbage("count") - before
 collectgarbage("restart")
-check(grew == 0, "flying pill prerender x1000 allocates nothing (" .. grew .. " KB)")
-fl = "land"
+check(grew == 0, "flying pill + altitude + keycaps prerender x1000 allocates nothing (" .. grew .. " KB)")
+fl, flHm, flFrac = "land", 1.5, nil
 slow()
 check(h.msgId == 9 and h.msgTitle == "IGUI_MinidoracatTesla_HUD_FlyLanding" and h.msgSub == nil
-    and h.msgIcon == "i_chevdown", "coming down: 'Landing', no keys line")
+    and h.msgIcon == "i_chevdown" and h.flyCapN == 0 and h.flyBarWIdx == nil
+    and h.flyTagText == "IGUI_MinidoracatTesla_HUD_FlyLanding"
+    and h.altText == "IGUI_MinidoracatTesla_HUD_AltM|1.5",
+    "coming down: 'Landing', landing tag, live 1.5 m altitude, no keys or countdown bar")
 tesla.parts.DoorFrontLeft.door.open = true -- a door open too: flying first, the door's pill once it is down
 slow()
 local flyFirst = h.msgId
-fl = nil
+fl, flHm, flFrac = nil, nil, nil
 slow()
-check(flyFirst == 9 and h.msgId == 1, "a door open while landing: the landing's pill first, the door's after")
+check(flyFirst == 9 and h.msgId == 1 and h.flyTagX == nil and h.altX == nil and h.carY == 14,
+    "a door open while landing: landing first, door pill and ground layout restored after touchdown")
 tesla.parts.DoorFrontLeft.door.open = false
 slow()
-check(h.msgId == id0 and h.msgTitle == title0, "landed, door shut: the pill as before the flight (" .. tostring(h.msgTitle) .. ")")
+check(h.msgId == id0 and h.msgTitle == title0 and select(4, MinidoracatTeslaAPI.hudRect(0)) == 162,
+    "landed, door shut: ground 162 px height and pill restored (" .. tostring(h.msgTitle) .. ")")
+tesla.getSpeed2D, h.fake, tesla.running = realSpd2D, realFake, true
 -- dead pack (0% condition): msgId 10 beats door open / low battery, but flying still goes first
 tesla.parts.GasTank:setCondition(0)
 tesla.parts.DoorFrontLeft.door.open = true
@@ -992,13 +1121,15 @@ T.Thruster.flight = function() asked = true end
 slow()
 check(not asked, "no thrusters: the flight is never asked for")
 T.Thruster.air = realAir2
-T.Thruster.flight, getText, T.Thruster.flyTip, h.character.getJoypadBind = realFlight, realGT, realTip, nil
+T.Thruster.flight, getText, T.Thruster.flyTip, T.Thruster.flyKeys, T.Thruster.KEYS, h.character.getJoypadBind =
+    realFlight, realGT, realTip, realKeysFn, realKeysTbl, nil
 T.Thruster.air = realAir
 h:update(); h:update(); h:update()
 T.Thruster.watch = realWatch -- (after: the dashboard asks it while it still shows the air)
-drawCalls = 0
+mx, my = h.batX + h.batW / 2, h.batY + h.batH / 2
 h:render()
-check(h.airX == nil and drawCalls == 0, "no thrusters: no air tip")
+check(h.airX == nil and lastText == "IGUI_MinidoracatTesla_Tip_ChargeStatus",
+    "without thrusters the battery offers charge status, not the air tip")
 -- the Roadster Rocket's wing (DOORS' 10th) is raised and lowered, not opened
 local doors0 = h.st.doors
 h.st.doors = 0
@@ -1366,6 +1497,33 @@ do
     end
     tmd.chill = nil
 
+    -- flying altitude switches between m and ft with the Units option (3.0 m <-> 10 ft)
+    do
+        local rAir, rFl, rTip, rW, rS2 = T.Thruster.air, T.Thruster.flight, T.Thruster.flyTip, T.Thruster.watch, tesla.getSpeed2D
+        local flU = 6
+        T.Thruster.air = function() return 0.65 end
+        T.Thruster.flight = function(p, c) if p == h.character and c == h.vehicle then return flU, 3.0, 0.75 end end
+        T.Thruster.flyTip = function(_, k) return k end
+        T.Thruster.watch = function() end
+        tesla.getSpeed2D = function() return 24 / 3.6 end
+        unit = 1
+        three()
+        local mAlt, mSpd = h.altText, number(A.big)
+        unit = 2
+        h:update()
+        local fAlt, fSpd, fMph = h.altText, number(A.big), draws(A.mph)
+        unit = 1
+        h:update()
+        local backM = h.altText
+        flU = nil
+        T.Thruster.air, T.Thruster.flight, T.Thruster.flyTip, T.Thruster.watch, tesla.getSpeed2D = rAir, rFl, rTip, rW, rS2
+        three()
+        check(mAlt == "IGUI_MinidoracatTesla_HUD_AltM|3.0" and mSpd == "24"
+            and fAlt == "IGUI_MinidoracatTesla_HUD_AltFt|10" and fSpd == "15" and fMph
+            and backM == "IGUI_MinidoracatTesla_HUD_AltM|3.0",
+            "flying altitude & speed switch m/ft and km/h/mph in one update (" .. tostring(mAlt) .. " -> " .. tostring(fAlt) .. ")")
+    end
+
     U.opt = nil
     tesla.speed, getText, card.player = speed0, realGT, cardPlayer0
     card.key = ""
@@ -1375,17 +1533,29 @@ do
     check(h.st.range == range1 and number(A.sm) == tostring(range1) and draws(A.km) and h.st.chill == false,
         "the option gone: as before")
 end
--- the driver on the charge card's buttons twice a second for a minute (+, +, -, start/stop), each request through the
+-- the cable rule on the card (Chargers.lua T.mayUseCable, as the server's chargeTarget / chargeStop / unplug): no key
+-- and a locked car = target %, stop and unplug greyed, the hover help says why; unlocked or with the key they work
+local realItemName = getItemName
+getItemName = function(t) return t end -- LuaManager.java:8745-8763 (the charger's name on the card)
+local cmd = T.Battery.part(tesla):getModData()
+cardPlayer.getInventory = function()
+    return { haveThisKeyId = function(_, id) return cardPlayer.key == id and {} or nil end,
+        getFirstTypeEvalArgRecurse = function() return nil end }
+end-- the driver on the charge card's buttons twice a second for a minute (+, -, stop, start), each request through the
 -- server's dispatch (Commands.lua CommandRate, the `default` budget the camp key and the rest share): none dropped,
 -- and the busiest 10 s keeps half its budget again to spare
+tesla.locked = false
 cardPlayer.getOnlineID, cardPlayer.getUsername = function() return 9300 end, function() return "driver" end
 local CR = T.CommandRate
-local press = { function() card:onPlus() end, function() card:onPlus() end, function() card:onMinus() end,
-    function() card:onToggle() end }
+local press = { card.onPlus, card.onMinus, card.onToggle, card.onToggle }
 local dropped0, from, reached, times = CR.dropped.default or 0, #H.clientSent, 0, {}
 for i = 0, 119 do
     H.side(true, false)
-    press[i % #press + 1]()
+    local n = i % #press + 1
+    cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = n == 2 and 100 or 90,
+        last = T.hours(), paused = n == 4 and "stopped" or nil }
+    card:read()
+    press[n](card)
     for _ = from + 1, #H.clientSent do times[#times + 1] = i * 500 end
     local got
     got, from = H.serve(from)
@@ -1397,16 +1567,7 @@ local busiest = H.busiest(times, CR.LIMITS.default.ms)
 check(#times == 120 and reached == 120 and (CR.dropped.default or 0) == dropped0 and busiest * 1.5 <= CR.LIMITS.default.max,
     "a minute on the charge card, 2 clicks a second (" .. busiest .. " in the busiest 10 s): all " .. reached .. " of "
     .. #times .. " reach the server's handler")
--- the cable rule on the card (Chargers.lua T.mayUseCable, as the server's chargeTarget / chargeStop / unplug): no key
--- and a locked car = target %, stop and unplug greyed, the hover help says why; unlocked or with the key they work
-local realItemName = getItemName
-getItemName = function(t) return t end -- LuaManager.java:8745-8763 (the charger's name on the card)
-local cmd = T.Battery.part(tesla):getModData()
-cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours(), paused = nil }
-cardPlayer.getInventory = function()
-    return { haveThisKeyId = function(_, id) return cardPlayer.key == id and {} or nil end,
-        getFirstTypeEvalArgRecurse = function() return nil end }
-end
+cmd.chg = { kind = "WallConnector", x = 0, y = 0, z = 0, kw = 11.5, target = 90, last = T.hours() }
 local cardBtns = { card.btnToggle, card.btnUnplug, card.btnMinus, card.btnPlus }
 local function cardState()
     card.key = ""
@@ -1429,6 +1590,37 @@ check(on == 4 and tips["IGUI_MinidoracatTesla_Tip_CardStop"] and tips["IGUI_Mini
 tesla.locked, cardPlayer.key = true, tesla.keyId
 on = cardState()
 check(on == 4, "card, the key on you, car locked: the buttons work")
+do
+    local from = #H.clientSent
+    cmd.chg.paused = "full"
+    cardState()
+    card:onToggle()
+    check(not card.btnToggle.enable and #H.clientSent == from and card:target() == 90,
+        "card: Start at target cannot silently raise the limit")
+    cmd.chg.paused = "stopped"
+    cardState()
+    card:layout()
+    check(card.btnToggle.enable and card.btnMinus.y + card.btnMinus.height < card.btnToggle.y
+        and card.btnPlus.x > card.btnMinus.x and card.btnUnplug.x + card.btnUnplug.width < card.btnClose.x,
+        "card: target controls above the switch, unplug clear of close")
+    card:onMinus()
+    card:read()
+    card:onToggle()
+    check(#H.clientSent == from + 1 and H.clientSent[from + 1].command == "chargeTarget"
+        and H.clientSent[from + 1].args.pct == 80 and not card.btnToggle.enable,
+        "card: wait for the new limit before enabling Start")
+    H.advanceMs(2100)
+    card:read()
+    check(card:target() == 90 and card.btnToggle.enable, "card: a refused change reverts to the server limit")
+    card:onPlus()
+    cmd.chg.target = 100
+    card:read()
+    card:onToggle()
+    local last = H.clientSent[#H.clientSent]
+    check(last.command == "chargeStart" and last.args.pct == nil and not card.btnPlus.enable,
+        "card: confirmed 100% limit, Start sends no pct, plus disabled")
+    cmd.chg.paused, cmd.chg.target = nil, 90
+end
 -- the charger's owner (T.chargerOwner, the synced `owner`): no key, car locked -> stop (while charging) and unplug,
 -- not the target nor resuming
 T.Charge = T.Charge or {}

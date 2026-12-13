@@ -1716,7 +1716,7 @@ end })
 local realEvents = Events
 local stubs = { "TimedActions/ISBaseTimedAction", "TimedActions/ISTimedActionQueue", "TimedActions/ISInventoryTransferAction",
     "TimedActions/ISGrabItemAction", "Vehicles/TimedActions/ISEnterVehicle", "Vehicles/TimedActions/ISExitVehicle",
-    "Vehicles/TimedActions/ISSwitchVehicleSeat", "ISUI/ISInventoryPane" }
+    "Vehicles/TimedActions/ISSwitchVehicleSeat", "ISUI/ISInventoryPane", "ISUI/ISModalDialog" }
 for _, m in ipairs(stubs) do H.stub(m) end
 local GLOBALS = { "ISBaseTimedAction", "ISTimedActionQueue", "ISInventoryTransferAction", "ISGrabItemAction", "ISEnterVehicle",
     "ISExitVehicle", "ISSwitchVehicleSeat", "ISWorldObjectContextMenu", "ISMinidoracatTeslaKeyTap", "ISMinidoracatTeslaPairPhone",
@@ -2242,6 +2242,399 @@ do -- #4 key card tap unreachable: path setOnFail + perform range check
         "keyTap perform within TAP_RANGE -> sends keyTap request")
     HaloTextHelper, ISPathFindAction, ISTimedActionQueue.add = realHalo, realPF, realAdd
 end
+-- F5: phone key unpair confirmation, #1/#2 pairing-order labels (never keyId), safe cancel, joypad, split-screen, YES re-validation
+H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-screen")
+;(function()
+    local saveNames = { "ISModalDialog", "ISPanelJoypad", "ISContextMenu", "JoypadState", "Joypad", "setJoypadFocus",
+        "Keyboard", "getPlayerScreenLeft", "getPlayerScreenTop", "getPlayerScreenWidth", "getPlayerScreenHeight",
+        "getTextManager", "UIFont", "HaloTextHelper", "getText", "getTextOrNull", "getSpecificPlayer",
+        "isClient", "isServer" }
+    local saved = {}
+    for _, name in ipairs(saveNames) do saved[name] = rawget(_G, name) end
+    local savedApp = T.PhoneApp
+    local ok, err = pcall(function()
+    isClient = function() return true end -- park_fakes.lua replaces isClient; MP client reads modData mirror (Keys.lua extraIds)
+    isServer = function() return false end
+
+    local uiList, opened, halos = {}, {}, {}
+    local viewports = { [0] = { 0, 0, 960, 1080 }, [1] = { 960, 0, 960, 1080 } }
+    getPlayerScreenLeft = function(pn) return (viewports[pn] or viewports[0])[1] end
+    getPlayerScreenTop = function(pn) return (viewports[pn] or viewports[0])[2] end
+    getPlayerScreenWidth = function(pn) return (viewports[pn] or viewports[0])[3] end
+    getPlayerScreenHeight = function(pn) return (viewports[pn] or viewports[0])[4] end
+    UIFont = { Small = "Small" }
+    getTextManager = function()
+        return {
+            getFontHeight = function() return 18 end,
+            MeasureStringX = function(_, _, s) return #tostring(s) * 7 end,
+        }
+    end
+    Keyboard = { KEY_ESCAPE = 1, KEY_RETURN = 28, KEY_NUMPADENTER = 156, KEY_SPACE = 57 }
+    Joypad = { AButton = 0, BButton = 1, Texture = { AButton = "texA", BButton = "texB" } }
+    JoypadState = { players = {} }
+    setJoypadFocus = function(pn, ctrl)
+        local jd = JoypadState.players[pn + 1]
+        if not jd then return end
+        if ctrl ~= nil and ctrl ~= jd.focus then
+            jd.prevprevfocus = jd.prevfocus
+            jd.prevfocus = jd.focus
+        end
+        jd.focus = ctrl
+    end
+    ISPanelJoypad = {
+        onGainJoypadFocus = function(self, jd) self.joyfocus = jd end,
+        onLoseJoypadFocus = function(self) self.joyfocus = nil end,
+    }
+    local function fakeButton(dlg, internal, title)
+        local b = { target = dlg, internal = internal, title = title, x = 0, width = 100, height = 24,
+            visible = true, enable = true, onclick = ISModalDialog.onClick }
+        function b:enableAcceptColor() self.color = "accept" end
+        function b:enableCancelColor() self.color = "cancel" end
+        function b:setWidthToTitle(minW, isJ) self.width = math.max(minW or 0, #self.title * 7 + 10 + (isJ and 37 or 0)); self.isJoypadWidth = isJ end
+        function b:getWidth() return self.width end
+        function b:setX(nx) self.x = nx end
+        function b:getIsVisible() return self.visible and self.target.visible end
+        function b:setJoypadFocused(v) self.joypadFocused = v end
+        function b:setJoypadButton(tex) self.isJoypad = true; self.joypadTexture = tex end
+        function b:clearJoypadButton() self.isJoypad = false; self.joypadTexture = nil end
+        function b:forceClick()
+            if not self:getIsVisible() or not self.enable then return end
+            self.onclick(self.target, self)
+        end
+        return b
+    end
+    ISModalDialog = {}
+    ISModalDialog.__index = ISModalDialog
+    function ISModalDialog.CalcSize(w, h, text)
+        local n = 1
+        for _ in tostring(text):gmatch("\n") do n = n + 1 end
+        return math.max(w, 240), math.max(h, 75 + n * 18)
+    end
+    function ISModalDialog:new(x, y, w, h, text, yesno, target, onclick, pn, p1, p2)
+        local cw, ch = ISModalDialog.CalcSize(w, h, text)
+        local d = setmetatable({ x = x, y = y, width = cw, height = ch, text = text, yesno = yesno,
+            target = target, onclick = onclick, player = pn, param1 = p1, param2 = p2,
+            visible = true, wantKeyEvents = false, inUI = false }, self)
+        opened[#opened + 1] = d
+        return d
+    end
+    function ISModalDialog:initialise()
+        self.yes = fakeButton(self, "YES", "Yes")
+        self.no = fakeButton(self, "NO", "No")
+    end
+    function ISModalDialog:getWidth() return self.width end
+    function ISModalDialog:getHeight() return self.height end
+    function ISModalDialog:setWidth(w) self.width = w end
+    function ISModalDialog:setX(x) self.x = x end
+    function ISModalDialog:setY(y) self.y = y end
+    function ISModalDialog:setVisible(v) self.visible = v end
+    function ISModalDialog:getIsVisible() return self.visible end
+    function ISModalDialog:addToUIManager() self.inUI = true; uiList[#uiList + 1] = self end
+    function ISModalDialog:removeFromUIManager() self.inUI = false end
+    function ISModalDialog:setWantKeyEvents(v) self.wantKeyEvents = v end
+    function ISModalDialog:clearISButtons()
+        if self.ISButtonA then self.ISButtonA:clearJoypadButton(); self.ISButtonA = nil end
+        if self.ISButtonB then self.ISButtonB:clearJoypadButton(); self.ISButtonB = nil end
+    end
+    function ISModalDialog:setISButtonForA(b) self.ISButtonA = b; b:setJoypadButton(Joypad.Texture.AButton) end
+    function ISModalDialog:setISButtonForB(b) self.ISButtonB = b; b:setJoypadButton(Joypad.Texture.BButton) end
+    function ISModalDialog:onClick(button)
+        self:destroy()
+        if self.onclick then self.onclick(self.target, button, self.param1, self.param2) end
+    end
+    function ISModalDialog:onJoypadBeforeDeactivate()
+        if self.removeIfJoypadDeactivated then self:destroy() end
+    end
+    ISContextMenu = {
+        getNew = function()
+            local m = { options = {} }
+            function m:addOption(label, target, fn, a1, a2, a3)
+                local o = { label = label, target = target, fn = fn, a1 = a1, a2 = a2, a3 = a3 }
+                self.options[#self.options + 1] = o
+                return o
+            end
+            function m:addSubMenu(opt, sub) opt.sub = sub end
+            return m
+        end,
+    }
+    -- mirrors UIElement.java:2211-2213: onKeyRelease runs BEFORE isKeyConsumed
+    local function pressKey(dlg, k)
+        if dlg.onKeyRelease then dlg:onKeyRelease(k) end
+        return dlg.isKeyConsumed and dlg:isKeyConsumed(k) or false
+    end
+    local function unpairCount(from)
+        local n = 0
+        for i = from + 1, #H.clientSent do
+            if H.clientSent[i].command == "phoneUnpair" then n = n + 1 end
+        end
+        return n
+    end
+    HaloTextHelper = { addBadText = function(p, txt) halos[#halos + 1] = { p = p, txt = txt } end }
+    getText = function(k, a1)
+        if k == "IGUI_MinidoracatTesla_ConfirmUnpair" then return "CONFIRM_UNPAIR:" .. tostring(a1) end
+        if k == "IGUI_MinidoracatTesla_App_Title" then return "Tesla" end
+        return k
+    end
+    getTextOrNull = function(k)
+        if k == "IGUI_VehicleNameMinidoracatTesla_ModelY" then return "Tesla Model Y" end
+        return nil
+    end
+
+    local k1, k2 = 9101, 9102
+    local function makePhone(ids, cars)
+        local ph = key(K.PHONE_KEY, ids[#ids])
+        ph.md = { [K.PAIRED] = ids, [K.PAIRED_CARS] = cars }
+        return ph
+    end
+    local phone1 = makePhone({ k1, k2 }, { "MinidoracatTesla_ModelY", "MinidoracatTesla_ModelY" })
+    local p1 = player("f5p1", container(phone1), 10, 10, 0)
+    function p1:isDead() return self.dead == true end
+    local phone2 = makePhone({ k1 }, { "MinidoracatTesla_ModelY" })
+    local p2 = player("f5p2", container(phone2), 12, 12, 1)
+    function p2:isDead() return self.dead == true end
+    local activePlayers = { [0] = p1, [1] = p2 }
+    getSpecificPlayer = function(pn) return activePlayers[pn] end
+
+    -- 1. #1/#2 pairing-order labels distinguish identical model + paint without leaking keyId
+    T.PhoneApp = { carLabel = function() return "Model Y · Pearl White" end }
+    local ctx = ISContextMenu:getNew()
+    local opt, sub = UI.unpairOption(p1, ctx, phone1)
+    check(not opt.notAvailable and sub and #sub.options == 2 and sub.options[2].a2 == k2 and sub.options[2].a3 == nil,
+        "F5: outside car -> submenu has both paired cars, param2=keyId, no extra param3")
+    check(sub.options[1].label == "#1 Model Y · Pearl White" and sub.options[2].label == "#2 Model Y · Pearl White",
+        "F5: same-model same-paint cars labeled #1 / #2 in pairing order")
+    check(not sub.options[1].label:find(tostring(k1), 1, true) and not sub.options[2].label:find(tostring(k2), 1, true),
+        "F5: submenu labels never expose keyId")
+
+    -- fallback when PhoneApp is absent (known model vs unknown/nil model)
+    T.PhoneApp = nil
+    local phFb = makePhone({ k1, k2 }, { "MinidoracatTesla_ModelY", "UnknownModel" })
+    local _, subFb = UI.unpairOption(p1, ISContextMenu:getNew(), phFb)
+    check(subFb.options[1].label == "#1 Tesla Model Y" and subFb.options[2].label == "#2 Tesla"
+        and not subFb.options[2].label:find(tostring(k2), 1, true),
+        "F5: fallback without PhoneApp uses #i + car name or App_Title, never raw keyId")
+    T.PhoneApp = { carLabel = function() return "Model Y · Pearl White" end }
+
+    -- seated in car: still greyed with NOT_OUTSIDE, no submenu
+    p1.vehicle = car
+    local optSeat, subSeat = UI.unpairOption(p1, ISContextMenu:getNew(), phone1)
+    check(optSeat.notAvailable and subSeat == nil and optSeat.toolTip.description == "IGUI_MinidoracatTesla_Deny_NOT_OUTSIDE",
+        "F5: seated in car -> unpair option still greyed with NOT_OUTSIDE and no submenu")
+    p1.vehicle = nil
+
+    -- 2. Confirmation modal & safe cancel paths (NO, ESC, Return, NumpadEnter, supersede) -> zero requests
+    local from = #H.clientSent
+    local e2 = sub.options[2]
+    local dlg = e2.fn(e2.target, e2.a1, e2.a2)
+    check(dlg ~= nil and dlg == opened[#opened] and dlg.yesno == true and dlg.inUI
+        and dlg.text == "CONFIRM_UNPAIR:#2 Model Y · Pearl White"
+        and not dlg.text:find(tostring(k2), 1, true),
+        "F5: clicking submenu entry returns opened ISModalDialog with IGUI_MinidoracatTesla_ConfirmUnpair (%1 = #2 label, no keyId)")
+    p1.vehicle = car
+    local blockedDlg = e2.fn(e2.target, e2.a1, e2.a2)
+    p1.vehicle = nil
+    check(blockedDlg == nil and dlg.inUI, "F5: invalid onUnpair returns nil without opening or replacing dialog")
+    check(dlg.yes.color == "cancel" and dlg.no.color == "accept" and dlg.wantKeyEvents == true,
+        "F5: destructive color swap (YES cancel, NO accept) and P0 keyboard events enabled")
+    check(unpairCount(from) == 0, "F5: opening modal sends zero phoneUnpair requests")
+    dlg.no:forceClick()
+    check(not dlg.inUI and not dlg.visible and unpairCount(from) == 0, "F5: NO click cancels with zero requests")
+
+    for _, kcode in ipairs({ Keyboard.KEY_ESCAPE, Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER }) do
+        e2.fn(e2.target, e2.a1, e2.a2)
+        local kd = opened[#opened]
+        local consumed = pressKey(kd, kcode)
+        check(consumed == true and not kd.inUI and unpairCount(from) == 0,
+            "F5: key " .. kcode .. " cancels safely, consumes release even after destroy, zero requests")
+    end
+    -- superseding first modal with second: first is destroyed, stale YES click does nothing
+    e2.fn(e2.target, e2.a1, e2.a2)
+    local dOld = opened[#opened]
+    sub.options[1].fn(sub.options[1].target, sub.options[1].a1, sub.options[1].a2)
+    local dNew = opened[#opened]
+    check(not dOld.inUI and dNew.inUI and dNew.text == "CONFIRM_UNPAIR:#1 Model Y · Pearl White",
+        "F5: opening second confirm destroys previous dialog for same player")
+    dOld:onClick(dOld.yes)
+    dNew.no:forceClick()
+    check(unpairCount(from) == 0, "F5: stale YES on superseded modal sends zero requests")
+
+    -- 3. Joypad: default focus NO, A cancels, B cancels, Left->YES + A confirms, focus chain restored without dead modal
+    local rootWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local parentWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local invWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local jd1 = { focus = invWin, prevfocus = parentWin, prevprevfocus = rootWin }
+    JoypadState.players[1] = jd1
+    e2.fn(e2.target, e2.a1, e2.a2)
+    local jdlg = opened[#opened]
+    check(jd1.focus == jdlg, "F5 joypad: modal takes joypad focus")
+    jdlg:onGainJoypadFocus(jd1)
+    check(jdlg.joypadIndex == 2 and jdlg.no.joypadFocused == true and jdlg.yes.joypadFocused == false
+        and jdlg.ISButtonA == nil and jdlg.ISButtonB == jdlg.no,
+        "F5 joypad: default focus is NO (safe cancel), A not bound to YES, B bound to NO")
+    jdlg:onJoypadDown(Joypad.AButton)
+    check(not jdlg.inUI and unpairCount(from) == 0
+        and jd1.focus == invWin and jd1.prevfocus == parentWin and jd1.prevprevfocus == rootWin,
+        "F5 joypad: immediate A cancels safely and restores exact focus chain without dead modal")
+
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd1)
+    jdlg:onJoypadDirLeft()
+    check(jdlg.joypadIndex == 1 and jdlg.yes.joypadFocused == true and jdlg.no.joypadFocused == false,
+        "F5 joypad: D-pad Left moves focus to YES")
+    jdlg:onJoypadDown(Joypad.BButton)
+    check(unpairCount(from) == 0 and jd1.focus == invWin and jd1.prevfocus ~= jdlg,
+        "F5 joypad: B while focused on YES still cancels safely")
+
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd1)
+    jdlg:onJoypadDirLeft()
+    jdlg:onJoypadDirRight()
+    check(jdlg.joypadIndex == 2 and jdlg.no.joypadFocused == true, "F5 joypad: D-pad Right returns focus to NO")
+    jdlg:onJoypadDown(Joypad.AButton)
+    check(unpairCount(from) == 0 and jd1.focus == invWin, "F5 joypad: Right -> A cancels safely")
+
+    -- joypad disconnect destroys safely
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd1)
+    jdlg:onJoypadBeforeDeactivate(jd1)
+    jdlg:onClick(jdlg.yes)
+    check(not jdlg.inUI and unpairCount(from) == 0 and jd1.focus == invWin,
+        "F5 joypad: controller deactivate cancels safely and ignores stale YES")
+
+    -- hidden previous focus is not restored; external focus is not stolen and dead modal is scrubbed
+    invWin.visible = false
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    jdlg.no:forceClick()
+    check(jd1.focus == nil and jd1.prevfocus == nil and jd1.prevprevfocus == nil,
+        "F5 joypad: hidden saved focus clears chain instead of focusing hidden window or dead modal")
+    invWin.visible = true
+    jd1.focus, jd1.prevfocus, jd1.prevprevfocus = invWin, parentWin, rootWin
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    local otherWin = { visible = true, getIsVisible = function() return true end }
+    setJoypadFocus(0, otherWin) -- jd1.focus = otherWin, jd1.prevfocus = jdlg
+    jdlg:destroy()
+    check(jd1.focus == otherWin and jd1.prevfocus == invWin and jd1.prevprevfocus == nil,
+        "F5 joypad: external focus preserved and destroyed modal scrubbed from prevfocus")
+
+    -- Left -> A confirms YES and sends phoneUnpair
+    jd1.focus, jd1.prevfocus, jd1.prevprevfocus = invWin, parentWin, rootWin
+    e2.fn(e2.target, e2.a1, e2.a2)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd1)
+    jdlg:onJoypadDirLeft()
+    jdlg:onJoypadDown(Joypad.AButton)
+    local sent = H.clientSent[#H.clientSent]
+    check(unpairCount(from) == 1 and sent.player == p1 and sent.command == "phoneUnpair"
+        and sent.args.id == phone1:getID() and sent.args.key == k2 and jd1.focus == invWin,
+        "F5 joypad: Left -> A confirms YES, sends exact phoneUnpair command, and restores focus")
+    JoypadState.players[1] = nil
+
+    -- 4. Split-screen: independent slots, viewport centering, P2 does not capture P1 keyboard
+    local _, sub2 = UI.unpairOption(p2, ISContextMenu:getNew(), phone2)
+    e2.fn(e2.target, e2.a1, e2.a2)
+    local dp1 = opened[#opened]
+    sub2.options[1].fn(sub2.options[1].target, sub2.options[1].a1, sub2.options[1].a2)
+    local dp2 = opened[#opened]
+    check(dp1.inUI and dp2.inUI and dp1.x >= 0 and dp1.x + dp1.width <= 960
+        and dp2.x >= 960 and dp2.x + dp2.width <= 1920 and dp1.wantKeyEvents == true and dp2.wantKeyEvents == false,
+        "F5 split-screen: P1 and P2 modals independent, centered in own viewports, P2 skips keyboard hook")
+    pressKey(dp1, Keyboard.KEY_ESCAPE)
+    check(not dp1.inUI and dp2.inUI, "F5 split-screen: P1 ESC closes P1 only")
+    from = #H.clientSent
+    dp2.yes:forceClick()
+    sent = H.clientSent[#H.clientSent]
+    check(unpairCount(from) == 1 and sent.player == p2 and sent.args.id == phone2:getID() and sent.args.key == k1,
+        "F5 split-screen: P2 YES sends phoneUnpair as P2")
+
+    -- 5. YES re-validation failures (all send zero requests) & bag phone success + double-click idempotency
+    from = #H.clientSent
+    -- entered car before YES
+    halos = {}
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    p1.vehicle = car
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0 and #halos == 1 and halos[1].p == p1
+        and halos[1].txt == "IGUI_MinidoracatTesla_Deny_NOT_OUTSIDE",
+        "F5 re-verify: entered car before YES -> zero requests, NOT_OUTSIDE halo on that player")
+    p1.vehicle = nil
+
+    -- phone dropped before YES
+    halos = {}
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    p1.inv:Remove(phone1)
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0 and #halos == 1 and halos[1].txt == "IGUI_MinidoracatTesla_Deny_NO_PHONE_KEY",
+        "F5 re-verify: phone dropped before YES -> zero requests, NO_PHONE_KEY halo")
+    p1.inv:AddItem(phone1)
+
+    -- keyId already removed from phone before YES
+    halos = {}
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    phone1.md[K.PAIRED] = { k1 }
+    phone1.keyId = k1
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0 and #halos == 1 and halos[1].txt == "IGUI_MinidoracatTesla_Deny_NO_PHONE_KEY",
+        "F5 re-verify: car already unpaired before YES -> zero requests, NO_PHONE_KEY halo")
+    phone1.md[K.PAIRED] = { k1, k2 }
+    phone1.keyId = k2
+
+    -- phone downgraded to plain phone before YES
+    halos = {}
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    phone1.ft = K.PHONE
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0 and #halos == 1 and halos[1].txt == "IGUI_MinidoracatTesla_Deny_NO_PHONE_KEY",
+        "F5 re-verify: phone no longer PHONE_KEY before YES -> zero requests, NO_PHONE_KEY halo")
+    phone1.ft = K.PHONE_KEY
+
+    -- player died before YES
+    halos = {}
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    p1.dead = true
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0 and #halos == 0, "F5 re-verify: player died before YES -> zero requests, silent")
+    p1.dead = false
+
+    -- player slot replaced or nil before YES
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    activePlayers[0] = nil
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0, "F5 re-verify: player slot nil before YES -> zero requests")
+    activePlayers[0] = p1
+    e2.fn(e2.target, e2.a1, e2.a2)
+    dlg = opened[#opened]
+    activePlayers[0] = player("other", container(), 10, 10, 0)
+    dlg.yes:forceClick()
+    check(unpairCount(from) == 0, "F5 re-verify: player slot replaced before YES -> zero requests")
+    activePlayers[0] = p1
+
+    -- phone in bag: YES succeeds once; double-click YES sends nothing extra
+    local bagPhone = makePhone({ k1 }, { "MinidoracatTesla_ModelY" })
+    p1.inv:AddItem(bag("Base.Bag_Schoolbag", bagPhone))
+    local _, subBag = UI.unpairOption(p1, ISContextMenu:getNew(), bagPhone)
+    subBag.options[1].fn(subBag.options[1].target, subBag.options[1].a1, subBag.options[1].a2)
+    dlg = opened[#opened]
+    dlg.yes:forceClick()
+    dlg:onClick(dlg.yes)
+    sent = H.clientSent[#H.clientSent]
+    check(unpairCount(from) == 1 and sent.args.id == bagPhone:getID() and sent.args.key == k1,
+        "F5: phone in bag confirms cleanly once; second YES click is idempotent")
+    end)
+    T.PhoneApp = savedApp
+    for _, name in ipairs(saveNames) do rawset(_G, name, saved[name]) end
+    if not ok then error(err, 0) end
+end)()
 Events = realEvents
 H.side(false, true)
 for _, g in ipairs(GLOBALS) do _G[g] = before[g] end

@@ -378,10 +378,10 @@ function T.cableReaches(kind, cx, cy, cz, vehicle)
     return dx * dx + dy * dy <= c.cableTiles * c.cableTiles
 end
 
--- Who may plug a charge cable into this car, pull it out, work its charge card (target %, stop) or move the charger it
--- is plugged into: the cable rule the server (Charging.lua plug / unplug / chargeTarget / chargeStop, the move guard
+-- Who may plug a charge cable into this car, pull it out, work its charge card or move the charger it
+-- is plugged into: the cable rule the server (Charging.lua plug / unplug / chargeTarget / chargeStart / chargeStop, the move guard
 -- below) and the client's pre-checks (ChargerMenu.lua, HUDChargeCard.lua) share, so a button is grey exactly when the
--- server would refuse. Plugging in and the target % ask it alone; unplug, stop and moving the charger go through
+-- server would refuse. Plugging in, resuming and the target % ask it alone; unplug, stop and moving the charger go through
 -- T.mayUnplug / T.mayMoveCharger, which also let the charger's owner. VehicleManager present: its FUEL right decides
 -- (T.authorized); when VM returns UNCLAIMED, fall back to T.ownRule. Optional 3rd arg `query`: true for client/UI
 -- pre-checks so VM does not record DENY/ADMIN_BYPASS audit logs. Without VM (user 2026-10-28,

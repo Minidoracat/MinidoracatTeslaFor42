@@ -1174,16 +1174,20 @@ local function linked(player, args, rule)
     return v, part, chg, o
 end
 
--- Stop or resume (stopped -> charging) from the phone app (Remote.lua, which checked reach and rights). Same as the
--- card's chargeStop / chargeTarget without the distance. Returns true, or false and a deny reason.
-function C.setStopped(v, stop)
-    local part, chg, o = chargerOf(v)
-    if not part then return false, chg end
+-- Settle the old interval before changing the switch. Never let a start change the driver's charge limit.
+local function setStopped(part, chg, o, stop)
     C.settle(o, T.hours())
     if not part:getModData().chg then return false, B.dead(part) and "PACK_DEAD" or "NOT_PLUGGED" end
     if stop then chg.paused = "stopped" elseif chg.paused == "stopped" then chg.paused = nil end
     C.settle(o, T.hours())
     return true
+end
+
+-- Remote.lua already checked reach and rights for the phone.
+function C.setStopped(v, stop)
+    local part, chg, o = chargerOf(v)
+    if not part then return false, chg end
+    return setStopped(part, chg, o, stop)
 end
 
 -- settle now and sync (the client card estimates from kw and last in between)
@@ -1200,17 +1204,17 @@ T.ServerCommands.chargeTarget = function(player, args)
     C.settle(o, T.hours())
     if not part:getModData().chg then return end
     chg.target = math.max(50, math.min(100, math.floor(pct + 0.5)))
-    if chg.paused == "stopped" or chg.paused == "full" then chg.paused = nil end
-    C.settle(o, T.hours())
+    C.settle(o, T.hours()) -- re-evaluate "full" and power, but respect a manual stop
+end
+
+T.ServerCommands.chargeStart = function(player, args)
+    local v, part, chg, o = linked(player, args, T.mayUseCable)
+    if v then setStopped(part, chg, o, false) end
 end
 
 T.ServerCommands.chargeStop = function(player, args)
     local v, part, chg, o = linked(player, args, T.mayUnplug)
-    if not v then return end
-    C.settle(o, T.hours())
-    if not part:getModData().chg then return end
-    chg.paused = "stopped"
-    C.settle(o, T.hours())
+    if v then setStopped(part, chg, o, true) end
 end
 
 -- ---- loot: the Mobile Connector sits in every procedural list that has vanilla's car battery charger, at half its

@@ -357,6 +357,7 @@ check(not DU.canTake(mechanic(6, 0), te, wrench), "take: needs condition above 1
 
 H.section("mechanics menu options")
 H.stub("Vehicles/ISUI/ISVehicleMechanics")
+H.stub("ISUI/ISModalDialog")
 local function opt(name) return { name = name, target = "vanilla", onSelect = "vanilla" } end
 ISVehicleMechanics = { ghs = "<G>", bhs = "<B>",
     getWrench = function(_, chr) return chr.wrench end,
@@ -441,22 +442,122 @@ check(ss and ISMinidoracatTeslaTakeDriveUnitParts:new(mechanic(6, 0), te, wrench
     "D3 SALVAGE only: the salvage runs")
 for cls, inner in pairs(completeBefore) do cls.complete = inner end
 
-H.section("D4 the mechanics window asks VehicleManager before it queues (repair REPAIR, take SALVAGE)")
+H.section("D4 & F6 mechanics window: VehicleManager guard, salvage confirmation, joypad, split-screen & re-validation")
 local globals = { "ISVehicleMenu", "VehicleUtils", "ItemTag", "ISVehiclePartMenu", "ISTimedActionQueue", "ISPathFindAction",
-    "ISUnlockVehicleDoor", "ISOpenVehicleDoor", "ISCloseVehicleDoor", "HaloTextHelper", "MinidoracatVehicleManagerAPI" }
+    "ISUnlockVehicleDoor", "ISOpenVehicleDoor", "ISCloseVehicleDoor", "HaloTextHelper", "MinidoracatVehicleManagerAPI",
+    "getSpecificPlayer", "ISModalDialog", "ISPanelJoypad", "JoypadState", "Joypad", "setJoypadFocus", "Keyboard",
+    "getPlayerScreenLeft", "getPlayerScreenTop", "getPlayerScreenWidth", "getPlayerScreenHeight", "getTextManager", "UIFont" }
 local before = {}
 for i, g in ipairs(globals) do before[i] = rawget(_G, g) end
-local queued, told, exited = {}, {}, 0
+local queued, told, exited, opened = {}, {}, 0, {}
 local function action(kind) return { new = function() return { kind = kind } end } end
+local wrenchesByPlayer = {}
 ISVehicleMenu = { onExit = function() exited = exited + 1 end }
-VehicleUtils = { getItems = function() return nil, { WRENCH = { wrench } } end, RequiredKeyNotFound = function() return true end }
+VehicleUtils = {
+    getItems = function(pn) return nil, { WRENCH = wrenchesByPlayer[pn] } end,
+    RequiredKeyNotFound = function() return true end,
+}
 ItemTag = { WRENCH = "WRENCH" }
 ISVehiclePartMenu = { toPlayerInventory = function() end }
 ISTimedActionQueue = { add = function(a) queued[#queued + 1] = a.kind or a.Type end }
 ISPathFindAction = { pathToVehicleArea = function() return { kind = "path" } end }
 ISUnlockVehicleDoor, ISOpenVehicleDoor, ISCloseVehicleDoor = action("unlock"), action("open"), action("close")
 HaloTextHelper = { addBadText = function(chr, t) told[#told + 1] = { chr = chr, t = t } end }
+local viewports = { [0] = { 0, 0, 960, 1080 }, [1] = { 960, 0, 960, 1080 } }
+getPlayerScreenLeft = function(pn) return (viewports[pn] or viewports[0])[1] end
+getPlayerScreenTop = function(pn) return (viewports[pn] or viewports[0])[2] end
+getPlayerScreenWidth = function(pn) return (viewports[pn] or viewports[0])[3] end
+getPlayerScreenHeight = function(pn) return (viewports[pn] or viewports[0])[4] end
+UIFont = { Small = "Small" }
+getTextManager = function()
+    return {
+        getFontHeight = function() return 18 end,
+        MeasureStringX = function(_, _, s) return #tostring(s) * 7 end,
+    }
+end
+Keyboard = { KEY_ESCAPE = 1, KEY_RETURN = 28, KEY_NUMPADENTER = 156 }
+Joypad = { AButton = 0, BButton = 1, Texture = { AButton = "texA", BButton = "texB" } }
+JoypadState = { players = {} }
+setJoypadFocus = function(pn, ctrl)
+    local jd = JoypadState.players[pn + 1]
+    if not jd then return end
+    if ctrl ~= nil and ctrl ~= jd.focus then
+        jd.prevprevfocus = jd.prevfocus
+        jd.prevfocus = jd.focus
+    end
+    jd.focus = ctrl
+end
+ISPanelJoypad = {
+    onGainJoypadFocus = function(self, jd) self.joyfocus = jd end,
+    onLoseJoypadFocus = function(self) self.joyfocus = nil end,
+}
+local function fakeButton(dlg, internal, title)
+    local b = { target = dlg, internal = internal, title = title, x = 0, width = 100, height = 24,
+        visible = true, enable = true, onclick = ISModalDialog.onClick }
+    function b:enableAcceptColor() self.color = "accept" end
+    function b:enableCancelColor() self.color = "cancel" end
+    function b:setWidthToTitle(minW, isJ) self.width = math.max(minW or 0, #self.title * 7 + 10 + (isJ and 37 or 0)) end
+    function b:getWidth() return self.width end
+    function b:setX(nx) self.x = nx end
+    function b:getIsVisible() return self.visible and self.target.visible end
+    function b:setJoypadFocused(v) self.joypadFocused = v end
+    function b:setJoypadButton(tex) self.isJoypad = true; self.joypadTexture = tex end
+    function b:clearJoypadButton() self.isJoypad = false; self.joypadTexture = nil end
+    function b:forceClick()
+        if not self:getIsVisible() or not self.enable then return end
+        self.onclick(self.target, self)
+    end
+    return b
+end
+ISModalDialog = {}
+ISModalDialog.__index = ISModalDialog
+function ISModalDialog.CalcSize(w, h, text)
+    local n = 1
+    for _ in tostring(text):gmatch("\n") do n = n + 1 end
+    return math.max(w, 240), math.max(h, 75 + n * 18)
+end
+function ISModalDialog:new(x, y, w, h, text, yesno, target, onclick, pn, p1, p2)
+    local cw, ch = ISModalDialog.CalcSize(w, h, text)
+    local d = setmetatable({ x = x, y = y, width = cw, height = ch, text = text, yesno = yesno,
+        target = target, onclick = onclick, player = pn, param1 = p1, param2 = p2,
+        visible = true, wantKeyEvents = false, inUI = false }, self)
+    opened[#opened + 1] = d
+    return d
+end
+function ISModalDialog:initialise()
+    self.yes = fakeButton(self, "YES", "Yes")
+    self.no = fakeButton(self, "NO", "No")
+end
+function ISModalDialog:getWidth() return self.width end
+function ISModalDialog:getHeight() return self.height end
+function ISModalDialog:setWidth(w) self.width = w end
+function ISModalDialog:setX(x) self.x = x end
+function ISModalDialog:setY(y) self.y = y end
+function ISModalDialog:setVisible(v) self.visible = v end
+function ISModalDialog:getIsVisible() return self.visible end
+function ISModalDialog:addToUIManager() self.inUI = true end
+function ISModalDialog:removeFromUIManager() self.inUI = false end
+function ISModalDialog:setWantKeyEvents(v) self.wantKeyEvents = v end
+function ISModalDialog:clearISButtons()
+    if self.ISButtonA then self.ISButtonA:clearJoypadButton(); self.ISButtonA = nil end
+    if self.ISButtonB then self.ISButtonB:clearJoypadButton(); self.ISButtonB = nil end
+end
+function ISModalDialog:setISButtonForA(b) self.ISButtonA = b; b:setJoypadButton(Joypad.Texture.AButton) end
+function ISModalDialog:setISButtonForB(b) self.ISButtonB = b; b:setJoypadButton(Joypad.Texture.BButton) end
+function ISModalDialog:onClick(button)
+    self:destroy()
+    if self.onclick then self.onclick(self.target, button, self.param1, self.param2) end
+end
+function ISModalDialog:onJoypadBeforeDeactivate()
+    if self.removeIfJoypadDeactivated then self:destroy() end
+end
+local function pressKey(dlg, k)
+    if dlg.onKeyRelease then dlg:onKeyRelease(k) end
+    return dlg.isKeyConsumed and dlg:isKeyConsumed(k) or false
+end
+
 -- the hood shut and locked, the mechanic seated, no key in hand (VehicleUtils.RequiredKeyNotFound above)
+te.cond = 50 -- D3 above salvaged te to 0
 local hood = { locked = true, open = false }
 function hood:isLocked() return self.locked end
 function hood:isOpen() return self.open end
@@ -465,13 +566,31 @@ tv.parts.EngineDoor = { getId = function() return "EngineDoor" end, getVehicle =
 local pm = mechanic(6, 1)
 function pm:getVehicle() return tv end
 function pm:getPlayerNum() return 0 end
+function pm:isDead() return self.dead == true end
 function pm.inv:getFirstTypeRecurse() return {} end
+local pm2 = mechanic(6, 0)
+function pm2:getVehicle() return nil end
+function pm2:getPlayerNum() return 1 end
+function pm2:isDead() return self.dead == true end
+local playersByNum = { [0] = pm, [1] = pm2 }
+getSpecificPlayer = function(pn) return playersByNum[pn] end
+local wrench2 = tool({ owner = pm2 })
+wrenchesByPlayer[0] = { wrench }
+wrenchesByPlayer[1] = { wrench2 }
+
 local vmSays -- canUse's answer for each code
 local vmAsks -- each question since ask(): code:query
-local function ask(fn)
-    queued, told, exited, vmAsks = {}, {}, 0, {}
-    fn(pm, te)
-    return table.concat(queued, ",")
+local function resetRun() queued, told, exited, vmAsks, opened = {}, {}, 0, {}, {} end
+local function ask(fn, p, part)
+    resetRun()
+    local ret = fn(p or pm, part or te)
+    return table.concat(queued, ","), ret
+end
+local function askTakeYes(p, part)
+    resetRun()
+    local dlg = DU.onTake(p or pm, part or te)
+    if dlg then dlg.yes:forceClick() end
+    return table.concat(queued, ","), dlg
 end
 local full = "path,unlock,open,"
 MinidoracatVehicleManagerAPI = { canUse = function(_, _, code, ctx)
@@ -480,25 +599,223 @@ MinidoracatVehicleManagerAPI = { canUse = function(_, _, code, ctx)
     return a[1], a[2]
 end }
 vmSays = { REPAIR = { true, "OWNER" } }
-local got = ask(DU.onTake)
-check(got == "" and exited == 0 and hood.locked and not hood.open and #told == 1 and told[1].chr == pm
+local got, ret = ask(DU.onTake)
+check(got == "" and ret == nil and #opened == 0 and exited == 0 and hood.locked and not hood.open and #told == 1 and told[1].chr == pm
     and told[1].t == T.denyText("NOT_OWNER") and table.concat(vmAsks, ",") == "SALVAGE:true",
-    "D4a SALVAGE refused, the hood shut and locked: nothing queued (no exit, unlock, open), still locked, the reason once; asked as a query")
+    "D4a SALVAGE refused, the hood shut and locked: nil returned, no modal, nothing queued (no exit, unlock, open), still locked, the reason once; asked as a query")
 vmSays = { REPAIR = { false, "RENT_LOCKED" }, SALVAGE = { true, "SHARED" } }
 got = ask(DU.onRepair)
-check(got == "" and exited == 0 and #told == 1 and told[1].t == T.denyText("RENT_LOCKED"),
-    "D4b REPAIR refused for a rent lock: nothing queued, its own reason once")
-vmSays = { SALVAGE = { true, "SHARED" } }
-got = ask(DU.onTake)
-check(got == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and exited == 1 and #told == 0,
-    "D4c SALVAGE granted: vanilla's queue (exit, walk, unlock, open, take, close), nothing said")
+check(got == "" and #opened == 0 and exited == 0 and #told == 1 and told[1].t == T.denyText("RENT_LOCKED"),
+    "D4b REPAIR refused for a rent lock: no modal, nothing queued, its own reason once")
 vmSays = { REPAIR = { true, "OWNER" } }
 got = ask(DU.onRepair)
-check(got == full .. "ISMinidoracatTeslaRepairDriveUnit,close" and #told == 0, "D4c REPAIR granted: vanilla's queue")
-vmSays = { REPAIR = { true, "UNCLAIMED" }, SALVAGE = { true, "UNCLAIMED" } }
-check(ask(DU.onTake) == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #told == 0, "D4d an unclaimed car: queued")
+check(got == full .. "ISMinidoracatTeslaRepairDriveUnit,close" and #opened == 0 and #told == 0,
+    "D4c REPAIR granted: direct vanilla queue with no confirmation dialog")
+
+-- F6: salvage confirmation dialog, default safe cancel (NO / ESC / Return / NumpadEnter / supersede), zero queued actions
+vmSays = { SALVAGE = { true, "SHARED" } }
+local dlg
+got, dlg = ask(DU.onTake)
+check(got == "" and exited == 0 and hood.locked and #opened == 1 and dlg ~= nil and dlg == opened[#opened]
+    and dlg.yesno == true and dlg.inUI and dlg.text == "IGUI_MinidoracatTesla_ConfirmTakeDriveUnit"
+    and dlg.yes.color == "cancel" and dlg.no.color == "accept" and dlg.wantKeyEvents == true,
+    "F6: DU.onTake returns opened localized ISModalDialog (no args), destructive color swap, zero actions queued yet")
+dlg.no:forceClick()
+check(not dlg.inUI and #queued == 0 and exited == 0 and hood.locked, "F6: NO click cancels with zero queued actions")
+
+for _, kcode in ipairs({ Keyboard.KEY_ESCAPE, Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER }) do
+    ask(DU.onTake)
+    local kd = opened[#opened]
+    local consumed = pressKey(kd, kcode)
+    check(consumed == true and not kd.inUI and #queued == 0 and exited == 0,
+        "F6: key " .. kcode .. " cancels safely, consumes release after destroy, zero queued actions")
+end
+-- supersede
+ask(DU.onTake)
+local dOld = opened[#opened]
+DU.onTake(pm, te)
+local dNew = opened[#opened]
+check(not dOld.inUI and dNew.inUI, "F6: second DU.onTake destroys previous confirm for same player")
+dOld:onClick(dOld.yes)
+dNew.no:forceClick()
+check(#queued == 0 and exited == 0, "F6: stale YES on superseded modal queues nothing")
+
+-- F6 joypad: default focus NO, A/B/Right->A/deactivate cancel safely, Left->A confirms and restores focus chain cleanly
+do
+    local rootWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local invWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local mechWin = { visible = true, getIsVisible = function(self) return self.visible end }
+    local jd = { focus = mechWin, prevfocus = invWin, prevprevfocus = rootWin }
+    JoypadState.players[1] = jd
+
+    ask(DU.onTake)
+    local jdlg = opened[#opened]
+    check(jd.focus == jdlg, "F6 joypad: modal takes joypad focus")
+    jdlg:onGainJoypadFocus(jd)
+    check(jdlg.joypadIndex == 2 and jdlg.no.joypadFocused == true and jdlg.yes.joypadFocused == false
+        and jdlg.ISButtonA == nil and jdlg.ISButtonB == jdlg.no,
+        "F6 joypad: default focus is NO, A not bound to YES, B bound to NO")
+    jdlg:onJoypadDown(Joypad.AButton)
+    check(#queued == 0 and exited == 0 and jd.focus == mechWin and jd.prevfocus == invWin and jd.prevprevfocus == rootWin,
+        "F6 joypad: immediate A cancels safely and restores focus chain without dead modal")
+
+    ask(DU.onTake)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd)
+    jdlg:onJoypadDirLeft()
+    jdlg:onJoypadDown(Joypad.BButton)
+    check(#queued == 0 and jd.focus == mechWin and jd.prevfocus ~= jdlg, "F6 joypad: Left -> B cancels safely")
+
+    ask(DU.onTake)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd)
+    jdlg:onJoypadDirLeft()
+    jdlg:onJoypadDirRight()
+    jdlg:onJoypadDown(Joypad.AButton)
+    check(#queued == 0 and jd.focus == mechWin, "F6 joypad: Left -> Right -> A cancels safely")
+
+    ask(DU.onTake)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd)
+    jdlg:onJoypadBeforeDeactivate(jd)
+    jdlg:onClick(jdlg.yes)
+    check(#queued == 0 and jd.focus == mechWin, "F6 joypad: controller deactivate cancels safely and blocks stale YES")
+
+    mechWin.visible = false
+    ask(DU.onTake)
+    opened[#opened].no:forceClick()
+    check(jd.focus == nil and jd.prevfocus == nil and jd.prevprevfocus == nil,
+        "F6 joypad: hidden saved focus clears chain instead of focusing hidden window")
+    mechWin.visible = true
+    jd.focus, jd.prevfocus, jd.prevprevfocus = mechWin, invWin, rootWin
+    ask(DU.onTake)
+    jdlg = opened[#opened]
+    local otherWin = { visible = true, getIsVisible = function() return true end }
+    setJoypadFocus(0, otherWin)
+    jdlg:destroy()
+    check(jd.focus == otherWin and jd.prevfocus == mechWin and jd.prevprevfocus == nil,
+        "F6 joypad: external focus preserved and dead modal scrubbed from prevfocus")
+
+    jd.focus, jd.prevfocus, jd.prevprevfocus = mechWin, invWin, rootWin
+    ask(DU.onTake)
+    jdlg = opened[#opened]
+    jdlg:onGainJoypadFocus(jd)
+    jdlg:onJoypadDirLeft()
+    jdlg:onJoypadDown(Joypad.AButton)
+    check(table.concat(queued, ",") == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and exited == 1
+        and #told == 0 and jd.focus == mechWin and jd.prevfocus == invWin,
+        "D4c / F6 joypad: Left -> A confirms YES, queues vanilla salvage sequence, restores focus")
+    JoypadState.players[1] = nil
+end
+
+-- F6 split-screen: independent modals and viewports, P2 skips keyboard hook
+do
+    resetRun()
+    DU.onTake(pm, te)
+    local dp1 = opened[#opened]
+    DU.onTake(pm2, te)
+    local dp2 = opened[#opened]
+    check(dp1.inUI and dp2.inUI and dp1.x >= 0 and dp1.x + dp1.width <= 960
+        and dp2.x >= 960 and dp2.x + dp2.width <= 1920 and dp1.wantKeyEvents == true and dp2.wantKeyEvents == false,
+        "F6 split-screen: P1 and P2 modals independent, centered in own viewports, P2 skips keyboard")
+    pressKey(dp1, Keyboard.KEY_ESCAPE)
+    check(not dp1.inUI and dp2.inUI and #queued == 0, "F6 split-screen: P1 ESC closes P1 only")
+    dp2.yes:forceClick()
+    check(table.concat(queued, ",") == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and exited == 0,
+        "F6 split-screen: P2 YES queues salvage on P2 (on foot -> no exit)")
+end
+
+-- F6 YES re-validation failures (all queue nothing, no crash) & double-click idempotency
+do
+    local function openAndMutate(mutate)
+        resetRun()
+        DU.onTake(pm, te)
+        local d = opened[#opened]
+        mutate(d)
+        d.yes:forceClick()
+        return table.concat(queued, ","), d
+    end
+    -- dead player
+    local q = openAndMutate(function() pm.dead = true end)
+    pm.dead = false
+    check(q == "" and exited == 0, "F6 re-verify: player died before YES -> nothing queued")
+    -- slot nil / replaced
+    q = openAndMutate(function() playersByNum[0] = nil end)
+    playersByNum[0] = pm
+    check(q == "" and exited == 0, "F6 re-verify: player slot nil before YES -> nothing queued")
+    q = openAndMutate(function() playersByNum[0] = mechanic(6, 0) end)
+    playersByNum[0] = pm
+    check(q == "" and exited == 0, "F6 re-verify: player slot replaced before YES -> nothing queued")
+    -- condition dropped to <= 10 (10 and 0)
+    q = openAndMutate(function() te.cond = 10 end)
+    te.cond = 50
+    check(q == "" and exited == 0, "F6 re-verify: condition dropped to 10 before YES -> nothing queued")
+    q = openAndMutate(function() te.cond = 0 end)
+    te.cond = 50
+    check(q == "" and exited == 0, "F6 re-verify: condition dropped to 0 before YES -> nothing queued")
+    -- wrench dropped or broken
+    q = openAndMutate(function() wrenchesByPlayer[0] = {} end)
+    wrenchesByPlayer[0] = { wrench }
+    check(q == "" and exited == 0, "F6 re-verify: wrench dropped before YES -> nothing queued")
+    q = openAndMutate(function() wrench.cond = 0 end)
+    wrench.cond = 5
+    check(q == "" and exited == 0, "F6 re-verify: wrench broken before YES -> nothing queued")
+    -- mechanics level dropped
+    q = openAndMutate(function() pm.level = 5 end)
+    pm.level = 6
+    check(q == "" and exited == 0, "F6 re-verify: mechanics level dropped below 6 before YES -> nothing queued")
+    -- VM SALVAGE revoked while modal open
+    q = openAndMutate(function() vmSays = { SALVAGE = { false, "RENT_LOCKED" } } end)
+    vmSays = { SALVAGE = { true, "SHARED" } }
+    check(q == "" and exited == 0 and hood.locked and #told == 1 and told[1].t == T.denyText("RENT_LOCKED"),
+        "F6 re-verify: VM SALVAGE revoked before YES -> refusal halo once, nothing queued, hood stays locked")
+    -- vehicle removed / unloaded / original Engine part swapped or detached (use dedicated Tesla tv2)
+    local tv2, te2 = car("Base.MinidoracatTesla_ModelY", 50)
+    resetRun()
+    DU.onTake(pm, te2)
+    local d2 = opened[#opened]
+    H.removeVehicle(tv2)
+    d2.yes:forceClick()
+    check(#queued == 0 and exited == 0, "F6 re-verify: vehicle unloaded/removed (getVehicleById nil) before YES -> nothing queued")
+
+    local tv3, te3 = car("Base.MinidoracatTesla_ModelY", 50)
+    resetRun()
+    DU.onTake(pm, te3)
+    local d3 = opened[#opened]
+    function tv3:isRemovedFromWorld() return true end
+    d3.yes:forceClick()
+    check(#queued == 0 and exited == 0, "F6 re-verify: vehicle isRemovedFromWorld() before YES -> nothing queued")
+    H.removeVehicle(tv3)
+
+    local tv4, te4 = car("Base.MinidoracatTesla_ModelY", 50)
+    resetRun()
+    DU.onTake(pm, te4)
+    local d4 = opened[#opened]
+    tv4.parts.Engine = { getId = function() return "Engine" end, getVehicle = function() return tv4 end }
+    d4.yes:forceClick()
+    check(#queued == 0 and exited == 0, "F6 re-verify: original Engine part replaced before YES -> nothing queued")
+    H.removeVehicle(tv4)
+
+    -- non-Tesla vehicle Engine part: DU.onTake refuses immediately without opening confirm
+    resetRun()
+    local nonTeslaDlg = DU.onTake(pm, ne)
+    check(nonTeslaDlg == nil and #opened == 0 and #queued == 0 and exited == 0,
+        "F6: non-Tesla Engine part returns nil, opens no confirm and queues nothing")
+
+    -- double-click YES idempotency
+    resetRun()
+    DU.onTake(pm, te)
+    local dOnce = opened[#opened]
+    dOnce.yes:forceClick()
+    dOnce:onClick(dOnce.yes)
+    check(table.concat(queued, ",") == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and exited == 1,
+        "F6: double-click YES queues salvage only once")
+end
+
+vmSays = { REPAIR = { true, "OWNER" }, SALVAGE = { true, "UNCLAIMED" } }
+check(askTakeYes() == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #told == 0, "D4d an unclaimed car: confirmed -> queued")
 MinidoracatVehicleManagerAPI = nil
-check(ask(DU.onTake) == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #told == 0, "D4d no VehicleManager: queued")
+check(askTakeYes() == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #told == 0, "D4d no VehicleManager: confirmed -> queued")
 tv.parts.EngineDoor = nil
 for i, g in ipairs(globals) do rawset(_G, g, before[i]) end
 ItemTag = itemTagBefore

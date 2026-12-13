@@ -39,15 +39,18 @@ LUA_OUT = os.path.join(MEDIA, "lua", "client", "MinidoracatTesla", "HUDAtlas.lua
 FONTS = os.path.join(HERE, "fonts")
 SS = 8  # supersampling for vector art
 
-# ---- palette (design tokens, plan-1023 .ts) -------------------------------------------
+# ---- palette (official Tesla dark-mode tokens, DESIGN.md / HUD.C / PhoneApp.lua) -----
 PAL = {
-    "bg": "#121417", "surface": "#1E2227", "track": "#2E343B",
-    "text": "#F3F5F7", "text2": "#AEB6BF", "text3": "#8E98A3",
-    "accent": "#5B8CFF", "accentFill": "#3E6AE1",
-    "ok": "#3DD68C", "warn": "#F5B544", "danger": "#FF6B6B", "red": "#EC1C24",
-    # phone app: the real Tesla app (decisions.md "手機 App 第一版"); PhoneApp.lua keeps the same hex values
-    "appBg": "#161718", "appText": "#F3F3F3", "appText2": "#8A8B8B", "appWeak": "#454546", "appLine": "#2E2F30",
-    "appBlue": "#3268FE",
+    "bg": "#171717", "black": "#000000", "surface": "#1F2023", "track": "#2A2B2E",
+    "control": "#353535", "disabled": "#505152",
+    "text": "#F3F3F3", "text2": "#989999", "text3": "#8A8B8B", "white": "#FFFFFF",
+    "accent": "#4371F4", "accentFill": "#3268FE",
+    "ok": "#33C758", "warn": "#FDE44A", "danger": "#FF4D4F", "red": "#FF3131",
+    # phone app: official Tesla app v4.63.5 (DESIGN.md); PhoneApp.lua keeps the same hex values
+    "appBg": "#161718", "appCard": "#1B1C1D", "appElevated": "#222324",
+    "appText": "#F3F3F3", "appText2": "#989999", "appWeak": "#505152",
+    "appLine": "#2D2D2D", "appBorder": "#3C3C3C",
+    "appBlue": "#3268FE", "appRing": "#668AEC", "appPin": "#FF3131",
 }
 
 
@@ -66,11 +69,18 @@ def check_contrast():
     # (fg, bg, minimum): text 4.5:1, icons/graphics 3:1 (WCAG 1.4.3 / 1.4.11)
     rules = [
         ("text", "bg", 4.5), ("text2", "bg", 4.5), ("text3", "bg", 4.5),
-        ("text", "surface", 4.5), ("text2", "surface", 4.5), ("warn", "surface", 4.5),
-        ("ok", "surface", 4.5), ("danger", "surface", 4.5),
+        ("text", "surface", 4.5), ("text2", "surface", 4.5), ("text3", "surface", 4.5),
+        ("warn", "surface", 4.5), ("ok", "surface", 4.5), ("danger", "surface", 4.5),
         ("accent", "bg", 3.0), ("accent", "surface", 3.0), ("ok", "bg", 3.0),
-        ("#FFFFFF", "accentFill", 4.5), ("text2", "track", 3.0), ("text", "track", 4.5),  # last: hover help
-        ("appText", "appBg", 4.5), ("appText2", "appBg", 4.5), ("#FFFFFF", "appBlue", 4.5),  # phone app
+        ("#FFFFFF", "accentFill", 4.5), ("text2", "track", 3.0), ("text", "track", 4.5),  # hover help
+        ("text2", "black", 3.0), ("accent", "black", 3.0), ("white", "black", 4.5),  # HUD dock bar
+        ("text", "control", 4.5), ("white", "control", 4.5),  # active segmented control
+        ("appText", "appBg", 4.5), ("appText2", "appBg", 4.5), ("text3", "appBg", 4.5),
+        ("#FFFFFF", "appBlue", 4.5), ("appBg", "white", 4.5),  # primary blue & summon white stop button
+        ("appText", "appCard", 4.5), ("appText2", "appCard", 4.5),  # settings card
+        ("appText", "appElevated", 4.5), ("appText2", "appElevated", 4.5),  # floating map pills
+        ("appPin", "appElevated", 3.0), ("appRing", "appElevated", 3.0), ("appPin", "appBg", 3.0),
+        ("warn", "appBg", 4.5), ("ok", "appBg", 3.0), ("accent", "appBg", 3.0),
     ]
     out = []
     for fg, bg, need in rules:
@@ -155,15 +165,27 @@ class Canvas:
         return im.convert("RGBA")
 
 
+def _arc_pts(cx, cy, r, a0, a1, step=6):
+    n = max(2, int(abs(a1 - a0) / step))
+    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy - r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+def _poly(pts):
+    return [("M", *pts[0])] + [("L", *p) for p in pts[1:]]
+
+
 # icon painters: (canvas) -> None, drawn white in a 16-unit box
 def ic_lock(c):
-    c.rrect(3, 7, 10, 7, 1.5, outline="#FFFFFF")
-    c.stroke([("M", 5, 7), ("V", 5), ("Q", 5, 2, 8, 2), ("Q", 11, 2, 11, 5), ("V", 7)])
+    c.rrect(3.2, 7.2, 9.6, 6.8, 1.6, outline="#FFFFFF", ow=1.3)
+    c.stroke(_poly([(5.2, 7.2), (5.2, 5.2)] + _arc_pts(8.0, 5.2, 2.8, 180, 0) + [(10.8, 7.2)]), w=1.3)
+    c.circle(8.0, 10.6, 0.85, fill="#FFFFFF")
 
 
 def ic_unlock(c):
-    c.rrect(3, 7, 10, 7, 1.5, outline="#FFFFFF")
-    c.stroke([("M", 5, 7), ("V", 5), ("Q", 5, 2, 8, 2), ("Q", 10.6, 2, 11, 4.2)])
+    c.rrect(3.2, 7.4, 9.6, 6.6, 1.6, outline="#FFFFFF", ow=1.3)
+    c.stroke(_poly([(5.2, 7.4), (5.2, 4.6)] + _arc_pts(8.0, 4.6, 2.8, 180, 35)), w=1.3)
+    c.circle(8.0, 10.7, 0.85, fill="#FFFFFF")
 
 
 def ic_tent(c):
@@ -171,30 +193,48 @@ def ic_tent(c):
     c.stroke([("M", 5.5, 13.5), ("L", 8, 9.5), ("L", 10.5, 13.5)])
 
 
-def ic_headlight(c):
-    c.stroke([("M", 6, 4), ("Q", 2, 4, 2, 8), ("Q", 2, 12, 6, 12), ("Z",)])
-    c.stroke([("M", 9, 5), ("H", 14)])
-    c.stroke([("M", 9, 8), ("H", 14)])
-    c.stroke([("M", 9, 11), ("H", 14)])
+def ic_headlight(c):  # parabolic lamp housing on left + three fine beams right
+    cmds = [("M", 7.0, 3.6)] + [("L", x, y) for x, y in _arc_pts(7.0, 8.0, 4.4, 90, 270)[1:]] + [
+        ("Q", 7.8, 8.0, 7.0, 3.6), ("Z",)]
+    c.stroke(cmds, w=1.3)
+    c.stroke([("M", 10.0, 5.0), ("L", 14.2, 4.3)], w=1.3)
+    c.stroke([("M", 10.2, 8.0), ("H", 14.4)], w=1.3)
+    c.stroke([("M", 10.0, 11.0), ("L", 14.2, 11.7)], w=1.3)
 
 
-def ic_heater(c):
-    for x in (5, 8, 11):
-        c.stroke([("M", x, 3), ("Q", x - 2, 5, x, 7), ("Q", x + 2, 9, x, 11)])
-    c.stroke([("M", 3, 13.5), ("H", 13)])
+def ic_heater(c):  # climate control: official thin-line four-blade fan
+    cx, cy = 8.0, 8.0
+    c.circle(cx, cy, 1.4, outline="#FFFFFF", ow=1.2)
+    for k in range(4):
+        ang = math.radians(k * 90)
+        ca, sa = math.cos(ang), math.sin(ang)
+
+        def rot(x, y):
+            return (cx + x * ca - y * sa, cy + x * sa + y * ca)
+
+        cmds = [
+            ("M", *rot(0.3, -1.45)),
+            ("Q", *rot(-0.7, -4.6), *rot(0.6, -6.2)),
+            ("Q", *rot(2.4, -7.0), *rot(4.1, -5.5)),
+            ("Q", *rot(5.2, -3.5), *rot(3.1, -1.6)),
+            ("L", *rot(1.35, -0.7)),
+        ]
+        c.stroke(cmds, w=1.25)
 
 
 def ic_radio(c):
-    c.rrect(2, 5, 12, 8, 1.5, outline="#FFFFFF")
-    c.stroke([("M", 4, 5), ("L", 11, 2)])
-    c.stroke([("M", 5, 9), ("H", 8)])
-    c.circle(11, 9, 1.1, fill="#FFFFFF")
+    c.rrect(2.0, 5.4, 12.0, 8.2, 1.6, outline="#FFFFFF", ow=1.3)
+    c.stroke([("M", 4.2, 5.4), ("L", 11.4, 2.2)], w=1.3)
+    c.stroke([("M", 4.4, 8.2), ("H", 8.4)], w=1.25)
+    c.stroke([("M", 4.4, 10.8), ("H", 7.8)], w=1.25)
+    c.circle(11.0, 9.6, 1.15, fill="#FFFFFF")
 
 
 def ic_warn(c):
-    c.stroke([("M", 8, 2), ("L", 14.5, 13.5), ("H", 1.5), ("Z",)])
-    c.stroke([("M", 8, 6.5), ("V", 9.5)])
-    c.circle(8, 11.7, 0.95, fill="#FFFFFF")
+    c.stroke([("M", 7.3, 2.7), ("Q", 8.0, 1.6, 8.7, 2.7), ("L", 14.1, 12.3),
+              ("Q", 14.7, 13.4, 13.4, 13.4), ("H", 2.6), ("Q", 1.3, 13.4, 1.9, 12.3), ("Z",)], w=1.3)
+    c.stroke([("M", 8.0, 6.0), ("V", 9.3)], w=1.35)
+    c.circle(8.0, 11.4, 0.85, fill="#FFFFFF")
 
 
 def ic_bolt(c):
@@ -202,7 +242,7 @@ def ic_bolt(c):
 
 
 def ic_check(c):
-    c.stroke([("M", 3, 8.5), ("L", 6.5, 12), ("L", 13, 4.5)], w=1.8)
+    c.stroke([("M", 2.8, 8.4), ("L", 6.4, 12.0), ("L", 13.2, 4.4)], w=1.45)
 
 
 def ic_ring(c):
@@ -220,11 +260,23 @@ def ic_plug(c):
     c.stroke([("M", 8, 11), ("V", 14)])
 
 
+def ic_pause(c):  # charge card "Stop Charging": two clean vertical bars
+    c.stroke([("M", 5.2, 3.2), ("V", 12.8)], w=1.9)
+    c.stroke([("M", 10.8, 3.2), ("V", 12.8)], w=1.9)
+
+
+def ic_unplug(c):  # charge card "Unplug": fine-line plug crossed by a diagonal slash with knockout gap
+    c.stroke([("M", 6.0, 2.2), ("V", 5.2)], w=1.3)
+    c.stroke([("M", 10.0, 2.2), ("V", 5.2)], w=1.3)
+    c.stroke([("M", 4.0, 5.2), ("H", 12.0), ("V", 8.0), ("Q", 12.0, 11.2, 8.0, 11.2), ("Q", 4.0, 11.2, 4.0, 8.0), ("Z",)], w=1.3)
+    c.stroke([("M", 8.0, 11.2), ("V", 14.0)], w=1.3)
+    c.stroke([("M", 2.0, 2.0), ("L", 14.0, 14.0)], w=2.7, color=(0, 0, 0, 0))
+    c.stroke([("M", 2.2, 2.2), ("L", 13.8, 13.8)], w=1.35)
+
+
 def ic_power(c):  # IEC 60417-5009 standby symbol: a ring open at the top and a bar through the gap
-    r, cx, cy = 5.6, 8, 8.8
-    pts = [(cx + r * math.sin(math.radians(a)), cy - r * math.cos(math.radians(a))) for a in range(40, 321, 10)]
-    c.stroke([("M", *pts[0])] + [("L", *p) for p in pts[1:]])
-    c.stroke([("M", 8, 1.8), ("V", 8)])
+    c.stroke(_poly(_arc_pts(8.0, 8.6, 5.4, 128, 412, step=8)), w=1.3)
+    c.stroke([("M", 8.0, 1.9), ("V", 7.8)], w=1.3)
 
 
 def ic_cell(c):  # 24x12 battery outline (viewBox 24x12)
@@ -240,21 +292,37 @@ def ic_keybg(c):  # 40x40 rounded square, r=10
     c.rrect(0, 0, 16, 16, 4, fill="#FFFFFF")
 
 
-# phone app (plan-phone-app-1027 mock)
-def ic_horn(c):
-    c.stroke([("M", 2, 6.5), ("H", 5), ("L", 10, 3), ("V", 13), ("L", 5, 9.5), ("H", 2), ("Z",)])
-    c.stroke([("M", 12, 6), ("Q", 13.6, 8, 12, 10)])
+# phone app: official Tesla fine-line icons (1.3-unit strokes)
+def ic_horn(c):  # classic automotive bugle horn (distinct from i_chirp speaker)
+    c.stroke([("M", 2.3, 3.0), ("V", 10.6)], w=1.3)
+    c.stroke([("M", 2.3, 3.5), ("Q", 5.2, 6.1, 8.4, 6.2), ("H", 13.8)], w=1.3)
+    c.stroke([("M", 2.3, 10.1), ("Q", 5.2, 7.6, 8.4, 7.5), ("H", 13.8)], w=1.3)
+    c.stroke([("M", 13.8, 5.2), ("V", 8.5)], w=1.3)
+    loop = [(7.4, 7.5), (7.4, 9.4)] + _arc_pts(9.4, 9.4, 2.0, 180, 360, step=10) + [(11.4, 7.5)]
+    c.stroke(_poly(loop), w=1.3)
 
 
-# phone app, the restyle mock (temp/app-style/restyle.html): 1.3-unit strokes like the real Tesla app's line icons
-def ic_frunk(c):  # front trunk: the lid's trapezoid over the body
-    c.stroke([("M", 2, 10), ("L", 4, 6), ("H", 12), ("L", 14, 10), ("V", 12), ("H", 2), ("Z",)], w=1.3)
-    c.stroke([("M", 4, 6), ("L", 6, 3), ("H", 10), ("L", 12, 6)], w=1.3)
+def ic_chirp(c):  # lock confirmation sound: speaker cone with two sound wave arcs (distinct from i_horn)
+    c.stroke([("M", 1.8, 6.2), ("H", 4.4), ("L", 7.8, 3.4), ("V", 12.6), ("L", 4.4, 9.8), ("H", 1.8), ("Z",)], w=1.3)
+    c.stroke(_poly(_arc_pts(8.2, 8.0, 2.8, -42, 42, step=8)), w=1.3)
+    c.stroke(_poly(_arc_pts(8.2, 8.0, 5.3, -46, 46, step=8)), w=1.3)
 
 
-def ic_trunk(c):  # liftgate raised
-    c.stroke([("M", 2, 12), ("V", 8), ("L", 5, 5), ("H", 11), ("L", 14, 8), ("V", 12), ("Z",)], w=1.3)
-    c.stroke([("M", 11, 5), ("L", 13, 2)], w=1.3)
+def ic_frunk(c):  # front trunk: side-view car nose facing left with open hood and front wheel
+    c.stroke([("M", 3.4, 11.4), ("H", 2.2), ("Q", 1.6, 11.4, 1.6, 10.2), ("V", 8.8),
+              ("Q", 1.8, 7.6, 4.4, 7.2), ("H", 9.6), ("L", 14.0, 4.4)], w=1.3)
+    c.stroke([("M", 9.0, 11.4), ("H", 14.2)], w=1.3)
+    c.stroke([("M", 9.6, 7.2), ("Q", 6.2, 3.5, 2.6, 3.0)], w=1.3)
+    c.circle(6.2, 11.2, 2.3, outline="#FFFFFF", ow=1.3)
+
+
+def ic_trunk(c):  # liftgate: side-view car tail facing right with high roofline, open liftgate and rear wheel
+    c.stroke([("M", 1.8, 5.2), ("H", 6.0)], w=1.3)
+    c.stroke([("M", 6.0, 5.2), ("Q", 9.6, 2.8, 13.6, 2.2)], w=1.3)
+    c.stroke([("M", 1.8, 11.4), ("H", 7.0)], w=1.3)
+    c.stroke([("M", 12.6, 11.4), ("H", 13.8), ("Q", 14.4, 11.4, 14.4, 10.2), ("V", 8.0),
+              ("Q", 14.2, 7.2, 12.2, 7.2), ("H", 9.4)], w=1.3)
+    c.circle(9.8, 11.2, 2.3, outline="#FFFFFF", ow=1.3)
 
 
 def ic_tonneau(c):  # Cybertruck side view: the bed's open top, the cover rolled up at its front wall
@@ -298,15 +366,27 @@ def ic_lightbar(c):  # roof light bar: the bar and its beams ahead
         c.stroke([("M", x0, 7.5), ("L", x1, 13.5)], w=1.3)
 
 
-def ic_lockfill(c):  # locked: solid body
-    c.rrect(3.5, 7, 9, 7, 1.5, fill="#FFFFFF")
-    c.stroke([("M", 5.5, 7), ("V", 5), ("Q", 5.5, 2.3, 8, 2.3), ("Q", 10.5, 2.3, 10.5, 5), ("V", 7)], w=1.4)
+def ic_lockfill(c):  # locked: solid rounded body + clean semi-circular shackle
+    c.rrect(3.2, 7.2, 9.6, 6.8, 1.8, fill="#FFFFFF")
+    c.stroke(_poly([(5.2, 7.2), (5.2, 5.1)] + _arc_pts(8.0, 5.1, 2.8, 180, 0) + [(10.8, 7.2)]), w=1.35)
 
 
-def ic_carfront(c):  # "Controls" row
+def ic_carfront(c):  # kept unchanged for external map_car.png (MiniMapBridge.lua)
     c.stroke([("M", 2, 11), ("L", 3.5, 7), ("H", 12.5), ("L", 14, 11), ("V", 13), ("H", 2), ("Z",)], w=1.3)
     c.circle(5, 11, 0.8, fill="#FFFFFF")
     c.circle(11, 11, 0.8, fill="#FFFFFF")
+
+
+def ic_carfront_ui(c):  # "Controls" row: fine-line front car with roofline, mirrors, headlights and tyres
+    c.stroke([("M", 3.4, 7.2), ("L", 4.8, 4.0), ("Q", 5.3, 3.2, 6.4, 3.2), ("H", 9.6),
+              ("Q", 10.7, 3.2, 11.2, 4.0), ("L", 12.6, 7.2)], w=1.3)
+    c.stroke([("M", 2.1, 6.7), ("H", 3.4)], w=1.3)
+    c.stroke([("M", 12.6, 6.7), ("H", 13.9)], w=1.3)
+    c.rrect(2.0, 7.2, 12.0, 4.6, 1.5, outline="#FFFFFF", ow=1.3)
+    c.circle(4.6, 9.5, 0.85, fill="#FFFFFF")
+    c.circle(11.4, 9.5, 0.85, fill="#FFFFFF")
+    c.rrect(2.8, 11.6, 1.7, 2.0, 0.5, fill="#FFFFFF")
+    c.rrect(11.5, 11.6, 1.7, 2.0, 0.5, fill="#FFFFFF")
 
 
 def ic_nav(c):  # "Location" row
@@ -319,15 +399,15 @@ def ic_shield(c):  # "Security" row
 
 
 def ic_chev(c):  # list row ">"
-    c.stroke([("M", 6, 3), ("L", 11, 8), ("L", 6, 13)], w=1.4)
+    c.stroke([("M", 5.8, 3.0), ("L", 10.8, 8.0), ("L", 5.8, 13.0)], w=1.4)
 
 
 def ic_chevdown(c):  # app home: the car name's "v" (opens the car list)
-    c.stroke([("M", 3.5, 6), ("L", 8, 10.5), ("L", 12.5, 6)], w=1.6)
+    c.stroke([("M", 3.4, 5.8), ("L", 8.0, 10.4), ("L", 12.6, 5.8)], w=1.4)
 
 
 def ic_back(c):  # sub page "<"
-    c.stroke([("M", 10.5, 3), ("L", 5.5, 8), ("L", 10.5, 13)], w=1.6)
+    c.stroke([("M", 10.3, 3.0), ("L", 5.3, 8.0), ("L", 10.3, 13.0)], w=1.4)
 
 
 def ic_close(c):
@@ -335,18 +415,20 @@ def ic_close(c):
     c.stroke([("M", 12.5, 3.5), ("L", 3.5, 12.5)], w=1.4)
 
 
-def ic_wheel(c):  # "Summon" row: a steering wheel (the summon mock's icon)
-    c.circle(8, 8, 6, outline="#FFFFFF", ow=1.3)
-    c.circle(8, 8, 1.6, outline="#FFFFFF", ow=1.3)
-    c.stroke([("M", 2.3, 7), ("H", 6.5)], w=1.3)
-    c.stroke([("M", 9.5, 7), ("H", 13.7)], w=1.3)
-    c.stroke([("M", 8, 9.6), ("V", 14)], w=1.3)
+def ic_wheel(c):  # "Summon" row: official fine-line steering wheel
+    c.circle(8.0, 8.0, 6.1, outline="#FFFFFF", ow=1.35)
+    c.circle(8.0, 8.3, 1.4, fill="#FFFFFF")
+    c.stroke([("M", 2.3, 7.2), ("Q", 5.2, 6.8, 8.0, 8.0), ("Q", 10.8, 6.8, 13.7, 7.2)], w=1.35)
+    c.stroke([("M", 8.0, 8.8), ("V", 13.8)], w=1.35)
 
 
-def ic_pin(c):  # summon target: a map pin with a hole (the mock's teardrop), tip at the bottom centre
-    c.circle(8, 6.2, 4.6, fill="#FFFFFF")
-    c.fill([("M", 4.2, 8.8), ("L", 8, 15), ("L", 11.8, 8.8), ("Z",)])
-    c.circle(8, 6.2, 1.8, fill=(0, 0, 0, 0))
+def ic_pin(c):  # summon target: tangent-smooth teardrop map pin with hole, tip at (8, 15)
+    cx, cy, r, ty = 8.0, 6.1, 4.5, 15.0
+    a = math.acos(r / (ty - cy))
+    tx, py = r * math.sin(a), cy + r * math.cos(a)
+    c.circle(cx, cy, r, fill="#FFFFFF")
+    c.fill([("M", cx - tx, py), ("L", cx, ty), ("L", cx + tx, py), ("Z",)])
+    c.circle(cx, cy, 1.85, fill=(0, 0, 0, 0))
 
 
 def ic_house(c):  # Cybertruck Powershare (app cell, radial): a house with a bolt in it
@@ -951,9 +1033,9 @@ def build_sprites(k):
     icons16 = {
         "lock": ic_lock, "unlock": ic_unlock, "tent": ic_tent, "headlight": ic_headlight,
         "heater": ic_heater, "radio": ic_radio, "warn": ic_warn, "bolt": ic_bolt, "check": ic_check,
-        "ring": ic_ring, "dot": ic_dot, "plug": ic_plug, "power": ic_power,
-        "horn": ic_horn, "frunk": ic_frunk, "trunk": ic_trunk, "lockfill": ic_lockfill, "carfront": ic_carfront,
-        "falcon": ic_falcon,
+        "ring": ic_ring, "dot": ic_dot, "plug": ic_plug, "pause": ic_pause, "unplug": ic_unplug, "power": ic_power,
+        "horn": ic_horn, "chirp": ic_chirp, "frunk": ic_frunk, "trunk": ic_trunk, "lockfill": ic_lockfill,
+        "carfront": ic_carfront_ui, "falcon": ic_falcon,
         "nav": ic_nav, "shield": ic_shield, "chev": ic_chev, "chevdown": ic_chevdown, "back": ic_back, "close": ic_close,
         "wheel": ic_wheel, "pin": ic_pin, "tonneau": ic_tonneau, "powershare": ic_house, "softtop": ic_softtop,
         "butterfly": ic_butterfly, "wing": ic_wing,

@@ -1200,12 +1200,13 @@ local drawn, recording = {}, true
 local UI = {}
 UI.__index = UI
 function UI:derive(name) local t = { Type = name }; setmetatable(t, { __index = self }); t.__index = t; return t end
-function UI:new(x, y, w, h) local o = { x = x, y = y, width = w, height = h, visible = true }; setmetatable(o, self); return o end
+function UI:new(x, y, w, h) local o = { x = x, y = y, width = w, height = h, visible = true, children = {} }; setmetatable(o, self); return o end
 function UI:initialise() end
 function UI:instantiate()
     local me = self
     self.javaObject = {
         DrawSubTextureRGBA = function() end, DrawTextureAngle = function() end, DrawTextureScaled = function() end,
+        DrawLine = function() end,
         DrawText = function(_, font, s, x, y) if recording then drawn[#drawn + 1] = { font = font, s = s, x = x, y = y, el = me } end end,
     }
     if self.createChildren then self:createChildren() end
@@ -1220,7 +1221,12 @@ function UI:getIsVisible() return self.visible end
 function UI:addToUIManager() end
 function UI:removeFromUIManager() end
 function UI:bringToTop() end
-function UI:addChild() end
+function UI:addChild(c) self.children[#self.children + 1] = c end
+function UI:removeChild(c)
+    for i = #self.children, 1, -1 do
+        if self.children[i] == c then table.remove(self.children, i); return end
+    end
+end
 function UI:update() end
 function UI:getAbsoluteX() return self.x end
 function UI:getAbsoluteY() return self.y end
@@ -1234,7 +1240,7 @@ function UI:onLoseJoypadFocus() self.joyfocus = nil end
 ISPanelJoypad = UI:derive("ISPanelJoypad")
 ISUIElement = UI:derive("ISUIElement")
 -- the pick page's UIWorldMap (PickMap): 2 px a tile around the centre it is given
-local mapCalls = { data = 0, style = 0, zoom = nil }
+local mapCalls = { data = 0, style = 0, zoom = nil, lines = 0 }
 UIWorldMap = { new = function(el)
     local api = { el = el, cx = 0, cy = 0, k = 2 }
     function api:setMapItem() end
@@ -1250,7 +1256,11 @@ UIWorldMap = { new = function(el)
     function api:worldToUIY(_, y) return (y - self.cy) * self.k + self.el.height / 2 end
     function api:uiToWorldX(x) return self.cx + (x - self.el.width / 2) / self.k end
     function api:uiToWorldY(_, y) return self.cy + (y - self.el.height / 2) / self.k end
-    local jo = { DrawSubTextureRGBA = function() end, DrawText = function() end }
+    local jo = {
+        DrawSubTextureRGBA = function() end,
+        DrawLine = function() mapCalls.lines = mapCalls.lines + 1 end,
+        DrawText = function(_, font, s, x, y) if recording then drawn[#drawn + 1] = { font = font, s = s, x = x, y = y, el = el } end end,
+    }
     function jo:getAPIv3() return api end
     for _, m in ipairs({ "setX", "setY", "setWidth", "setHeight", "setAnchorLeft", "setAnchorTop" }) do jo[m] = function() end end
     return jo
@@ -1268,7 +1278,7 @@ end
 function ISButton:setEnable(e) self.enable = e; self.borderColor = { a = 1 } end
 function ISButton:isMouseOver() return self.mouseOver == true end
 function ISButton:forceClick() if self.visible and self.enable then self.onclick(self.target, self) end end -- ISButton.lua
-Joypad = { AButton = 0, BButton = 1 }
+Joypad = { AButton = 0, BButton = 1, LBumper = 4, RBumper = 5 }
 JoypadState = { players = {} }
 function setJoypadFocus() end
 ISWorldMap = { IsAllowed = function() return true end, ShowWorldMap = function() end, render = function() end, close = function() end }
@@ -1476,7 +1486,7 @@ getText = realGT
 end
 -- the state line keeps its kW (CatLang's German "Versorgt das Haus · 0.24 kW" ran past the Large font and lost the
 -- kW, E2E tesla-ctlayout-1031f-de): Large while it fits, else Medium; laid out and drawn in the same font, never cut
-local psTw = a.width - 2 * math.floor(20 * a.S)
+local psTw = a.width - 2 * a.pad
 for _, c in ipairs({ { n = math.floor(psTw / CHAR_W.Large), font = UIFont.Large },
     { n = math.floor(psTw / CHAR_W.Medium), font = UIFont.Medium } }) do
     local line = string.rep("k", c.n)
@@ -1588,7 +1598,7 @@ local ccmd, cargs = sentLast()
 check(ccmd == "appAction" and cargs.act == "butterfly" and cargs.on == true, "doors cell, doors shut -> appAction butterfly, on = true")
 state({ car = "MinidoracatTesla_Cybercab", skin = 0, butterfly = true })
 check(a.b.butterfly.on, "Cybercab: a door open -> the doors cell lit")
--- joypad rows match cells as drawn, two to a row
+-- joypad rows match the app-controls/b layout: callouts, flash/horn, car extras, chirp toggle
 local function navShown()
     local out = {}
     for _, row in ipairs(a:navRows()) do
@@ -1598,13 +1608,17 @@ local function navShown()
     end
     return table.concat(out, "|")
 end
-a:focusFirst("horn")
+a:focusFirst("lock")
+a:onJoypadDirRight()
+check(a.b.trunk.joypadFocused, "Cybercab joypad: right from Lock -> Trunk callout")
 a:onJoypadDirDown()
-check(a.b.trunk.joypadFocused, "Cybercab joypad: down from Horn -> Trunk drawn under it")
+check(a.b.horn.joypadFocused, "Cybercab joypad: down from Trunk -> Horn")
 a:onJoypadDirLeft()
-check(a.b.chirp.joypadFocused, "Cybercab joypad: left from Trunk -> Chirp")
+check(a.b.flash.joypadFocused, "Cybercab joypad: left from Horn -> Flash")
 a:onJoypadDirDown()
-check(a.b.butterfly.joypadFocused, "Cybercab joypad: down from Chirp -> the doors cell")
+check(a.b.butterfly.joypadFocused, "Cybercab joypad: down from Flash -> the doors card")
+a:onJoypadDirDown()
+check(a.b.chirp.joypadFocused, "Cybercab joypad: down from doors -> dedicated Chirp toggle")
 a:setFocus(nil)
 a.b.back:forceClick()
 check(table.concat(a.quick, ",") == "lock,qcharge,qtrunk" and not a.b.qfrunk.shown and a.b.qtrunk.shown,
@@ -1618,21 +1632,31 @@ a.b.controls:forceClick()
 check(table.concat(a.cells, ",") == "flash,horn,chirp,frunk,trunk", "Model Y: frunk cell, no doors cell (a stray butterfly field in its record too)")
 a.b.back:forceClick()
 check(table.concat(a.quick, ",") == "lock,qcharge,qfrunk,qtrunk" and a.b.qfrunk.shown, "Model Y home: its frunk quick button")
--- every car's controls joypad rows match its cells as drawn
-for car, want in pairs({ ModelY = "back|flash,horn|chirp,frunk|trunk", ModelYL = "back|flash,horn|chirp,frunk|trunk",
-    Model3 = "back|flash,horn|chirp,frunk|trunk", ModelS = "back|flash,horn|chirp,frunk|trunk",
-    ModelX = "back|flash,horn|chirp,frunk|trunk,falcon", Cybertruck = "back|flash,horn|chirp,frunk|trunk,tonneau|powershare",
-    Roadster = "back|flash,horn|chirp,frunk|trunk,softtop", Cybercab = "back|flash,horn|chirp,trunk|butterfly" }) do
+-- every car's controls joypad rows match its app-controls/b layout as drawn (all 10 cars)
+for car, want in pairs({
+    ModelY = "back,close|frunk,lock,trunk|flash,horn|chirp",
+    ModelYL = "back,close|frunk,lock,trunk|flash,horn|chirp",
+    Model3 = "back,close|frunk,lock,trunk|flash,horn|chirp",
+    ModelS = "back,close|frunk,lock,trunk|flash,horn|chirp",
+    ModelX = "back,close|frunk,lock,trunk|flash,horn|falcon|chirp",
+    Cybertruck = "back,close|frunk,lock,trunk|flash,horn|tonneau,powershare|chirp",
+    Roadster = "back,close|frunk,lock,trunk|flash,horn|softtop|chirp",
+    Cybercab = "back,close|lock,trunk|flash,horn|butterfly|chirp",
+    Semi = "back,close|lock|flash,horn|chirp",
+    Roadster2 = "back,close|lock,trunk|flash,horn|butterfly,wing|kickflip,backflip|chirp",
+}) do
     state({ car = "MinidoracatTesla_" .. car, skin = 0 })
     a.b.controls:forceClick()
     local got = navShown()
-    check(got == want, car .. ": controls joypad rows " .. got)
+    local okC, whyC = textInside()
+    check(got == want and okC, car .. ": controls joypad rows " .. got .. " (" .. whyC .. ")")
     a.b.back:forceClick()
 end
 state({ car = "MinidoracatTesla_ModelY", skin = 0, chirp = true })
 a.b.controls:forceClick()
-check(a.b.chirp.shown and a.b.chirp.on and a.b.chirp.sub == "IGUI_MinidoracatTesla_App_ChirpOn",
-    "Model Y chirp cell: shown, lit, sub ChirpOn")
+check(a.b.chirp.shown and a.b.chirp.on and a.b.chirp.sub == "IGUI_MinidoracatTesla_App_ChirpOn"
+    and a.b.chirp.icon == "i_chirp",
+    "Model Y chirp card (F7): shown, lit, sub ChirpOn, dedicated i_chirp icon")
 a.b.chirp:forceClick()
 local chcmd, chargs = sentLast()
 check(chcmd == "appAction" and chargs.act == "chirp" and chargs.on == false, "chirp on -> press asks chirp false")
@@ -1655,13 +1679,15 @@ check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock_quiet",
 T.ClientCommands.appDone({ key = 9001, act = "lock", chirp = true })
 check(a.toast.text == "IGUI_MinidoracatTesla_App_Done_lock", "appDone lock while chirp on -> App_Done_lock")
 a.b.controls:forceClick()
-a:focusFirst("horn")
+a:focusFirst("frunk")
+a:onJoypadDirRight()
+check(a.b.lock.joypadFocused, "Model Y joypad: right from Frunk -> Lock")
+a:onJoypadDirRight()
+check(a.b.trunk.joypadFocused, "Model Y joypad: right from Lock -> Liftgate")
 a:onJoypadDirDown()
-check(a.b.frunk.joypadFocused, "Model Y joypad: down from Horn -> Frunk")
-a:onJoypadDirLeft()
-check(a.b.chirp.joypadFocused, "Model Y joypad: left -> Chirp")
+check(a.b.horn.joypadFocused, "Model Y joypad: down from Liftgate -> Horn")
 a:onJoypadDirDown()
-check(a.b.trunk.joypadFocused, "Model Y joypad: down from Chirp -> Liftgate")
+check(a.b.chirp.joypadFocused, "Model Y joypad: down from Horn -> Chirp toggle")
 a:setFocus(nil)
 a.b.back:forceClick()
 end
@@ -1718,10 +1744,11 @@ state()
 check(a.height <= SH - 8 and a.scrollMax == 0, "1920x1009, S=1: the home page fits (" .. a.height .. " px), no scrolling")
 local ok, why = textInside()
 check(ok, "home: no text outside the phone (" .. why .. ")")
--- pages: list rows open them, back returns
+-- pages: list rows open them, back returns (app-controls/b also shows top-right close)
 for _, page in ipairs({ "controls", "location", "security", "charging" }) do
     a.b[page]:forceClick()
-    local fine = a.page == page and a.b.back:isVisible() and not a.b.close:isVisible()
+    local wantClose = page == "controls"
+    local fine = a.page == page and a.b.back:isVisible() and (a.b.close:isVisible() == wantClose)
     ok, why = textInside()
     check(fine and ok and a.height <= SH - 8, page .. ": opened from its row, back shown, text inside (" .. why .. ")")
     a.b.back:forceClick()
@@ -1761,7 +1788,7 @@ getText = function(k, ...)
     return realGT(k, ...)
 end
 state({ link = false })
-local sub2Tw = a.width - 2 * math.floor(20 * a.S)
+local sub2Tw = a.width - 2 * a.pad
 check(#a.sSub2s == 2 and not table.concat(a.sSub2s):find("...", 1, true) and #(a.sSub2s[1] .. a.sSub2s[2]) >= 48,
     "a 49-character why on a " .. sub2Tw .. " px line: two lines, all of it (" .. table.concat(a.sSub2s, "|") .. ")")
 ok, why = textInside()
@@ -1789,9 +1816,9 @@ check(a.b.close.joypadFocused, "joypad: right -> close")
 a:onJoypadDirDown(); a:onJoypadDirDown()
 check(a.b.controls.joypadFocused, "joypad: down twice -> Controls row")
 a:onJoypadDown(Joypad.AButton)
-check(a.page == "controls" and a.b.flash.joypadFocused, "joypad: A opens Controls, focus on Flash")
-a:onJoypadDirRight(); a:onJoypadDirDown(); a:onJoypadDirDown()
-check(a.b.trunk.joypadFocused, "joypad: right, down twice -> Liftgate")
+check(a.page == "controls" and a.b.frunk.joypadFocused, "joypad: A opens Controls, focus on Frunk callout")
+a:onJoypadDirRight(); a:onJoypadDirRight()
+check(a.b.trunk.joypadFocused, "joypad: right twice -> Liftgate callout")
 a:onJoypadDown(Joypad.AButton)
 cmd, args = sentLast()
 check(args.act == "trunk" and args.on == true, "joypad: A on Liftgate -> open it")
@@ -2521,19 +2548,107 @@ check(a.page == "home" and bs.summon.joypadFocused, "B on the summon page: home,
 a:setPage("summon")
 ISWorldMap.IsAllowed = function() return false end
 sread()
-check(not bs.pick.shown and bs.come.shown, "world map off on the server: no Pick a spot")
+check(not bs.pick.shown and bs.come.shown and not bs.spot:isVisible() and not bs.zoomIn.shown and bs.close.shown,
+    "world map off on the server: no Pick a spot, no UIWorldMap, fallback radar with top-right close")
+ok, why = textInside()
+check(ok, "summon fallback radar (world map off): text inside (" .. why .. ")")
 ISWorldMap.IsAllowed = function() return true end
 sread()
+;(function() -- app-summon/a & c: shared real map, z-order occlusion, zoom, running white stop, split-screen large font
+    local m = bs.spot
+    check(m and m:isVisible() and mapCalls.data == 1 and mapCalls.style == 1,
+        "summon ready shares the single UIWorldMap instance")
+    local function childIdx(el)
+        for i = 1, #a.children do if a.children[i] == el then return i end end
+        return 0
+    end
+    local spotIdx = childIdx(m)
+    check(spotIdx > 0 and childIdx(bs.back) > spotIdx and childIdx(bs.close) > spotIdx
+        and childIdx(bs.zoomIn) > spotIdx and childIdx(bs.zoomOut) > spotIdx,
+        "z-order: floating map buttons sit above PickMap so clicks are never swallowed by the map")
+    check(bs.back:isVisible() and bs.zoomIn:isVisible() and bs.zoomOut:isVisible() and not bs.close:isVisible(),
+        "summon ready: floating back + zoomIn/zoomOut shown, close hidden")
+    check(a.pillX > bs.back.cx + bs.back.cw and a.pillX + a.pillW < bs.zoomIn.cx,
+        "summon status pill does not overlap floating back or zoom buttons")
+    -- clicking the map on summon does not drop a pin; clicking on pick does
+    local prevPin = a.pin
+    check(m:onMouseDown() == false and m:onMouseUp(10, 10) == false and a.pin == prevPin,
+        "summon page: map click does not drop a pin")
+    -- zoom buttons, limits, wheel and joypad LB/RB
+    m:prerender()
+    local z0 = mapCalls.zoom
+    bs.zoomIn:forceClick()
+    m:prerender()
+    check(mapCalls.zoom > z0 and a.mapZoomDelta > 0, "zoomIn button increases map zoom")
+    for _ = 1, 8 do bs.zoomIn:forceClick() end
+    check(not bs.zoomIn.enable and bs.zoomOut.enable, "zoomIn disabled at upper zoom limit")
+    for _ = 1, 10 do bs.zoomOut:forceClick() end
+    check(not bs.zoomOut.enable and bs.zoomIn.enable, "zoomOut disabled at lower zoom limit")
+    a:zoomMap(1.5)
+    local zMid = a.mapZoomDelta
+    check(m:onMouseWheel(-1) == true and a.mapZoomDelta > zMid, "mouse wheel up on map zooms in when page does not scroll")
+    a:onJoypadDown(Joypad.LBumper)
+    check(a.mapZoomDelta == zMid, "joypad LBumper zooms out")
+    a:onJoypadDown(Joypad.RBumper)
+    check(a.mapZoomDelta > zMid, "joypad RBumper zooms in")
+    -- running summon (app-summon/c): close shown, zoom hidden, full-width white stop, guidance line + N drawn
+    bs.come:forceClick()
+    CL.st = { vid = VID, phase = "driving", dist = 10, mode = "come" }
+    sread()
+    check(m:isVisible() and bs.close:isVisible() and not bs.zoomIn:isVisible() and not bs.zoomOut:isVisible(),
+        "summon running (c): map stays visible, top-right close shown, zoom controls hidden")
+    check(bs.come.style == "stop" and bs.come.cw == a.width - 2 * a.pad
+        and a.sSumNote == "IGUI_MinidoracatTesla_Tip_AppSummonStop",
+        "summon running (c): full-width white Stop button with Tip_AppSummonStop hint below")
+    check(m:onMouseWheel(-1) == true, "summon running: wheel stays absorbed without zooming")
+    local linesBefore = mapCalls.lines
+    drawn = {}
+    a:prerender(); a:render(); m:render()
+    local sawNorth = false
+    for _, d in ipairs(drawn) do if d.s == "N" and d.el == m then sawNorth = true end end
+    check(mapCalls.lines > linesBefore and sawNorth, "summon running map draws straight guidance line and N indicator")
+    ok, why = textInside()
+    check(ok, "summon running (c): text inside (" .. why .. ")")
+    -- stop still works cleanly
+    bs.come:forceClick()
+    T.ClientCommands.appDone({ key = 9001, act = "summon", on = false })
+    CL.st = nil
+    sread()
+    check(a.sumPhase == "ready", "summon running (c): Stop returns to ready")
+    -- pick page: joypad A with no pin focuses Cancel (not stuck on disabled Go)
+    a.pin = nil
+    bs.pick:forceClick()
+    sread()
+    check(m.joypadFocused and not bs.go.enable, "pick with no pin: map focused, Go disabled")
+    m:forceClick()
+    check(bs.cancel.joypadFocused, "pick joypad A with Go disabled: focuses Cancel instead of getting stuck")
+    bs.cancel:forceClick()
+    -- split-screen + large font: map shrinks gracefully and stays visible, wheel falls through to page scroll
+    local oldSW, oldSH, oldFH = SW, SH, FONT_H.Small
+    SW, SH, FONT_H.Small = 960, 504, 26
+    a:setPage("pick")
+    sread()
+    check(m:isVisible() and a.mapH >= math.floor(72 * a.S) and m.height == a.mapH,
+        "split screen + large font: map adapts height (" .. tostring(a.mapH) .. " px) and stays visible")
+    if a.scrollMax > 0 then check(m:onMouseWheel(1) == false, "split screen with scrollMax > 0: wheel lets page scroll") end
+    ok, why = textInside()
+    check(ok, "split screen + large font pick page: text inside (" .. why .. ")")
+    SW, SH, FONT_H.Small = oldSW, oldSH, oldFH
+    a:setPage("home")
+    check(a.mapZoomDelta == 0, "leaving summon/pick resets mapZoomDelta to 0")
+    a:setPage("summon")
+    sread()
+end)()
 -- a summonEnd with the app closed: over the player's head
 recording = false
 collectgarbage("collect"); collectgarbage("stop")
-a:prerender(); a:render()
+a:prerender(); a:render(); bs.spot:render()
 local kb0 = collectgarbage("count")
-for _ = 1, 200 do a:prerender(); a:render() end
+for _ = 1, 200 do a:prerender(); a:render(); bs.spot:render() end
 local grew0 = collectgarbage("count") - kb0
 collectgarbage("restart")
 recording = true
-check(grew0 < 1, "summon page: 200 redraws allocate nothing (" .. string.format("%.2f", grew0) .. " KB)")
+check(grew0 < 1, "summon page + PickMap: 200 redraws allocate nothing (" .. string.format("%.2f", grew0) .. " KB)")
 MinidoracatAutoDriveAPI = nil
 a.sum, a.pin = nil, nil
 a:setPage("home")
@@ -2694,15 +2809,114 @@ T.Specs[LKEY], T.CarPartNames[LKEY], T.Livery.byId[LKEY] = nil, nil, nil
 state()
 end
 
+;(function() -- UI v2: app-home/af2, app-controls/b callout geometry & split-screen scroll, F5 duplicate car #1/#2
+    H.section("phone app: ui v2 & F5")
+    -- app-home/af2: percentage & range split, 1080p footer complete without scrolling
+    a:setPage("home")
+    state({ car = "MinidoracatTesla_ModelY", skin = 4, pct = 78, km = 312, locked = true })
+    check(a.sPct == "78%" and a.sRange ~= "" and a.xRange > a.xPct and a.scrollMax == 0
+        and a.yTrim < a.height and a.wmSpr ~= nil and a.trimSpr ~= nil,
+        "home af2: split pct/range, wordmark/trim cached and footer fits on 1080p without scrolling")
+    ok, why = textInside()
+    check(ok, "home af2: text inside (" .. why .. ")")
+    -- app-controls/b: non-overlapping callouts aligned to hood/roof/rear, car extras reachable, split-screen scroll
+    state({ car = "MinidoracatTesla_Cybertruck", skin = 0, frunk = true, trunk = false, tonneau = true, chirp = true })
+    a:setPage("controls")
+    local fb, lb, tb = a.b.frunk, a.b.lock, a.b.trunk
+    check(fb.shown and lb.shown and tb.shown and fb.cx + fb.cw < lb.cx and lb.cx + lb.cw < tb.cx,
+        "controls b: frunk/lock/trunk callouts sit left/center/right without overlap")
+    check(a.ctlLineFrunk > a.yCar and a.ctlLineFrunk < a.yCar + a.carH
+        and a.ctlLineLock > a.yCar and a.ctlLineLock < a.yCar + a.carH
+        and a.ctlLineTrunk > a.yCar and a.ctlLineTrunk < a.yCar + a.carH,
+        "controls b: leader line endpoints terminate on the car silhouette")
+    check(a.b.tonneau.cy > a.b.flash.cy + a.b.flash.ch and a.b.chirp.cy > a.b.tonneau.cy + a.b.tonneau.ch
+        and a.b.chirp.icon == "i_chirp" and a.b.chirp.sSubs and #a.b.chirp.sSubs >= 1,
+        "controls b + F7: extras sit below flash/horn and dedicated i_chirp card sits below extras")
+    local oldSW, oldSH = SW, SH
+    SW, SH = 960, 504
+    state({ car = "MinidoracatTesla_Roadster2", skin = 0, wing = true, chirp = true })
+    a:setPage("controls")
+    a:onGainJoypadFocus(jd)
+    check(a.scrollMax > 0 and not a.b.frunk.shown and a.b.lock.shown and a.b.trunk.shown,
+        "Roadster2 split-screen controls: no frunk callout, page scrolls")
+    for _ = 1, 6 do a:onJoypadDirDown() end
+    check(a.b.chirp.joypadFocused and a.b.chirp:isVisible() and a.scroll > 0,
+        "Roadster2 split-screen controls: joypad scrolls all the way to dedicated Chirp toggle without occlusion")
+    ok, why = textInside()
+    check(ok, "Roadster2 split-screen controls: text inside (" .. why .. ")")
+    a:onLoseJoypadFocus(jd)
+    SW, SH = oldSW, oldSH
+    -- F5: duplicate model + identical paint gets pairing-order #1/#3 (matching KeysUI unpair); App.carLabel unchanged; no keyId leak
+    local savedInvF5 = myInv
+    local savedSeen = { [9101] = App.seen[9101], [9102] = App.seen[9102], [9103] = App.seen[9103],
+        [9104] = App.seen[9104], [9105] = App.seen[9105] }
+    local f5Phone = multiPhone({ 9101, 9102, 9103, 9104, 9105 })
+    f5Phone.md[K.PAIRED_CARS] = {
+        "MinidoracatTesla_ModelY", "MinidoracatTesla_ModelY", "MinidoracatTesla_ModelY",
+        "MinidoracatTesla_Model3", "MinidoracatTesla_Model3",
+    }
+    myInv = container(f5Phone)
+    App.seen[9101] = { key = 9101, car = "MinidoracatTesla_ModelY", skin = 4, pct = 80, h = H.hours() } -- slot #1: Ultra Red
+    App.seen[9102] = { key = 9102, car = "MinidoracatTesla_ModelY", skin = 1, pct = 55, h = H.hours() } -- slot #2: Pearl White (unique)
+    App.seen[9103] = { key = 9103, car = "MinidoracatTesla_ModelY", skin = 4, pct = 60, h = H.hours() } -- slot #3: Ultra Red
+    App.seen[9104] = { key = 9104, car = "MinidoracatTesla_Model3", pct = 70, h = H.hours() } -- slot #4: no skin
+    App.seen[9105] = { key = 9105, car = "MinidoracatTesla_Model3", pct = 40, h = H.hours() } -- slot #5: no skin
+    local sep = getText("IGUI_MinidoracatTesla_Sep")
+    check(App.carLabel(9101) == "Model Y" .. sep .. "Ultra Red" and App.carLabel(9103) == "Model Y" .. sep .. "Ultra Red"
+        and App.carLabel(9104) == "Model 3",
+        "F5: App.carLabel return values are unchanged (no suffix, no keyId)")
+    a = App.open(0, { keyId = 9101 })
+    a:setPage("cars")
+    check(a.b.pick1.sTitle:sub(-3) == " #1" and a.b.pick2.sTitle:find("Model Y", 1, true) == 1
+        and not a.b.pick2.sTitle:find("#", 1, true) and a.b.pick3.sTitle:sub(-3) == " #3"
+        and a.b.pick4.sTitle == "Model 3 #4" and a.b.pick5.sTitle == "Model 3 #5",
+        "F5: duplicate labels carry phone pairing slot (#1/#3, #4/#5) matching KeysUI unpair order; unique paint unchanged")
+    -- Two separate phones both pairing an Ultra Red Model Y at slot #1: fallback to #1/#2 so they stay distinct
+    local f5pA, f5pB = multiPhone({ 9101 }), multiPhone({ 9103 })
+    myInv = container(f5pA, f5pB)
+    a = App.open(0, { keyId = 9101 })
+    a:setPage("cars")
+    check(a.b.pick1.sTitle:sub(-3) == " #1" and a.b.pick2.sTitle:sub(-3) == " #2",
+        "F5: duplicate labels across two phones colliding at slot #1 fall back to distinct #1/#2")
+    local leaked = false
+    for i = 1, 2 do
+        local row = a.b["pick" .. i]
+        local txtAll = (row.sTitle or "") .. " " .. (row.sSub or "")
+        for _, kid in ipairs({ "9101", "9102", "9103", "9104", "9105" }) do
+            if txtAll:find(kid, 1, true) then leaked = true end
+        end
+    end
+    check(not leaked, "F5: car list never exposes raw keyId")
+    ok, why = textInside()
+    check(ok, "F5 car list: text inside (" .. why .. ")")
+    myInv = savedInvF5
+    for k, val in pairs(savedSeen) do App.seen[k] = val end
+    for _, k in ipairs({ 9101, 9102, 9103, 9104, 9105 }) do if savedSeen[k] == nil then App.seen[k] = nil end end
+    a = App.open(0, { keyId = 9001 })
+    a:setPage("home")
+    state()
+end)()
+
 -- redraw allocates nothing
-recording = false
-collectgarbage("collect"); collectgarbage("stop")
-a:prerender(); a:render()
-local kb = collectgarbage("count")
-for _ = 1, 200 do a:prerender(); a:render() end
-local grew = collectgarbage("count") - kb
-collectgarbage("restart")
-check(grew < 1, "200 redraws allocate nothing (" .. string.format("%.2f", grew) .. " KB)")
+;(function()
+    recording = false
+    collectgarbage("collect"); collectgarbage("stop")
+    a:prerender(); a:render()
+    local kb = collectgarbage("count")
+    for _ = 1, 200 do a:prerender(); a:render() end
+    local grew = collectgarbage("count") - kb
+    collectgarbage("restart")
+    check(grew < 1, "home: 200 redraws allocate nothing (" .. string.format("%.2f", grew) .. " KB)")
+    a:setPage("controls")
+    collectgarbage("collect"); collectgarbage("stop")
+    a:prerender(); a:render()
+    local kbc = collectgarbage("count")
+    for _ = 1, 200 do a:prerender(); a:render() end
+    local grewc = collectgarbage("count") - kbc
+    collectgarbage("restart")
+    check(grewc < 1, "controls: 200 redraws allocate nothing (" .. string.format("%.2f", grewc) .. " KB)")
+    recording = true
+end)()
 a:close()
 getSpecificPlayer = realSpecific
 H.side(false, true)

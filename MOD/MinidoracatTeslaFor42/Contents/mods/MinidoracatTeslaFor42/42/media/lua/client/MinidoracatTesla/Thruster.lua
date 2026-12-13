@@ -1039,13 +1039,16 @@ function H.air(v)
     end
     return g
 end
--- this player flying v, for the dashboard's pill (HUD.lua readSlow): nil not flying; "land" coming down; else the
--- whole seconds of air left (the limit's real time, as the server's D2), true in FreeFlight (no limit)
+-- this player flying v, for the dashboard (HUD.lua): nil not flying; else state ("land" coming down, whole seconds
+-- left, or true in FreeFlight), ground-relative height in metres, and remaining fraction 0-1 (nil when untimed/landing)
 function H.flight(player, v)
     local f = F
     if not f or f.v ~= v or f.act ~= "fly" or f.app or f.player ~= player then return nil end
-    if f.wantLand or f.phase == "land" then return "land" end
-    return f.sec and math.max(0, math.ceil(f.sec - f.flown)) or true
+    local hm = math.max(0, heightOf(v, f.rest or f.conf.rest))
+    if f.wantLand or f.phase == "land" then return "land", hm end
+    if not f.sec then return true, hm end
+    local rem = math.max(0, f.sec - f.flown)
+    return math.ceil(rem), hm, f.sec > 0 and clamp(rem / f.sec, 0, 1) or 0
 end
 -- why refused, in words; THRUST_NO_AIR adds when this car's tank is full again, or that the pack can't pay to fill
 -- it (H.refillShort), after the app's " · " (IGUI_MinidoracatTesla_Sep; v may be nil: a car not loaded here)
@@ -1228,6 +1231,14 @@ function H.flyTip(player, ...)
     local up, down = KEYS.up, KEYS.down
     return getText(key, keyName(up and up:getValue()), keyName(down and down:getValue()),
         keyName(getCore():getKey("Interact")))
+end
+-- keycap labels for the dashboard's flying pill (HUD.lua setMessage): pad (bool), height key(s), land key
+function H.flyKeys(player)
+    if player:getJoypadBind() ~= -1 then return true, getText("IGUI_MinidoracatTesla_HUD_FlyStick"), nil, "A" end
+    local up, down = KEYS.up, KEYS.down
+    local core = getCore and getCore()
+    return false, keyName(up and up:getValue()), keyName(down and down:getValue()),
+        keyName(core and core:getKey("Interact"))
 end
 
 function H.openRing(player, v)

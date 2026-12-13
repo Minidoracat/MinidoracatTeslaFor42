@@ -157,6 +157,8 @@ C.settle = realSettle
 
 H.section("chargeTarget / chargeStop")
 owner.x, owner.y = 201, 202
+H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", owner, { vid = v:getId(), pct = 100 })
+check(chg.target == 90 and chg.paused == "full", "Start never raises the limit of a charged car")
 H.fire("OnClientCommand", "MinidoracatTesla", "chargeTarget", owner, { vid = v:getId(), pct = 100 })
 check(chg.target == 100 and chg.paused == nil and chg.src == "grid", "raising the target resumes charging")
 chg.target = 80
@@ -170,6 +172,19 @@ local k = B.kwh(B.part(v))
 H.setHours(H.hours() + 1)
 C.settle(lo, H.hours())
 check(B.kwh(B.part(v)) == k, "no energy while stopped")
+for _, target in ipairs({ 80, 100 }) do
+    H.fire("OnClientCommand", "MinidoracatTesla", "chargeTarget", owner, { vid = v:getId(), pct = target })
+    check(chg.paused == "stopped" and chg.target == target and not chg.src, "manual stop survives setting " .. target .. "%")
+end
+H.setHours(H.hours() + 0.1)
+owner.x = 500
+H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", owner, { vid = v:getId() })
+check(chg.paused == "stopped", "out of range: cannot start from the card")
+owner.x = 201
+H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", owner, { vid = v:getId(), pct = 50 })
+check(chg.target == 100 and not chg.paused and chg.src == "grid" and B.kwh(B.part(v)) == k,
+    "explicit Start resumes at the server's limit without billing the stopped interval")
+H.fire("OnClientCommand", "MinidoracatTesla", "chargeStop", owner, { vid = v:getId() })
 local stranger = H.player({ name = "mal", x = 201, y = 202 })
 H.sent = {}
 v.locked = true
@@ -1696,6 +1711,10 @@ local function matrix(label, allowed, deny)
     H.sent = {}
     H.fire("OnClientCommand", "MinidoracatTesla", "chargeStop", mal, { vid = kv:getId() })
     check((kchg().paused == "stopped") == allowed and (allowed or lastDeny() == deny), label .. ": charge card stop")
+    kchg().paused = "stopped"
+    H.sent = {}
+    H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", mal, { vid = kv:getId() })
+    check((kchg().paused ~= "stopped") == allowed and (allowed or lastDeny() == deny), label .. ": charge card start")
     kchg().paused = nil
     for _, mode in ipairs({ "pickup", "rotate" }) do
         H.sent = {}
@@ -1801,6 +1820,9 @@ H.fire("OnClientCommand", "MinidoracatTesla", "chargeTarget", mal, { vid = kv:ge
 check(kchg().target ~= 60 and lastDeny() == "CAR_LOCKED", "the charger's owner: the target % stays the cable rule (CAR_LOCKED)")
 H.fire("OnClientCommand", "MinidoracatTesla", "chargeStop", mal, { vid = kv:getId() })
 check(kchg().paused == "stopped", "the charger's owner stops someone else's locked car on the card")
+H.sent = {}
+H.fire("OnClientCommand", "MinidoracatTesla", "chargeStart", mal, { vid = kv:getId() })
+check(kchg().paused == "stopped" and lastDeny() == "CAR_LOCKED", "a charger owner's stop right cannot restart the car")
 check(move("pickup", MCS) == true and move("rotate", MCS) == true, "the charger's owner may pick up and rotate it with that car plugged in")
 local fresh
 act("rotate", mal, function()
