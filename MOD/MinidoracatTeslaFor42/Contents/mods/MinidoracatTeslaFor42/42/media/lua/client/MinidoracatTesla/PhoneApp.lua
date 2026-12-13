@@ -291,20 +291,50 @@ function App:pickButton(i)
 end
 
 -- where this player last dropped the phone, relative to their part of the screen: a client file per split-screen
--- player (Zomboid/Lua), kept across games and characters. Not the character's modData: in MP the server saves its
+-- player, kept across games and characters. Not the character's modData: in MP the server saves its
 -- own copy of the player (GameServer.java:3040, NetworkPlayerManager.java:27), which a client-side write never reaches.
 local function posFile(pn) return "MinidoracatTesla_phone" .. tostring(pn) .. ".txt" end
+local function checkedLine(...)
+    -- Java I/O failure returns no values in Kahlua; a normal EOF returns one nil.
+    if select("#", ...) ~= 1 then error("phone position read interrupted") end
+    return (...)
+end
+local function readLines(r)
+    return checkedLine(r:readLine()), checkedLine(r:readLine())
+end
 local function readPos(pn)
-    local r = getFileReader(posFile(pn), false)
-    if not r then return nil end
-    local line = r:readLine()
-    r:close()
-    local x, y = tostring(line or ""):match("^(%-?%d+) (%-?%d+)")
-    return x and { x = tonumber(x), y = tonumber(y) } or nil
+    local name, r = posFile(pn)
+    if getModStorage ~= nil then
+        local storage = getModStorage()
+        r = storage:reader(name)
+        if not r and storage:exists(name) == false then return nil end
+    -- compat-4222: 42.23 穩定後刪 else 舊讀法，保留 reader、exists 與舊檔回讀。
+    else
+        r = getFileReader(name, false)
+        if not r and cacheFileExists(name) == false then return nil end
+    end
+    if r then
+        local ok, line, extra = pcall(readLines, r)
+        r:close()
+        if ok then
+            local x, y = (line or ""):match("^(%-?%d+) (%-?%d+)$")
+            if x and not extra and #x <= 11 and #y <= 11 then return { x = tonumber(x), y = tonumber(y) } end
+            T.log("invalid phone position: " .. name)
+            return nil
+        end
+    end
+    T.log("cannot read phone position: " .. name)
+    return nil, true -- do not shadow an unreadable file; retry on the next drop
 end
 local function writePos(pn, pos)
-    local w = getFileWriter(posFile(pn), true, false)
-    if not w then return end
+    local name, w = posFile(pn)
+    if getModStorage ~= nil then
+        w = getModStorage():writer(name)
+    -- compat-4222: 42.23 穩定後刪 else 舊寫法，保留 writer 整筆寫入。
+    else
+        w = getFileWriter(name, true, false)
+    end
+    if not w then T.log("cannot save phone position: " .. name); return end
     w:write(pos.x .. " " .. pos.y)
     w:close()
 end
@@ -329,7 +359,7 @@ function App.open(playerNum, opts)
         a:initialise()
         a:instantiate()
         apps[playerNum] = a
-        a.pos = readPos(playerNum)
+        a.pos, a.posUnreadable = readPos(playerNum)
     end
     a.player, a.active, a.toast, a.scroll, a.listQ = p, true, nil, 0, nil
     a:select(pick)
@@ -385,7 +415,11 @@ local function dropped(self)
     if not from or (from[1] == self.x and from[2] == self.y) then return end
     local pn = self.playerNum
     self.pos = { x = math.floor(self.x - getPlayerScreenLeft(pn)), y = math.floor(self.y - getPlayerScreenTop(pn)) }
-    writePos(pn, self.pos)
+    if self.posUnreadable then
+        local _, unreadable = readPos(pn)
+        self.posUnreadable = unreadable
+    end
+    if not self.posUnreadable then writePos(pn, self.pos) end
     self:layout()
 end
 function App:onMouseUp(x, y)

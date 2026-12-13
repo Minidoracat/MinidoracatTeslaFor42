@@ -77,7 +77,7 @@ function ISVehicleMechanics:doPartContextMenu(part, x, y)
     if not self.context or not T.isTesla(vehicle) then return end
     if part == B.part(vehicle) then
         local item = part:getInventoryItem()
-        if B.dead(part) then
+        if item and (part:getCondition() <= 0 or item:getCondition() <= 0) then
             blockRepair(self, getText("IGUI_MinidoracatTesla_PackInfo_Dead"))
         elseif item and item:getCondition() >= item:getConditionMax() then
             blockRepair(self)

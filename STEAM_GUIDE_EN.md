@@ -506,6 +506,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [list]
 [*] [b]Open it[/b]: right-click the phone key and choose Open Tesla App; the phone appears on the right of the screen. An unpaired phone lists the option in red, with hover help on how to pair it.
 [*] [b]Move it[/b]: hold any spot of the phone that is not a button and drag it elsewhere on the screen; it stays there and opens there next time (remembered on this computer, for each split-screen player).
+[*] [b]After upgrading[/b]: for example, player one’s position in 42.22.2 is in Zomboid/Lua/MinidoracatTesla_phone0.txt. In 42.23 the app only reads that file if there’s no file of the same name in Zomboid/mod_storage/minidoracatteslafor42/. Dragging the phone in 42.23 updates only the new file. Back up both before downgrading. If you upgrade again, the 42.23 file still takes priority, even if you moved the phone in the older version. If the record is damaged, drag the phone to reset it.
 [*] [b]Home[/b]: car name, battery and range, a status such as Parked · Locked, and a picture of the car in its paint.
 [*] [b]Four quick icons[/b]: lock / unlock, stop / start charging, open / close the frunk, open / close the liftgate (the trunk on the Model 3, Roadster, Roadster Rocket and Cybercab); the Cybercab and Roadster Rocket have no frunk, so they have three; the Semi has neither trunk, so it has just lock and charging. White when on, dim when not available.
 [*] [b]Controller[/b]: D-pad moves, A presses, B goes back home from a page and closes the app from home.

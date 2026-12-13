@@ -151,6 +151,10 @@ local w1 = open(fgas)
 local r1 = w1.context:getOptionFromName("ContextMenu_Repair")
 check(r1 and not r1.notAvailable and r1.subOption ~= nil, "1% pack: Repair stays available with submenu")
 
+fgas:getInventoryItem():setCondition(0, false)
+local pending = open(fgas).context:getOptionFromName("ContextMenu_Repair")
+check(fgas:getCondition() == 1 and pending.notAvailable and not pending.subOption,
+    "item at 0% while the part still shows 1%: do not offer a repair the server refuses")
 fgas:setCondition(0)
 local w0 = open(fgas)
 local r0 = w0.context:getOptionFromName("ContextMenu_Repair")

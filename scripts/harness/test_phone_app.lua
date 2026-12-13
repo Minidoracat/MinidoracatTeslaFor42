@@ -1273,15 +1273,44 @@ JoypadState = { players = {} }
 function setJoypadFocus() end
 ISWorldMap = { IsAllowed = function() return true end, ShowWorldMap = function() end, render = function() end, close = function() end }
 -- the phone's dropped spot (PhoneApp posFile): a file store; vanilla ISPanelJoypad's drag (moveWithMouse) sets moving
-local files = {}
-function getFileReader(name)
-    local s = files[name]
-    if not s then return nil end
-    return { readLine = function() local l = s; s = nil; return l end, close = function() end }
-end
-function getFileWriter(name)
-    local buf = {}
-    return { write = function(_, s) buf[#buf + 1] = s end, close = function() files[name] = table.concat(buf) end }
+local files = { legacy = {}, fault = {} }
+do
+    local legacy, fault = files.legacy, files.fault
+    local function reader(s)
+        if not s or fault.open then return nil end
+        s = s:gsub("\r\n", "\n"):gsub("\r", "\n")
+        if s ~= "" and s:sub(-1) ~= "\n" then s = s .. "\n" end
+        local nextLine = s:gmatch("([^\n]*)\n")
+        return { readLine = function()
+            if fault.read then error("read failed") end
+            local line = nextLine()
+            if fault.first or (fault.interrupted and not line) then return end
+            return line
+        end, close = function() end }
+    end
+    local function writer(name)
+        if fault.write then return nil end
+        local buf = {}
+        return { write = function(_, s) buf[#buf + 1] = s end, close = function() files[name] = table.concat(buf) end }
+    end
+    if getModStorage ~= nil then
+        H.modStorage = {
+            reader = function(_, name) return reader(files[name] or legacy[name]) end,
+            exists = function(_, name) return files[name] ~= nil or legacy[name] ~= nil end,
+            writer = function(_, name) return writer(name) end,
+        }
+    -- compat-4222: 42.23 穩定後刪 else 的舊 API，保留雙根測試。
+    else
+        function cacheFileExists(name) return files[name] ~= nil end
+        function getFileReader(name, create)
+            assert(create == false)
+            return reader(files[name])
+        end
+        function getFileWriter(name, create, append)
+            assert(create and not append)
+            return writer(name)
+        end
+    end
 end
 function ISPanelJoypad:onMouseDown() self.moving = true end
 function ISPanelJoypad:onMouseUp() self.moving = false end
@@ -2082,6 +2111,52 @@ files["MinidoracatTesla_phone1.txt"] = "120 80"
 local b2 = App.open(1, { keyId = 9001 })
 check(b2 ~= a and b2.pos and b2.x == 120 and b2.y == 80, "another split-screen player: their own file, read when their app is made")
 b2:close()
+do
+    local legacy, fault = files.legacy, files.fault
+    local function drop(app, x, y)
+        app:onMouseDown(5, 5)
+        app.x, app.y = x, y
+        app:onMouseUp(5, 5)
+    end
+    local function open(slot, value)
+        local name = "MinidoracatTesla_phone" .. slot .. ".txt"
+        legacy[name], files[name] = "210 75", value
+        return App.open(slot, { keyId = 9001 }), name
+    end
+    if getModStorage ~= nil then
+        local app, name = open(2, nil)
+        check(app.x == 210 and app.y == 75 and files[name] == nil, "legacy drop read without shadowing it")
+        drop(app, 340, 90)
+        check(files[name] == "340 90" and legacy[name] == "210 75", "drag replaces only this slot's private position")
+        app:close()
+    end
+    local app, name = open(3, "-50 65")
+    check(app.pos.x == -50 and app.x == 4 and app.y == 65 and files[name] == "-50 65", "clamp only the display, not the file")
+    app:close()
+    for i, ending in ipairs({ "\n", "\r\n", "\r" }) do
+        app, name = open(13 + i, "230 65" .. ending)
+        check(app.x == 230 and app.y == 65 and files[name] == "230 65" .. ending,
+            "a single line terminator preserves the saved position: " .. i)
+        app:close()
+    end
+    for i, bad in ipairs({ "", "truncated", "10 20junk", "10 20\n30 40", string.rep("9", 400) .. " 5" }) do
+        app, name = open(3 + i, bad)
+        check(not app.pos and files[name] == bad, "invalid drop neither revives legacy nor rewrites on open: " .. i)
+        drop(app, 300, 80)
+        check(files[name] == "300 80", "deliberate drop replaces invalid position: " .. i)
+        app:close()
+    end
+    for i, stage in ipairs({ "open", "read", "first", "interrupted", "write" }) do
+        fault[stage] = true
+        app, name = open(8 + i, "110 70")
+        drop(app, 305, 85)
+        check(app.x == 305 and files[name] == "110 70", stage .. " failed: temporary move, no overwrite")
+        fault[stage] = nil
+        drop(app, 370, 80)
+        check(files[name] == "370 80", stage .. " recovered: next drag persists")
+        app:close()
+    end
+end
 a.pos = nil
 a:layout()
 
