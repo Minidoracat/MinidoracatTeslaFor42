@@ -35,7 +35,7 @@
 [*] [b]升级件[/b]：加装车载冰箱、防护件或 Cybertruck 车顶架
 [/list]
 [b]搭配 AutoDrive：[/b]自动驾驶卡片会叠在特斯拉仪表上方。
-[url=https://images.steamusercontent.com/ugc/16700533977953792943/DAB4A84023F3D47717A63960B692CAE31F394CBE/][img]https://images.steamusercontent.com/ugc/16700533977953792943/DAB4A84023F3D47717A63960B692CAE31F394CBE/[/img][/url]
+[url=https://images.steamusercontent.com/ugc/13498038033249777107/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/][img]https://images.steamusercontent.com/ugc/13498038033249777107/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/[/img][/url]
 📖 [b]完整说明与常见问题：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]Minidoracat Tesla Collection 完整說明[/url]（繁体中文）
 
 [h2]🔗 Minidoracat 全系列[/h2]

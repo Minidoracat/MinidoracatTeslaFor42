@@ -35,7 +35,7 @@ Drive ten Teslas through the apocalypse, charge at home or on the road and contr
 [*] [b]Upgrades[/b]: Fit a Car Fridge, protective parts or a roof rack for the Cybertruck.
 [/list]
 [b]With AutoDrive:[/b] its self-driving card sits above the Tesla dashboard.
-[url=https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/][img]https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/[/img][/url]
+[url=https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/][img]https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/[/img][/url]
 📖 [b]Full guide and FAQ:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]
 
 [h2]🔗 Minidoracat collection[/h2]

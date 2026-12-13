@@ -38,7 +38,7 @@ description=[*] [b]Sentry and Camp Mode[/b]: Get an alert if someone breaks a wi
 description=[*] [b]Upgrades[/b]: Fit a Car Fridge, protective parts or a roof rack for the Cybertruck.
 description=[/list]
 description=[b]With AutoDrive:[/b] its self-driving card sits above the Tesla dashboard.
-description=[url=https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/][img]https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/[/img][/url]
+description=[url=https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/][img]https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/[/img][/url]
 description=📖 [b]Full guide and FAQ:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]
 description=
 description=[h2]🔗 Minidoracat collection[/h2]

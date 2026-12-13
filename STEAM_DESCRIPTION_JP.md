@@ -35,7 +35,7 @@
 [*] [b]アップグレード[/b]：車載冷蔵庫や保護パーツ、Cybertruck 用ルーフラックを装着できます。
 [/list]
 [b]AutoDrive と併用：[/b]自動運転カードがテスラ風ダッシュボードの上に並びます。
-[url=https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/][img]https://images.steamusercontent.com/ugc/12652213061014520672/127174CF6DDD57309035B9BDD24E3CA705D72E3C/[/img][/url]
+[url=https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/][img]https://images.steamusercontent.com/ugc/15758839359641155502/815648C5778D781104514F17D60C3E5B7B483810/[/img][/url]
 📖 [b]詳しい説明とよくある質問：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]（英語）
 
 [h2]🔗 Minidoracat シリーズ[/h2]
