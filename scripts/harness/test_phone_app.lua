@@ -2258,6 +2258,16 @@ do
             stage .. " cleared: reopening reads the saved spot again")
         app:close()
     end
+    fault.first = true
+    app, name = open(35, "115 72")
+    drop(app, 305, 85)
+    local held = app.pos
+    app:close()
+    fault.first = nil
+    app = App.open(35, { keyId = 9001 })
+    check(app.pos == held and app.x == 305 and files[name] == "115 72",
+        "dragged while unreadable: reopening keeps this drag, does not read the file back over it")
+    app:close()
     check(files.readers == 0, "every position reader was closed, failures included")
 end
 a.pos = nil
