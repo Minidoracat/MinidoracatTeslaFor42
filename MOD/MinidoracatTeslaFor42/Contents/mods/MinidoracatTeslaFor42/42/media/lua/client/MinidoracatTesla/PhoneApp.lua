@@ -309,23 +309,21 @@ end
 -- The mod's own storage writes only under mod_storage/<id>; reader/exists fall back to the pre-42.23 Lua/ file until the
 -- first drop writes the new one (ModStorage.java:114-124,154-156,217-232).
 local function posFile(pn) return "MinidoracatTesla_phone" .. tostring(pn) .. ".txt" end
-local function checkedLine(...)
-    -- Java I/O failure returns no values in Kahlua; a normal EOF returns one nil.
-    if select("#", ...) ~= 1 then error("phone position read interrupted") end
-    return (...)
-end
-local function readLines(r)
-    return checkedLine(r:readLine()), checkedLine(r:readLine())
-end
+-- A Java I/O failure returns no values in Kahlua; a normal EOF returns one nil. A returned flag, not error() under
+-- pcall: a caught error still lands in the engine's error list the player sees (family pitfalls.md).
+local function checked(...) return select("#", ...) == 1, (...) end
 local function readPos(pn)
     local name, storage = posFile(pn), getModStorage()
     local r = storage:reader(name)
     if not r and storage:exists(name) == false then return nil end
     if r then
-        local ok, line, extra = pcall(readLines, r)
+        local ok, line = checked(r:readLine())
+        local extra
+        if ok then ok, extra = checked(r:readLine()) end
         r:close()
         if ok then
-            local x, y = (line or ""):match("^(%-?%d+) (%-?%d+)$")
+            -- [0-9], not %d: Kahlua's %d is Character.isDigit (full-width digits too), which tonumber cannot parse
+            local x, y = (line or ""):match("^(%-?[0-9]+) (%-?[0-9]+)$")
             if x and not extra and #x <= 11 and #y <= 11 then return { x = tonumber(x), y = tonumber(y) } end
             T.log("invalid phone position: " .. name)
             return nil
@@ -363,6 +361,8 @@ function App.open(playerNum, opts)
         a:instantiate()
         apps[playerNum] = a
         a.pos, a.posUnreadable = readPos(playerNum)
+    elseif a.posUnreadable and not a.pos then
+        a.pos, a.posUnreadable = readPos(playerNum) -- the file was unreadable at first open: try again
     end
     a.player, a.active, a.toast, a.scroll, a.listQ = p, true, nil, 0, nil
     a:select(pick)

@@ -1297,7 +1297,7 @@ JoypadState = { players = {} }
 function setJoypadFocus() end
 ISWorldMap = { IsAllowed = function() return true end, ShowWorldMap = function() end, render = function() end, close = function() end }
 -- the phone's dropped spot (PhoneApp posFile): a file store; vanilla ISPanelJoypad's drag (moveWithMouse) sets moving
-local files = { legacy = {}, fault = {} }
+local files = { legacy = {}, fault = {}, readers = 0 }
 do
     local legacy, fault = files.legacy, files.fault
     local function reader(s)
@@ -1305,12 +1305,13 @@ do
         s = s:gsub("\r\n", "\n"):gsub("\r", "\n")
         if s ~= "" and s:sub(-1) ~= "\n" then s = s .. "\n" end
         local nextLine = s:gmatch("([^\n]*)\n")
+        files.readers = files.readers + 1
+        -- Kahlua turns a Java exception in readLine into no return values (MethodCaller.java:34-43), never a Lua error
         return { readLine = function()
-            if fault.read then error("read failed") end
             local line = nextLine()
             if fault.first or (fault.interrupted and not line) then return end
             return line
-        end, close = function() end }
+        end, close = function() files.readers = files.readers - 1 end }
     end
     local function writer(name)
         if fault.write then return nil end
@@ -1318,8 +1319,12 @@ do
         return { write = function(_, s) buf[#buf + 1] = s end, close = function() files[name] = table.concat(buf) end }
     end
     H.modStorage = {
-        reader = function(_, name) return reader(files[name] or legacy[name]) end,
-        exists = function(_, name) return files[name] ~= nil or legacy[name] ~= nil end,
+        reader = function(_, name) return not fault.exists and reader(files[name] or legacy[name]) or nil end,
+        -- a Java exception in exists() returns nothing: unknown, not "missing"
+        exists = function(_, name)
+            if fault.exists then return end
+            return files[name] ~= nil or legacy[name] ~= nil
+        end,
         writer = function(_, name) return writer(name) end,
     }
 end
@@ -2232,9 +2237,9 @@ do
         check(files[name] == "300 80", "deliberate drop replaces invalid position: " .. i)
         app:close()
     end
-    for i, stage in ipairs({ "open", "read", "first", "interrupted", "write" }) do
+    for i, stage in ipairs({ "open", "exists", "first", "interrupted", "write" }) do
         fault[stage] = true
-        app, name = open(8 + i, "110 70")
+        app, name = open(20 + i, "110 70")
         drop(app, 305, 85)
         check(app.x == 305 and files[name] == "110 70", stage .. " failed: temporary move, no overwrite")
         fault[stage] = nil
@@ -2242,6 +2247,18 @@ do
         check(files[name] == "370 80", stage .. " recovered: next drag persists")
         app:close()
     end
+    for i, stage in ipairs({ "open", "exists", "first", "interrupted" }) do
+        fault[stage] = true
+        app, name = open(30 + i, "115 72")
+        check(not app.pos and app.posUnreadable, stage .. " at first open: default spot, marked unreadable")
+        app:close()
+        fault[stage] = nil
+        app = App.open(30 + i, { keyId = 9001 })
+        check(app.pos and app.pos.x == 115 and app.pos.y == 72 and not app.posUnreadable,
+            stage .. " cleared: reopening reads the saved spot again")
+        app:close()
+    end
+    check(files.readers == 0, "every position reader was closed, failures included")
 end
 a.pos = nil
 a:layout()
