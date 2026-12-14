@@ -1,6 +1,6 @@
 -- High voltage battery repair (shared): wraps vanilla ISFixVehiclePartAction:complete (in-car repair via
 -- template GasTank repairMechanic = true) and ISFixAction:complete (inventory repair of an uninstalled pack).
--- Vanilla ISFixVehiclePartAction:complete (42.22.2:41, 42.23 RC4:52) references an undefined `part` in its
+-- Vanilla ISFixVehiclePartAction:complete (42.23.0 Vehicles/TimedActions:52) references an undefined `part` in its
 -- non-item-container branch, and FixingManager.fixItem drops condition by 1 on failure (which would turn 1% into 0%
 -- and permanently destroy the pack). Here:
 --   - 0% packs are refused (return false, no materials spent), and so is an in-car pack already at full condition.
@@ -9,12 +9,7 @@
 --   - A failed repair on a 1%+ pack stops at 1% (condition restored to 1 without sound, clearing broken).
 --   - In-car repair runs inside T.Armor.around so protection kits settle exterior damage first and re-snapshot after,
 --     skips doInventoryItemStats (no container capacity overwrite), syncs condition + item, and clamps charge via B.set.
-if getModStorage ~= nil then
-    require "Vehicles/TimedActions/ISFixVehiclePartAction"
--- compat-4222: 42.23 穩定後刪 else 舊路徑，保留 Vehicles/TimedActions。
-else
-    require "TimedActions/ISFixVehiclePartAction"
-end
+require "Vehicles/TimedActions/ISFixVehiclePartAction"
 require "TimedActions/ISFixAction"
 require "MinidoracatTesla/Core"
 

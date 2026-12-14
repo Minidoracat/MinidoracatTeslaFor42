@@ -1317,24 +1317,11 @@ do
         local buf = {}
         return { write = function(_, s) buf[#buf + 1] = s end, close = function() files[name] = table.concat(buf) end }
     end
-    if getModStorage ~= nil then
-        H.modStorage = {
-            reader = function(_, name) return reader(files[name] or legacy[name]) end,
-            exists = function(_, name) return files[name] ~= nil or legacy[name] ~= nil end,
-            writer = function(_, name) return writer(name) end,
-        }
-    -- compat-4222: 42.23 穩定後刪 else 的舊 API，保留雙根測試。
-    else
-        function cacheFileExists(name) return files[name] ~= nil end
-        function getFileReader(name, create)
-            assert(create == false)
-            return reader(files[name])
-        end
-        function getFileWriter(name, create, append)
-            assert(create and not append)
-            return writer(name)
-        end
-    end
+    H.modStorage = {
+        reader = function(_, name) return reader(files[name] or legacy[name]) end,
+        exists = function(_, name) return files[name] ~= nil or legacy[name] ~= nil end,
+        writer = function(_, name) return writer(name) end,
+    }
 end
 function ISPanelJoypad:onMouseDown() self.moving = true end
 function ISPanelJoypad:onMouseUp() self.moving = false end
@@ -2224,14 +2211,12 @@ do
         legacy[name], files[name] = "210 75", value
         return App.open(slot, { keyId = 9001 }), name
     end
-    if getModStorage ~= nil then
-        local app, name = open(2, nil)
-        check(app.x == 210 and app.y == 75 and files[name] == nil, "legacy drop read without shadowing it")
-        drop(app, 340, 90)
-        check(files[name] == "340 90" and legacy[name] == "210 75", "drag replaces only this slot's private position")
-        app:close()
-    end
-    local app, name = open(3, "-50 65")
+    local app, name = open(2, nil)
+    check(app.x == 210 and app.y == 75 and files[name] == nil, "legacy drop read without shadowing it")
+    drop(app, 340, 90)
+    check(files[name] == "340 90" and legacy[name] == "210 75", "drag replaces only this slot's private position")
+    app:close()
+    app, name = open(3, "-50 65")
     check(app.pos.x == -50 and app.x == 4 and app.y == 65 and files[name] == "-50 65", "clamp only the display, not the file")
     app:close()
     for i, ending in ipairs({ "\n", "\r\n", "\r" }) do

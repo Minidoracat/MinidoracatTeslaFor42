@@ -2,7 +2,6 @@
 Smoke harness: fake PZ globals, load the real MOD Lua, then dofile scripts/harness/test_*.lua in name order.
 
     lua scripts/smoke_harness.lua        (run from the repo root; plain Lua 5.x)
-    lua scripts/smoke_harness.lua --rc4  (42.23 action paths and per-mod files)
 
 Each test file uses the global H (helpers below) and the real MOD tables. It is standard Lua, not Kahlua:
 next/xpcall/table.sort misuse is caught by scripts/verify_mod.py, not here. Engine-only behaviour needs E2E.
@@ -463,13 +462,9 @@ H.stub("Moveables/ISMoveableSpriteProps")
 H.stub("Moveables/ISMoveablesAction")
 for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator",
     "ISFixAction" }) do H.stub("TimedActions/" .. m) end
-if arg[1] == "--rc4" then
-    function getModStorage() return H.modStorage end
-    H.stub("Vehicles/TimedActions/ISFixVehiclePartAction")
--- compat-4222: 42.23 穩定後刪舊路徑與切換參數，保留 RC4 的單一路徑。
-else
-    H.stub("TimedActions/ISFixVehiclePartAction")
-end
+-- the mod's own file store (42.23 ModStorage); a test sets H.modStorage to its fake
+function getModStorage() return H.modStorage end
+H.stub("Vehicles/TimedActions/ISFixVehiclePartAction")
 -- A timed action in SP order (IsoGameCharacter.java:9184-9188): first on its player's queue while it runs (`swing`,
 -- optional: what happens meanwhile, e.g. SP's smash breaks the glass mid-swing), taken off by perform
 -- (ISBaseTimedAction.lua:68-69, ISTimedActionQueue.lua:60-79), then cls.complete(a). A complete wrapper looking for

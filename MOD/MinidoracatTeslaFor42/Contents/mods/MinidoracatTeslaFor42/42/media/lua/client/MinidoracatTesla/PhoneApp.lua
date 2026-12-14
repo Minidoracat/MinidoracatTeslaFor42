@@ -306,6 +306,8 @@ end
 -- where this player last dropped the phone, relative to their part of the screen: a client file per split-screen
 -- player, kept across games and characters. Not the character's modData: in MP the server saves its
 -- own copy of the player (GameServer.java:3040, NetworkPlayerManager.java:27), which a client-side write never reaches.
+-- The mod's own storage writes only under mod_storage/<id>; reader/exists fall back to the pre-42.23 Lua/ file until the
+-- first drop writes the new one (ModStorage.java:114-124,154-156,217-232).
 local function posFile(pn) return "MinidoracatTesla_phone" .. tostring(pn) .. ".txt" end
 local function checkedLine(...)
     -- Java I/O failure returns no values in Kahlua; a normal EOF returns one nil.
@@ -316,16 +318,9 @@ local function readLines(r)
     return checkedLine(r:readLine()), checkedLine(r:readLine())
 end
 local function readPos(pn)
-    local name, r = posFile(pn)
-    if getModStorage ~= nil then
-        local storage = getModStorage()
-        r = storage:reader(name)
-        if not r and storage:exists(name) == false then return nil end
-    -- compat-4222: 42.23 穩定後刪 else 舊讀法，保留 reader、exists 與舊檔回讀。
-    else
-        r = getFileReader(name, false)
-        if not r and cacheFileExists(name) == false then return nil end
-    end
+    local name, storage = posFile(pn), getModStorage()
+    local r = storage:reader(name)
+    if not r and storage:exists(name) == false then return nil end
     if r then
         local ok, line, extra = pcall(readLines, r)
         r:close()
@@ -340,13 +335,8 @@ local function readPos(pn)
     return nil, true -- do not shadow an unreadable file; retry on the next drop
 end
 local function writePos(pn, pos)
-    local name, w = posFile(pn)
-    if getModStorage ~= nil then
-        w = getModStorage():writer(name)
-    -- compat-4222: 42.23 穩定後刪 else 舊寫法，保留 writer 整筆寫入。
-    else
-        w = getFileWriter(name, true, false)
-    end
+    local name = posFile(pn)
+    local w = getModStorage():writer(name)
     if not w then T.log("cannot save phone position: " .. name); return end
     w:write(pos.x .. " " .. pos.y)
     w:close()
