@@ -447,7 +447,7 @@ local function guard(cls, field, ...)
             return g ~= nil and instanceof(g, "IsoGenerator") and T.isPowershare(g)
         end)
         if ok and ours and cheat then
-            local okC, admin = pcall(function() return self.character:isBuildCheat() end)
+            local okC, admin = pcall(function() return self.character:isBuildCheat() and (not isServer() or T.primaryLogin(self.character) ~= nil) end)
             if okC and admin then
                 T.log("build cheat " .. tostring(cls.Type) .. " on a Powershare generator by " .. tostring(self.character:getUsername()))
                 ours = false

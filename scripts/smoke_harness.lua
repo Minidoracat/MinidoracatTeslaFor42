@@ -101,11 +101,9 @@ function print(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tost
 
 Capability = { ManipulateVehicle = "ManipulateVehicle" }
 function checkPermissions(player, cap) return player and player._admin == true end
--- the local test servers are no-steam (LuaManager getSteamModeActive); test_identity.lua switches it on
-function getSteamModeActive() return H.steam == true end
-function getMaxUsernameLength() return 32 end -- LuaManager.java:12259-12265
-
-function instanceof(o, cls) return type(o) == "table" and o._class == cls end
+function instanceof(o, cls)
+    return type(o) == "table" and (o._class == cls or (o._class == "IsoAnimal" and cls == "IsoPlayer"))
+end
 
 -- ---------------------------------------------------------------- events
 local handlers = {}
@@ -309,16 +307,20 @@ end
 function H.removeVehicle(v) vehicles[v.id] = nil end
 function H.addVehicle(v) vehicles[v.id] = v end -- loaded again (H.removeVehicle)
 
--- H.player{ name=, admin=, x=, y=, z=, keys={id=true}, num=, sid= }; each its own connection slot, online id =
+-- H.player{ name=, admin=, x=, y=, z=, keys={id=true}, num=, oid= }; each its own connection slot, online id =
 -- slot * 4 + split-screen index like the engine's (GameServer.java:2686, ConnectCoopPacket.java:125): a guest of
 -- player p is H.player{ num = 1 } with oid = p.oid + 1
-local onlineIds = 0
+local onlineIds, registered = 0, {}
+function getPlayerByOnlineID(id) return registered[id] end
+local nobody = { size = function() return 0 end }
+function getOnlinePlayers() return nobody end
 function H.player(o)
     o = o or {}
     onlineIds = onlineIds + 1
     local p = { name = o.name or "alice", _admin = o.admin or false, x = o.x or 100, y = o.y or 100, z = o.z or 0,
-        keys = o.keys or {}, vehicle = nil, num = o.num or 0, oid = onlineIds * 4 + (o.num or 0), sid = o.sid,
+        keys = o.keys or {}, vehicle = nil, num = o.num or 0, oid = o.oid or onlineIds * 4 + (o.num or 0),
         _class = "IsoPlayer" }
+    registered[p.oid] = p
     function p:getOnlineID() return self.oid end
     function p:getUsername() return self.name end
     function p:getPlayerNum() return self.num end -- split-screen slot (IsoPlayer.java:979)
@@ -342,7 +344,6 @@ function H.player(o)
         end
         return math.abs(self.x - x) + math.abs(self.y - y)
     end
-    function p:getSteamID() return self.sid or 0 end -- H.player{ sid = } (IsoPlayer.java:6412; 0 off Steam)
     function p:isDead() return self.dead == true end
     function p:isBuildCheat() return self.buildCheat == true end -- an admin's build cheat (IsoGameCharacter.java:12113)
     function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end
@@ -362,6 +363,10 @@ VehicleZoneDistribution = { parkingstall = { vehicles = {} }, good = { vehicles 
 -- whole run, H.moddata[tag] / H.gos[name] = { md, keys, registers } for the tests to look into. Another mod's system
 -- (SGlobalObjects.getSystemByName, :60-69): its Lua object in H.gosByName[name], none by default.
 H.moddata, H.gos = {}, {}
+function checkSaveFileExists(path)
+    local sys = H.gos[path:match("^gos_(.+)%.bin$")]
+    return sys ~= nil and sys.version ~= nil
+end
 ModData = {
     getOrCreate = function(k) H.moddata[k] = H.moddata[k] or {}; return H.moddata[k] end,
     exists = function(k) return H.moddata[k] ~= nil end,
@@ -372,7 +377,8 @@ SGlobalObjects = { registerSystem = function(name)
     H.gos[name] = sys
     sys.registers = sys.registers + 1
     return { setModDataKeys = function(_, keys) sys.keys = keys end, setObjectModDataKeys = function() end,
-        setObjectSyncKeys = function() end, getModData = function() return sys.md end }
+        setObjectSyncKeys = function() end, getModData = function() return sys.md end,
+        loadedWorldVersion = function() return sys.version or -1 end }
 end, getSystemByName = function(name)
     local md = H.gosByName and H.gosByName[name]
     return md and { getModData = function() return md end } or nil
@@ -488,7 +494,7 @@ function H.near(a, b, eps) return math.abs(a - b) <= (eps or 1e-6) end
 function H.section(title) io.write(title, "\n") end
 
 -- ---------------------------------------------------------------- MOD under test (shared, then server)
-for _, name in ipairs({ "MinidoracatTesla/Core", "MinidoracatTesla/API", "MinidoracatTesla/Guard", "MinidoracatTesla/Spawns",
+for _, name in ipairs({ "MinidoracatTesla/Core", "MinidoracatTesla/Store", "MinidoracatTesla/API", "MinidoracatTesla/Guard", "MinidoracatTesla/Spawns",
     "MinidoracatTesla/Battery", "MinidoracatTesla/Regen", "MinidoracatTesla/Commands", "MinidoracatTesla/PackRepair",
     "MinidoracatTesla/PackCraft" }) do
     require(name)

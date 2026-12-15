@@ -1,157 +1,109 @@
--- Account identity (Core.lua T.account; Store.lua St.onNewGame / St.seat / St.verify / St.scan; family conventions.md,
--- player identity): a slot-0 player renamed on respawn to an offline owner (ConnectCoopPacket.java:65-109,
--- GameServer.java:2848) must not speak for that owner on a Steam server. The engine fact (the server really shows
--- slot 0 under the new name) and the real login flow are E2E identity-mp.
+-- Real Tesla account and inbox handlers; only the engine's live player registry and GOS are in memory.
 local check = H.check
 local T = MinidoracatTesla
 H.require("MinidoracatTesla/Store")
 H.require("MinidoracatTesla/Inbox")
 H.side(false, true)
-local St = T.Store
-local ids, inbox = St.get("ids"), St.get("inbox")
-local SID_OWNER, SID_THIEF, SID_OLD, SID_NEW = 76561198000000016, 76561198012345680, 76561198000000032, 76561198000000048
+T.Store.get("inbox")
+local md = H.gos[T.Store.SYSTEM].md
+local oldIds, oldBox = md.ids, md.inbox
+local ids = { Login = { sid = 123, src = "LOGIN" }, Retired = { reserved = true }, Unclear = "bad" }
+local inbox = { Login = { { kind = "touch", key = 1 } }, login = { { kind = "touch", key = 2 } },
+    Retired = { { kind = "touch", key = 3 } }, Broken = { [2] = { kind = "touch" } } }
+md.ids, md.inbox = ids, inbox
 local savedOnline = getOnlinePlayers
 local online = {}
 function getOnlinePlayers() return { size = function() return #online end, get = function(_, i) return online[i + 1] end } end
 local function sentSince(n, cmd)
     for i = n + 1, #H.sent do if H.sent[i].command == cmd then return H.sent[i] end end
 end
--- the engine's respawn: ConnectCoop replaces the dead slot-0 player, the newcomer keeps its onlineID
--- (ConnectCoopPacket.java:69,93,100) and names itself
-local function respawn(dead, name)
-    dead.dead = true
-    local p = H.player({ name = name, sid = dead.sid })
-    p.oid = dead.oid
-    return p
-end
-local function logged(from, text)
-    local n = 0
-    for i = from + 1, #H.logLines do if H.logLines[i]:find(text, 1, true) then n = n + 1 end end
-    return n
-end
--- a car for Inbox.entry: the intruder an alert names (`by`) is its account, false when it has none, never the name
--- its client sent
 local scene = { getScript = function() return nil end, getX = function() return 1 end, getY = function() return 2 end,
     getKeyId = function() return 7 end }
+local function pull(p, args)
+    local before = #H.sent
+    T.ServerCommands.inboxPull(p, args or {})
+    return sentSince(before, "inbox"), sentSince(before, "deny")
+end
 
-H.section("identity: no-steam server, split-screen guests")
-H.steam = false
-local owner = H.player({ name = "owner" })
-check(T.account(owner) == "owner" and next(ids) == nil, "no-steam: the name; nothing bound (no SteamID to check it against)")
-local guest = H.player({ name = "owner", num = 1 })
-check(T.account(guest) == nil, "split-screen guest (slot 1): no account")
-check(T.Inbox.entry(scene, "touch", "door", owner).by == "owner" and T.Inbox.entry(scene, "touch", "door", guest).by == false,
-    "no-steam: an alert names the intruder's name; a guest named like the owner: unverified")
-H.side(false, false)
-check(T.account(H.player({ name = "Bob Smith", num = 1 })) == "Bob Smith", "SP: the username")
-H.side(true, false)
-check(T.account(H.player({ name = "owner" })) == "owner" and T.account(H.player({ name = "owner", num = 1 })) == nil,
-    "MP client: slot 0 its username, a split-screen guest none (as the server answers; UI hints only)")
-H.side(false, true)
-
-H.section("identity: Steam server")
-H.steam = true
--- the owner's character is made on this server: OnNewGame from CreatePlayerPacket carries the login name and the
--- connection's SteamID (CreatePlayerPacket.java:296-301)
-H.fire("OnNewGame", H.player({ name = "owner", sid = SID_OWNER }), nil)
-check(ids.owner and ids.owner.sid == SID_OWNER and ids.owner.src == "NEWGAME", "new character: the name is bound to its SteamID")
-owner.sid = SID_OWNER
-check(T.account(owner) == "owner", "the owner with its SteamID: its account")
-inbox.owner = { { kind = "touch", what = "door" }, { kind = "break", what = "window" } }
--- the thief plays under its own name (the server's scan sees its slot), dies and respawns: CreatePlayer with its own
--- login name, then ConnectCoop names slot 0 "owner"
-local thief = H.player({ name = "thief", sid = SID_THIEF })
-online = { thief }
-St.scan()
-check(ids.thief and ids.thief.src == "LOGIN", "the scan binds a player at login without any command from it")
-H.advanceMs(10 * 60000)
-H.fire("OnNewGame", H.player({ name = "thief", sid = SID_THIEF }), nil)
-local renamed = respawn(thief, "owner")
-check(T.account(renamed) == nil, "respawn renamed to the offline owner (the thief's SteamID): no account")
+H.section("identity: registered primary player, exact login and object lifetime")
+local owner = H.player({ name = "Login" })
+function owner:getDisplayName() return "login" end
+function owner:getSteamID() error("not an account key") end
+local guest = H.player({ name = "Login", num = 1 })
+online = { owner, guest }
+check(T.account(owner) == "Login" and T.account(guest) == nil, "primary login, not display name, split-screen name or old binding")
+check(T.Inbox.entry(scene, "touch", "door", guest).by == false and T.Inbox.entry(scene, "touch", "door", owner).by == "Login",
+    "alerts identify the primary player only")
+check(not pull(guest) and #inbox.Login == 1, "a second seat cannot take owner mail")
+for _, name in ipairs({ "", "  \t", "　", " 　", "Retired", "Unclear" }) do
+    local p = H.player({ name = name })
+    local msg, denied = pull(p, { name = "Login" })
+    check(not msg and denied and denied.args.reason == "IDENTITY_UNVERIFIED" and T.account(p) == nil and #inbox.Retired == 1,
+        "reject blank, reserved or unreadable records without clearing: [" .. name .. "]")
+end
+local animal = H.player({ name = "Login" })
+animal._class = "IsoAnimal"
+local animalMail, animalDeny = pull(animal)
+check(T.account(animal) == nil and not animalMail and not animalDeny, "animals receive neither mail nor a player denial")
+local bob = H.player({ name = "Bob", oid = 1 })
+local temporary = H.player({ name = "Bob" })
+temporary.oid = 1
+check(not T.account(temporary) and T.account(bob) == "Bob", "temporary Bob with online ID 1 is not the registered Bob")
+local wide = H.player({ name = "　李　" })
+check(T.account(wide) == "　李　", "whitespace inside a real login is significant")
+local other = H.player({ name = "Login" })
+online = { owner, other }
 local n = #H.sent
-T.ServerCommands.inboxPull(renamed, {})
-local deny = sentSince(n, "deny")
-check(#inbox.owner == 2 and sentSince(n, "inbox") == nil, "...inboxPull: the owner's inbox is neither sent nor cleared")
-check(deny and deny.player == renamed and deny.args.reason == "IDENTITY_UNVERIFIED", "...and it is told IDENTITY_UNVERIFIED")
-local logs = #H.logLines
-for _ = 1, 5 do T.ServerCommands.inboxPull(renamed, {}) end
-check(logged(logs, "not verified") == 0, "...more pulls within the hour: denied, not logged again (aggregated)")
-H.advanceMs(3600000)
-T.ServerCommands.inboxPull(renamed, {})
-check(logged(logs, "IDENTITY_UNVERIFIED x6") == 1, "...an hour later one line with the count")
-local other = H.player({ name = "someone", sid = SID_THIEF })
-other.oid, ids.someone = renamed.oid, { sid = SID_OWNER, src = "E2E", at = 0 } -- bound to another Steam account
-T.ServerCommands.inboxPull(other, {})
-check(logged(logs, "account someone not verified") == 1, "...another name on that slot within the hour: its own line")
-online = { renamed }
+T.Inbox.notify("Login", { kind = "touch", what = "door" })
+check(not sentSince(n, "alert") and not pull(owner) and #inbox.Login == 2, "two primary objects with one name: wait for a unique recipient")
+online = { owner, guest }
+local delivered = pull(owner, { username = "login", name = "Retired" })
+check(delivered and delivered.player == owner and #delivered.args.list == 2 and delivered.args.list[1].key == 1
+    and not inbox.Login and #inbox.login == 1 and #inbox.Retired == 1, "login case preserved, request names ignored, old mail delivered only to its owner")
+check(not pull(owner) and ids.Login.sid == 123, "read mail stays read; no legacy binding update")
+owner.name = "login"
+check(not T.account(owner) and not pull(owner) and #inbox.login == 1, "a renamed object cannot read the other login")
+owner.name = "Login"
+check(not T.account(owner), "changing back does not re-enable this object")
+local nextPlayer = H.player({ name = "login", oid = owner.oid })
+online = { nextPlayer }
+check(not T.account(owner) and T.account(nextPlayer) == "login", "new object on the same slot is evaluated independently; stale object refused")
+delivered = pull(nextPlayer)
+check(delivered and delivered.args.list[1].key == 2 and not inbox.login and ids.login == nil,
+    "a legacy inbox with no binding can be read; no binding created")
+local respawn = H.player({ name = "login", oid = nextPlayer.oid })
+online = { respawn }
+check(T.account(respawn) == "login" and not pull(respawn) and not T.account(nextPlayer), "respawn with same login: no replay, old object invalid")
 n = #H.sent
-T.Inbox.notify("owner", { kind = "touch", what = "door" })
-check(sentSince(n, "alert") == nil and #inbox.owner == 3, "...a live alert for the owner goes to the inbox, not to it")
-check(T.legit(renamed, H.vehicle({}), "owner") == false, "...the sentry owner's name does not make it legit")
-check(T.Inbox.entry(scene, "touch", "door", renamed).by == false,
-    "...an alert it sets off names it unverified, not the owner it calls itself")
-check(T.Inbox.entry(scene, "lowBattery", "sentry").by == nil, "an alert with no intruder names nobody")
-local back = respawn(renamed, "thief")
-n = #H.sent
-T.ServerCommands.inboxPull(back, {})
-check(T.account(back) == "thief" and sentSince(n, "deny") == nil, "respawned under its own login name again: its account")
-check(T.Inbox.entry(scene, "touch", "door", back).by == "thief", "...and an alert it sets off names it")
-
-H.section("identity: first seen (a name never bound)")
--- OnNewGame alone: a new connection (no slot on record) whose SteamID just made another character name
-H.fire("OnNewGame", H.player({ name = "erin", sid = SID_NEW }), nil)
-local dave = H.player({ name = "dave", sid = SID_NEW })
-check(T.account(dave) == nil and ids.dave == nil,
-    "OnNewGame made erin for this SteamID within 2 minutes, slot 0 calls itself dave: not bound")
--- the slot alone: the thief's slot logged in as thief; its respawns keep that login however long they wait
-local carol = respawn(back, "carol")
-H.advanceMs(St.RENAME_MS + 1)
-check(T.account(carol) == nil and ids.carol == nil,
-    "renamed respawn to a name never bound, past the 2-minute window: not bound (the slot logged in as thief)")
-local carol2 = respawn(carol, "carol")
-check(T.account(carol2) == nil and ids.carol == nil, "...nor after dying and respawning as carol again (login carried)")
-check(T.account(dave) == "dave" and ids.dave.src == "LOGIN", "dave after the window, on its own connection: bound")
-local vet = H.player({ name = "veteran", sid = SID_OLD })
-check(T.account(vet) == "veteran" and ids.veteran.sid == SID_OLD and ids.veteran.src == "LOGIN",
-    "a character from before the MOD (no OnNewGame), new connection, alive: bound on first sight")
-check(T.account(H.player({ name = "veteran", sid = SID_THIEF })) == nil, "then the name is that SteamID's only")
-local ghost = H.player({ name = "ghost", sid = SID_OLD })
-ghost.dead = true
-check(T.account(ghost) == nil and ids.ghost == nil, "dead: not bound")
-check(T.account(H.player({ name = "nosid", sid = 0 })) == nil and ids.nosid == nil, "no SteamID: not bound")
-check(T.account(H.player({ name = "", sid = SID_OLD })) == nil and ids[""] == nil, "empty name: none")
-local long = string.rep("x", 33)
-check(T.account(H.player({ name = long, sid = SID_NEW })) == nil and ids[long] == nil,
-    "a name longer than any account name (getMaxUsernameLength 32): not bound")
--- alerts kept under a name before any binding (an older world): only a new character (OnNewGame) may claim them
-inbox.legacy = { { kind = "touch", what = "door" } }
-local legacy = H.player({ name = "legacy", sid = SID_NEW })
-check(T.account(legacy) == nil and ids.legacy == nil and #inbox.legacy == 1, "a name with an older inbox: not bound on first sight")
-H.fire("OnNewGame", H.player({ name = "legacy", sid = SID_NEW }), nil)
-n = #H.sent
-T.ServerCommands.inboxPull(legacy, {})
-check(ids.legacy and ids.legacy.src == "NEWGAME" and sentSince(n, "inbox") and inbox.legacy == nil,
-    "...its new character binds it (OnNewGame) and the inbox is delivered")
-inbox.emptied = {}
-check(T.account(H.player({ name = "emptied", sid = SID_NEW + 16 })) == "emptied" and ids.emptied.src == "LOGIN",
-    "an empty older inbox table does not block the binding")
-online = { H.player({ name = "guest", sid = SID_NEW, num = 1 }) }
-St.scan()
-check(ids.guest == nil, "the scan leaves split-screen guests alone")
-
-H.section("identity: OnNewGame never moves a binding")
-logs = #H.logLines
-H.fire("OnNewGame", H.player({ name = "owner", sid = SID_THIEF }), nil)
-check(ids.owner.sid == SID_OWNER and logged(logs, "BIND_CONFLICT") == 1, "a new character under a bound name with another SteamID: kept, BIND_CONFLICT logged")
-n = #H.sent
-T.ServerCommands.inboxPull(owner, {})
-local got = sentSince(n, "inbox")
-check(got and got.player == owner and #got.args.list == 3 and inbox.owner == nil, "the owner logs in: gets its 3 alerts, inbox cleared")
-local savedKeys = {}
-for _, k in ipairs(H.gos[St.SYSTEM].keys) do savedKeys[k] = true end
-check(savedKeys.ids, "bindings are saved with the store (setModDataKeys)")
-H.steam = false
-online = { H.player({ name = "nosteam", sid = SID_NEW }) }
-St.scan()
-check(ids.nosteam == nil, "no-steam: the scan binds nothing")
-getOnlinePlayers = savedOnline
+T.Inbox.notify("login", { kind = "touch", what = "door" })
+local alert = sentSince(n, "alert")
+check(alert and alert.player == respawn and inbox.login == nil, "online notification goes to the current player, not the old occupant")
+local broken = H.player({ name = "Broken" })
+check(not pull(broken) and not T.Inbox.store("Broken", { kind = "touch" }) and inbox.Broken[2].kind == "touch" and not inbox.Broken[1],
+    "sparse mail is neither overwritten nor delivered")
+local admin = H.player({ name = "Manager", admin = true })
+local reserved = H.player({ name = "Retired", admin = true })
+check(T.isAdmin(reserved) and not T.account(reserved) and not pull(reserved) and #inbox.Retired == 1,
+    "game role cannot reopen a reserved Tesla account or take its mail")
+online = { admin }
+H.fire("EveryOneMinute") -- no Tesla command yet, as after a respawn
+admin.name = "Login"
+check(not T.isAdmin(admin) and not T.account(admin), "minute scan observed the primary name before the first command")
+admin.name = "Manager"
+H.fire("EveryOneMinute")
+check(not T.isAdmin(admin), "changing back does not restore admin actions")
+local replacement = H.player({ name = "Manager", admin = true, oid = admin.oid })
+online = { replacement }
+H.fire("EveryOneMinute")
+check(T.isAdmin(replacement) and not T.isAdmin(admin) and not T.isAdmin(H.player({ admin = true, num = 1 })),
+    "the active primary admin only, not an old object or secondary seat")
+replacement.name = "Changed"
+H.fire("EveryOneMinute")
+replacement.name = "Manager"
+check(not T.isAdmin(replacement), "minute scan catches a name change between commands")
+H.side(true, false)
+check(not T.account(guest) and T.account(respawn) == "login", "MP client: primary menu hint only")
+H.side(false, false)
+check(T.account(guest) == "Login" and T.account(H.player({ name = "Bob Smith", num = 2 })) == "Bob Smith", "SP keeps the local username")
+H.side(false, true)
+md.ids, md.inbox, getOnlinePlayers = oldIds, oldBox, savedOnline

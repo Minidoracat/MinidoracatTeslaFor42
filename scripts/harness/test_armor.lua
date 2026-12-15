@@ -548,6 +548,10 @@ check(r == true and ran, "VehicleEasyUse: allowed")
 v = car("Inner")
 r, ran = takeOff(player("adm", { admin = true }), v, "TeslaArmor")
 check(r == true and ran, "an admin's mechanics cheat: allowed")
+v = car("Inner")
+r, ran = takeOff(player("unverified", { admin = true, num = 1 }), v, "TeslaArmor")
+check(r == false and not ran and v.parts.TeslaArmor.item ~= nil and lastDeny() == "CAR_LOCKED",
+    "mechanics privilege without owner authority cannot remove a locked car's upgrade")
 -- the connection gone (checkPermissions reads true for anyone) or the role stale (a split-screen guest's): both refused
 local realCheck = checkPermissions
 checkPermissions = function() return true end

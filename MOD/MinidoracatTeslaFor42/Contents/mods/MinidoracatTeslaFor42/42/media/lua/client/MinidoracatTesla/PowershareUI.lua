@@ -26,7 +26,7 @@ Events.OnGameStart.Add(function()
     local canDestroy = ISDestroyCursor.canDestroy
     function ISDestroyCursor:canDestroy(object)
         if object and instanceof(object, "IsoGenerator") and T.isPowershare(object)
-            and not (self.character and self.character:isBuildCheat()) then
+            and not (self.character and self.character:isBuildCheat() and (not isClient() or T.primaryLogin(self.character))) then
             return false
         end
         return canDestroy(self, object)

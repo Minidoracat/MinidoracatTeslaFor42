@@ -94,7 +94,7 @@ local function mechanic(level, parts)
     end
     function inv:DoRemoveItem() self.n = self.n - 1; self.removed = self.removed + 1 end
     function inv:AddItems(t, k) assert(t == DU.ITEM, t); self.n = self.n + k; self.added = self.added + k; return {} end
-    local c = { level = level, xp = 0, mech = {}, inv = inv, x = 100.5, y = 98.5 } -- at the Engine area's centre
+    local c = { _class = "IsoPlayer", level = level, xp = 0, mech = {}, inv = inv, x = 100.5, y = 98.5 } -- at the Engine area's centre
     function inv:getParent() return c end
     function c:getPerkLevel() return self.level end
     function c:getInventory() return self.inv end
@@ -443,6 +443,7 @@ check(ss and ISMinidoracatTeslaTakeDriveUnitParts:new(mechanic(6, 0), te, wrench
 for cls, inner in pairs(completeBefore) do cls.complete = inner end
 
 H.section("D4 & F6 mechanics window: VehicleManager guard, salvage confirmation, joypad, split-screen & re-validation")
+H.side(true, false) -- the mechanics window asks the client projection, not the dedicated server
 local globals = { "ISVehicleMenu", "VehicleUtils", "ItemTag", "ISVehiclePartMenu", "ISTimedActionQueue", "ISPathFindAction",
     "ISUnlockVehicleDoor", "ISOpenVehicleDoor", "ISCloseVehicleDoor", "HaloTextHelper", "MinidoracatVehicleManagerAPI",
     "getSpecificPlayer", "ISModalDialog", "ISPanelJoypad", "JoypadState", "Joypad", "setJoypadFocus", "Keyboard",
@@ -711,6 +712,12 @@ end
 -- F6 split-screen: independent modals and viewports, P2 skips keyboard hook
 do
     resetRun()
+    DU.onTake(pm2, te)
+    check(#opened == 0 and #queued == 0 and #told == 1 and told[1].t == T.denyText("NOT_OWNER"),
+        "F6 split-screen: a claimed car's SALVAGE projection alone cannot give P2 a confirmation")
+    local claimed = vmSays
+    vmSays = { SALVAGE = { true, "UNCLAIMED" } }
+    resetRun()
     DU.onTake(pm, te)
     local dp1 = opened[#opened]
     DU.onTake(pm2, te)
@@ -723,6 +730,7 @@ do
     dp2.yes:forceClick()
     check(table.concat(queued, ",") == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and exited == 0,
         "F6 split-screen: P2 YES queues salvage on P2 (on foot -> no exit)")
+    vmSays = claimed
 end
 
 -- F6 YES re-validation failures (all queue nothing, no crash) & double-click idempotency
@@ -819,3 +827,4 @@ check(askTakeYes() == full .. "ISMinidoracatTeslaTakeDriveUnitParts,close" and #
 tv.parts.EngineDoor = nil
 for i, g in ipairs(globals) do rawset(_G, g, before[i]) end
 ItemTag = itemTagBefore
+H.side(false, true)

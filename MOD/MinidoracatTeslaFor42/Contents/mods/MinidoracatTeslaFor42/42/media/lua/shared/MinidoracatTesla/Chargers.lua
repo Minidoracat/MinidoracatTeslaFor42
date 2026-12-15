@@ -432,7 +432,7 @@ end
 -- not hold your charger): whoever placed it (`owner` = T.account at placement, the move guard below) or the owner / a
 -- member of the safehouse its square is in (SafeHouse.getSafeHouse -> findSafeHouse, SafeHouse.java:157,201-219;
 -- playerAllowed(name) = member or owner, :288-290). A charger placed before the record has no owner: the cable rule
--- alone. A player without an account (a split-screen guest, an unbound name on a Steam server, Core.lua) owns nothing.
+-- alone. A player without an account (e.g. a split-screen guest, Core.lua) owns nothing.
 function T.chargerOwner(player, x, y, z)
     local o = chargerObjectAt(x, y, z)
     local owner = o and o.owner

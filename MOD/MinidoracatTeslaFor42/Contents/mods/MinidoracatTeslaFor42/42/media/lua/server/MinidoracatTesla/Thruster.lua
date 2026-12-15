@@ -501,7 +501,7 @@ local function bill(player, v, part, act, app, eng)
     local thr = part:getModData().thr
     local cost = math.min(thr.gas, H.COST[act] or 0) -- flying is billed at the end
     thr.gas = thr.gas - cost
-    thr.busy = { act = act, by = T.account(player) or player:getUsername(), t = T.hours(), app = app, eng = eng }
+    thr.busy = { act = act, by = T.account(player), t = T.hours(), app = app, eng = eng }
     v:transmitPartModData(part)
     T.log(string.format("thrust %s vid=%d by=%s gas=%.2f%s", act, v:getId(), tostring(thr.busy.by), thr.gas,
         app and " (app)" or ""))

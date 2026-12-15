@@ -266,7 +266,8 @@ end
 -- split-screen guest keeps the role it joined with when the host's access level changes, GameServer.java:2869,3654-3683).
 local function cheats(player)
     local role = player:getRole()
-    return role and role:hasCapability(Capability.UseMechanicsCheat) and checkPermissions(player, Capability.UseMechanicsCheat)
+    return role and role:hasCapability(Capability.UseMechanicsCheat)
+        and checkPermissions(player, Capability.UseMechanicsCheat) and (not isServer() or T.primaryLogin(player) ~= nil)
 end
 
 -- vanilla's key rule for mechanicRequireKey parts, both ways (InstallTest / UninstallTest.Default, Vehicles.lua:914-916,
@@ -284,9 +285,8 @@ function A.mayRemove(player, v, part)
         return false, nil
     end
     if not opens(player, v) then return false, "CAR_LOCKED" end
-    local api = MinidoracatVehicleManagerAPI
-    if api and api.canUse then
-        local ok, why = api.canUse(player, v, "SALVAGE", { mod = T.MODULE })
+    if MinidoracatVehicleManagerAPI and MinidoracatVehicleManagerAPI.canUse then
+        local ok, why = T.authorized(player, v, "SALVAGE")
         if not ok then return false, T.VM_REASONS[why] and why or "NOT_OWNER" end
     end
     return true

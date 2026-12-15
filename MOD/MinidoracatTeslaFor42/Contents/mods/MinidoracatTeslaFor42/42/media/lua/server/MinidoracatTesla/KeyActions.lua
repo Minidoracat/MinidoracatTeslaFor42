@@ -305,11 +305,29 @@ T.ServerCommands.keyTap = function(player, args)
     T.log("key card " .. (lock and "lock" or "unlock") .. " vid=" .. v:getId() .. " by " .. player:getUsername())
 end
 
+-- A failed read is not an empty phone: replacing it would lose all but the last pairing.
+local function canEditPhone(phone)
+    local phones, ready = T.Store.get("phones")
+    if ready == false then return false end
+    if phone:getFullType() ~= K.PHONE_KEY then return true end
+    local ids = phones[tostring(phone:getID())]
+    if ids == nil then return true end -- older, single-car key
+    if type(ids) ~= "table" then return false end
+    local count = 0
+    for i, key in pairs(ids) do
+        if type(i) ~= "number" or i < 1 or i ~= math.floor(i) or type(key) ~= "number" then return false end
+        count = count + 1
+    end
+    for i = 1, count do if not ids[i] then return false end end
+    return count > 0
+end
+
 T.ServerCommands.phonePair = function(player, args)
     local v = T.commandVehicle(player, args)
     if not v then return end
     local id = tonumber(args.id)
     local phone = id and player:getInventory():getItemWithIDRecursiv(id) or nil
+    if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE", v:getId()) end
     local ok, why = K.canPair(player, v, phone)
     if not ok then return T.deny(player, why, v:getId()) end
     -- a phone key keeps its cars and adds this one last: the item's keyId (vanilla's) becomes this car
@@ -332,6 +350,7 @@ T.ServerCommands.phoneUnpair = function(player, args)
     if not player or type(id) ~= "number" or type(key) ~= "number" then return end
     if player:getVehicle() then return T.deny(player, "NOT_OUTSIDE") end
     local phone = player:getInventory():getItemWithIDRecursiv(id)
+    if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE") end
     if not phone or phone:getFullType() ~= K.PHONE_KEY or not K.pairedWith(phone, key) then
         return T.deny(player, "NO_PHONE_KEY")
     end

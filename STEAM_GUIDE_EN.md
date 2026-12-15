@@ -566,7 +566,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Touch[/b]: someone pulls a door handle or tries to unlock: the headlights flash 3 times and the owner is told.
 [*] [b]Damage[/b]: a smashed window, hotwiring, removed parts, or a stranger pulling open a cabin door whose lock is broken sound the vanilla alarm and the owner is told. A Cybertruck window takes 3 hits to break, and every hit sounds the alarm and tells the owner (the first two say the window was struck).
 [*] [b]Any broken window counts[/b]: windows broken by zombies, crashes or weapon hits sound the vanilla alarm and tell the owner within about a game minute; in multiplayer a weapon hit sounds it at once. Fitting a new window in worse condition is not damage.
-[*] [b]When the notice names someone[/b]: smashing a window with the Smash action names who did it; in multiplayer a weapon hit names the player only when they are the only one at the car (same floor, no other player or zombie within about 4 tiles, not split screen, a verified account). Zombies, crashes and anything else give a notice without a name, so nobody is blamed by mistake.
+[*] [b]When the notice names someone[/b]: smashing a window with the Smash action names who did it; in multiplayer a weapon hit names the player only when they are the only one at the car (same floor, no other player or zombie within about 4 tiles, not split screen, an identifiable main player login). Zombies, crashes and anything else give a notice without a name, so nobody is blamed by mistake.
 [*] [b]Hooked up to a tow[/b]: someone else uses the vanilla tow hitch (Attach … to … in the V radial menu) to hook the car to a trailer or behind another car: the vanilla alarm sounds and the owner is told "car hooked up to a tow".
 [*] [b]One alarm per tow[/b]: while the alarm sounds (about 13 game minutes by default, as long as the vanilla alarm), the same car sounds and notifies only once, however often it is hooked up and to whatever.
 [*] [b]Owners towing[/b]: when one of the owners below hooks it up, Sentry simply turns off instead.
@@ -803,9 +803,10 @@ Options elsewhere that also affect Teslas:
 [/list]
 [*] [b]Multiplayer accounts[/b]:
 [list]
-[*] Sentry and Camp owner notices go by account name; on a Steam server the name is bound to the first Steam account that uses it, and a no-steam server cannot stop someone using another player's name
-[*] Split-screen players 2–4 have no account: with the key they can use the car, but they get no owner notices, and cannot use a car claimed in Vehicle Manager
-[*] Admins cannot rebind an account name; on a Steam friends game (player-hosted) the login name is the Steam display name, so after changing it, earlier notices, Sentry and Camp no longer count as yours
+[*] Before upgrading, stop the server and back up the world and private records. Sentry, Camp and offline alerts use the main player's case-sensitive login name, not a Steam account link. You can collect old alerts even without a prior link. Read alerts stay read. Phone pairings, ownership and vehicle shares stay the same
+[*] Split-screen players 2–4 do not inherit the main player's owner alerts, charger ownership or admin rights. The usual rules for physical keys, pairing with a key card and moving an unplugged charger still apply
+[*] Without Vehicle Manager or on an unclaimed car, the usual key rules apply. On a claimed car, only the main player with the corresponding Vehicle Manager permission can use app controls, Sentry, Camp, plug in or pair without a key card. Charger owners can still unplug the cable
+[*] A change of login name on the same character suspends account privileges. Respawning or reconnecting starts a fresh check. The mod cannot distinguish a recreated account with the same name or identify the original user in every respawn or player-hosted game. Do not reassign old login names
 [/list]
 [*] [b]The Semi and the 53 ft trailer[/b]:
 [list]

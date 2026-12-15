@@ -3,6 +3,9 @@
 -- name (GlobalModDataRequestPacket.java). Real save files and the client request: E2E fix1027-mp.
 local check = H.check
 local T = MinidoracatTesla
+H.require("MinidoracatTesla/Inbox")
+H.side(false, true)
+T.Store.get("inbox")
 local SRC = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/server/MinidoracatTesla/Store.lua"
 
 H.section("store: an older save's Global ModData moves in")
@@ -45,3 +48,52 @@ dofile(SRC)
 H.fire("OnSGlobalObjectSystemInit")
 check(T.Store.get("inbox").ghost == nil and H.moddata.MinidoracatTesla_Inbox == nil,
     "old table left by a crash between the two saves: removed, a pulled inbox is not delivered again")
+
+H.section("store: old save round trip without changing ownership or pairings")
+local active = T.Store
+local function open(md, version)
+    H.gos[St.SYSTEM] = { md = md, version = version, registers = 0 }
+    dofile(SRC)
+    T.Store.get("inbox")
+    return H.gos[St.SYSTEM]
+end
+local saved = { moved = true, ids = { Past = { reserved = true }, Name = { sid = 101 } }, moves = { receipt = { at = 42 } },
+    inbox = { Name = { entry }, name = { entry, entry } }, phones = { ["12"] = { 111, 222 } },
+    seen = { ["222"] = { x = 45 } }, alerts = { ["222"] = { entry } }, keyIds = { ["222"] = "ModelY" } }
+local loaded = open(saved, 253)
+local player = H.player({ name = "Name" })
+local oldOnline = getOnlinePlayers
+function getOnlinePlayers() return { size = function() return 1 end, get = function() return player end } end
+local first = #H.sent
+T.ServerCommands.inboxPull(player, {})
+check(#H.sent == first + 1 and H.sent[#H.sent].command == "inbox" and not saved.inbox.Name, "old owner takes one pending message")
+local disk = {}
+for _, key in ipairs(loaded.keys) do disk[key] = saved[key] end
+open(disk, 253)
+T.ServerCommands.inboxPull(player, {})
+check(#H.sent == first + 1 and #disk.inbox.name == 2 and disk.inbox.Name == nil, "after reopening: no replay, case-distinct queue intact")
+check(disk.phones["12"][1] == 111 and disk.phones["12"][2] == 222 and disk.keyIds["222"] == "ModelY"
+    and disk.seen["222"].x == 45 and disk.alerts["222"][1].key == 424242, "phone pair order, car registry, last location and car alerts unchanged")
+check(disk.ids.Name.sid == 101 and disk.moves.receipt.at == 42 and not T.Store.usable("Past"), "old records retained; reserved name stays disabled")
+for _, key in ipairs({ "ids", "inbox", "phones", "moves" }) do
+    local bad = { [key] = "bad" }
+    open(bad, 253)
+    check(not T.account(player) and bad[key] == "bad" and bad.identityFault, "unreadable " .. key .. " not replaced with an empty table")
+end
+local failed = { inbox = { Name = { entry } } }
+open(failed, -1)
+T.ServerCommands.inboxPull(player, {})
+check(not T.account(player) and failed.inbox.Name[1] == entry and not failed.moved, "failed file load: no access, queue and migration marker retained")
+local fault = {}
+for _, k in ipairs(H.gos[St.SYSTEM].keys) do fault[k] = failed[k] end
+open(fault, 253)
+check(not T.account(player) and fault.inbox.Name[1] == entry and not fault.moved,
+    "a successful reload of the failed save does not clear the fault or deliver the partial queue")
+H.side(false, false)
+local partial = { phones = { ["12"] = { 111, 222 } } }
+open(partial, -1)
+local _, ready = T.Store.get("phones")
+check(ready == false and not partial.moved and partial.phones["12"][2] == 222,
+    "SP: a file present but not loaded is not an empty pairing store")
+H.side(false, true)
+H.gos[St.SYSTEM], T.Store, getOnlinePlayers = sys, active, oldOnline

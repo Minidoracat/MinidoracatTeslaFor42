@@ -107,6 +107,7 @@ getNumActivePlayers, getSpecificPlayer = savedNum, savedSpecific
 local q = wearer("other")
 q.worn[HAT], q.vehicle = hatItem("Hat_Stovepipe"), m3
 m3.seats[q] = 1
+local savedOnline = getOnlinePlayers
 function getOnlinePlayers() return { size = function() return 1 end, get = function() return q end } end
 H.side(false, true)
 H.fire("EveryOneMinute")
@@ -189,7 +190,7 @@ MinidoracatTesla.TallHats["Roadster/FrontLeft"] = nil
 
 getPlayerByOnlineID = savedById
 MinidoracatTesla.Liftgate = savedLiftgate
-getOnlinePlayers = nil
+getOnlinePlayers = savedOnline
 sendAddItemToContainer, sendRemoveItemFromContainer = savedSend.add, savedSend.rem
 -- the other tests' fake players wear nothing: unhook this module's minute and death handlers
 Events.EveryOneMinute.Remove(Hd.minute)

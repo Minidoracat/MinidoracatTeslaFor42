@@ -78,17 +78,7 @@ again.oid = p2.oid
 check(send(again, "rateA") == 0, "the same account on a new character (respawn, reconnect) does not start over")
 local renamed = H.player({ name = "p2-renamed" }) -- a respawn names itself (ConnectCoopPacket.java:73-97)
 renamed.oid = p2.oid
-check(send(renamed, "rateA") == 0, "no-steam: a respawn under another name does not start over (the name is the client's word)")
-local SID_A, SID_B = 76561198000000016, 76561198000000032
-local s1 = H.player({ name = "s1", sid = SID_A })
-check(send(s1, "rateA", D.max) == D.max and send(s1, "rateA") == 0, "Steam: s1 spends its budget")
-local s1r = H.player({ name = "someone-else", sid = SID_A })
-s1r.oid = s1.oid
-check(send(s1r, "rateA") == 0, "Steam: s1 respawned under another name (its SteamID): still cut")
-local p3 = H.player({ name = "p3", sid = SID_B })
-p3.oid = s1.oid
-check(send(p3, "rateA", D.max) == D.max, "Steam: another Steam account on the reused online id starts with a fresh budget")
-check(send(p3, "rateA") == 0, "and is cut past it like anyone")
+check(send(renamed, "rateA") == 0, "a different login on the same slot does not restart a running budget")
 local l1 = logs()
 H.advanceMs(D.ms - 1)
 check(send(p1, "rateA") == 0 and logs() == l1, "1 ms before the window ends: still dropped (logged once already)")

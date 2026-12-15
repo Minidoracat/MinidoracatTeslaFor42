@@ -197,6 +197,10 @@ check(sw:complete() == false and not sw.done and g.on, "ISActivateGenerator (swi
 r, done = act(ISDestroyStuffAction, "item", g)
 check(r == false and not done and gen(ct) == g, "ISDestroyStuffAction (sledgehammer) on ours: refused, still there")
 thief.buildCheat = true -- an admin clearing an orphan
+thief.num = 1
+r, done = act(ISDestroyStuffAction, "item", g)
+thief.num = 0
+check(r == false and not done and gen(ct) == g, "a split-screen build cheat cannot remove a Powershare generator")
 r, done = act(ISDestroyStuffAction, "item", g)
 check(r == true and done, "build cheat (isBuildCheat): the sledgehammer is vanilla's")
 r, done = act(ISTakeGenerator, "generator", g)

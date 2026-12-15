@@ -184,13 +184,17 @@ function R.vmAllows(player, v, codes)
     local api = MinidoracatVehicleManagerAPI
     if not (api and api.canUse) then return true end
     local why
-    local ctx = { mod = T.MODULE, silent = codes == TRACK }
     for i = 1, #codes do
-        local ok, r = api.canUse(player, v, codes[i], ctx)
+        local ok, r = T.authorized(player, v, codes[i], nil, codes == TRACK)
         if ok then return true end
         why = why or r
     end
     return false, VM_REASONS[why] and why or "NOT_OWNER"
+end
+local function trackModel(api, player, key, script)
+    local ok, why = api.canTrackKeyId(player, key, script)
+    if ok and why ~= "UNCLAIMED" and isServer() and not T.primaryLogin(player) then return false, "NOT_OWNER" end
+    return ok, why
 end
 -- where the car is and its alerts: with VehicleManager the TRACK right. A loaded car is asked through canUse; then, and
 -- for an unloaded one, VehicleManager's keyId check on its own records (canTrackKeyId: same rules, no ADMIN_BYPASS
@@ -216,7 +220,7 @@ function R.mayTrack(player, v, key)
     local ok, why = true, nil
     if dup then
         for script in pairs(dup) do
-            if ok then ok, why = api.canTrackKeyId(player, key, script) end
+            if ok then ok, why = trackModel(api, player, key, script) end
         end
     else
         local r = R.record(key)
@@ -226,7 +230,7 @@ function R.mayTrack(player, v, key)
         local car = (r and r.car ~= "" and r.car) or store("keyIds")[id]
         local script = v and v:getScriptName() or (r and r.script) or store("livs")[id]
             or (car and T.Specs["Base." .. car] and "Base." .. car) or nil
-        ok, why = api.canTrackKeyId(player, key, script)
+        ok, why = trackModel(api, player, key, script)
     end
     if ok then return true end
     return false, VM_REASONS[why] and why or "NOT_OWNER"
@@ -372,20 +376,14 @@ function R.summonEnded(v, code, player, key)
     if sr and v then sr.summon(v, false) end
 end
 
--- Is `player` the one running summon `info` (AutoDrive summonInfo, by = the summoner's username)? The session ends once
--- its summoner leaves or dies (MDAD_Summon.lua:223-225), so the name is someone online. A dedicated server keeps
--- online names unique (LoginPacket.java:140-150, ConnectCoopPacket.java:79-88): the name is enough. A Steam co-op host
--- checks only the SteamID at login (LoginPacket.java:78-90), so the name may be online twice: then only a main player
--- whose account (T.account, SteamID) is that name counts.
+-- Only an unambiguous summoner may stop outside the normal reach / VehicleManager rules.
 function R.isSummoner(player, info)
-    if type(info) ~= "table" or info.by ~= player:getUsername() then return false end
+    if type(info) ~= "table" or not info.by or T.primaryLogin(player) ~= info.by then return false end
     if not isServer() then return true end
     local list = getOnlinePlayers()
     for i = 0, list:size() - 1 do
         local q = list:get(i)
-        if q ~= player and q:getUsername() == info.by then
-            return T.account(player) == info.by -- nil for a split-screen guest
-        end
+        if q ~= player and T.primaryLogin(q) == info.by then return false end
     end
     return true
 end

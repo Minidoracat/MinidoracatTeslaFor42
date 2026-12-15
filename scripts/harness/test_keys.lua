@@ -142,21 +142,10 @@ local function tesla(o)
     return v
 end
 
-local oids = 0
 local function player(name, inv, x, y, num)
-    oids = oids + 1
-    local p = { name = name, inv = inv, x = x, y = y, num = num or 0, oid = oids * 4 + (num or 0) }
-    function p:getOnlineID() return self.oid end -- slot * 4 + split-screen index, like H.player
-    function p:getSteamID() return 0 end
-    function p:getUsername() return self.name end
-    function p:getPlayerNum() return self.num end
-    function p:getVehicle() return self.vehicle end
+    local p = H.player({ name = name, x = x, y = y, num = num })
+    p.inv = inv
     function p:getInventory() return self.inv end
-    function p:getX() return self.x end
-    function p:getY() return self.y end
-    function p:getZ() return self.z or 0 end
-    function p:getCurrentSquare() return { getZ = function() return self.z or 0 end } end
-    function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
     return p
 end
 
@@ -496,6 +485,16 @@ ISCloseVehicleDoor.complete({ vehicle = v, part = v.frunk, character = owner })
 check(not v.frunk.d.open and v.frunk.d.locked, "lid shut by hand on a locked car: locked again")
 K.setLocked(v, false)
 
+-- Each side: SP (neither client nor server), an MP client, the server.
+local function as(cli, srv, fn)
+    local c, s = isClient, isServer
+    isClient, isServer = function() return cli end, function() return srv end
+    local ok, r = pcall(fn)
+    isClient, isServer = c, s
+    assert(ok, r)
+    return r
+end
+
 -- ------------------------------------------------------------------ phone pairing
 local phone = item(K.PHONE)
 ownerInv:AddItem(phone)
@@ -519,6 +518,29 @@ cmds.phonePair(owner, { vid = v:getId(), id = gloved.items[1]:getID() })
 check(lastDeny() == "NO_PHONE" and gloved.items[1].ft == K.PHONE and F.lastSent("phonePaired") == nil,
     "phonePair for a phone not on the player (still in the glove box): denied NO_PHONE, phone unchanged")
 F.sent = {}
+do
+    local spare = item(K.PHONE)
+    local bag = container(key(K.CARD, v.keyId), spare)
+    local guest = player(owner.name, bag, v.x, v.y, 1)
+    guest.vehicle = v
+    local db = H.gos[T.Store.SYSTEM].md
+    db.identityFault = true
+    as(false, false, function()
+        cmds.phonePair(guest, { vid = v:getId(), id = spare:getID() })
+        check(not isServer() and spare.cont == bag, "SP: do not replace a phone when the store cannot be read")
+    end)
+    cmds.phonePair(guest, { vid = v:getId(), id = spare:getID() })
+    check(lastDeny() == "PAIRING_UNAVAILABLE" and spare.cont == bag, "store failure: do not consume a phone or write new pairings")
+    db.identityFault = nil
+    cmds.phonePair(guest, { vid = v:getId(), id = spare:getID() })
+    local paired = bag.items[#bag.items]
+    check(paired.ft == K.PHONE_KEY and paired.keyId == v.keyId and spare.cont == nil,
+        "pairing with the physical card does not require an account")
+    guest.vehicle = nil
+    cmds.phoneUnpair(guest, { id = paired:getID(), key = v.keyId })
+    check(bag.items[#bag.items].ft == K.PHONE and paired.cont == nil, "unpairing follows the phone, not the login")
+    F.sent = {}
+end
 cmds.phonePair(owner, { vid = v:getId(), id = phone:getID() })
 local pk = ownerInv.items[#ownerInv.items]
 check(pk.ft == K.PHONE_KEY and pk.keyId == v.keyId and phone.cont == nil, "pair: the phone became this car's phone key")
@@ -548,6 +570,11 @@ local function fakeVM(adminFor)
     end }
 end
 MinidoracatVehicleManagerAPI = fakeVM()
+vmOwner.num = 1
+check(not K.canPair(vmOwner, v, vmOwner.inv.items[1]), "a secondary seat cannot use the VM owner grant instead of a card")
+check(not as(true, false, function() return K.canPair(vmOwner, v, vmOwner.inv.items[1], true) end),
+    "MP client: the same secondary seat cannot select pairing without the card")
+vmOwner.num = 0
 ok, why = K.canPair(vmOwner, v, vmOwner.inv.items[1])
 check(ok == true and why == "VM", "pair: VehicleManager owner without the card -> allowed (tooltip says why)")
 check(vmAsked[#vmAsked].code == "MANAGE" and vmAsked[#vmAsked].mod == T.MODULE and vmAsked[#vmAsked].silent == nil
@@ -659,7 +686,7 @@ F.sent = {}
 cmds.autoLock(owner, { vid = v:getId() })
 check(v:areAllDoorsLocked() and F.lastSent("autoLocked") ~= nil and F.lastSent("deny") == nil,
     "autoLock command: owner upstairs (z=1) within range -> autoLocked, no deny")
-owner.z = nil
+owner.z = 0
 K.setLocked(v, true)
 
 do -- #8 broken lock: server rules, autoLock no repeat chirp, keyTap direction + warnBroken, K.setLocked missing door
@@ -821,15 +848,6 @@ check(v.doors[1].d.locked, "handle: key card in the wallet -> stays locked (tap 
 -- the hood takes this car's card anywhere on the player, as the start does (K.bagKeyStarts), and only as it opens:
 -- vanilla's unlock stays out of the queue for the lid for a key vanilla cannot see and for VehicleManager's refusals
 -- (Keys.lua ISUnlockVehicleDoor:new); queued, it failed for a card in a bag and dropped the queue (semimech-repro-e).
--- Each side: SP (neither client nor server), an MP client, the server.
-local function as(cli, srv, fn)
-    local c, s = isClient, isServer
-    isClient, isServer = function() return cli end, function() return srv end
-    local ok, r = pcall(fn)
-    isClient, isServer = c, s
-    assert(ok, r)
-    return r
-end
 -- Keys.lua's phone-key unlock is its own (a local): seen as the server's complete() runs it, by its transmit on top of
 -- vanilla's. The wrap is kept here: the class gets its earlier methods back further down.
 local phoneUnlocks
@@ -1606,6 +1624,24 @@ check(lastDeny() == "NOT_OUTSIDE" and phoneOf(mInv) == ph, "remove from phone wh
 multi.vehicle = nil
 cmds.phoneUnpair(onlyA, { id = ph.id, key = carA.keyId })
 check(lastDeny() == "NO_PHONE_KEY" and phoneOf(mInv) == ph, "unpair someone else's phone: NO_PHONE_KEY, unchanged")
+do
+    local db = H.gos[T.Store.SYSTEM].md
+    db.identityFault = true
+    for _, server in ipairs({ false, true }) do
+        as(false, server, function()
+            cmds.phoneUnpair(multi, { id = ph.id, key = ph.keyId })
+            check(isServer() == server and phoneOf(mInv) == ph and #phones[tostring(ph.id)] == 2,
+                "store failure leaves the multi-car phone intact, server=" .. tostring(server))
+        end)
+    end
+    db.identityFault = nil
+    local id = tostring(ph.id)
+    phones[id] = { [2] = carB.keyId }
+    cmds.phoneUnpair(multi, { id = ph.id, key = carB.keyId })
+    check(lastDeny() == "PAIRING_UNAVAILABLE" and phoneOf(mInv) == ph and phones[id][2] == carB.keyId,
+        "a sparse phone record is left intact; no item swap")
+    phones[id] = rec
+end
 cmds.phoneUnpair(multi, { id = ph.id, key = carB.keyId })
 ph = phoneOf(mInv)
 local r2 = phones[tostring(ph.id)]

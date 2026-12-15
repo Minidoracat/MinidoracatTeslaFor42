@@ -106,20 +106,10 @@ local function multiPhone(ids)
     it:getModData()[K.PAIRED], it.md[K.PAIRED_CARS] = ids, cars
     return it
 end
-local oids = 0
 local function player(name, inv, x, y)
-    oids = oids + 1
-    local p = { name = name, inv = inv, x = x, y = y, oid = oids * 4 }
-    function p:getOnlineID() return self.oid end -- slot * 4, like H.player
-    function p:getSteamID() return 0 end
-    function p:getUsername() return self.name end
-    function p:getPlayerNum() return 0 end
-    function p:getVehicle() return self.vehicle end
+    local p = H.player({ name = name, x = x, y = y })
+    p.inv = inv
     function p:getInventory() return self.inv end
-    function p:getX() return self.x end
-    function p:getY() return self.y end
-    function p:DistTo(v) return math.abs(self.x - v:getX()) + math.abs(self.y - v:getY()) end -- the engine's: Manhattan (IsoMovingObject.java:605-607)
-    function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end -- as H.player
     return p
 end
 local function last(cmd) local m = F.lastSent(cmd); return m and m.args end
@@ -1069,8 +1059,11 @@ check(d.why == "UI_MinidoracatAutoDrive_NeedModule" and #AD.calls == 1, "AutoDri
 check(T.denyText(d.why) == "UI_MinidoracatAutoDrive_NeedModule" and T.denyText("IGUI_MVM_Protected") == "IGUI_MVM_Protected"
     and T.denyText("TOWED") == "IGUI_MinidoracatTesla_Deny_TOWED", "denyText: whole keys as they are, Tesla codes as Deny_<code>")
 AD.answer, AD.calls = { true }, {}
+AD.oldInbox = db.md.inbox.owner
+db.md.inbox.owner = "broken"
 v.parts.GasTank:getModData().sentry = { by = "owner", at = F.hours, kwh = 50, since = F.hours }
 d = summon(owner, true)
+check(not T.account(owner) and last("appState").summon.mine, "a damaged Tesla inbox cannot hide the active summoner's Stop button")
 local c1 = AD.calls[1]
 check(d.why == nil and d.on == true and #AD.calls == 1 and c1.p == owner and c1.car == v and c1.opts.mode == "come"
     and c1.opts.startEngine == true and type(c1.opts.onEnd) == "function", "come: startSummon once (mode come, startEngine, onEnd)")
@@ -1089,26 +1082,17 @@ check(summon(two2, true).why == "UI_MinidoracatAutoDrive_SummonBusy", "another h
 F.sent = {}
 cmds.appStatus(two2, { key = 9001 })
 check(last("appState").summon.mine == false, "the other holder sees someone else's summon")
--- who counts as the summoner (Remote.isSummoner): the session's username while that name is online once (a dedicated
--- server keeps names unique); online twice (a Steam co-op host checks only the SteamID, LoginPacket.java:78-90): only
--- the main player whose account (SteamID) is that name
-local info = AD.info[v]
-H.steam = true
-local SID_A, SID_B = 76561198000000112, 76561198000000128
-local realIds, realOnline = T.Store.get("ids").owner, F.online
-T.Store.get("ids").owner = { sid = SID_B, src = "E2E", at = 0 } -- the name is bound to someone else: owner unverified
-F.online = { owner, two2 }
-check(T.Remote.isSummoner(owner, info), "Steam, the name online once: the summoner even with no verified account")
-T.Store.get("ids").owner = { sid = SID_A, src = "E2E", at = 0 }
-local pA, pB, pG = H.player({ name = "owner", sid = SID_A }), H.player({ name = "owner", sid = SID_B }), H.player({ name = "owner", num = 1 })
-F.online = { pG, two2 }
-check(T.Remote.isSummoner(pG, info), "a split-screen guest, the name online once: its own summon")
-F.online = { pA, pB, pG }
-check(T.Remote.isSummoner(pA, info), "co-op host, the name online three times: the main player with the bound SteamID is the summoner")
-check(not T.Remote.isSummoner(pB, info) and not T.Remote.isSummoner(pG, info),
-    "...the other login (another SteamID) and a split-screen guest with that name are not")
-F.online, T.Store.get("ids").owner, H.steam = realOnline, realIds, false
-check(not T.Remote.isSummoner(owner, nil) and not T.Remote.isSummoner(two2, info), "no summon, or another name: no")
+do
+    local info, before = AD.info[v], F.online
+    local duplicate = H.player({ name = "owner" })
+    local split = H.player({ name = "owner", num = 1 })
+    F.online = { owner, split }
+    check(T.Remote.isSummoner(owner, info) and not T.Remote.isSummoner(split, info), "only the primary login is the summoner")
+    F.online = { owner, duplicate }
+    check(not T.Remote.isSummoner(owner, info) and not T.Remote.isSummoner(duplicate, info), "ambiguous name: neither gets the summoner-only shortcut")
+    F.online = before
+    check(not T.Remote.isSummoner(owner, nil) and not T.Remote.isSummoner(two2, info), "no summon, or another name: no")
+end
 grid = false
 owner.x, two2.x = v.x + 55, v.x + 55
 d = summon(two2, false)
@@ -1120,7 +1104,8 @@ d = summon(owner, false)
 local askedDrive = false
 for _, c in ipairs(asked) do if c == "DRIVE" then askedDrive = true end end
 check(d.why == nil and d.on == false and #AD.stops == 1 and AD.stops[1].code == "CANCELLED" and not askedDrive,
-    "grid down, 55 tiles, share taken back: the summoner's own stop still works (no reach, no DRIVE asked)")
+    "grid down, 55 tiles, share taken back, inbox damaged: the summoner's own stop still works (no reach, no DRIVE asked)")
+db.md.inbox.owner = AD.oldInbox
 MinidoracatVehicleManagerAPI = nil
 grid = true
 owner.x, two2.x = v.x + 500, v.x + 3
@@ -1340,7 +1325,7 @@ require "MinidoracatTesla/PhoneApp"
 local App = T.PhoneApp
 local myInv = container(multiPhone({ 9001, 9002 }))
 local me = { getX = function() return 1000 end, getY = function() return 1990 end, isDead = function() return false end,
-    getInventory = function() return myInv end, getSteamID = function() return 0 end }
+    getInventory = function() return myInv end }
 local realSpecific = getSpecificPlayer
 getSpecificPlayer = function() return me end
 local function sentLast() local m = H.clientSent[#H.clientSent]; return m and m.command, m and m.args end

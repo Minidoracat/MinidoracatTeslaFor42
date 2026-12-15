@@ -7,8 +7,8 @@ Drive ten Teslas through the apocalypse, charge at home or on the road and contr
 
 [h2]📦 Requirements[/h2]
 [list]
-[*] Works in singleplayer and multiplayer; in multiplayer the server must enable this mod
-[*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url] (vehicle claims; the phone app and the keys follow its permissions)
+[*] Works on its own in singleplayer and multiplayer. In multiplayer, enable this mod on the server. Owner alerts go to the main player's case-sensitive login name.
+[*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url] (vehicle claims; only the main player with the required permission can use app controls on a claimed car)
 [*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url] (Summon in the phone app)
 [*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url] (your Teslas on the minimap, navigate to your car)
 [*] [b]Add/remove mid-save:[/b] can be added; read the full guide before removing it: each Tesla turns into a random other vehicle, keys and charger items vanish, and placed chargers become blank objects; turn off a Cybertruck's Powershare first

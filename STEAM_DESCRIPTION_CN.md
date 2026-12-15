@@ -7,8 +7,8 @@
 
 [h2]📦 需要安装[/h2]
 [list]
-[*] 单人与多人均可用；多人游戏需要服务器启用本 MOD
-[*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（绑车保护，手机 App 与钥匙按它的权限）
+[*] 单人与多人均可单独使用。多人游戏请在服务器启用本 MOD，车主通知按主玩家的登录名发送，区分大小写
+[*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（绑车保护；已认领的车仅限有相应权限的主玩家使用手机车控）
 [*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]（手机 App 的召唤）
 [*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（小地图画出你的特斯拉、导航到车）
 [*] [b]中途加入／移除：[/b]可加入；移除前请先看完整说明：特斯拉会随机变成别的车，钥匙与充电桩物品会消失，放好的充电桩会变成空物件；Cybertruck 请先关掉 Powershare

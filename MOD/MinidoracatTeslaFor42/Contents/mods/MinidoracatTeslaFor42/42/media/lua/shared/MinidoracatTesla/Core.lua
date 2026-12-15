@@ -957,12 +957,18 @@ end
 -- (BaseVehicle.java:2659,2767,8594; network/fields/vehicle/VehicleProperties.java:19,54).
 -- query (true): a pre-check, or sorting out something VehicleManager already decided, not the action itself: it answers
 -- the same and records neither a DENY nor an ADMIN_BYPASS (0.15.0 on, its OwnershipSystem.lua O.allowsRecord; older
--- versions ignore it). Leave it out where the refusal is the event to audit: a command.
+-- versions ignore it). Pass silent for TRACK polling. A command normally omits query, but without a valid
+-- primary login we only query: do not record a DENY or ADMIN_BYPASS under another player's name.
 function T.authorized(player, vehicle, perm, ...)
-    local query = ...
+    local query, silent = ...
     if not player or not vehicle then return false, "NO_TARGET" end
     local api = MinidoracatVehicleManagerAPI
-    if api and api.canUse then return api.canUse(player, vehicle, perm or "DRIVE", { mod = T.MODULE, query = query }) end
+    if api and api.canUse then
+        local unverified = (isServer() or isClient()) and not T.primaryLogin(player)
+        local ok, why = api.canUse(player, vehicle, perm or "DRIVE", { mod = T.MODULE, query = unverified or query, silent = silent })
+        if ok and why ~= "UNCLAIMED" and unverified then return false, "NOT_OWNER" end
+        return ok, why
+    end
     return T.ownRule(player, vehicle)
 end
 -- the "otherwise" above on its own: also for a car VehicleManager has no owner for ("UNCLAIMED", Upgrades.lua F.canSet)
@@ -1012,30 +1018,8 @@ end
 function T.isAdmin(player)
     if not isServer() or not player or not Capability then return false end
     local role = player:getRole()
-    return role ~= nil and role:hasCapability(Capability.ManipulateVehicle) and checkPermissions(player, Capability.ManipulateVehicle) == true
-end
-
--- The account a player speaks for (sentry owner, notifications, the offline inbox), or nil; family conventions.md,
--- player identity. The server's getUsername() is the client's word: a respawn or a split-screen join names itself in
--- ConnectCoopPacket (only names connected right now are refused, ConnectCoopPacket.java:65-97; a dead slot 0 may be
--- replaced too, :69-109) and the server takes it as the player's name (GameServer.java:2838,2848); no Lua API reads
--- the connection's login name. So on a server: a split-screen guest (slot 1-3, its host's SteamID) has none; on a
--- Steam server the name must be bound to this SteamID (Store.lua T.Store.verify); a no-steam server has nothing to
--- check it against and takes the name. SP: the username; an MP client: slot 0's username, none for a split-screen
--- guest (no Steam binding check there: UI hints only, the server decides).
-T.steamMode = function() return getSteamModeActive() == true end -- both overridable: E2E (conventions.md item 6)
-T.sidOf = function(player) return player:getSteamID() end -- a long rounded to a double in Lua: compare, never print
-function T.account(player)
-    if not player then return nil end
-    if not isServer() then -- SP by name; an MP client none for a split-screen guest, like its server (hints only)
-        if isClient() and player:getPlayerNum() ~= 0 then return nil end
-        return player:getUsername()
-    end
-    if player:getPlayerNum() ~= 0 then return nil end
-    local name = player:getUsername()
-    if type(name) ~= "string" or name == "" then return nil end
-    if not T.steamMode() then return name end
-    return T.Store.verify(player, name) and name or nil
+    return role ~= nil and role:hasCapability(Capability.ManipulateVehicle)
+        and checkPermissions(player, Capability.ManipulateVehicle) == true and T.primaryLogin(player) ~= nil
 end
 
 -- ---- server -> client ----
@@ -1188,6 +1172,57 @@ function T.wrapText(s, maxW, font)
     end
     return table.concat(wrapLines(s, lo, font), "\n")
 end
+
+-- Only the ASCII whitespace class is built in (Kahlua StringLib.java:1323). Keep every
+-- character, including spaces, when the login has any text.
+local function hasText(name)
+    local i = type(name) == "string" and name:find("%S")
+    while i do
+        local c = codeAt(name, i)
+        if not (c == 0x85 or c == 0xA0 or c == 0x1680 or (c >= 0x2000 and c <= 0x200A)
+            or c == 0x2028 or c == 0x2029 or c == 0x202F or c == 0x205F or c == 0x3000) then return true end
+        i = name:find("%S", i + (UTF16 and 1 or c < 0x800 and 2 or 3))
+    end
+    return false
+end
+
+-- SP keeps vanilla names. MP clients only predict the menu; on the server the slot must still
+-- point to this object. A replacement object (including a respawn) gets its own first name.
+local seats = {}
+function T.primaryLogin(player)
+    if not player then return nil end
+    if not isServer() and not isClient() then return player:getUsername() end
+    if not instanceof(player, "IsoPlayer") or instanceof(player, "IsoAnimal") or player:getPlayerNum() ~= 0 then return nil end
+    local name = player:getUsername()
+    if isServer() then
+        local id = player:getOnlineID()
+        if id < 0 or getPlayerByOnlineID(id) ~= player then return nil end
+        local s = seats[id]
+        if not s or s.player ~= player then
+            seats[id] = { player = player, name = hasText(name) and name or false }
+        elseif s.name ~= name then
+            s.name = false -- changing back does not restore this object
+        end
+        return seats[id].name or nil
+    end
+    return hasText(name) and name or nil
+end
+
+-- The Tesla store controls its own account records, not the game's role or a VM grant.
+function T.account(player)
+    local name = T.primaryLogin(player)
+    if name and isServer() and (not T.Store or not T.Store.usable(name)) then return nil end
+    return name
+end
+
+Events.EveryOneMinute.Add(function()
+    if not isServer() then return end
+    local online = getOnlinePlayers()
+    for i = 0, online:size() - 1 do T.primaryLogin(online:get(i)) end
+    for id, s in pairs(seats) do
+        if s.player and getPlayerByOnlineID(id) ~= s.player then s.player, s.name = nil, nil end
+    end
+end)
 
 -- ---- client -> server ----
 function T.request(player, cmd, ...)

@@ -1,20 +1,23 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.24.1[/h1]
-[i]2026-12-14[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.25.0[/h1]
+[i]2026-12-16[/i]
 
 [b]English summary[/b]
 [list]
-[*] Now for Project Zomboid 42.23.0, which this version requires; the Tesla app keeps the phone position you saved in 42.22.2.
-[*] High voltage battery repair no longer logs a missing-action warning on 42.23, and Repair is disabled as soon as the battery is scrapped.
-[*] A damaged phone position record puts the app back on the right; drag it again to save a new spot.
+[*] Keep your original multiplayer login name, including capitalization, to receive Sentry and Camp alerts without a Steam account link.
+[*] You can collect old alerts once, even if your account was never linked, and keep your phone pairings, vehicles and shares.
+[*] Tesla works on its own; on cars claimed in Vehicle Manager, only the main player with the required permission can use app controls, Sentry and Camp.
+[*] Split-screen players 2–4 no longer inherit the main player's owner alerts or admin rights.
+[*] If pairing data is unavailable, you get a warning and keep your phone and its pairings.
 [/list]
 
 [h3]🔄 變更[/h3]
 [list]
-[*] [b]改為支援 Project Zomboid 42.23.0[/b]。這一版起需要遊戲 42.23.0 以上；Tesla App 在 42.22.2 記下的手機位置照舊沿用，不必重新拖動。
+[*] [b]多人遊戲請沿用原登入名，大小寫也要相同[/b]：哨兵、露營和離線通知改認主玩家的登入名，不再綁定 Steam 帳號。舊服沒綁定過的通知也能領，領過的不會重送。
+[*] [b]手機配對、車籍和共用權不變[/b]：單獨安裝就能用。搭配 Vehicle Manager 時，已認領的車只有取得對應權限的主玩家才能使用手機車控、哨兵和露營。
+[*] [b]分割畫面的第二至第四位玩家不會繼承主玩家的權利[/b]：收不到主玩家的車主通知，也不能代用管理權。實體鑰匙、持卡配對和搬動未接車的充電座仍照原規則。
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]高壓電池維修[/b]：修正遊戲 42.23 載入時找不到維修動作的警告。電池已報廢、車況顯示還沒更新時，「修理」也會停用。
-[*] [b]手機位置記錄損壞時，Tesla App 會回到畫面右側[/b]。再拖動一次就能記住新位置；暫時讀不到記錄時，拖動不會覆蓋原檔。
+[*] [b]手機配對資料暫時讀不到時[/b]：設定或解除手機鑰匙時會顯示提示，原手機和配對都會保留。
 [/list]

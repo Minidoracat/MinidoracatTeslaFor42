@@ -53,7 +53,7 @@ end
 -- Legit user of this car (sentry): the account that armed sentry, a holder of this car's key, or a VehicleManager
 -- user with PASSENGER rights on a claimed car. On a car VehicleManager has claimed only its answer counts: a key, card
 -- or phone key is anyone's who picked it up (as the card tap, KeyActions keyTap, and the app, Remote.lua VM_CODES).
--- Otherwise (no VehicleManager, or a car it has not claimed) only a key in hand counts, not the rest of T.authorized:
+-- Otherwise (no VehicleManager, or a car it has not claimed) the arming account or a key in hand counts, not the rest of T.authorized:
 -- UNCLAIMED, EASY_USE (sandbox VehicleEasyUse), a key left in the ignition and a hotwired car (HOTWIRED) would let any
 -- stranger pulling the door handle disarm sentry. Hotwiring alone never disarms it; whoever then sets up a phone key
 -- in the hotwired car (Keys.lua canPair, user 2026-10-28 "得到") holds a key like any owner and counts from then on.
@@ -62,13 +62,13 @@ end
 -- asked again without query for the ADMIN_BYPASS record unless noAudit = true (client menu pre-checks).
 function T.legit(player, vehicle, ...)
     local by, query, noAudit = ...
-    if by and T.account(player) == by then return true end -- a split-screen guest's name proves nothing (Core.lua)
     local api = MinidoracatVehicleManagerAPI
     if api and api.canUse then
         local ok, why = T.authorized(player, vehicle, "PASSENGER", query)
         if query and not noAudit and ok and why == "ADMIN" then T.authorized(player, vehicle, "PASSENGER") end
-        if why ~= "UNCLAIMED" then return ok == true end
+        if not ok or why ~= "UNCLAIMED" then return ok == true end
     end
+    if by and T.account(player) == by then return true end
     if player:getInventory():haveThisKeyId(vehicle:getKeyId()) then return true end -- ISOpenVehicleDoor.lua:86
     -- key card or phone key in a wallet or bag (Keys.lua): the owner, e.g. opening with the phone key in a bag
     return T.Keys ~= nil and T.Keys.card ~= nil and (T.Keys.card(player, vehicle) or T.Keys.phoneKey(player, vehicle)) ~= nil

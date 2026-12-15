@@ -363,7 +363,7 @@ end)
 -- empty car's parts stop updating (Vehicles.lua:557-559), so once a game minute (GameTime.java:637-643, both sides;
 -- about 3.75 s at the default day length) the armed, loaded cars compare their windows with the baseline: lower = a
 -- break ("window" once the glass is gone), higher (repaired, new glass) = a new baseline only. An empty list costs
--- one loop with nothing in it, like Store.lua's scan.
+-- one loop with nothing in it.
 S.armed = {}   -- vehicle id -> true: armed and loaded (S.arm, OnSpawnVehicleEnd); dropped on the next scan once not
 S.lastHit = {} -- vehicle id -> { account = T.account, at = world hour }: the last trusted MP weapon hit (damageWindow)
 S.HIT_HOURS = 2 / 60 -- the server's own PlayerHitVehicle pass may take more glass later with no event: same player
@@ -458,7 +458,7 @@ end)
 -- Who sent a damageWindow is not always who hit: the client sends it with no player (VehicleWindow.java:79-81), the
 -- server takes the connection's first one (GameServer.java:2280-2283, 2322-2326), and a zombie on an occupied car
 -- goes the same way from the client running it (AttackVehicleState.java:158-159). Trusted only when the sender has a
--- verified account (T.account: none for a split-screen guest or an unverified Steam name), is the one player on its
+-- usable main-player login (T.account), is the one player on its
 -- connection (connection = floor(onlineID / 4): GameServer.java:2686, ConnectCoopPacket.java:125), on foot on the
 -- car's floor within reach of it, and no other player or zombie is.
 S.NAME_RANGE = 4 -- tiles, straight line from the car's centre: a 5-tile car (2.5 to a bumper) plus a swing

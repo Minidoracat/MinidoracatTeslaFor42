@@ -62,7 +62,8 @@ end
 -- second; the harness plays that minute through this dispatch (test_cmd_rate.lua lists where) and every row is at
 -- least 1.5 times it, motor exactly it. No reply: past these only a modified client gets, and a reply per drop would
 -- grow with the flood. Not played there, one per click or per login, inside `default`: camp, sentry, chargeInfo,
--- phoneUnpair, inboxPull, the radial's bdm and chill, the Cybertruck's radial slices roofLight, psOn, psOff,
+-- phoneUnpair, inboxPull, the radial's bdm and chill,
+-- the Cybertruck's radial slices roofLight, psOn, psOff,
 -- outletOn and outletOff, fridge (the right-click menu and the radial, Fridge.lua), and the Roadster Rocket's thrust
 -- (one per press; the HUD's fall catch asks land once per fall) and thrustEnd (one per action, plus one per handover
 -- a helper can't take, Thruster.lua). Also inside `default`,
@@ -97,24 +98,14 @@ CR.LIMITS = {
 }
 T.CommandRate = CR
 
--- online id -> { sid = SteamID, [bucket] = { start, n } }. Keyed by the id (slot * 4 + split-screen index,
--- GameServer.java:2686, ConnectCoopPacket.java:125), not the username: a respawn or a split-screen guest names itself
--- (Core.lua T.account), so a name change must not open a fresh budget. A respawn keeps the id (ConnectCoopPacket.java:
--- 93,100); a new connection may get a freed one (GameServer.java:2669-2676), so the table stays as small as the
--- server. The SteamID beside it (the connection's, IsoPlayer.setSteamID in GameServer.java:2843-2845; guests share
--- it) tells a new occupant on a Steam server, who starts with fresh windows. A no-steam server has none (0 for all):
--- there a newcomer on a freed id inherits what is left of the last occupant's windows (each ends at most 10 s after
--- it started), and a login inboxPull dropped then waits for the next login (the inbox stays).
--- ponytail: no engine floor, but the id is given at connect and the newcomer then loads the world before its first
--- command (E2E tesla-harden2-1028-*: "game loading took" 24-36 s); key by a per-connection counter if a no-steam
--- server ever logs a rate-limit line right after a join.
--- Not the IsoPlayer: a kept reference would hold a player who left until the id is used again (family pitfalls.md).
+-- A short budget per online id, not an account. A respawn or another occupant of this slot
+-- uses the rest of the current window (at most 10 s); no name or player object is retained.
 local windows = {}
 function CR.limited(player, command)
     local b = CR.LIMITS[command] and command or "default"
     local lim, id, t = CR.LIMITS[b], player:getOnlineID(), getTimestampMs() -- IsoPlayer.java:6490 (GameServer.java:2835-2839)
-    local sid, mine = T.sidOf(player), windows[id] -- Core.lua: a double, compared only
-    if not mine or mine.sid ~= sid then mine = { sid = sid }; windows[id] = mine end
+    local mine = windows[id]
+    if not mine then mine = {}; windows[id] = mine end
     local w = mine[b]
     if not w then w = {}; mine[b] = w end
     -- t < start: the wall clock was set back (getTimestampMs = System.currentTimeMillis); start over, do not stretch it

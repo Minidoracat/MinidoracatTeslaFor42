@@ -259,15 +259,12 @@ function F.vehicle(o)
     return v
 end
 
-local oids = 0
 function F.player(name, o)
     o = o or {}
-    oids = oids + 1
-    local p = { name = name, vehicle = o.vehicle, keys = o.keys or {}, dist = o.dist or 2, boredom = o.boredom or 0,
-        sick = o.sick or 0, sickRate = o.sickRate or 0, -- FOOD_SICKNESS and the corpse rate Java left this frame
-        asleep = false, bedType = "averageBed", hand = o.hand, oid = oids * 4 + (o.num or 0) }
-    function p:getOnlineID() return self.oid end -- slot * 4 + split-screen index, like H.player
-    function p:getSteamID() return 0 end -- no-steam
+    local p = H.player({ name = name, num = o.num, keys = o.keys })
+    p.vehicle, p.dist, p.hand = o.vehicle, o.dist or 2, o.hand
+    p.boredom, p.sick, p.sickRate = o.boredom or 0, o.sick or 0, o.sickRate or 0
+    p.asleep, p.bedType, p.x, p.y = false, "averageBed", nil, nil
     function p:getStats()
         local me = self
         local field = function(s) return s == CharacterStat.FOOD_SICKNESS and "sick" or "boredom" end
@@ -279,9 +276,6 @@ function F.player(name, o)
     function p:getPrimaryHandItem() return self.hand end
     function p:getSecondaryHandItem() return nil end
     function p:setBedType(b) self.bedType = b end
-    function p:getUsername() return self.name end
-    function p:getPlayerNum() return o.num or 0 end -- split-screen slot (IsoPlayer.java:979)
-    function p:getVehicle() return self.vehicle end
     function p:DistTo() return self.dist end
     -- position: o.x/o.y/o.z, or `dist` tiles east of the fake cars' spot (1000, 2000) on floor 0 (Sentry.trusted)
     function p:getX() return self.x or (1000 + self.dist) end

@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatTesla_Deny_NOT_OWNER": "No tienes permiso para usar este coche",
     "IGUI_MinidoracatTesla_Deny_IDENTITY_UNVERIFIED": "No se pudo verificar tu cuenta: no recibirás avisos de Tesla. Contacta a un administrador",
+    "IGUI_MinidoracatTesla_Deny_PAIRING_UNAVAILABLE": "No se pudieron leer los datos de la llave del teléfono. No se modificó ninguna vinculación",
     "IGUI_MinidoracatTesla_Deny_ENGINE_ON": "Apaga el coche primero",
     "IGUI_MinidoracatTesla_Deny_NOT_INSIDE": "Debes estar sentado dentro",
     "IGUI_MinidoracatTesla_Deny_OCCUPIED": "No puede quedar nadie en el coche",

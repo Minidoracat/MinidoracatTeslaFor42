@@ -26,9 +26,8 @@ local function inv(...)
     end, haveThisKeyId = function() return nil end }
 end
 local function player(name, ...)
-    local p = { name = name, inv = inv(...) }
-    function p:getUsername() return self.name end
-    function p:getPlayerNum() return 0 end
+    local p = H.player({ name = name })
+    p.inv = inv(...)
     function p:getInventory() return self.inv end
     function p:getX() return 0 end
     function p:getY() return 0 end
@@ -59,6 +58,10 @@ st = R.state(holder, KEY)
 check(st.deny == nil and st.x == 120 and st.pct == 61 and asked[#asked].keyId == KEY and asked[#asked].p == holder and canUses == 0
     and asked[#asked].script == "Base.MinidoracatTesla_ModelY",
     "own car (VehicleManager OWNER by keyId): last record shown; asked by keyId and the record's model, not canUse")
+local changed = player("before", phoneKey(KEY))
+check(R.state(changed, KEY).x == 120, "VM TRACK grant for active primary login")
+changed.name = "holder"
+check(R.state(changed, KEY).x == nil, "even a positive VM result cannot show a renamed object the car record")
 answer.ok, answer.why = true, "MEMBER"
 check(R.state(holder, KEY).x == 120, "shared with TRACK (MEMBER): last record shown")
 answer.ok, answer.why = false, "NOT_AUTHORIZED"
@@ -71,6 +74,32 @@ answer.why = "RENT_LOCKED"
 check(R.state(holder, KEY).deny == "RENT_LOCKED", "rental lock passes through (RENT_LOCKED)")
 answer.ok, answer.why = true, "UNCLAIMED"
 check(R.state(holder, KEY).x == 120, "unclaimed car (UNCLAIMED): the phone key is enough")
+local split = player("holder", phoneKey(KEY))
+split.num = 1
+local carNow = { getScriptName = function() return "Base.MinidoracatTesla_ModelY" end }
+local vm = MinidoracatVehicleManagerAPI
+local oldUse = vm.canUse
+local logged
+vm.canUse = function(p, car, code, ctx)
+    logged = not ctx.query
+    return answer.ok, answer.why
+end
+check(R.state(split, KEY).x == 120 and R.mayTrack(split, carNow, KEY), "unclaimed, loaded or not: a secondary seat with the phone key can track")
+answer.why = "MEMBER"
+local accountData = H.gos[T.Store.SYSTEM].md
+local previousIds = accountData.ids
+accountData.ids = { holder = { reserved = true } }
+check(not T.account(holder) and R.mayTrack(holder, carNow, KEY), "a VM share is not a grant to open a reserved Tesla account")
+accountData.ids = previousIds
+accountData.identityFault = true
+check(not T.account(holder) and T.authorized(holder, carNow, "TRACK"), "VM still decides vehicle rights during a Tesla store fault")
+accountData.identityFault = nil
+check(R.state(split, KEY).deny == "NOT_OWNER" and not R.mayTrack(split, carNow, KEY) and not logged,
+    "a same-name secondary seat cannot inherit TRACK, nor log a successful VM override")
+answer.ok, answer.why = false, "RENT_LOCKED"
+check(R.state(split, KEY).deny == "RENT_LOCKED", "an unloaded car keeps VM's actual lock reason")
+answer.ok, answer.why = true, "UNCLAIMED"
+vm.canUse = oldUse
 local n = #asked
 F.sent = {}
 cmds.appStatus(player("stranger"), { key = KEY })
@@ -119,6 +148,8 @@ for i = n0 + 1, #asked do scripts[asked[i].script] = true end
 local refuse = MinidoracatVehicleManagerAPI.canTrackKeyId
 MinidoracatVehicleManagerAPI.canTrackKeyId = function(p, keyId, script) return script ~= LKEY, "NOT_AUTHORIZED" end
 local oneRefuses = R.state(holder, KEY)
+MinidoracatVehicleManagerAPI.canTrackKeyId = function(p, keyId, script) return true, script == LKEY and "MEMBER" or "UNCLAIMED" end
+check(R.state(split, KEY).deny == "NOT_OWNER", "an unclaimed model cannot mask a claimed one with the same keyId")
 MinidoracatVehicleManagerAPI.canTrackKeyId = refuse
 check(both.deny == nil and #asked - n0 == 2 and scripts["Base.MinidoracatTesla_Cybertruck"] and scripts[LKEY] and oneRefuses.deny == "NOT_OWNER",
     "a keyId two Tesla models share: each model's records are asked, one refusal is enough")

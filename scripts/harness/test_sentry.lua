@@ -65,6 +65,7 @@ local finder = F.player("finder", { keys = { [v.keyId] = true } })
 local finderAsk -- the context of the last question to VehicleManager
 MinidoracatVehicleManagerAPI = { canUse = function(_, _, _, ctx) finderAsk = ctx; return false, "NOT_SHARED" end }
 check(T.legit(finder, v) == false, "legit: this car's key on a car claimed by someone else (VehicleManager says no) does not count")
+check(not T.legit(owner, v, "owner"), "a VM refusal beats both a matching sentry owner and the key")
 F.sent = {}
 cmds.sentryDisarm(finder, { vid = v:getId() })
 check(md(v).sentry ~= nil and F.lastSent("deny") and F.lastSent("deny").args.reason == "NOT_OWNER"
@@ -72,6 +73,7 @@ check(md(v).sentry ~= nil and F.lastSent("deny") and F.lastSent("deny").args.rea
     "sentryDisarm with a found key on a claimed car: NOT_OWNER, sentry stays armed; the command is no query (VM records it)")
 MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
 check(T.legit(finder, v) == true, "legit: on an unclaimed car the key counts")
+check(T.legit(thief, v, "thief"), "unclaimed car: the original arming account still counts without the key")
 MinidoracatVehicleManagerAPI = nil
 
 -- the owner's key left in the ignition (vanilla moves it there on start): say so, not NOT_OWNER
@@ -569,10 +571,8 @@ check(wc.alarmTriggered == r0 + 1 and F.lastSent("alert").args.by == nil and S.l
     "trusted owner's hit, then glass lost elsewhere, then a packet that takes nothing: alarm now, nobody named, the old hit dropped")
 F.fire("EveryOneMinute")
 check(wc.alarmTriggered == r0 + 1, "...the next scan adds nothing")
--- someone else under the owner's name (no verified account: an unbound Steam name, a split-screen guest)
-local impostor = F.player("wowner")
-local account0 = T.account
-T.account = function(p) if p == impostor then return nil end return account0(p) end
+-- A second seat with the owner's name is not the owner.
+local impostor = F.player("wowner", { num = 1 })
 F.online, impostor.dist = { impostor, thief }, 2
 -- the owner is offline, so the alert waits in the inbox (no live send): read the stored entry; a named one would carry
 -- by = false (an actor without an account), nobody named is by = nil
@@ -585,7 +585,6 @@ check(wc.alarmTriggered == r0 + 1 and stored() and stored().by == nil,
 freshGlass()
 check(hitBy(impostor, 2, 2) == 1 and stored().by == nil and S.lastHit[wid] == nil,
     "same name, no verified account: its own packet is not trusted (alarm, nobody named)")
-T.account = account0
 F.online = { wOwner, thief }
 freshGlass()
 wOwner.x, wOwner.y = 1000 + 2.8, 2000 + 2.8 -- 45 degrees off the centre: 3.96 straight, 5.6 Manhattan

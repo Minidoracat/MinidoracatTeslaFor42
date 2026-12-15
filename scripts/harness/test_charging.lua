@@ -1703,8 +1703,8 @@ local mal = H.player({ name = "mal", x = 901, y = 901 })
 local function kchg() return B.part(kv):getModData().chg end
 local function lastDeny() for i = #H.sent, 1, -1 do if H.sent[i].command == "deny" then return H.sent[i].args.reason end end end
 -- vanilla's ISMoveablesAction on the charger square through Chargers.lua's wrap; done = vanilla moved it
-local function move(mode, sprite)
-    local a = setmetatable({ mode = mode, character = mal, square = ksq, origSpriteName = sprite,
+local function move(mode, sprite, who)
+    local a = setmetatable({ mode = mode, character = who or mal, square = ksq, origSpriteName = sprite,
         moveProps = { spriteName = sprite } }, { __index = ISMoveablesAction })
     return a:complete(), a.done == 1
 end
@@ -1815,10 +1815,24 @@ local function act(mode, who, onDone)
     return a:complete()
 end
 SYS.objs[key(900, 900, 0)] = nil
+do
+    local split = H.player({ name = "mal", x = 901, y = 901, num = 1 })
+    local loose = {}
+    check(act("place", split, function() SYS.objs[key(900, 900, 0)] = loose end) and not loose.owner,
+        "placing a charger on a second seat does not assign the main player's name")
+    check(act("pickup", split, function() SYS.objs[key(900, 900, 0)] = nil end) and not SYS.objs[key(900, 900, 0)],
+        "a second seat can move an unplugged charger by the normal rules")
+end
 act("place", mal, function() SYS.objs[key(900, 900, 0)] = klo end) -- vanilla's place: OnObjectAdded makes the object
 check(klo.owner == "mal", "placing a charger records its placer (T.account)")
 kv.locked = true
 C.plug(kOwner, kv, kiso)
+do
+    local split = H.player({ name = "mal", x = 901, y = 901, num = 1 })
+    check(not T.mayUnplug(split, kv) and not act("pickup", split) and lastDeny() == "CAR_LOCKED"
+        and klo.owner == "mal", "same name on another seat cannot act as owner or move a locked car's charger")
+    check(move("pickup", "not_a_charger", split) and move("place", "not_a_charger", split), "other moveables unaffected on the same seat")
+end
 check(not T.mayUseCable(mal, kv) and select(2, T.mayUnplug(mal, kv)) == "CHARGER_OWNER",
     "the charger's owner, someone else's locked car: not the cable rule, but T.mayUnplug says CHARGER_OWNER")
 H.sent = {}

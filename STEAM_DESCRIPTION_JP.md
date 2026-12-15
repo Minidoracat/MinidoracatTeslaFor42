@@ -7,8 +7,8 @@
 
 [h2]📦 導入[/h2]
 [list]
-[*] シングルプレイ・マルチプレイ両対応。マルチプレイではサーバー側でこの MOD を有効にしてください
-[*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（車両の登録と保護。アプリとキーはその権限に従います）
+[*] シングルでもマルチでも単体で使えます。マルチではサーバー側でこの MOD を有効にしてください。オーナーへの通知はメインプレイヤーのログイン名宛てに届きます（大文字と小文字を区別）。
+[*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（車両の登録と保護。登録済みの車をアプリで操作できるのは、必要な権限を持つメインプレイヤーだけです）
 [*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]（アプリのサモン）
 [*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（ミニマップにテスラを表示、車までナビ）
 [*] [b]途中追加・削除：[/b]追加は可能です。削除する前に詳しい説明を読んでください。テスラはランダムな別の車に変わり、キーと充電器のアイテムは消え、設置した充電器は中身のないオブジェクトになります。Cybertruck は先に Powershare をオフにしてください

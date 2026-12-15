@@ -96,6 +96,7 @@ for _, o in ipairs({ inVan, onFoot }) do -- left over from a Tesla
     o.vars.MinidoracatTeslaSeated, o.vars.MinidoracatTeslaRecline, o.vars.MinidoracatTeslaCar = true, true, "Model3"
     o.vars.MinidoracatTeslaDriver = true
 end
+local savedOnline = getOnlinePlayers
 local online = { front, rear, inVan, onFoot }
 function getOnlinePlayers() return { size = function() return #online end, get = function(_, i) return online[i + 1] end } end
 H.fire("EveryOneMinute")
@@ -113,7 +114,7 @@ check(inVan.vars.MinidoracatTeslaSeated == nil and onFoot.vars.MinidoracatTeslaR
     and inVan.vars.MinidoracatTeslaCar == nil and onFoot.vars.MinidoracatTeslaCar == nil
     and inVan.vars.MinidoracatTeslaDriver == nil and onFoot.vars.MinidoracatTeslaDriver == nil,
     "every minute (MP client): cleared on players in another car or on foot")
-getOnlinePlayers = nil
+getOnlinePlayers = savedOnline
 
 -- the server's side (server/MinidoracatTesla/HatHide.lua, the hat itself is test_hat_hide's): each seat command tells
 -- the clients near the sender's online id, again AGAIN_MS later (the relay can beat that player's vehicle packet to a
@@ -170,7 +171,7 @@ H.side(false, false)
 n0 = #H.sent
 T.ServerCommands.seat(sender, {})
 check(#H.sent == n0, "SP: no relay (no other client)")
-Hd.sync, getPlayerByOnlineID, getOnlinePlayers = savedSync, savedById, nil
+Hd.sync, getPlayerByOnlineID, getOnlinePlayers = savedSync, savedById, savedOnline
 
 -- the server's relay of another player's seat (HatHide.lua): that player synced here at once, and again on the relay
 -- AGAIN_MS later, which sets them right when the first one beat their vehicle packet here
