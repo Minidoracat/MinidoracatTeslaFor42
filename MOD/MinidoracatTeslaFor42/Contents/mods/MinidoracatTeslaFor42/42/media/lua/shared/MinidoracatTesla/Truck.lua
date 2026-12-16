@@ -21,9 +21,9 @@ end
 function T.Init.BedLight(vehicle, part)
     spot(part, 4, 0.45, -1, 1.0, 0.96, 0.9)
 end
--- roof light bar: forward, vanilla headlight cone (dot 0.75) and brightness, farther (36 -> 48; Vehicles.lua:1505-1509)
+-- Roof light bar: brighter and longer than the headlights, with the same cone.
 function T.Init.RoofLight(vehicle, part)
-    spot(part, 48, 0.75, 0.75, 1.0, 1.0, 1.0)
+    spot(part, 54, 0.90, 0.75, 1.0, 1.0, 1.0)
 end
 
 local function isOpen(v, id)
