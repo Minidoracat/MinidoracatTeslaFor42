@@ -332,6 +332,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 {{img:24-ct-bed-en.jpg}}
 [list]
 [*] [b]Capacity[/b]: Cargo Bed 130 (the vanilla pickup has 110), Front Trunk 14, glove box 10. A Roof Rack (or Bed Rack) holding 60 more can go over the cabin or the bed (see Upgrades).
+[*] [b]Front Trunk[/b]: open or remove the hood to see the storage bin behind the light strip.
 [*] [b]Tailgate[/b]: folds down; use the interact key at the rear, click the rear of the car on the dashboard, or the tailgate icon on the app's home page.
 [*] [b]Tonneau Cover[/b]: a powered roll-up cover, about 4 seconds to open or close; click the bed on the dashboard's car picture, or Tonneau Cover on the app's Controls page.
 [*] [b]Reaching the bed[/b]: from the rear the tailgate or the tonneau must be open, from the sides the tonneau; not from inside the truck. A removed tailgate or tonneau counts as open.
@@ -341,7 +342,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 [h3]Bed lights and roof lights[/h3]
 [list]
 [*] [b]Bed lights[/b]: on by themselves while the tailgate or the tonneau is open, off when both are shut.
-[*] [b]Roof lights[/b]: every Cybertruck has them; the driver picks Turn on Roof Lights under V → Tesla Controls. They light the ground ahead, farther than the headlights.
+[*] [b]Roof lights[/b]: every Cybertruck has them. As the driver, press V and choose Tesla Controls → Turn on Roof Lights. In perfect condition they reach 54 tiles ahead of the lights, farther than the headlights. Damage affects brightness and range.
 [/list]
 [h3]Armor Glass and the stainless body[/h3]
 [list]
@@ -729,7 +730,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]A battery bank works like a generator[/b]: a bank that is on and still has charge powers Wall Connectors and Superchargers in its range; a Mobile Connector or Supercharger within 2 tiles of the bank, on the same floor, counts as plugged straight into it.
 [*] [b]It takes the bank's charge, not fuel[/b]: charging and the car's own loads while plugged in come out of the bank, about 83 Ah per kWh, scaled by PSR's consumption multiplier and this mod's Charging fuel multiplier (0 = free); banks on one network share the cost.
 [*] [b]A plugged-in car can drain the bank[/b]: charging keeps nothing back for the house; until the car reaches its target it draws the bank down to empty, and the house goes dark at night. To keep power for the house, lower the target or unplug.
-[*] [b]Bank empty[/b]: charging pauses and the charging card says there is no power; once the bank has charge again it resumes by itself (up to one in-game hour later).
+[*] [b]Bank empty[/b]: leave the car plugged in. Once the bank has power again, open the charging card to resume charging or wait for the next check (up to one in-game hour while both the car and charger are loaded). The charger won't bill the bank for time it knew the power was out.
 [*] [b]While its backup generator runs[/b]: that bank powers no charger (PSR does not count its loads either); chargers within range of a running generator run on its fuel instead, and ones farther away have no power, even with the house lit. A charger powered by another bank on the same network still shares the cost across the whole network.
 [/list]
 [h3]Immersive Solar Arrays [B42 MP] (solar)[/h3]

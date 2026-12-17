@@ -27,7 +27,7 @@ Drive ten Teslas through the apocalypse, charge at home or on the road and contr
 [list]
 [*] [b]Vehicles[/b]: Drive anything from a six-seat Model Y L to a Semi with a trailer.
 [*] [b]Thrusters[/b]: The Roadster Rocket can kickflip, backflip, boost and fly.
-[*] [b]Charging[/b]: Recover energy when braking and set a charge target when plugged in.
+[*] [b]Charging[/b]: Recover energy when braking, set a charge target or charge from a Plysken Solar Revolution battery bank.
 [*] [b]Dashboard[/b]: Check speed and range, or click the car diagram to open doors.
 [*] [b]Tesla Controls[/b]: Press V to see what’s on and open the Tesla menu to switch things on or off.
 [*] [b]Tesla app[/b]: Bind a shortcut to open the app and use AutoDrive to summon your car on the map.
