@@ -268,9 +268,10 @@ CAR = dict(
         "....##..##.##..##....", "...###..##.##..###...", "..........#..........", ".........###.........",
         ".........###.........")),
     CALIPER=None,                          # behind the closed aero covers
-    # frunk 200 L (owner's manual p.249) under the lid (Body.012)
+    # Body continues under Body.012. Keep a frame over the light bar's seals (they reach back to y=2.284).
     FRUNK_TUB=dict(ledge=0.05, rim=0.025, y=(1.82, 2.20), half=(0.42, 0.36), corner=0.08, taper=0.12, depth=(0.26, 0.17),
-                   n=128),
+                   n=128, cutout=((-0.683, 1.744), (0.683, 1.744), (0.718, 2.050), (0.436, 2.280),
+                                   (-0.436, 2.280), (-0.718, 2.050))),
     # the cargo bed (vault; owner's manual p.246, p.249: floor 1,824.6 x 1,295.4 mm between the wheel humps, 1,589 L):
     # floor 1.507 grid from the tailgate's inner panel, so the front wall stands at the rear doors' rear edge like the
     # official side render; its front 0.3 grid lies under the roof's stainless end behind the glass (the tonneau's
