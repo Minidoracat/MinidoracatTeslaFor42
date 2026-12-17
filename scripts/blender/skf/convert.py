@@ -3056,6 +3056,53 @@ def rounded(pts, r, k=8):
     return np.array(out)
 
 
+def frunk_cutout(V, T, A, tf, c, outline):
+    """Subtract the convex CCW opening from the Cybertruck's painted Body skin after baking (keep UV 2)."""
+    outline = np.array(outline)
+    skin = (c["part"][tf] == 0) & (c["obj"][tf] == "Body") & c["paint"][tf]
+    ix = np.flatnonzero(skin)
+    p = V[T[ix]]
+    # The fixed sheet slopes with the lid (z + 0.33 y = 1.578..1.607); the lamp recess runs below it.
+    top = (np.abs(p[:, :, 2] + 0.33 * p[:, :, 1] - 1.60) < 0.025).all(1)
+    edges = [(a, np.array([a[1] - b[1], b[0] - a[0]])) for a, b in zip(outline, np.roll(outline, -1, 0))]
+    # Leave triangles beyond a jamb untouched; extending the other cuts through the bevel makes slivers.
+    cut = ix[top]
+    for a, normal in edges:
+        cut = cut[((V[T[cut], :2] - a) @ normal).max(1) > 0]
+    pieces, source = [], []
+    for i in cut:
+        # Each edge keeps the outside strip; only the inside polygon needs the next cut. Interpolate both
+        # UV sets and the normal along the same edge as the position, independently on either side of a UV seam.
+        poly = np.column_stack([V[T[i]], A[i]])
+        for a, normal in edges:
+            d = (poly[:, :2] - a) @ normal
+            inside, outside = [], []
+            for j, q in enumerate(poly):
+                if d[j - 1] * d[j] < 0:
+                    r = q + (poly[j - 1] - q) * (d[j] / (d[j] - d[j - 1]))
+                    inside.append(r)
+                    outside.append(r)
+                if d[j] >= 0:
+                    inside.append(q)
+                if d[j] <= 0:
+                    outside.append(q)
+            for k in range(1, len(outside) - 1):
+                pieces.append((outside[0], outside[k], outside[k + 1]))
+                source.append(tf[i])
+            if len(inside) < 3:
+                break
+            poly = np.array(inside)
+    if not pieces:
+        raise SystemExit("frunk: cutout did not leave a frame in the painted body")
+    keep = np.ones(len(T), bool)
+    keep[cut] = False
+    faces = np.array(pieces)
+    faces[:, :, -3:] /= np.linalg.norm(faces[:, :, -3:], axis=2, keepdims=True)
+    tris = len(V) + np.arange(3 * len(faces)).reshape(-1, 3)
+    return (np.concatenate([V, faces[:, :, :3].reshape(-1, 3)]), np.concatenate([T[keep], tris]),
+            np.concatenate([A[keep], faces[:, :, 3:]]), np.concatenate([tf[keep], source]))
+
+
 def frunk_tub(V, T, lid, body_tris, attr):
     """The front trunk under the lid (FRUNK_TUB), in the body: jamb, black trim shelf, the bin's rim, tapered walls and
     floor, every face towards the opening (back-face culled from outside). Rings are sampled on rays from the bin's
@@ -3114,7 +3161,8 @@ def frunk_tub(V, T, lid, body_tris, attr):
         cl += [c] * 2 * len(th)
         up += [u] * 2 * len(th)
     fl = rings[-1]
-    tris.append(np.stack([np.broadcast_to(plane(np.array([[*C, 0.0]]))[0], fl.shape), fl, np.roll(fl, -1, 0)], 1))
+    centre = plane(np.array([[*C, 0.0]]))[0]
+    tris.append(np.stack([np.broadcast_to(centre, fl.shape), fl, np.roll(fl, -1, 0)], 1))
     cl += ["dash"] * len(th)
     up = np.array(up + [True] * len(th))
     P = np.concatenate(tris)
@@ -3128,12 +3176,20 @@ def frunk_tub(V, T, lid, body_tris, attr):
     # ways and lit as stripes; they shade straight up (the floor is one plane)
     n[:-len(th)][up[:-len(th)]] = (0, 0, 1)
     # poke-through: from inside the bin (floor centre, 2 cm up) to every bin vertex nothing of the body's skin is crossed
-    tree, o = bvh_of([(V, body_tris)]), Vector(plane(np.array([[*C, 0.0]]))[0] + [0, 0, 0.02])
+    tree, o = bvh_of([(V, body_tris)]), Vector(centre + [0, 0, 0.02])
     for p in np.concatenate(rings[2:]):
         v = Vector(p) - o
         hit = tree.ray_cast(o, v.normalized(), v.length - 1e-4)
         if hit[0] is not None:
             raise SystemExit(f"frunk: the bin crosses the body at {np.round(hit[0], 3).tolist()}")
+    # A second skin above the rim misses every inside-out ray. Look down from above the open compartment too.
+    if f.get("cutout"):
+        z = float(z_o.max()) + 0.1
+        down = Vector((0, 0, -1))
+        for x, y, target in np.vstack([centre, fl, rim]):
+            hit = tree.ray_cast(Vector((x, y, z)), down, z - target)
+            if hit[0] is not None:
+                raise SystemExit(f"frunk: body hides the floor or rim at {np.round(hit[0], 3).tolist()}")
     area = lambda r: 0.5 * (r * np.roll(r, -1)).sum() * math.sin(2 * math.pi / len(th))  # noqa: E731  (fan of rays)
     top, bot, dep = area(r_t), area(r_f), z_s.mean() - fl[:, 2].mean()
     vol = (top + bot + math.sqrt(top * bot)) / 3 * dep / K ** 3 * 1000
@@ -3540,6 +3596,11 @@ def pieces(car, c, shift):
     V, T, A, _ = pv.soup(car, shift)
     me = car.data
     tf = np.repeat(np.arange(len(me.polygons)), [p.loop_total - 2 for p in me.polygons])
+    cutout = FRUNK_TUB and FRUNK_TUB.get("cutout")
+    if cutout:
+        # Seal only the source panel gaps, not the new cut edges: the tub has its own jamb.
+        seal_tri = T, ((c["part"] == 0) & (c["paint"] | c["carbon"]))[tf]
+        V, T, A, tf = frunk_cutout(V, T, A, tf, c, cutout)
     part, glass, mirror = c["part"][tf], c["glass"][tf], c["mirror"][tf]
     panel = (c["paint"] | c["carbon"])[tf]                # body panels, whatever their colour (CARBON's are black)
     part0 = part                                          # (slab_seam_dark: a door's strips along its grooves stay seams)
@@ -3649,7 +3710,9 @@ def pieces(car, c, shift):
     # strips along the liftgate's sides went, and the open liftgate's gap to the C-pillar showed the ground)
     fullk = [PARTS.index(nm) for nm in pv.DOORS if nm in C.get("SEAL_FULL", ())]
     near_full = bvh_of([(V, T[np.isin(part, fullk)])]) if fullk else None
-    adds += [seals(V, T, (part == 0) & panel, cab_attr("base"), gb, solid, seams and (*seams, 0), near_full=near_full)]
+    if not cutout:
+        seal_tri = T, (part == 0) & panel
+    adds += [seals(V, *seal_tri, cab_attr("base"), gb, solid, seams and (*seams, 0), near_full=near_full)]
     lines = seam_lines(V, T, part, panel, gb) if C.get("SEAM_LINE") else {}
     adds += [lines[0]] if 0 in lines else []
     adds += [groove_line(V, T, part, panel)] if C.get("GROOVE_LINE") else []
