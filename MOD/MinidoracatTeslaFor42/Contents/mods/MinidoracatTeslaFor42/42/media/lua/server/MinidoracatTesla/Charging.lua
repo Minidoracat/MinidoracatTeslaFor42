@@ -545,12 +545,42 @@ local function clearChg(vehicle, part)
     end
 end
 
+-- A faster charger can empty the shared bank before the others are due. Close only the stretches on that network,
+-- before a refill makes them look continuously powered. Snapshot the matches: settling can change active.
+local function settleDryPeers(o, now, banks)
+    local peers = {}
+    for other in pairs(active) do
+        if other ~= o and other.gx then
+            for _, bank in ipairs(banks) do
+                if other.gx == bank.x and other.gy == bank.y and other.gz == bank.z then
+                    peers[#peers + 1] = other
+                    break
+                end
+            end
+        end
+    end
+    for _, other in ipairs(peers) do
+        local ok, err = pcall(C.settle, other, now, false, false, true)
+        if not ok then T.log("settle for a dry bank failed: " .. tostring(err)) end
+    end
+end
+
+-- The car gets only what the bank actually gave, including a partial or failed take.
+local function takeBank(g, kwh, ahK)
+    if ahK <= 0 then return kwh end
+    local paid, dry = T.Solar.take(g, kwh * ahK)
+    return paid / ahK, dry
+end
+
 -- Book energy from chg.last to now, pick the source for what comes next, schedule the next settle.
 -- here = true skips the cable check (unplugging: the car is still at the charger). fresh = true: the car just loaded
 -- (relink): a stretch it ran on a Cybertruck not loaded now waits for it once more (below).
+-- bankDrained = true: another charger emptied this PSR network; close the solar interval without charging, car pays its loads.
 function C.settle(o, now, ...)
-    local here, fresh = ...
+    local here, fresh, bankDrained = ...
     local v = T.chargerCar(o, o.x, o.y, o.z)
+    -- A cached generator square can outlive its use. Never settle an unrelated source on a bank notification.
+    if bankDrained and (not v or B.part(v):getModData().chg.power ~= "solar") then return end
     if not v then
         -- no car on this cable. vid names no loaded car: unloaded, relink resumes it when it loads. vid names a loaded
         -- car whose record is not this charger (its id handed on, VehicleIDMap.java:49-62,91-95, or its cable gone):
@@ -627,6 +657,10 @@ function C.settle(o, now, ...)
         return s, g, k
     end
     local src, gen, kwS = pick()
+    -- PSR has no refill timestamp. After an outage or an unseen generator stop the bank pays from now on, not
+    -- for the preceding charge or loads. Keep the known grid cut-over and ISA's existing rules (#17).
+    local fedBank = src == "solar" and (wasSrc == "solar" or wasSrc == "grid" or T.solarKind(gen) ~= "psr") and gen
+    local dryBanks
     -- ponytail: the truck's supply may have ended unseen (driven, moved: C.supplyEnded) or it no longer feeds this
     -- charger: at most one more hour, the error of an hourly settle anyway, for the charge, and for Sentry's standby
     -- (C.powerUntil, from then on the car's own pack)
@@ -634,7 +668,7 @@ function C.settle(o, now, ...)
     local kwh0 = B.kwh(part)
     local needK = math.max(0, limit - kwh0)
     local gotK = 0
-    if chg.paused ~= "stopped" and needK > 0 and now > t0 then
+    if not bankDrained and chg.paused ~= "stopped" and needK > 0 and now > t0 then
         local gridH
         gotK, gridH = B.chargeGain(own, cap, kwh0, math.max(0, math.min(now, gUntil) - t0), limit)
         local rest = now - t0 - gridH -- > 0 with need left only past the shut-off, where src was looked up
@@ -660,12 +694,12 @@ function C.settle(o, now, ...)
                     gen:setFuel(burnt >= f - 1e-9 and 0 or f - burnt) -- syncs from the server (IsoGenerator.java:509-518)
                 end
                 gotK = gotK + k
-            elseif src == "solar" then
-                -- the bank's charge as the kWh it buys (its Ah per kWh, the same way); the car gets what the bank gave
+            elseif fedBank then
                 local ahK = T.Solar.ahPerKwh(gen)
                 local to = ahK > 0 and math.min(limit, kwh0 + gotK + T.Solar.avail(gen) / ahK) or limit
                 local k = B.chargeGain(own, cap, kwh0 + gotK, rest, to)
-                gotK = gotK + (ahK > 0 and T.Solar.take(gen, k * ahK) / ahK or k)
+                k, dryBanks = takeBank(gen, k, ahK)
+                gotK = gotK + k
             end
         end
     end
@@ -676,8 +710,6 @@ function C.settle(o, now, ...)
         if chg.loan then chg.loan = chg.loan - got > T.KWH_EPS and chg.loan - got or nil end
     end
     -- that ran it dry (a generator's fuel, a bank's charge, a Cybertruck's limit): whatever else powers it from now on.
-    -- The bank that powered these hours pays their loads below (chg.fed), dry or not
-    local fedBank = src == "solar" and gen
     if (src == "generator" and gen:getFuel() <= 0) or (src == "solar" and T.Solar.avail(gen) <= 0)
         or (fromCar(src) and T.Powershare.avail(gen) <= 0) then
         src, gen, kwS = pick()
@@ -704,15 +736,15 @@ function C.settle(o, now, ...)
         if wasCar then
             local h = now - t0
             C.payFed(v, part, chg, prevSup, wasSrc, capped and h > C.MAX_STEP_H and C.MAX_STEP_H / h or 1)
-        elseif wasSrc == "livewire" then
-            -- Live Wire billed only the charging draw: the car's own loads come off its pack, which that charge refills
+        elseif wasSrc == "livewire" or bankDrained or dryBanks then
+            -- Live Wire billed only the charging draw. An exhausted bank cannot pay either: never bill its replacement.
             C.payFed(v, part, chg, nil, nil, nil)
         elseif fedBank then
             -- what the bank cannot pay, the pack does (as C.payFed); a bank that ran dry on it powers nothing from now
             local fed = chg.fed
             chg.fed = nil
-            local ahK = T.Solar.ahPerKwh(fedBank)
-            local paid = ahK > 0 and T.Solar.take(fedBank, fed * ahK) / ahK or fed
+            local paid
+            paid, dryBanks = takeBank(fedBank, fed, T.Solar.ahPerKwh(fedBank))
             if fed - paid > 1e-9 then B.set(v, part, B.kwh(part) - (fed - paid)) end -- unclamped, as C.payFed
             if src == "solar" and T.Solar.avail(gen) <= 0 then
                 src, gen, kwS = pick()
@@ -790,6 +822,7 @@ function C.settle(o, now, ...)
     end
     C.schedule(o, now + math.max(step, 1 / 60))
     LW.report(o, iso, charging == "livewire" and chg.kw or 0)
+    if dryBanks and activeCount > 1 then settleDryPeers(o, now, dryBanks) end
     -- a Cybertruck on its own Wall Connector: Powershare decides here, on every settle (plan 4: plugging in, the
     -- shut-off hour, at least hourly while plugged in), whether the house has power without it
     if md.ps and T.Powershare then T.Powershare.update(v, part, o, power ~= nil) end

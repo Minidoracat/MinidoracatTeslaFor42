@@ -193,7 +193,8 @@ function S.take(g, ah)
         end
         return total - left
     end)
-    if ok and got then return got end
+    -- Only a committed drain ends service for other chargers on these PSR banks.
+    if ok and got then return got, dry and k == "psr" and live or nil end
     if was then pcall(restore, live, was, dry) end
     if not ok then mismatch(k, got) end
     return 0

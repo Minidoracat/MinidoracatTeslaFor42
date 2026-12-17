@@ -583,12 +583,35 @@ pb.regens, pb.on, bg.on = 0, true, true
 -- run dry at night: the car gets what the bank had, PSR's own rule switches the bank off
 B.part(v1):setContainerContentAmount(10)
 pb.charge = 100
+C.settle(lo1, H.hours())
 dk = gain(lo1, v1, 1)
 check(near(dk, 100 / AH, 1e-6) and pb.charge == 0 and pb.regens == 1 and not bg.on and c1.paused == "nopower"
     and bg.fuel == 5, string.format("a 100 Ah bank: the car +%.2f kWh, the bank 0 and off (updateGenerator once), nopower", dk))
 pb.charge, bg.on = 50, true
+C.settle(lo1, H.hours())
 dk = gain(lo1, v1, 1)
-check(near(dk, 50 / AH, 1e-6) and pb.charge == 0, "50 Ah back: the next settle books what it gives, no more")
+check(near(dk, 50 / AH, 1e-6) and pb.charge == 0, "50 Ah back immediately: the next hour gets exactly 50 Ah")
+
+-- The same plug, but this time the bank comes back only just before the card settles (#17).
+do
+    local part = B.part(v1)
+    H.setHours(H.hours() + 10 / 60)
+    check(near(B.draw(v1, part, 0.1), 0.1) and not c1.fed, "during the outage the car pays its own loads")
+    local k, added = B.kwh(part), c1.added
+    pb:updateBatteries(pb.box, 100 / pb.maxcapacity)
+    pb:calculateBatteryStats(pb.box)
+    pb:updateGenerator()
+    local function card() T.ServerCommands.chargeInfo(p1, { vid = v1:getId() }) end
+    card()
+    check(c1.src == "solar" and c1.last == H.hours() and c1.added == added and B.kwh(part) == k
+        and near(pb.charge, 100) and near(pb.box.items[1].uses * pb.maxcapacity, 100),
+        "100 Ah back after 10 min without power: opening the card resumes charging without billing the outage")
+    H.setHours(H.hours() + 1 / 60)
+    card()
+    card()
+    check(near(B.kwh(part) - k, 11.5 / 60) and near(c1.added - added, 11.5 / 60) and near(100 - pb.charge, 11.5 / 60 * AH),
+        "two card reads one minute later: only one powered minute paid, once")
+end
 -- run dry by the charge with the car's own loads in the same hours: they ran on the bank too, so it pays what it can
 -- and the pack the rest, never the next source
 pb.charge, bg.on, c1.fed = 100, true, 2
@@ -625,8 +648,67 @@ H.setHours(H.hours() + 0.5)
 switch.complete({ pbX = 3005, pbY = 3000, pbZ = 0, activate = false })
 check(near(B.kwh(B.part(v1)), 10 + 5.75, 1e-6) and near(4800 - pb.charge, 5.75 * AH, 1e-6) and c1.paused == "nopower",
     "switched off by PSR's action 30 min in: those 30 min paid by the bank, nopower from then")
+H.setHours(H.hours() + 0.5)
+switch.complete({ pbX = 3005, pbY = 3000, pbZ = 0, activate = true })
+dk = gain(lo1, v1, 0.25)
+check(near(dk, 11.5 / 4) and near(4800 - pb.charge, 11.5 * 0.75 * AH),
+    "PSR switch: 30 min on, 30 off, 15 on; the bank pays only the 45 powered minutes")
 C.unplug(p1, v1)
 pb.on, bg.on = true, true
+
+-- Unlike an unseen refill, the grid cut-off splits the bill at a known time.
+do
+    local now = H.hours()
+    H.setHours(C.gridOffHour() - 0.5)
+    local supply = bank(4101, 3000, 1000, 1000)
+    local wall, v, c, p = plugAt(4100, 3000, 10, HOUSE)
+    local previous = c.power
+    local charged = gain(wall, v, 1)
+    check(previous == "grid" and c.power == "solar" and near(charged, 11.5) and near(1000 - supply.charge, 5.75 * AH),
+        "30 minutes on grid then 30 on PSR: one hour charged, only the second half billed to the bank")
+    C.unplug(p, v)
+    H.setHours(now)
+end
+
+-- A Supercharger exhausts the network before the Wall Connectors' first bill (#17).
+do
+    local net = bank(4201, 3000, 400, 400)
+    local linked = bank(4301, 3000, 100, 100)
+    net.links, linked.links = { linked }, { net }
+    local other = bank(4401, 3000, 500, 500)
+    local fast, vf, cf, pf = plugAt(4200, 3000, 10, HOUSE, "minidoracat_tesla_01_16")
+    local wall, vw, cw, pw = plugAt(4202, 3000, 10, HOUSE)
+    local _, vl, cl, pl = plugAt(4300, 3000, 10, HOUSE)
+    local _, vo, co, po = plugAt(4400, 3000, 10, HOUSE)
+    local start = H.hours()
+    B.draw(vl, B.part(vl), 0.2)
+    gain(fast, vf, 2 / 60)
+    check(cf.paused == "nopower" and net.charge + linked.charge == 0 and near(B.kwh(B.part(vf)), 16)
+        and cw.paused == "nopower" and cl.paused == "nopower" and cw.last == H.hours() and cl.last == H.hours(),
+        "the fast car took 500 Ah: both the same bank and its linked bank stop powering the other cars")
+    check(near(B.kwh(B.part(vl)), 9.8) and not cl.fed, "the peer pays its own 0.2 kWh, not a later refill")
+    check(co.last == start and other.charge == 500, "a different PSR network was not settled")
+    H.setHours(H.hours() + 10 / 60)
+    net:updateBatteries(net.box, 0.25)
+    net:calculateBatteryStats(net.box)
+    net:updateGenerator()
+    T.ServerCommands.chargeInfo(pw, { vid = vw:getId() })
+    check(cw.src == "solar" and cw.added == 0 and net.charge == 100, "the later wall bill does not take the refill")
+    dk = gain(wall, vw, 1 / 60)
+    C.settle(wall, H.hours())
+    check(near(dk, 11.5 / 60) and near(net.charge + linked.charge, 100 - dk * AH),
+        "the shared network pays only for the next minute, once")
+    C.settle(fast, H.hours())
+    C.setStopped(vw, true)
+    B.draw(vw, B.part(vw), 2)
+    C.settle(wall, H.hours())
+    check(cf.paused == "nopower" and net.charge + linked.charge == 0 and not cw.fed,
+        "a stopped car's loads can also drain the network and pause the fast charger")
+    C.unplug(pf, vf)
+    C.unplug(pl, vl)
+    C.unplug(pw, vw)
+    C.unplug(po, vo)
+end
 
 -- a network: the loaded banks share the cost by capacity; an unloaded one is never written
 local na = bank(3105, 3000, 2000, 2000)
@@ -715,7 +797,14 @@ a1 = na.charge
 gain(lo2, v2, 1)
 check(c2.src == "generator" and na.charge == a1 and near(10 - pet.gen.fuel, 11.5 * T.fuelPerKwh(), 1e-9),
     "the bank's backup generator running: the bank is no source, the petrol generator in range pays")
+B.draw(v2, B.part(v2), 0.2)
 na.conGenerator, pet.gen = false, nil
+dk = gain(lo2, v2, 10 / 60)
+check(c2.src == "solar" and dk == 0 and not c2.fed and na.charge == a1 and nb.charge == 6000,
+    "an unseen backup stop: PSR pays neither the generator's hours nor its 0.2 kWh of loads")
+dk = gain(lo2, v2, 1)
+check(near(dk, 11.5) and near(a1 + 6000 - na.charge - nb.charge, dk * AH),
+    "the new source pays for the powered hour after the backup stopped")
 C.unplug(p2, v2)
 
 -- a Mobile Connector outdoors plugged straight into a bank 2 tiles off (decisions.md 2026-10-28)
@@ -760,6 +849,7 @@ gain(lo4, v4, 1)
 check(c4.paused == "nopower" and cb.charge == a4, "a cover from the floor above: no bank")
 local cb2 = bank(3530, 3000, 4800, 4800)
 cb2.PSR_coverRect = { x1 = 3495, x2 = 3540, y1 = 2995, y2 = 3005, z1 = 0, z2 = 16 }
+C.settle(lo4, H.hours())
 gain(lo4, v4, 1)
 check(c4.src == "solar" and cb.charge == a4 and near(4800 - cb2.charge, 11.5 * AH, 1e-6),
     "two banks with covers: the one whose cover takes the charger in pays, the other untouched")
@@ -792,6 +882,7 @@ LGEE = {
     isExtended = function(g) return g.extended == true end,
     buildingReached = function(def, gx) return def.reachedFrom[gx] == true end,
 }
+C.settle(lo6, H.hours())
 gain(lo6, v6, 1)
 check(c6.src == "solar" and near(4800 - lb.charge, 11.5 * AH, 1e-6) and wsq.gen.fuel == 10,
     "LG and PSR: the bank 5 tiles off pays in charge (LG lights its circle), not the petrol generator wired in 45 off")
@@ -837,6 +928,7 @@ closed("PSR's system not found")
 H.gosByName = { psr_powerbank = setmetatable({ distributeCharge = false }, { __index = psr }) }
 closed("its distributeCharge gone")
 H.gosByName = { psr_powerbank = psr }
+C.settle(lo5, H.hours())
 local ub = pb.updateBatteries
 pb.updateBatteries = function() error("renamed field") end
 closed("updateBatteries throwing mid-write")
@@ -949,6 +1041,8 @@ ib.charge, ib.box.items[1].uses, ig.on = 4800, 1, true
 ib.conGenerator = { ison = true } -- its backup generator running: ISA does not drain the bank (:88)
 check(T.generatorAt(4005, 3000, 0) == nil, "ISA's backup generator running: the bank is no source")
 ib.conGenerator = false
+dk = gain(lo7, v7, 1)
+check(near(dk, 11.5) and near(4800 - ib.charge, dk * AH), "ISA's first bill after a refill is unchanged by PSR #17")
 -- ISA's timed action switch (ISA_ActivatePowerBank: x, y, z, ActivatePowerbank.lua:7-20): settled under the old state
 local iswitch = { complete = function(self)
     local p = isa:getLuaObjectAt(self.x, self.y, self.z)
@@ -957,11 +1051,10 @@ local iswitch = { complete = function(self)
     return true
 end }
 C.aroundGenerator(iswitch, "ISA_ActivatePowerBank")
-C.settle(lo7, H.hours())
-local k7 = B.kwh(B.part(v7))
+local k7, beforeSwitch = B.kwh(B.part(v7)), ib.charge
 H.setHours(H.hours() + 0.5)
 iswitch.complete({ x = 4005, y = 3000, z = 0, activate = false })
-check(near(B.kwh(B.part(v7)) - k7, 5.75, 1e-6) and near(4800 - ib.charge, 5.75 * AH, 1e-6) and c7.paused == "nopower",
+check(near(B.kwh(B.part(v7)) - k7, 5.75, 1e-6) and near(beforeSwitch - ib.charge, 5.75 * AH, 1e-6) and c7.paused == "nopower",
     "switched off by ISA's action 30 min in: those 30 min paid by the bank, nopower from then")
 -- its status window's command (PowerBankSystem_Commands.lua:132-141), wrapped once every file has loaded
 local cmds = { activatePowerbank = function(_, args)
