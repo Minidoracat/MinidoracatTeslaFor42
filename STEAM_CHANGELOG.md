@@ -1,20 +1,17 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.25.1[/h1]
-[i]2026-12-17[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.25.2[/h1]
+[i]2026-12-19[/i]
 
 [b]English summary[/b]
 [list]
-[*] Cybertruck roof lights are brighter and reach farther, including on trucks you already own.
-[*] A plugged-in car no longer drains a refilled Plysken Solar Revolution battery bank to pay for a power outage the charger detected.
-[*] Open or remove the Cybertruck hood to see the front storage bin. Police liveries no longer show an extra POLICE label underneath.
-[/list]
-
-[h3]🔄 變更[/h3]
-[list]
-[*] [b]Cybertruck 的車頂照明燈更亮、照得更遠[/b]。駕駛按 V，先選「Tesla 控制」，再選「開啟車頂照明燈」。舊車也會套用，實際亮度和照明距離仍受燈具狀況影響。
+[*] With Pack & Throw, a Tesla packed into a capsule and put back no longer shows "No service" in the phone app; Sentry Mode and the fridge keep working.
+[*] Cars already affected recover the next time they load (leave the area and come back, or a server restart).
+[*] A car packed while plugged in now unplugs when put back out of the cable's reach, so it can drive off.
+[*] A Cybertruck that was powering another car from its bed outlet no longer counts the whole packed time as supplying power.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]車子插著線時，Plysken Solar Revolution 電池組剛補進的電可能馬上被扣光[/b]。充電座發現斷電後，不再追扣這段時間的電。恢復供電後打開充電卡就能接著充，不開也會在下次檢查時自動恢復。這個問題從 42.22.2-0.19.1 起就有。
-[*] [b]Cybertruck 打開或拆下前蓋後，現在看得到前車廂的置物槽[/b]。原本有一層車身擋住槽口，警車塗裝還會在蓋下多出一排「POLICE」。
+[*] [b]和 Pack & Throw 一起用時，車子收進膠囊再放出來後，手機 App 可能顯示「無服務」[/b]，哨兵模式沒在守、車用冰箱也不再結算。現在放出來的車會照原本的鑰匙重新登記，哨兵、冰箱、充電線、露營和推進器都接著用。已經出問題的車，下次重新載入（離開再回來，或伺服器重啟）就會恢復。
+[*] [b]插著充電線收進膠囊的車，放到線拉不到的地方時會自動拔線[/b]，就算充電座那一區沒載入也一樣。原本車子會一直被當成插著線，開不走。
+[*] [b]Cybertruck 車斗插座正在幫別台車充電時被收進膠囊，放回來後不會把整段收著的時間都算成在供電[/b]，照「不知道何時斷電」的規則結算。
 [/list]
