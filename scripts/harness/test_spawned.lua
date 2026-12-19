@@ -124,12 +124,38 @@ check(calls[1] == "PSbroke@880007" and count("PSbroke") == 1 and count("Powersha
 H.fire("OnTick")
 check(H.count("OnTick") == ticks0, "7: its waiting OnTick goes")
 
+-- 8. only the event waits: a direct K.register (phonePair) on a car being built files it now
+local k8 = built(880008)
+H.fire("OnSpawnVehicleStart", k8)
+T.Keys.onLoad(k8)
+local viaEvent = keyIds()["880008"]
+T.Keys.register(k8)
+check(viaEvent == nil and keyIds()["880008"] ~= nil, "8: K.onLoad waits for a car being built, a direct K.register does not")
+SP.settle(k8)
+H.fire("OnTick")
+
+-- 9. a Tesla built while the tick settles another waits for the next tick (H.fire does not model Event.java skipping
+-- the hook after one removed and added in the same pass; that part is read from Spawned.lua's tick)
+calls = {}
+local first, second = built(880009), built(880010)
+local remoteLoad = T.Remote.onLoad
+T.Remote.onLoad = function(v)
+    remoteLoad(v)
+    if v == first then H.fire("OnSpawnVehicleStart", second) end
+end
+H.fire("OnSpawnVehicleStart", first)
+H.fire("OnTick")
+check(T.newSpawn(second) and H.count("OnTick") == ticks0 + 1, "9: built during the tick's settle: waits, one hook left")
+H.fire("OnTick")
+T.Remote.onLoad = remoteLoad
+check(not T.newSpawn(second) and count("Remote") == 2 and H.count("OnTick") == ticks0, "9: the next tick settles it and goes")
+
 -- restore
 for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
     local s = saved[i]
     if s[4] then T[s[1]] = nil else T[s[1]][s[2]] = s[3] end
 end
-for _, k in ipairs({ "770001", "770002", "880006", "880007" }) do keyIds()[k] = nil end
+for _, k in ipairs({ "770001", "770002", "880006", "880007", "880008", "880009", "880010" }) do keyIds()[k] = nil end
 Events.OnSpawnVehicleEnd.Remove(realRemoteLoad)
 T.Remote = nil
 F.done()
