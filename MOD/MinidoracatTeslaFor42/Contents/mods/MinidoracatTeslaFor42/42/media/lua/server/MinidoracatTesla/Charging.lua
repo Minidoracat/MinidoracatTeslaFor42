@@ -988,6 +988,8 @@ function C.relink(v)
         T.log("relink: charger gone or taken, cable cleared on " .. tostring(v:getId()))
         return
     end
+    -- put back out of the cable's reach (a packed car, issue #20): settle checks this only once the charger loads
+    if not T.cableReaches(o.kind, o.x, o.y, o.z, v) then return C.stop(o, v, "tooFar") end
     o.vid = v:getId()
     o:updateOnClient()
     C.settle(o, T.hours(), nil, true) -- fresh: a Cybertruck that fed it may load a moment later (C.settle)

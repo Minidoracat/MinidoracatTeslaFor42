@@ -2472,6 +2472,15 @@ check(llo.vid == 9101 and liso.sprite == WC0, "charger not loaded at relink: not
 llo.iso = liso
 C.onChargerLoaded(llo, liso)
 check(liso.sprite == WC4, "its tile loads later: plugged tile")
+-- put back out of reach (a packed car, issue #20) while the charger is not loaded: unplugged at the relink, not left
+-- waiting for the charger's square
+H.removeVehicle(lv)
+llo.vid, llo.iso = nil, nil
+lv.id, lv.x = 9102, lv.x + 40
+H.addVehicle(lv)
+H.fire("OnSpawnVehicleEnd", lv)
+check(B.part(lv):getModData().chg == nil and not llo.vid, "out of reach, charger not loaded: unplugged at the relink")
+llo.iso = liso
 -- an old save's car whose pack is gone: relink's settle unplugs it at once, so no plugged-then-idle packet pair
 local xlo, xiso, xv = plugAt(1285, WC0)
 H.removeVehicle(xv)

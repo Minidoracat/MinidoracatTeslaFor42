@@ -7,6 +7,10 @@ local check = (H and H.check) or function(ok, label) print((ok and "  PASS  " or
 
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/KeyActions"
+-- a fresh server Remote (test_phone_app took its handler and T.Remote away): its real OnSpawnVehicleEnd handler
+assert(loadfile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/server/MinidoracatTesla/Remote.lua"))()
+local R = MinidoracatTesla.Remote
+local realRemoteLoad = R.onLoad
 local savedLEM = LuaEventManager
 LuaEventManager = { AddEvent = function() end }
 require "MinidoracatTesla/Spawned"
@@ -16,9 +20,9 @@ local SP = T.Spawned
 
 -- every handler Spawned.lua runs, but K.register (the real one: Store keyIds) and a recording Remote
 local calls, saved = {}, {}
-local HANDLERS = { { "Armor", "track" }, { "Battery", "onLoad" }, { "Thruster", "onLoad" }, { "Liftgate", "onLoad" },
-    { "Camp", "onLoad" }, { "Sentry", "onLoad" }, { "Fridge", "onLoad" }, { "Charge", "onLoad" }, { "Powershare", "onLoad" },
-    { "Remote", "onLoad" } }
+local HANDLERS = { { "Liftgate", "onLoad" }, { "Armor", "track" }, { "Battery", "onLoad" }, { "Camp", "onLoad" },
+    { "Charge", "onLoad" }, { "Fridge", "onLoad" }, { "Powershare", "onLoad" }, { "Sentry", "onLoad" }, { "Thruster", "onLoad" },
+    { "Remote", "onLoad" }, { "Powershare", "broke" } }
 for _, h in ipairs(HANDLERS) do
     saved[#saved + 1] = { h[1], h[2], T[h[1]] and T[h[1]][h[2]], T[h[1]] == nil }
     T[h[1]] = T[h[1]] or {}
@@ -48,12 +52,15 @@ local a = built(880001)
 H.fire("OnSpawnVehicleStart", a)
 check(T.newSpawn(a), "1: a Tesla the engine builds (not created yet) waits")
 H.fire("OnSpawnVehicleEnd", a)
-check(keyIds()["880001"] == nil and #calls == 0, "1: OnSpawnVehicleEnd files nothing under the spawn's keyId")
+check(keyIds()["880001"] == nil and R.loadedCar(880001) == nil and #calls == 0,
+    "1: OnSpawnVehicleEnd files nothing under the spawn's keyId (real Keys and Remote handlers)")
 a.keyId = 770001 -- Snapshot.restore
 H.fire("OnMinidoracatPackThrowVehicleRestored", a, 880001)
 check(keyIds()["770001"] ~= nil and keyIds()["880001"] == nil, "1: the restored event files the saved keyId, not the spawn's")
-check(count("Remote") == 1 and calls[#calls] == "Remote@770001" and calls[1] == "Armor@770001",
-    "1: each handler ran once on the final keyId, Armor first and Remote last (" .. table.concat(calls, " ") .. ")")
+local want = "Liftgate@770001 Armor@770001 Battery@770001 Camp@770001 Charge@770001 Fridge@770001 Powershare@770001 "
+    .. "Sentry@770001 Thruster@770001 Remote@770001"
+check(table.concat(calls, " ") == want,
+    "1: each handler ran once on the final keyId, Charge before Fridge, Remote last (" .. table.concat(calls, " ") .. ")")
 check(not T.newSpawn(a), "1: settled")
 local n1 = #calls
 H.fire("OnTick")
@@ -106,9 +113,23 @@ check(count("Remote") == 1 and keyIds()["880006"] ~= nil, "6: Camp throwing, Key
 H.fire("OnTick")
 check(H.count("OnTick") == ticks0 and count("Remote") == 1, "6: the tick after finds it settled and goes")
 
+-- 7. a Cybertruck put back: its outlet's supply counts as broken before Powershare registers it again
+calls = {}
+local ct = built(880007)
+ct.script = "Base.MinidoracatTesla_Cybertruck"
+H.fire("OnSpawnVehicleStart", ct)
+SP.settle(ct)
+check(calls[1] == "Powershare@880007" and count("Powershare") == 2, "7: a Cybertruck's supply is marked broken first ("
+    .. table.concat(calls, " ") .. ")")
+H.fire("OnTick")
+check(H.count("OnTick") == ticks0, "7: its waiting OnTick goes")
+
 -- restore
-for _, s in ipairs(saved) do
+for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
+    local s = saved[i]
     if s[4] then T[s[1]] = nil else T[s[1]][s[2]] = s[3] end
 end
-for _, k in ipairs({ "770001", "770002", "880006" }) do keyIds()[k] = nil end
+for _, k in ipairs({ "770001", "770002", "880006", "880007" }) do keyIds()[k] = nil end
+Events.OnSpawnVehicleEnd.Remove(realRemoteLoad)
+T.Remote = nil
 F.done()

@@ -39,8 +39,7 @@ end
 -- is two cars' ("dups": keyId -> the scripts seen, for good; once shared, every script it turns up on is added), and
 -- the last one loaded must not answer for both (R.mayTrack).
 function K.register(vehicle)
-    -- a car being built still has the spawn's keyId (Pack & Throw puts the saved one back): Spawned.lua files it after
-    if not T.isTesla(vehicle) or T.newSpawn(vehicle) then return end
+    if not T.isTesla(vehicle) then return end
     local reg, livs, id = registry(), T.Store.get("livs"), tostring(vehicle:getKeyId())
     local now = vehicle:getScriptName()
     local was = livs[id] or (reg[id] and "Base." .. reg[id])
@@ -53,7 +52,12 @@ function K.register(vehicle)
     if not reg[id] or livs[id] then reg[id] = carName(vehicle) end
     livs[id] = T.Livery.of(vehicle) and now or nil
 end
-Events.OnSpawnVehicleEnd.Add(K.register)
+-- a car being built still has the spawn's keyId (Pack & Throw puts the saved one back): Spawned.lua files it after.
+-- Only the event waits: phonePair's own call needs the record now.
+function K.onLoad(vehicle)
+    if not T.newSpawn(vehicle) then K.register(vehicle) end
+end
+Events.OnSpawnVehicleEnd.Add(K.onLoad)
 
 -- Same container, new item: server Remove/AddItem first, then the packets (pitfalls.md: send only sends). `ids` (phone
 -- keys): every paired car in pairing order, written to the server-only record (the authority, Keys.pairedWith) and to

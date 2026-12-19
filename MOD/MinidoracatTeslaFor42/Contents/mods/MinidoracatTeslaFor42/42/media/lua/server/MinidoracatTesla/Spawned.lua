@@ -11,11 +11,12 @@ local T = MinidoracatTesla
 local S = {}
 T.Spawned = S
 
--- the load handlers, in this order: Armor's snapshot before Battery's repay may use it; Remote last, so the car it
--- remembers is the settled one
+-- the load handlers in the order a load from the save runs them (shared Liftgate, then the server files by name):
+-- Armor's snapshot before Battery's repay may use it, Charge's relink before Fridge settles on its record; Remote
+-- moved last, so the car it remembers is the settled one
 local ORDER = {
-    { "Armor", "track" }, { "Battery", "onLoad" }, { "Thruster", "onLoad" }, { "Liftgate", "onLoad" }, { "Camp", "onLoad" },
-    { "Sentry", "onLoad" }, { "Fridge", "onLoad" }, { "Charge", "onLoad" }, { "Powershare", "onLoad" }, { "Keys", "register" },
+    { "Liftgate", "onLoad" }, { "Armor", "track" }, { "Battery", "onLoad" }, { "Camp", "onLoad" }, { "Charge", "onLoad" },
+    { "Fridge", "onLoad" }, { "Keys", "register" }, { "Powershare", "onLoad" }, { "Sentry", "onLoad" }, { "Thruster", "onLoad" },
     { "Remote", "onLoad" },
 }
 
@@ -28,6 +29,10 @@ function S.settle(v)
     T.justBuilt[v] = nil
     local id = v:getId()
     if v:isRemovedFromWorld() or id < 0 or getVehicleById(id) ~= v then return end
+    -- a truck put back may have fed chargers from its outlet before it was packed: that supply broke meanwhile
+    -- (Charging.lua C.supplyEnded), not ran on through the capsule
+    local s = T.spec(v)
+    if s and (s.powershare or s.bedOutlet) and T.Powershare then pcall(T.Powershare.broke, v) end
     for _, h in ipairs(ORDER) do
         local fn = T[h[1]] and T[h[1]][h[2]]
         if fn then
@@ -38,12 +43,15 @@ function S.settle(v)
 end
 
 -- one tick after: the caller that built the car (addVehicleDebug and what follows it) has returned
+-- (removed only when nothing waits: a car built while these settle waits for the next tick on this same hook, never
+-- removed and added again inside one OnTick pass, which would skip the hook after it, Event.java:52-62)
 function tick()
-    Events.OnTick.Remove(tick)
-    ticking = false
     local cars = {}
     for v in pairs(T.justBuilt) do cars[#cars + 1] = v end
     for _, v in ipairs(cars) do S.settle(v) end
+    for _ in pairs(T.justBuilt) do return end
+    Events.OnTick.Remove(tick)
+    ticking = false
 end
 
 function S.onStart(v)
