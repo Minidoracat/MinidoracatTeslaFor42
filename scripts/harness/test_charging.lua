@@ -2481,6 +2481,18 @@ H.addVehicle(lv)
 H.fire("OnSpawnVehicleEnd", lv)
 check(B.part(lv):getModData().chg == nil and not llo.vid, "out of reach, charger not loaded: unplugged at the relink")
 llo.iso = liso
+-- a truck backing a house (ps.gx) is left to the charger's settle: its unplug needs the generator's square (PS.update)
+local ylo, yiso, yv = plugAt(1305, WC0)
+H.removeVehicle(yv)
+ylo.vid, ylo.iso = nil, nil
+B.part(yv):getModData().ps = { gx = 1, gy = 1, gz = 0 }
+yv.id, yv.x = 9103, yv.x + 40
+H.addVehicle(yv)
+H.fire("OnSpawnVehicleEnd", yv)
+check(B.part(yv):getModData().chg ~= nil and ylo.vid == 9103, "out of reach, backing a house: left to the charger's settle")
+C.unschedule(ylo)
+B.part(yv):getModData().ps, B.part(yv):getModData().chg, ylo.vid, ylo.iso = nil, nil, false, yiso
+H.removeVehicle(yv)
 -- an old save's car whose pack is gone: relink's settle unplugs it at once, so no plugged-then-idle packet pair
 local xlo, xiso, xv = plugAt(1285, WC0)
 H.removeVehicle(xv)

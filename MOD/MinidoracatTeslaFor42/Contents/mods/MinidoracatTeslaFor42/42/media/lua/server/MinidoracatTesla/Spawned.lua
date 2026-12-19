@@ -11,9 +11,8 @@ local T = MinidoracatTesla
 local S = {}
 T.Spawned = S
 
--- the load handlers in the order a load from the save runs them (shared Liftgate, then the server files by name):
--- Armor's snapshot before Battery's repay may use it, Charge's relink before Fridge settles on its record; Remote
--- moved last, so the car it remembers is the settled one
+-- the load handlers, in an order that keeps what they rely on: Armor's snapshot before Battery's repay may use it,
+-- Charge's relink before Fridge settles on its record, Remote last so the car it remembers is the settled one
 local ORDER = {
     { "Liftgate", "onLoad" }, { "Armor", "track" }, { "Battery", "onLoad" }, { "Camp", "onLoad" }, { "Charge", "onLoad" },
     { "Fridge", "onLoad" }, { "Keys", "register" }, { "Powershare", "onLoad" }, { "Sentry", "onLoad" }, { "Thruster", "onLoad" },

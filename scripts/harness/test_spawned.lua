@@ -22,11 +22,11 @@ local SP = T.Spawned
 local calls, saved = {}, {}
 local HANDLERS = { { "Liftgate", "onLoad" }, { "Armor", "track" }, { "Battery", "onLoad" }, { "Camp", "onLoad" },
     { "Charge", "onLoad" }, { "Fridge", "onLoad" }, { "Powershare", "onLoad" }, { "Sentry", "onLoad" }, { "Thruster", "onLoad" },
-    { "Remote", "onLoad" }, { "Powershare", "broke" } }
+    { "Remote", "onLoad" }, { "Powershare", "broke", "PSbroke" } }
 for _, h in ipairs(HANDLERS) do
     saved[#saved + 1] = { h[1], h[2], T[h[1]] and T[h[1]][h[2]], T[h[1]] == nil }
     T[h[1]] = T[h[1]] or {}
-    T[h[1]][h[2]] = function(v) calls[#calls + 1] = h[1] .. "@" .. v:getKeyId() end
+    T[h[1]][h[2]] = function(v) calls[#calls + 1] = (h[3] or h[1]) .. "@" .. v:getKeyId() end
 end
 local function count(name)
     local n = 0
@@ -119,8 +119,8 @@ local ct = built(880007)
 ct.script = "Base.MinidoracatTesla_Cybertruck"
 H.fire("OnSpawnVehicleStart", ct)
 SP.settle(ct)
-check(calls[1] == "Powershare@880007" and count("Powershare") == 2, "7: a Cybertruck's supply is marked broken first ("
-    .. table.concat(calls, " ") .. ")")
+check(calls[1] == "PSbroke@880007" and count("PSbroke") == 1 and count("Powershare") == 1,
+    "7: a Cybertruck's supply is marked broken first, then Powershare loads it (" .. table.concat(calls, " ") .. ")")
 H.fire("OnTick")
 check(H.count("OnTick") == ticks0, "7: its waiting OnTick goes")
 
