@@ -12,6 +12,14 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 修正
+
+- **和 Pack & Throw 一起用時，車子收進膠囊再放出來後，手機 App 可能顯示「無服務」**，哨兵模式沒在守、車用冰箱也不再結算。現在放出來的車會照原本的鑰匙重新登記，哨兵、冰箱、充電線、露營和推進器都接著用。已經出問題的車，下次重新載入（離開再回來，或伺服器重啟）就會恢復。
+
+> 技術要點：伺服器上剛生成的 Tesla（`OnSpawnVehicleStart` 時還沒 created 的車），本 MOD 的載入處理改在下一個 tick 執行；若 Pack & Throw 觸發 `OnMinidoracatPackThrowVehicleRestored`，就在那時執行。這樣讀到的是最終的 keyId 和零件 modData。從存檔載入的車照舊立刻處理。
+
 ## [42.23.0-0.25.1] - 2026-12-17
 
 ### 變更

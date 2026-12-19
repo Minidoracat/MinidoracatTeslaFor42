@@ -659,6 +659,7 @@ end
 -- a car loaded (every load, BaseVehicle.java:904): a busy flag nobody holds (a restart, an unload) is cleared, and the
 -- motor the server started for it off (clearStale)
 function H.onLoad(v)
+    if T.newSpawn(v) then return end -- a car being built: Spawned.lua runs this on its restored modData
     local part = B.part(v)
     local thr = part and part:getModData().thr
     if type(thr) == "table" and thr.busy and not entry(v) then clearStale(v) end

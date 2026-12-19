@@ -39,7 +39,8 @@ end
 -- is two cars' ("dups": keyId -> the scripts seen, for good; once shared, every script it turns up on is added), and
 -- the last one loaded must not answer for both (R.mayTrack).
 function K.register(vehicle)
-    if not T.isTesla(vehicle) then return end
+    -- a car being built still has the spawn's keyId (Pack & Throw puts the saved one back): Spawned.lua files it after
+    if not T.isTesla(vehicle) or T.newSpawn(vehicle) then return end
     local reg, livs, id = registry(), T.Store.get("livs"), tostring(vehicle:getKeyId())
     local now = vehicle:getScriptName()
     local was = livs[id] or (reg[id] and "Base." .. reg[id])

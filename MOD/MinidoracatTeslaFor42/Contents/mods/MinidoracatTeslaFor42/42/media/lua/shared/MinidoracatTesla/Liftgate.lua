@@ -558,7 +558,7 @@ if not isClient() then
     -- open door had none), dropping whatever was still pending under this id. Named so harness test_liftgate runs this
     -- handler alone.
     function L.onLoad(v)
-        if not T.isTesla(v) then return end
+        if not T.isTesla(v) or T.newSpawn(v) then return end -- a car being built: Spawned.lua runs this when done
         for _, ids in ipairs({ T.LIDS, L.seatless(v) }) do
             for id in pairs(ids) do
                 local part = v:getPartById(id)

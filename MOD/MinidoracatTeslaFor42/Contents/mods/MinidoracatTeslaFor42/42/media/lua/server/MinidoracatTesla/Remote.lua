@@ -149,6 +149,7 @@ function R.onLoad(v)
         end
         return
     end
+    if T.newSpawn(v) then return end -- the spawn's keyId (issue #20): Spawned.lua runs this on the final one
     loaded[key] = v:getId()
     R.remember(v)
 end

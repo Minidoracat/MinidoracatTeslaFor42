@@ -108,10 +108,12 @@ end
 
 -- Vehicle (re)load after restart or chunk reload: needPartsUpdate starts false (BaseVehicle.java:380),
 -- so a camping car would never update again. Re-enable; the next engine update checks occupants.
-Events.OnSpawnVehicleEnd.Add(function(vehicle) -- BaseVehicle.java:904
+function C.onLoad(vehicle) -- BaseVehicle.java:904; a car being built waits for Spawned.lua
+    if T.newSpawn(vehicle) then return end
     local bp = vehicle:getPartById("GasTank")
     if bp and bp:getModData().camp then vehicle:setNeedPartsUpdate(true) end
-end)
+end
+Events.OnSpawnVehicleEnd.Add(C.onLoad)
 
 -- HEPA: take back from everyone inside the corpse sickness of the last `minutes`. Java adds it each frame on the
 -- server (MP: the client's BodyDamage.Update returns for its own player, BodyDamage.java:2097-2107), rate x the

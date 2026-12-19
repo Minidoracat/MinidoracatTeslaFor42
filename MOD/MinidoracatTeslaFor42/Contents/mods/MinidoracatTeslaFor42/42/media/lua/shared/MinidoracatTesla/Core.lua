@@ -599,6 +599,11 @@ function T.spec(vehicle)
     return vehicle and T.Specs[vehicle:getScriptName()] or nil -- BaseVehicle.java:1621 (full name, :1540)
 end
 function T.isTesla(vehicle) return T.spec(vehicle) ~= nil end
+-- a Tesla the engine is building right now (server/Spawned.lua: OnSpawnVehicleStart on a car not created yet): its
+-- keyId and part modData are the spawn's own until the caller is done (Pack & Throw writes the saved ones right after,
+-- issue #20). The load handlers skip it; Spawned.lua runs them once on its final state. Always false on a client.
+T.justBuilt = {}
+function T.newSpawn(v) return T.justBuilt[v] ~= nil end
 -- the car has a front trunk (Specs frunk ~= false; spec = a T.Specs entry or nil): the frunk, and the hood on the
 -- dashboard's car picture and in the app, are this car's
 function T.hasFrunk(spec) return spec == nil or spec.frunk ~= false end

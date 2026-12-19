@@ -129,7 +129,7 @@ end
 -- on load runs before createPhysics gives one) waits for OnSpawnVehicleEnd.
 function A.track(v)
     local id = v:getId()
-    if id < 0 then return end
+    if id < 0 or T.newSpawn(v) then return end -- a car being built: Spawned.lua tracks it once it is done
     if not A.pool(v) then A.cars[id] = nil; return end
     local e = { v = v }
     list(v, e)

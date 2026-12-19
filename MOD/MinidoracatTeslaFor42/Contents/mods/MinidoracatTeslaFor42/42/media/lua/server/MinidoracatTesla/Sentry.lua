@@ -450,10 +450,11 @@ function S.scan()
 end
 Events.EveryOneMinute.Add(S.scan)
 
-Events.OnSpawnVehicleEnd.Add(function(vehicle) -- every load (BaseVehicle.java:904)
+function S.onLoad(vehicle) -- every load (BaseVehicle.java:904); a car being built waits for Spawned.lua
     S.forget(vehicle:getId())
-    if armedState(vehicle) then S.armed[vehicle:getId()] = true end
-end)
+    if not T.newSpawn(vehicle) and armedState(vehicle) then S.armed[vehicle:getId()] = true end
+end
+Events.OnSpawnVehicleEnd.Add(S.onLoad)
 
 -- Who sent a damageWindow is not always who hit: the client sends it with no player (VehicleWindow.java:79-81), the
 -- server takes the connection's first one (GameServer.java:2280-2283, 2322-2326), and a zombie on an occupied car

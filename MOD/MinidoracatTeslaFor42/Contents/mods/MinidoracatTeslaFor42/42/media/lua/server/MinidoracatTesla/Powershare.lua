@@ -416,7 +416,9 @@ end
 -- ---------------------------------------------------------------- load
 -- every load (BaseVehicle.java:904): the outlet list, the generator's owner, and the truck by its keyId for the cars
 -- that ran on it (C.carByKey)
-Events.OnSpawnVehicleEnd.Add(function(v)
+-- (a car being built waits for Spawned.lua: its keyId may not be its own yet)
+function PS.onLoad(v)
+    if T.newSpawn(v) then return end
     local s = T.spec(v)
     if s and (s.powershare or s.bedOutlet) then C.supIds[v:getKeyId()] = v:getId() end
     local part = B.part(v)
@@ -425,7 +427,8 @@ Events.OnSpawnVehicleEnd.Add(function(v)
     if md.outlet then register(v) end
     local ps = md.ps
     if ps and ps.gx then byGen[key(ps.gx, ps.gy, ps.gz)] = v:getId() end
-end)
+end
+Events.OnSpawnVehicleEnd.Add(PS.onLoad)
 
 -- vanilla's generator menu (info, switch, plug, fuel, fix, take) and the sledgehammer never show for ours: the client
 -- drops them (client/MinidoracatTesla/PowershareUI.lua). A client that skips its menu is refused here, where the action

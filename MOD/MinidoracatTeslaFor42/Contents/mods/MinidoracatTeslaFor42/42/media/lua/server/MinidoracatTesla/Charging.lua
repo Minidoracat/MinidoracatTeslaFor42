@@ -997,10 +997,12 @@ function C.relink(v)
 end
 
 -- vehicle load runs createPhysics, which fires OnSpawnVehicleEnd every time (BaseVehicle.java:7952-7964, :904)
-Events.OnSpawnVehicleEnd.Add(function(v)
+-- A car being built relinks once Spawned.lua runs this again on its restored record.
+function C.onLoad(v)
     lastPos[v:getId()] = nil -- the id may have been another car's (C.noteMove; as Regen.lua does)
-    if T.isTesla(v) then C.relink(v) end
-end)
+    if T.isTesla(v) and not T.newSpawn(v) then C.relink(v) end
+end
+Events.OnSpawnVehicleEnd.Add(C.onLoad)
 
 Events.EveryOneMinute.Add(function()
     if activeCount == 0 then return end

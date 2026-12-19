@@ -219,8 +219,11 @@ end)
 -- the catch-up for the time away. Charging.lua's relink, on
 -- the same event, may have settled it a moment ago through settleSentry: this one then has dt 0 and rewrites the same
 -- baseline (food with a baseline always runs from it).
-Events.OnSpawnVehicleEnd.Add(function(v)
+-- A car being built is settled when Spawned.lua runs this again.
+function F.onLoad(v)
     cars[v:getId()] = nil -- the id may have been another car's
+    if T.newSpawn(v) then return end
     local p = v:getPartById("TeslaFridge")
     if p and p:getModData().fridge then settleSafe(v) end
-end)
+end
+Events.OnSpawnVehicleEnd.Add(F.onLoad)

@@ -436,6 +436,8 @@ T.ServerCommands.chill = function(player, args)
 end
 
 -- Every spawn and load (BaseVehicle.java:8013 -> createPhysics :913): migrate pre-durability saves and zero 0% packs.
-Events.OnSpawnVehicleEnd.Add(function(v)
-    if T.isTesla(v) then B.check(v) end
-end)
+-- A car being built waits for Spawned.lua.
+function B.onLoad(v)
+    if T.isTesla(v) and not T.newSpawn(v) then B.check(v) end
+end
+Events.OnSpawnVehicleEnd.Add(B.onLoad)
