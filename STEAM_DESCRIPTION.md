@@ -1,59 +1,54 @@
-[h1]⚡ Minidoracat Tesla Collection[/h1]
-[h3]By Minidoracat[/h3]
+[b]開特斯拉闖末日：插電就能上路，手機就是車鑰匙。[/b]
+十款車等你找，其中一台會翻會飛。
 
-[hr][/hr]
+[img]https://images.steamusercontent.com/ugc/12146567883989809779/CBED4E5A2710917D2EFE57166E3761944C504334/[/img]
+[i]Roadster Rocket 原地側翻一圈，靠推進器落地。[/i] ▶ [url=https://youtu.be/YGMbu5spjfM]看宣傳片[/url]
 
-開著十款特斯拉探索末日世界，在家或路邊充電，還能用手機遠端控制車輛。
+必裝：只要這個 MOD｜單人、多人都能用｜玩到一半也能加入
+⚠️ [b]移除前先看完整說明[/b]：特斯拉和拖車會變成別的車，專屬物品會消失，車上的東西也可能遺失。
 
-[h2]📦 需要安裝[/h2]
-[list]
-[*] 單人與多人皆可單獨使用。多人遊戲請在伺服器啟用本 MOD，車主通知依主玩家的登入名送達，區分大小寫
-[*] [b]選裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（綁車保護；已認領的車限有對應權限的主玩家使用手機車控）
-[*] [b]選裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]（手機 App 的召喚）
-[*] [b]選裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（小地圖畫出你的特斯拉、導航到車）
-[*] [b]中途加入／移除：[/b]可加入；移除前請先看完整說明：特斯拉會隨機變成別的車，鑰匙與充電座物品會消失，放好的充電座會變成空物件；Cybertruck 請先關掉 Powershare
-[*] [b]介面語言：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）
-[/list]
+[h2]✨ 三個重點[/h2]
+[h3]十款車，車門都打得開[/h3]
+[img]https://images.steamusercontent.com/ugc/13159047064302864214/64A2948E02BBAA4A14D49BB26AD8EADA84D93A3C/[/img]
+敞篷車、皮卡、半拖車頭都有。馬達安靜，殭屍靠近才聽得到。
 
-[h2]🚀 快速上手[/h2]
+[h3]插電就能開，停電還能供電給家裡[/h3]
+[img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]
+在家可裝壁掛式充電座（電工 3 級自製）。停電時插上 Cybertruck、開 Powershare，家裡就有電。
+
+[h3]手機就是車鑰匙，還能叫車過來[/h3]
+[img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
+拉車門就解鎖，走遠自動上鎖；開著哨兵模式，車窗被打破會通知你。
+[img]https://images.steamusercontent.com/ugc/15027608464195964565/9CF8FF33E9DB0310970DC0A5C28A55D0DD4693E2/[/img]
+叫車和自動駕駛要另裝 AutoDrive、MiniMap、UI Library，預設車上還要裝「自動駕駛模組」。
+
+[h2]🚀 怎麼開始[/h2]
 [olist]
-[*] 在停車場或高級住宅區找到特斯拉，拿到車鑰匙就會變成卡片鑰匙
-[*] 坐上駕駛座，點儀表左上角的電源鍵發動
-[*] 右鍵壁掛式充電座、行動充電器或加油站的超級充電座，插上充電線
-[*] 帶著卡片坐進車裡，右鍵智慧型手機選「設為手機鑰匙」
+[*] [b]找車：[/b]去停車場或高級住宅區；車鑰匙拿到手就變成卡片鑰匙
+[*] [b]發動：[/b]坐上駕駛座，點儀表左上角的電源鍵
+[*] [b]充電：[/b]停在加油站旁的 V4 超級充電座前，右鍵選「插上充電線」，開走前先拔線
+[*] [b]設手機鑰匙：[/b]帶卡片鑰匙坐上車，右鍵智慧型手機選「設為手機鑰匙」，再右鍵「打開 Tesla App」
 [/olist]
 
-[h2]✨ 主要功能[/h2]
-[list]
-[*] [b]車款[/b]：從六座 Model Y L 到能拖掛半拖車的 Semi
-[*] [b]推進器[/b]：Roadster Rocket 能翻轉、推進起步與飛行
-[*] [b]充電[/b]：煞車可回收電力，能設定充電目標，也支援 PSR 電池組
-[*] [b]儀表[/b]：查看車速與續航，點車身圖就能開關車門
-[*] [b]Tesla 控制[/b]：按 V 看運作中的功能，點進去切換開關
-[*] [b]手機 App[/b]：可綁快捷鍵，搭配 AutoDrive 在地圖上召喚車輛
-[*] [b]哨兵與露營[/b]：車窗被打破時收到通知，露營時可保持空調
-[*] [b]升級件[/b]：加裝冰箱、防護件或 Cybertruck 車頂架
-[/list]
-[b]搭配 AutoDrive：[/b]自動駕駛卡片會疊在特斯拉儀表上方。
-[url=https://images.steamusercontent.com/ugc/13498038033249777107/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/][img]https://images.steamusercontent.com/ugc/13498038033249777107/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/[/img][/url]
-📖 [b]完整說明與常見問題：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]Minidoracat Tesla Collection 完整說明[/url]
+[h2]❓ 常被問的[/h2]
+[b]手機要去哪裡找？[/b]電器行最常見，特斯拉手套箱偶爾有。不能製作，原版無線電話不能用。
+[b]中途加入後找不到特斯拉？[/b]除了 Semi，只會出現在沒去過的地方，換個停車場找。
+[b]能搭配 3D 視角嗎？[/b]可以用 Project Viewpoint，看得到車內，看不到充電線。
+[b]防撞桿和車身補強能一起裝嗎？[/b]不行，擇一。防撞桿更耐撞，但更重。
+[b]電池撞壞會起火嗎？[/b]不會，只掉耐久；0% 就要換一顆。
 
-[h2]🔗 Minidoracat 全系列[/h2]
-其他作品都在[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]，依需求自選訂閱。
-作者的伺服器：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE 伺服器 MOD 合集[/url]（台灣主機、純 PVE）。
+[h2]➕ 還有這些[/h2]
+點儀表的車身圖開關車門；按 V 開「Tesla 控制」；露營模式讓空調開著；車用冰箱；沙盒可調續航與充電速度。
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]完整說明：車款、充電、App、沙盒、移除步驟[/url]
 
-[h2]💬 回報與交流[/h2]
-[list]
-[*] GitHub Issues：https://github.com/Minidoracat/MinidoracatTeslaFor42/issues
-[*] Discord：https://discord.gg/Gur2V67
-[/list]
+[h2]📦 選裝與語言[/h2]
+選裝：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Vehicle Manager[/url]（綁車保護）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]AutoDrive[/url]（自駕、叫車）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]MiniMap[/url]（小地圖）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]UI Library[/url]（前三個都需要）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528]Project Viewpoint[/url]（3D 視角）
+移除前：備份存檔、關掉 Powershare、拔線並撿起充電座、搬空特斯拉和拖車。
+介面語言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）
 
-[h2]☕ 支持作者[/h2]
-覺得有幫助的話，請在這頁按個 👍 讚、到 GitHub 給個 ⭐ 星星，讓更多玩家找得到它。
-MOD 永遠免費。喜歡的話可以請我喝杯咖啡，贊助會用在伺服器與 MOD 開發上；原始碼公開在 GitHub。
-[url=https://ko-fi.com/minidoracat][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_kofi.png[/img][/url] [url=https://github.com/Minidoracat/MinidoracatTeslaFor42][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_github.png[/img][/url]
-
-[b]#Minidoracat[/b]
+🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者的伺服器 MOD 合集[/url]（台灣主機、純 PVE）
+💬 [url=https://github.com/Minidoracat/MinidoracatTeslaFor42/issues]回報問題（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
+☕ 覺得有幫助，請在這頁按個 👍 讚。MOD 永遠免費，也可以[url=https://ko-fi.com/minidoracat]請我喝杯咖啡[/url]。
 
 Workshop ID: 3829501237
 Mod ID: MinidoracatTeslaFor42
