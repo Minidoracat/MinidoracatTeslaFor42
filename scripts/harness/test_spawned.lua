@@ -160,18 +160,23 @@ check(not T.newSpawn(second) and count("Remote") == 2 and H.count("OnTick") == t
 isServer = function() return false end
 check(H.count("LoadChunk") == chunks0 + 1, "10: SP listens to LoadChunk")
 calls = {}
-local track = T.Armor.track
-T.Armor.track = function(v) track(v); v.part.seen = true end
+-- one real handler, on the event too (Charging.lua's C.onLoad; the others here are stand-ins): it writes on a part
+local charge, relink = T.Charge.onLoad, T.Charge.relink
+local realCharge
+for _, h in ipairs(saved) do if h[1] == "Charge" then realCharge = h[3] end end
+T.Charge.onLoad = function(v) charge(v); realCharge(v) end
+T.Charge.relink = function(v) v.part.writes = (v.part.writes or 0) + 1 end
 local s = built(880011, true)
-s.part = {}
+local first = {}
+s.part = first
 H.fire("OnSpawnVehicleStart", s)
 H.fire("OnSpawnVehicleEnd", s)
-check(T.newSpawn(s) and #calls == 0 and keyIds()["880011"] == nil and R.loadedCar(880011) == nil,
+check(T.newSpawn(s) and #calls == 0 and first.writes == nil and keyIds()["880011"] == nil and R.loadedCar(880011) == nil,
     "10: a car from the save waits, nothing on its first parts")
 s.part = {} -- adoptParts
 loadChunk()
-T.Armor.track = track
-check(s.part.seen == true, "10: the handlers wrote on the swapped parts")
+T.Charge.onLoad, T.Charge.relink = charge, relink
+check(s.part.writes == 1 and first.writes == nil, "10: written once, on the swapped parts")
 check(table.concat(calls, " ") == (want:gsub("770001", "880011")) and keyIds()["880011"] ~= nil,
     "10: each ran once, in the same order (" .. table.concat(calls, " ") .. ")")
 local n10 = #calls
@@ -194,7 +199,6 @@ local m = built(880013, true)
 H.fire("OnSpawnVehicleStart", m)
 H.fire("OnSpawnVehicleEnd", m)
 m.removed = true
-loadChunk()
 H.fire("OnTick")
 check(#calls == 0 and not T.newSpawn(m) and H.count("OnTick") == ticks0, "12: added and removed at once: no handlers")
 m.removed = nil
@@ -205,15 +209,18 @@ check(#calls == n10, "12: they run when it loads")
 H.fire("OnTick")
 
 -- 13. SP: a car being built while a chunk loads (Pack & Throw is not done with it) still waits for the tick
+local w, wl = built(880014), built(880018, true)
+for _, v in ipairs({ w, wl }) do
+    H.fire("OnSpawnVehicleStart", v)
+    H.fire("OnSpawnVehicleEnd", v)
+end
 calls = {}
-local w = built(880014)
-H.fire("OnSpawnVehicleStart", w)
-H.fire("OnSpawnVehicleEnd", w)
 loadChunk()
-check(T.newSpawn(w) and #calls == 0, "13: LoadChunk leaves a car being built alone")
+check(not T.newSpawn(wl) and #calls == n10 and T.newSpawn(w) and keyIds()["880014"] == nil and H.count("OnTick") == ticks0 + 1,
+    "13: LoadChunk settles the car from the save, leaves the one being built and its tick alone")
 w.keyId = 770014
 H.fire("OnTick")
-check(keyIds()["770014"] ~= nil and keyIds()["880014"] == nil and #calls == n10, "13: the tick settles it on the saved keyId")
+check(keyIds()["770014"] ~= nil and keyIds()["880014"] == nil and #calls == 2 * n10, "13: the tick settles it on the saved keyId")
 
 -- 14. SP: a Cybertruck from the save kept its supply: not marked broken. One being built and rebuilt before the tick
 -- (created by now) still is

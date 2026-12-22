@@ -541,6 +541,13 @@ v.driver, v.running, v.shut = nil, true, 0
 tx = v.transmits
 TH.onLoad(v)
 check(part:getModData().thr.busy == nil and v.shut == 1 and v.transmits == tx + 1, "loaded with a stale busy flag: cleared, its motor off")
+-- an SP start: still waiting for Spawned.lua, and out of the world before it comes (VehiclesDB2.java:584-586)
+part:getModData().thr.busy = { eng = true }
+v.running, v.shut = true, 0
+MinidoracatTesla.justBuilt[v] = "load"
+TH.onLoad(v)
+MinidoracatTesla.justBuilt[v] = nil
+check(part:getModData().thr.busy == nil and v.shut == 1, "a car from the save not settled yet: cleared too, its motor off")
 v.driver, v.running = p, true
 -- a busy flag with no pending entry (the server restarted mid-action): cleared on the next request too
 part:getModData().thr = { gas = 1, at = H.hours(), busy = { act = "fly", by = "x", t = 0 } }

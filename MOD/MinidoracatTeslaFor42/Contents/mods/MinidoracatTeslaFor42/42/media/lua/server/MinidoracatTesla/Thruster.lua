@@ -657,9 +657,10 @@ function H.onUpdate(v, part)
 end
 
 -- a car loaded (every load, BaseVehicle.java:904): a busy flag nobody holds (a restart, an unload) is cleared, and the
--- motor the server started for it off (clearStale)
+-- motor the server started for it off (clearStale). Not held back by T.newSpawn: at an SP start a car left with its
+-- motor on goes straight on out of the world (VehiclesDB2.java:584-586), Spawned.lua never settles it, and that motor
+-- would run its pack down out there. Again there for the others: nothing left to clear, or the parts it got since
 function H.onLoad(v)
-    if T.newSpawn(v) then return end -- a car being built: Spawned.lua runs this on its restored modData
     local part = B.part(v)
     local thr = part and part:getModData().thr
     if type(thr) == "table" and thr.busy and not entry(v) then clearStale(v) end
