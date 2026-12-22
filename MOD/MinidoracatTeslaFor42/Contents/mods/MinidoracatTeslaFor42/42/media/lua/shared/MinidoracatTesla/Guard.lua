@@ -17,64 +17,13 @@ local function neutralize(args)
     args.vehicle = -1 -- VehicleIDMap.get(-1) is null, the vanilla handler then just logs (VehicleIDMap.java:65-67)
 end
 
--- The accelerator with the key in a wallet or bag, or on a phone paired last with another car (issue #22): vanilla's own
--- start looks with haveThisKeyId only, the power key with K.bagKeyStarts too (Keys.lua). VehicleManager is asked here
--- (vmRefusal is nil without it): up to 0.20.1 it guards only the start action, which the accelerator never runs, and
--- SP's controller starts the motor from Java, past any guard on the Lua side.
--- Plugged in, W is no way to start the car (it says to unplug it, client ChargerMenu.lua) but the start does reach us:
--- with the motor off the controller drops our forced brake every update (park, CarController.java:345-354,985-990).
-local function bagKeyMay(player, v)
-    local pack = T.Battery.part(v) -- nil: no car, or not a Tesla
-    return pack and pack:getModData().chg == nil and v:isDriver(player) and not v:isEngineRunning()
-        and not v:isEngineStarted() and T.Keys.bagKeyStarts(player, v) and not T.vmRefusal(player, v, { "DRIVE" })
-end
--- MP: started just before vanilla's handler, which then finds the motor not Idle and does nothing: no second 12V charge,
--- no missing-key icon (BaseVehicle.java:7586-7628). A drive unit at condition or quality 0 is left to vanilla: that
--- failed start does not wait for Idle, so two would draw zombies twice.
-local function bagKeyStart(player, v)
-    local engine = v:getPartById("Engine")
-    if engine and engine:getCondition() > 0 and v:getEngineQuality() > 0 and bagKeyMay(player, v) then v:tryStartEngine(true) end
-end
--- SP: the car controller starts the motor itself, one player update after the one that read W (IsoPlayer.java:4325-4341),
--- once per press (engineStartingFromKeyboard, CarController.java:329-345). A start from here would not count as that
--- one: a failed one (empty pack, W held) would be tried and charged again. So the car counts as hotwired in that one
--- update, and whether the press starts anything (brake, aiming, a controller, cruise...) stays the controller's to
--- say. isHotwired is saved with the car and lets its driver pair a phone, so it never outlasts the frame: from the
--- driver's OnPlayerUpdate, just before the controller (IsoPlayer.java:2286,2339), to the same frame's OnTick, or to a
--- save in between (OnSave comes before the cars are written, GameWindow.java:1033-1049).
-local lent
-local function takeBack()
-    Events.OnTick.Remove(takeBack)
-    Events.OnSave.Remove(takeBack)
-    lent:setHotwired(false)
-    lent = nil
-end
-local updates = 0 -- player 0's, until the controller acts on the press
-local function lendKey(p)
-    if p:getPlayerNum() ~= 0 then return end -- the keyboard's
-    updates = updates - 1
-    if updates > 0 then return end
-    Events.OnPlayerUpdate.Remove(lendKey)
-    local v = p:getVehicle()
-    if not bagKeyMay(p, v) then return end
-    lent = v
-    v:setHotwired(true)
-    Events.OnTick.Add(takeBack)
-    Events.OnSave.Add(takeBack)
-end
-
 function T.guardCommand(module, command, player, args)
     if module ~= "vehicle" then return false end
-    -- MP accelerator start, and a running car's driver back online (CarController.java:329-333, BaseVehicle.java:
-    -- 7698-7703 -> VehicleCommands.lua:10-16, no args.vehicle): zero a 0% pack before vanilla tryStartEngine checks
-    -- hasEnoughGasToRun(), without neutralizing the command.
+    -- MP W-key start (CarController.java:329-333 -> VehicleCommands.lua:10-16, no args.vehicle): zero a 0% pack before
+    -- vanilla tryStartEngine checks hasEnoughGasToRun(), without neutralizing the command.
     if command == "startEngine" then
         local v = player and player:getVehicle()
-        if v and T.isTesla(v) then
-            if T.Battery.check then T.Battery.check(v) end
-            -- a search through every bag: past the budget only vanilla's own look
-            if not T.CommandRate.limited(player, command) then bagKeyStart(player, v) end
-        end
+        if v and T.isTesla(v) and T.Battery.check then T.Battery.check(v) end
         return false
     end
     if command ~= "setContainerContentAmount" or type(args) ~= "table" then return false end
@@ -97,23 +46,17 @@ end
 -- the start finds fuel (VehicleEngine.java:311-316): it fails as an empty pack's does (card #214 E2E bw214-sp-*).
 -- A controller's trigger has no key event: a pack that died with charge left is cleared at the motor's next
 -- once-a-second check (Core.lua CheckEngine.Battery), so at most one start runs and shuts off within a second.
--- For the same reason a key in a bag starts the motor on this key only, not on a trigger (the power key does).
 function T.onDriveKey(key)
     local core = getCore()
-    local forward = key == core:getKey("Forward") or key == core:getAltKey("Forward")
     -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl
     -- drives on a Ctrl+W binding, while this event sees only the key just pressed. Either key of a binding counts.
-    if not forward and key ~= core:getKey("Backward") and key ~= core:getAltKey("Backward") then return end
+    if key ~= core:getKey("Forward") and key ~= core:getAltKey("Forward") and key ~= core:getKey("Backward")
+        and key ~= core:getAltKey("Backward") then return end
     for pn = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(pn)
         local v = p and p:getVehicle()
         local part = v and v:getDriver() == p and T.isTesla(v) and T.Battery.part(v)
         if part and T.Battery.dead(part) and T.Battery.check then T.Battery.check(v, part) end
-        -- the keyboard drives player 0's car only
-        if part and forward and v:isKeyboardControlled() then
-            if updates == 0 then Events.OnPlayerUpdate.Add(lendKey) end
-            updates = 2
-        end
     end
 end
 if not isClient() and not isServer() then Events.OnKeyStartPressed.Add(T.onDriveKey) end

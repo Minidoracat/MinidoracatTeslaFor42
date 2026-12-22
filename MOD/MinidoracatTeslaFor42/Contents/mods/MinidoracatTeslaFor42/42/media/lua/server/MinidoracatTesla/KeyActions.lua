@@ -131,7 +131,7 @@ local function prune(now)
     end
     for _, k in ipairs(stale) do swapped[k] = nil end
 end
--- keyId -> its keys where haveThisKeyId looks (ItemContainer.java:3302-3316): loose in the inventory, or in a key ring
+-- keyId -> its keys where haveThisKeyId looks (ItemContainer.java:3242-3256): loose in the inventory, or in a key ring
 -- (nested rings too); not in bags or wallets, so the scan stays at the inventory's top level, for the keyIds in `olds`
 local function keysOf(inv, olds)
     local out = {}

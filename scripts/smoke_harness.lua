@@ -293,7 +293,6 @@ function H.vehicle(o)
     function v:getSeat(p) return self.driver == p and 0 or -1 end
     function v:isAnyDoorLocked() return self.locked == true end -- H.vehicle(...).locked = true (BaseVehicle.java:9343)
     function v:setEngineFeature(q, l, f) self.feature = { q, l, f } end
-    function v:getEngineQuality() return self.feature and self.feature[1] or 100 end
     function v:setColorHSV(h, s, val) self.hsv = { h, s, val } end
     function v:getColorHue() return (self.hsv or { 0.69 })[1] end
     function v:getColorSaturation() return (self.hsv or { 0, 0.58 })[2] end
@@ -350,8 +349,7 @@ function H.player(o)
     function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end
     function p:getInventory()
         local keys = self.keys
-        return { haveThisKeyId = function(_, id) return keys[id] and {} or nil end,
-            getFirstTypeEvalArgRecurse = function() return nil end } -- no wallet or bag (test_keys has real ones)
+        return { haveThisKeyId = function(_, id) return keys[id] and {} or nil end }
     end
     return p
 end
