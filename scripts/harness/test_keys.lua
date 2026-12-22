@@ -1597,7 +1597,7 @@ do
                 end
                 -- the motor: a failed start is back to Idle 1.5 s later (VehicleEngine.java:196-225), so is one shut off
                 for _, s in ipairs({ "failing", "stopping" }) do car[s] = car[s] and car[s] > 1 and car[s] - 1 or nil end
-                if car.starting and (empty or car.v12 < 0.1) then car.starting, car.failing = nil, 4 end
+                if car.starting and (empty or car.v12 <= 0.1) then car.starting, car.failing = nil, 4 end
                 if inFrame then inFrame() end
                 H.fire("OnTick")
                 drawn = drawn or p.icon == true
@@ -1728,15 +1728,17 @@ do
     check(not mpW(wallet) and onRecord(log1) == 1, "MP, VehicleManager without that guard: refused, on its record once")
     MinidoracatVehicleManager, MinidoracatVehicleManagerAPI = mvm, nil
     -- a start sure to fail is left to vanilla's one try, the driver told why
-    for _, c in ipairs({ { "empty pack", true, 1, "CANT_START" }, { "12V at 12%", false, 0.12, "NO_12V" } }) do
+    local sure = { { "empty pack", true, 1, "CANT_START" }, { "12V at 12%", false, 0.12, "NO_12V" },
+        { "12V at 12.5%", false, 0.125, "NO_12V" } }
+    for _, c in ipairs(sure) do
         empty, volts = c[2], c[3]
         check(not mpW(wallet) and not car:isEngineStarted() and car.charged == 1 and #denied == 1 and denied[1] == c[4],
             "MP, " .. c[1] .. ": not begun, 12V charged once, " .. c[4])
         mpW(none)
         check(#denied == 0, "MP, " .. c[1] .. ", no key: only vanilla's refusal")
     end
-    empty, volts = false, 0.125
-    check(mpW(wallet) and #denied == 0, "MP, 12V at 12.5%: starts")
+    empty, volts = false, 0.12501
+    check(mpW(wallet) and #denied == 0, "MP, 12V just over 12.5%: starts")
     volts = 1
     -- the command again while the first start is on its way, then failed
     check(mpW(wallet), "MP: starts")
@@ -1752,7 +1754,7 @@ do
 
     -- SP: whether and when a press starts the motor is the controller's to say
     H.side(false, false)
-    for _, c in ipairs({ { "empty pack", true, 1, "CANT_START" }, { "12V at 12%", false, 0.12, "NO_12V" } }) do
+    for _, c in ipairs(sure) do
         for _, d in ipairs({ false, true }) do
             empty, volts, drunk = c[2], c[3], d
             check(not spW(wallet) and car.begun == 0 and car.charged == 1 and not drawn and #denied == 1 and denied[1] == c[4],
@@ -1766,8 +1768,8 @@ do
     check(car.charged > 1, "the model: drunk, empty pack, a loose card, W held: vanilla itself charges again")
     empty = false
     check(spW(wallet) and car.charged == 1 and not drawn, "SP, drunk: starts, 12V charged once")
-    drunk, volts = false, 0.125
-    check(spW(wallet) and #denied == 0, "SP, 12V at 12.5%: starts")
+    drunk, volts = false, 0.12501
+    check(spW(wallet) and #denied == 0, "SP, 12V just over 12.5%: starts")
     empty, volts = true, 1
     -- let go and pressed again: a new press, a charge of its own
     sit(wallet, { [W] = true })

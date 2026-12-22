@@ -31,10 +31,11 @@ local function bagKeyMay(player, v, query)
 end
 -- A start sure to fail (volts: the 12V once charged for it; VehicleEngine.java:310-316) is not begun, the driver is told
 -- why. The motor would come back to Idle with W still down, and a drunk driver's controller drops the pedals while it is
--- not Idle (CarController.java:188-195,343-345): it would try again, a second 12V charge for the same press.
+-- not Idle (CarController.java:188-195,343-345): it would try again, a second 12V charge for the same press. 0.1 itself
+-- fails: a 12V at 12.5% reads 0.09999999 once charged (floats, DrainableComboItem.java:82-90).
 local function canStart(player, v, volts)
     local why = nil
-    if not v:hasEnoughGasToRun() then why = "CANT_START" elseif volts < 0.1 then why = "NO_12V" end
+    if not v:hasEnoughGasToRun() then why = "CANT_START" elseif volts <= 0.1 then why = "NO_12V" end
     if why then T.deny(player, why, v:getId()) end
     return not why
 end
