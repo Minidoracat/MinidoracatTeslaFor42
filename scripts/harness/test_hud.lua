@@ -1286,9 +1286,10 @@ do
     check(held(2) == 0 and speed == 1 and set == 1, "fast forward: the pedal still ends it, once, and is held back")
     speed = 0
     check(held(2) == 0 and set == 1, "paused: stays paused")
+    keys.fwd, keys.back = nil, true
     speed, drv.isBlockMovement = 3, function() return true end
     check(held(2) == 0 and speed == 3, "fast forward under the world map (S works its legend): left alone")
-    speed, drv.isBlockMovement = 1, function() return false end
+    speed, drv.isBlockMovement, keys.fwd, keys.back = 1, function() return false end, true, nil
     for _, kmh in ipairs({ 5, -10 }) do -- the game parks these every update (CarController.java:349, signed)
         tesla.speed = kmh
         check(held(60) == 0 and b1 == 0, "motor off, " .. kmh .. " km/h: held back")
