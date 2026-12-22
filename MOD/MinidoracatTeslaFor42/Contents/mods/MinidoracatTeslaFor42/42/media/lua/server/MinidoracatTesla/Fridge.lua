@@ -215,11 +215,11 @@ Events.EveryTenMinutes.Add(function()
     end
 end)
 
--- every load runs createPhysics, which fires this before the parts go into the world (BaseVehicle.java:913, 8018):
--- the catch-up for the time away. Charging.lua's relink, on
--- the same event, may have settled it a moment ago through settleSentry: this one then has dt 0 and rewrites the same
--- baseline (food with a baseline always runs from it).
--- A car being built is settled when Spawned.lua runs this again.
+-- every load runs createPhysics, which fires this (BaseVehicle.java:913): the catch-up for the time away. Charging.lua's
+-- relink, on the same event, may have settled it a moment ago through settleSentry: this one then has dt 0 and rewrites
+-- the same baseline (food with a baseline always runs from it).
+-- A car being built, or loading in single-player, is settled when Spawned.lua runs this again: still before the game
+-- throws out food it takes for long rotten, which is on the food's own update (Food.java:708-716), not on the load.
 function F.onLoad(v)
     cars[v:getId()] = nil -- the id may have been another car's
     if T.newSpawn(v) then return end

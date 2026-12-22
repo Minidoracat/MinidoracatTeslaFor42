@@ -1,7 +1,8 @@
 -- A Tesla the engine builds (server/MinidoracatTesla/Spawned.lua, issue #20): Pack & Throw's unpack builds the car with
 -- a random keyId and writes the saved one right after (Unpack.spawn -> Snapshot.restore). The load handlers must not
 -- file the spawn's keyId; they run once on the final state: on Pack & Throw's restored event, or on the next tick when
--- an older Pack & Throw fires none. A car loaded from the save is not deferred; one removed before the tick gets nothing.
+-- an older Pack & Throw fires none. A car loaded from the save is not deferred on the MP server; in SP it waits for its
+-- chunk to be in (LoadChunk, issue #21). One removed before the tick gets nothing.
 local F = dofile("scripts/harness/park_fakes.lua")
 local check = (H and H.check) or function(ok, label) print((ok and "  PASS  " or "  FAIL  ") .. label); if not ok then error(label) end end
 
@@ -13,8 +14,12 @@ local R = MinidoracatTesla.Remote
 local realRemoteLoad = R.onLoad
 local savedLEM = LuaEventManager
 LuaEventManager = { AddEvent = function() end }
+local chunks0, serverSide = H.count("LoadChunk"), isServer -- park_fakes.lua's own, not H.side's
+isServer = function() return false end -- SP: it listens to LoadChunk too (cases 10 to 15)
 require "MinidoracatTesla/Spawned"
+isServer = serverSide
 LuaEventManager = savedLEM
+local function loadChunk() H.fire("LoadChunk", { getGridSquare = function() end }) end -- SemiSpawn.lua's handler asks it
 local T = MinidoracatTesla
 local SP = T.Spawned
 
@@ -87,10 +92,10 @@ c.removed = true
 H.fire("OnTick")
 check(#calls == 0 and keyIds()["880003"] == nil and not T.newSpawn(c), "3: a car removed before the tick gets no handlers")
 
--- 4. loaded from the save (created): not deferred; the restored event on it does nothing
+-- 4. loaded from the save (created) on the MP server: not deferred; the restored event on it does nothing
 local d = built(880004, true)
 H.fire("OnSpawnVehicleStart", d)
-check(not T.newSpawn(d) and H.count("OnTick") == ticks0, "4: a car loaded from the save is not deferred, no OnTick")
+check(not T.newSpawn(d) and H.count("OnTick") == ticks0, "4: MP server: a car loaded from the save is not deferred, no OnTick")
 calls = {}
 H.fire("OnMinidoracatPackThrowVehicleRestored", d, 1)
 check(#calls == 0, "4: the restored event on a car nobody deferred runs nothing")
@@ -150,12 +155,96 @@ H.fire("OnTick")
 T.Remote.onLoad = remoteLoad
 check(not T.newSpawn(second) and count("Remote") == 2 and H.count("OnTick") == ticks0, "9: the next tick settles it and goes")
 
+-- 10. SP, loaded from the save, its parts swapped after OnSpawnVehicleEnd (BaseVehicle.adoptParts, a car left with its
+-- motor on; issue #21): the handlers run once, when the chunk is in, and what they write is on the parts the car keeps
+isServer = function() return false end
+check(H.count("LoadChunk") == chunks0 + 1, "10: SP listens to LoadChunk")
+calls = {}
+local track = T.Armor.track
+T.Armor.track = function(v) track(v); v.part.seen = true end
+local s = built(880011, true)
+s.part = {}
+H.fire("OnSpawnVehicleStart", s)
+H.fire("OnSpawnVehicleEnd", s)
+check(T.newSpawn(s) and #calls == 0 and keyIds()["880011"] == nil and R.loadedCar(880011) == nil,
+    "10: a car from the save waits, nothing on its first parts")
+s.part = {} -- adoptParts
+loadChunk()
+T.Armor.track = track
+check(s.part.seen == true, "10: the handlers wrote on the swapped parts")
+check(table.concat(calls, " ") == (want:gsub("770001", "880011")) and keyIds()["880011"] ~= nil,
+    "10: each ran once, in the same order (" .. table.concat(calls, " ") .. ")")
+local n10 = #calls
+loadChunk()
+H.fire("OnTick")
+check(#calls == n10 and not T.newSpawn(s) and H.count("OnTick") == ticks0,
+    "10: the next chunk and the next tick run nothing again, the OnTick goes")
+
+-- 11. SP, rebuilt with no chunk loading (scriptReloaded): the next tick settles it
+calls = {}
+local r = built(880012, true)
+H.fire("OnSpawnVehicleStart", r)
+H.fire("OnSpawnVehicleEnd", r)
+H.fire("OnTick")
+check(#calls == n10 and not T.newSpawn(r) and H.count("OnTick") == ticks0, "11: without LoadChunk the next tick settles it, once")
+
+-- 12. SP start: a car that goes straight on out of the world (VehiclesDB2.java:584) gets nothing until it really loads
+calls = {}
+local m = built(880013, true)
+H.fire("OnSpawnVehicleStart", m)
+H.fire("OnSpawnVehicleEnd", m)
+m.removed = true
+loadChunk()
+H.fire("OnTick")
+check(#calls == 0 and not T.newSpawn(m) and H.count("OnTick") == ticks0, "12: added and removed at once: no handlers")
+m.removed = nil
+H.fire("OnSpawnVehicleStart", m)
+H.fire("OnSpawnVehicleEnd", m)
+loadChunk()
+check(#calls == n10, "12: they run when it loads")
+H.fire("OnTick")
+
+-- 13. SP: a car being built while a chunk loads (Pack & Throw is not done with it) still waits for the tick
+calls = {}
+local w = built(880014)
+H.fire("OnSpawnVehicleStart", w)
+H.fire("OnSpawnVehicleEnd", w)
+loadChunk()
+check(T.newSpawn(w) and #calls == 0, "13: LoadChunk leaves a car being built alone")
+w.keyId = 770014
+H.fire("OnTick")
+check(keyIds()["770014"] ~= nil and keyIds()["880014"] == nil and #calls == n10, "13: the tick settles it on the saved keyId")
+
+-- 14. SP: a Cybertruck from the save kept its supply: not marked broken. One being built and rebuilt before the tick
+-- (created by now) still is
+calls = {}
+local cs, cn = built(880015, true), built(880016)
+cs.script, cn.script = "Base.MinidoracatTesla_Cybertruck", "Base.MinidoracatTesla_Cybertruck"
+H.fire("OnSpawnVehicleStart", cs)
+loadChunk()
+check(count("PSbroke") == 0 and count("Powershare") == 1, "14: a Cybertruck from the save: its supply is not marked broken")
+H.fire("OnSpawnVehicleStart", cn)
+function cn:isCreated() return true end
+H.fire("OnSpawnVehicleStart", cn)
+loadChunk()
+check(T.newSpawn(cn) and count("PSbroke") == 0, "14: one being built, rebuilt: still waits as a new one")
+H.fire("OnTick")
+check(count("PSbroke") == 1 and count("Powershare") == 2 and H.count("OnTick") == ticks0, "14: and is marked broken at the tick")
+
+-- 15. SP: a vanilla car from the save is not ours
+local van = built(880017, true)
+van.script = "Base.CarNormal"
+H.fire("OnSpawnVehicleStart", van)
+check(not T.newSpawn(van) and H.count("OnTick") == ticks0, "15: a vanilla car from the save is not deferred")
+isServer = serverSide
+
 -- restore
 for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
     local s = saved[i]
     if s[4] then T[s[1]] = nil else T[s[1]][s[2]] = s[3] end
 end
-for _, k in ipairs({ "770001", "770002", "880006", "880007", "880008", "880009", "880010" }) do keyIds()[k] = nil end
+for _, k in ipairs({ "770001", "770002", "880006", "880007", "880008", "880009", "880010", "880011", "880012", "880013",
+    "770014", "880015", "880016" }) do keyIds()[k] = nil end
 Events.OnSpawnVehicleEnd.Remove(realRemoteLoad)
 T.Remote = nil
 F.done()
