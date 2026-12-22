@@ -19,7 +19,7 @@
 [h3]手機就是車鑰匙，還能叫車過來[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
 拉車門就解鎖，走遠自動上鎖；開著哨兵模式，車窗被打破會通知你。
-[img]https://images.steamusercontent.com/ugc/15027608464195964565/9CF8FF33E9DB0310970DC0A5C28A55D0DD4693E2/[/img]
+[img]https://images.steamusercontent.com/ugc/16760584278591055209/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/[/img]
 叫車和自動駕駛要另裝 AutoDrive、MiniMap、UI Library，預設車上還要裝「自動駕駛模組」。
 
 [h2]🚀 怎麼開始[/h2]

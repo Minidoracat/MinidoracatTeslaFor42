@@ -784,7 +784,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]No double markers[/b]: a car Vehicle Manager already draws is not drawn again.
 [/list]
 [h3]Minidoracat MiniMap - AutoDrive[/h3]
-{{img:01b-fsd-en.jpg}}
+{{img:01c-fsd-hud-en.jpg}}
 [list]
 [*] [b]Summon[/b]: the empty car drives itself to you; see Summon.
 [*] [b]FSD view[/b]: while the car drives itself, the card draws its route and the cars and zombies around it. When you drive, it still shows what is ahead.

@@ -19,7 +19,7 @@ Make a Wall Connector for your home (Electrical 3). When the power goes out, plu
 [h3]Your phone is the car key, and calls the car to you[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
 Carry the phone and the car unlocks when you pull the door handle, then locks itself when you walk away. With Sentry Mode on, you get an alert if someone breaks a window.
-[img]https://images.steamusercontent.com/ugc/13417002882994422190/02F4CDC837654DDD13C12E2B323E65319903B563/[/img]
+[img]https://images.steamusercontent.com/ugc/13741261510823913537/815648C5778D781104514F17D60C3E5B7B483810/[/img]
 Calling the car and self-driving need three optional mods: AutoDrive, MiniMap and Minidoracat UI Library. By default the car also needs an Autopilot Module.
 
 [h2]🚀 Getting started[/h2]

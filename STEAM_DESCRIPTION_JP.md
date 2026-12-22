@@ -19,7 +19,7 @@
 [h3]スマートフォンが車のキーに、車の呼び寄せも[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
 持っていればドアを開けるだけで解錠され、離れると自動で施錠されます。セントリーモード中に窓が割られると通知が届きます。
-[img]https://images.steamusercontent.com/ugc/13417002882994422190/02F4CDC837654DDD13C12E2B323E65319903B563/[/img]
+[img]https://images.steamusercontent.com/ugc/13741261510823913537/815648C5778D781104514F17D60C3E5B7B483810/[/img]
 車の呼び寄せと自動運転には、任意MODの AutoDrive、MiniMap、Minidoracat UI Library が必要です。初期設定では、車に「オートパイロットモジュール」も取り付けます。
 
 [h2]🚀 はじめ方[/h2]

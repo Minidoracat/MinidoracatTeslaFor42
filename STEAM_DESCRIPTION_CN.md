@@ -19,7 +19,7 @@
 [h3]手机就是车钥匙，还能叫车过来[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
 拉车门就解锁，走远自动上锁；开着哨兵模式，车窗被打破会通知你。
-[img]https://images.steamusercontent.com/ugc/15027608464195964565/9CF8FF33E9DB0310970DC0A5C28A55D0DD4693E2/[/img]
+[img]https://images.steamusercontent.com/ugc/16760584278591055209/5DAAB3773F1FC1295B541966C22DCCEF6C40DB32/[/img]
 叫车和自动驾驶要另装 AutoDrive、MiniMap、UI Library，默认车上还要装「自动驾驶模块」。
 
 [h2]🚀 怎么开始[/h2]

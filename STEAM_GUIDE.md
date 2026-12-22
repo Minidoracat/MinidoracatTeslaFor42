@@ -784,7 +784,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]不會畫兩顆[/b]：綁車 MOD 已經畫出來的車不會多畫一顆。
 [/list]
 [h3]Minidoracat MiniMap - AutoDrive[/h3]
-{{img:01b-fsd-zh.jpg}}
+{{img:01c-fsd-hud-zh.jpg}}
 [list]
 [*] [b]召喚[/b]：空車自己開到你身邊，見「召喚」。
 [*] [b]FSD 畫面[/b]：自駕時，卡片畫出要走的路線，以及周圍的車輛與殭屍。自己開車時也會畫出前方的障礙。
