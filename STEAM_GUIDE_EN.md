@@ -497,7 +497,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [/list]
 === 🧰 The Tesla app
 {{img:app-control-en.gif}}
-[i]A Model Y: the padlock unlocks the car, the hood icon opens the frunk.[/i]
+[i]A Model Y: the padlock unlocks the car, and the hood icon opens the frunk.[/i]
 [list]
 [*] [b]Open it[/b]: right-click the phone key and choose Open Tesla App. An unpaired phone lists it in red, with hover help on how to pair.
 [*] [b]Move it[/b]: hold any spot of the phone that is not a button and drag. It opens there next time, remembered for each split-screen player. If the app's saved position is corrupted, drag the phone again to reset it.
