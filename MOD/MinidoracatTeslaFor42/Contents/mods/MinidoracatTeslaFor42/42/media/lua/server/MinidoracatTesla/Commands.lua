@@ -90,6 +90,8 @@ CR.LIMITS = {
                                              -- perform and on the server's echo, BaseVehicle.java:2528-2529), one per
                                              -- seat switch or exit; each tells the clients near, again 1 s after a
                                              -- player's last (HatHide.lua)
+    startEngine = { max = 30, ms = 10000 },  -- vanilla's own command, for our search through the bags only (Guard.lua).
+                                             -- legit 20: one per press of W on a motor at rest
     towAsk = { max = 120, ms = 10000 },      -- legit 80: one per Tesla or trailer the client builds, and one check per
                                              -- pair it then hooks on the answer (client TowLink.lua); 40 trailers
                                              -- turning up behind tractors already there. A dropped question leaves a

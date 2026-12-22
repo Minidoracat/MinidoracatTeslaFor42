@@ -1504,7 +1504,9 @@ do
         "MinidoracatVehicleManagerAPI" }
     local save = {}
     for _, n in ipairs(names) do save[n] = rawget(_G, n) end
-    local passedOn, ticks = true, H.count("OnTickEvenPaused")
+    local events = { "OnPlayerUpdate", "OnTick", "OnSave" }
+    local passedOn, before = true, {}
+    for _, e in ipairs(events) do before[e] = H.count(e) end
     local car, other = tesla({ pct = 70 }), tesla({ pct = 70 })
     car.keyId, other.keyId = v.keyId + 50, v.keyId + 51
     local engine = { id = "Engine" }
@@ -1513,7 +1515,7 @@ do
     engine.getCondition = function() return cond end
     function car:getEngineQuality() return quality end
     function car:isKeyboardControlled() return keyboard end
-    function car:setHotwired(b) self.hotwired = b or nil end
+    local lent, leaked, was -- the car was lent the flag; it outlasted a frame; as it was before the press
     function car:isDriver(p) return p.vehicle == self and p.seat ~= 1 end
     function car:getDriver() return self.drv end
     function car:isEngineRunning() return self.running == true end
@@ -1546,13 +1548,15 @@ do
             getAltKey = function(_, n) return n == "Forward" and 200 or 208 end }
     end
     getNumActivePlayers = function() return 1 end
-    -- SP frames after the key's event: OnTickEvenPaused, then the driver's update: the controller acts on the pedals read
-    -- the frame before, once per press while the motor is Idle (IsoPlayer.java:4325-4341, CarController.java:329-345)
-    local takesInput, dies, pedal, pressed = true, false, false, false
+    -- SP frames after the key's event: the driver's OnPlayerUpdate, then the controller acts on the pedals read the frame
+    -- before, once per press while the motor is Idle (IsoPlayer.java:2286,4325-4341, CarController.java:329-345), then
+    -- the player's actions (inFrame), then OnTick
+    local takesInput, dies, pedal, pressed, inFrame, other1 = true, false, false, false, nil, { getPlayerNum = function() return 1 end }
     local function frames(p, count)
         for _ = 1, count do
-            H.fire("OnTickEvenPaused")
             if not H.paused then
+                H.fire("OnPlayerUpdate", other1) -- split screen: must not count as the driver's
+                H.fire("OnPlayerUpdate", p)
                 if pedal and not pressed and not car.starting and not car.running then
                     pressed = true
                     vanilla(p)
@@ -1563,20 +1567,30 @@ do
                 end
                 if not pedal then pressed = false end
                 if takesInput then pedal = held.f == true and not held.b and not held.k end
+                if inFrame then inFrame() end
+                H.fire("OnTick")
             end
+            -- between frames: the UI, commands and the window's close button (a save) must not see the borrowed flag
+            leaked = leaked or car.hotwired ~= was
         end
     end
-    local lent
+    local function settled()
+        for _, e in ipairs(events) do if H.count(e) ~= before[e] then return false end end
+        return not leaked and car.hotwired == was
+    end
+    function car:setHotwired(b)
+        lent = lent or b
+        self.hotwired = b or nil
+    end
     local function spW(p, k)
         reset(p)
         pedal, pressed, car.diesIn = false, false, nil
         if held.f == nil then held.f = true end
         getSpecificPlayer = function(i) return i == 0 and p or nil end
-        local was = car.hotwired
+        was, lent, leaked = car.hotwired, false, false
         T.onDriveKey(k or 17)
-        lent = car.hotwired and not was
         frames(p, 12)
-        check(car.hotwired == was and H.count("OnTickEvenPaused") == ticks, "SP: the car is hotwired only if it was, no handler left")
+        check(settled(), "SP: the car is hotwired only if it was, no handler left")
         return car.starting == true
     end
     local n = 0
@@ -1633,6 +1647,10 @@ do
         W(wallet)
         check(car.tries == 1, side .. ": drive unit at quality 0: vanilla's try alone")
         quality = 100
+        local pack = T.Battery.part(car):getModData()
+        pack.chg = { kind = "WallConnector" }
+        check(not W(wallet) and car.tries == 1 and car.noKey == 1, side .. ": plugged in: vanilla's try alone, as before")
+        pack.chg = nil
         -- VehicleManager: refused = no start from us; UNCLAIMED and an admin override start. A real use, on its record
         local log, allow = asked()
         allow(nil)
@@ -1669,8 +1687,10 @@ do
     check(spW(wallet), "SP: with the cruise key held (cruise presses the accelerator itself): starts")
     held = { f = false, b = true }
     check(not spW(wallet, 31) and not lent, "SP: reverse: no")
+    held = { f = true, b = true }
+    check(not spW(wallet, 31) and not lent, "SP: reverse pressed with W held: no")
     held = { f = false }
-    check(not spW(wallet) and not lent, "SP: W of a Ctrl+W binding without Ctrl: no")
+    check(not spW(wallet), "SP: W of a Ctrl+W binding without Ctrl: no")
     held = {}
     check(not spW(wallet, 30) and not lent, "SP: another key: no")
     keyboard = false
@@ -1681,14 +1701,60 @@ do
     check(not spW(wallet) and car.tries == 0, "SP: W with the brake held: no")
     held = {}
     takesInput = false
-    check(not spW(wallet) and car.tries == 0, "SP: the controller takes no input (cable, thruster, aiming, a tire missing): no")
+    check(not spW(wallet) and car.tries == 0, "SP: the controller takes no input (thruster, aiming, a tire missing): no")
     takesInput = true
     frames(wallet, 3)
     check(car.noKey == 1, "SP: and the key is not lent any more when it does again")
+    -- a first press with the brake on, the next one within a few frames
+    for gap = 1, 5 do
+        reset(wallet)
+        pedal, pressed, was, leaked, held = false, false, nil, false, { f = true, k = true }
+        getSpecificPlayer = function(i) return i == 0 and wallet or nil end
+        T.onDriveKey(17)
+        frames(wallet, gap)
+        held = { f = true }
+        T.onDriveKey(17)
+        frames(wallet, 12)
+        check(car.starting and car.charged == 1 and car.noKey == 0 and settled(), "SP: W again " .. gap .. " frames after a press that started nothing: starts")
+    end
+    -- paused after the press: nothing is borrowed meanwhile; W still held when the game goes on
     H.paused = true
-    check(not spW(wallet) and car.tries == 0, "SP: paused: no")
+    reset(wallet)
+    pedal, pressed, was, lent, leaked, held = false, false, nil, false, false, { f = true }
+    T.onDriveKey(17)
+    frames(wallet, 5)
+    check(car.tries == 0 and not lent, "SP: paused: no, and nothing borrowed")
     H.paused = false
+    frames(wallet, 3)
+    check(car.starting and settled(), "SP: W still held after the pause: starts")
+    -- out of the car, or in the passenger seat, before the controller acts
+    reset(wallet)
+    pedal, pressed, was, lent, leaked = false, false, nil, false, false
+    T.onDriveKey(17)
+    wallet.vehicle = nil
+    H.fire("OnPlayerUpdate", wallet)
+    H.fire("OnPlayerUpdate", wallet)
+    check(not lent and settled(), "SP: got out right after the press: nothing borrowed")
+    -- a save inside the frame (waking up saves, SleepingEvent.java:491-493): the flag is off before the cars are written
+    local saved
+    dies = true
+    inFrame = function()
+        if car.hotwired then H.fire("OnSave"); saved = car.hotwired or false end
+    end
+    spW(wallet)
+    check(saved == false, "SP: a save within the frame writes the car as it was")
+    dies, inFrame = false, nil
+    held = {}
     check(spW(wallet), "SP: and with all of that gone it starts")
+    -- MP: past the budget only vanilla looks, a modified client can't make the server search the bags on end
+    H.side(false, true)
+    local CR, flood = T.CommandRate, driver(bag("Base.Wallet", key(K.CARD, car.keyId)))
+    local real, looks = K.bagKeyStarts, 0
+    K.bagKeyStarts = function(...) looks = looks + 1; return real(...) end
+    for _ = 1, 100 do mpW(flood) end
+    check(looks == CR.LIMITS.startEngine.max and car.noKey == 1, "MP: startEngine flood: " .. CR.LIMITS.startEngine.max .. " searches, the rest vanilla's own")
+    check(mpW(wallet) == true, "MP: another driver's budget is his own")
+    K.bagKeyStarts = real
 
     T.Store.get("phones")[tostring(phoneTwo.id)] = nil
     for _, name in ipairs(names) do rawset(_G, name, save[name]) end
