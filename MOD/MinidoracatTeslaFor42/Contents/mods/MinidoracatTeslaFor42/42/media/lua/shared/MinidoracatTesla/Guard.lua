@@ -23,17 +23,21 @@ end
 -- later ones tryStartEngine, which SP's controller calls from Java, past any guard on the Lua side.
 -- Plugged in, W is no way to start the car (it says to unplug it, client ChargerMenu.lua) but the start does reach us:
 -- with the motor off the controller drops our forced brake every update (park, CarController.java:345-354,985-990).
-local function bagKeyMay(player, v)
+-- query: as T.vmRefusal.
+local function bagKeyMay(player, v, query)
     local pack = T.Battery.part(v) -- nil: no car, or not a Tesla
     return pack and pack:getModData().chg == nil and v:isDriver(player) and not v:isEngineRunning()
-        and not v:isEngineStarted() and T.Keys.bagKeyStarts(player, v) and not T.vmRefusal(player, v, { "DRIVE" })
+        and not v:isEngineStarted() and T.Keys.bagKeyStarts(player, v) and not T.vmRefusal(player, v, { "DRIVE" }, query)
 end
 -- MP: started just before vanilla's handler, which then finds the motor not Idle and does nothing: no second 12V charge,
 -- no missing-key icon (BaseVehicle.java:7586-7628). A drive unit at condition or quality 0 is left to vanilla: that
--- failed start does not wait for Idle, so two would draw zombies twice.
+-- failed start does not wait for Idle, so two would draw zombies twice. A VehicleManager that guards tryStartEngine puts
+-- the start, or its refusal, on its record there (ActionGuards.lua mayStart): here it is only asked, one entry per press.
 local function bagKeyStart(player, v)
     local engine = v:getPartById("Engine")
-    if engine and engine:getCondition() > 0 and v:getEngineQuality() > 0 and bagKeyMay(player, v) then v:tryStartEngine(true) end
+    if not (engine and engine:getCondition() > 0 and v:getEngineQuality() > 0) then return end
+    local guards = MinidoracatVehicleManager and MinidoracatVehicleManager.Guards
+    if bagKeyMay(player, v, guards ~= nil and guards.wrapStart ~= nil) then v:tryStartEngine(true) end
 end
 -- SP: the car controller tries the start itself, from Java, once per press (engineStartingFromKeyboard,
 -- CarController.java:329-345). Not finding the key it charges the 12V its 0.025, shows the missing-key icon and leaves the
@@ -45,22 +49,29 @@ end
 -- The 12V is read in the driver's OnPlayerUpdate, just before the controller (IsoPlayer.java:2286,2339), and again in the
 -- same frame's OnTick. shortcut: a DC-DC top-up of a 12V below 95% in that very frame (once a game minute) hides the
 -- charge, W then has to be pressed again; compare in CheckOperate.Battery if players notice.
-local watch -- the press: its key; its driver, the car and the 12V before the controller's turn
+local watching = false -- while a Forward key is down at the wheel
+local driver, car, charge -- player 0, his car and its 12V before the controller's turn
+local function forwardDown()
+    local core = getCore()
+    return isKeyDown(core:getKey("Forward")) or isKeyDown(core:getAltKey("Forward"))
+end
 local function before(p)
     if p:getPlayerNum() ~= 0 then return end -- the keyboard's
-    watch.driver, watch.car = p, p:getVehicle()
-    watch.charge = watch.car and watch.car:getBatteryCharge()
+    driver, car = p, p:getVehicle()
+    charge = car and car:getBatteryCharge()
 end
 local function after()
-    local p, v = watch.driver, watch.car
-    local refused = v and watch.charge - v:getBatteryCharge() > 0.02
-    -- the key up: the pedals read while it was down were acted on just now (:4325-4341), no try is still to come
-    if refused or not isKeyDown(watch.key) or not v or not v:isDriver(p) or v:isEngineRunning() then
+    local p, v = driver, car
+    if not p then return end -- just took the seat (T.onDriveSeat): his next update is the first one watched
+    -- that charge alone: the other player of a split screen may be taking the 12V out
+    local refused = v and math.abs(charge - v:getBatteryCharge() - 0.025) < 0.005
+    -- the keys up: the pedals read while one was down were acted on just now (:4325-4341), no try is still to come
+    if refused or not forwardDown() or not v or not v:isDriver(p) or v:isEngineRunning() then
         Events.OnPlayerUpdate.Remove(before)
         Events.OnTick.Remove(after)
-        watch = nil
+        watching, driver, car = false, nil, nil
     end
-    if refused and bagKeyMay(p, v) then
+    if refused and bagKeyMay(p, v, false) then
         p:SayDebug("") -- over the icon, before it is drawn
         v:engineDoStarting()
     end
@@ -103,23 +114,30 @@ end
 -- For the same reason a key in a bag starts the motor on this key only, not on a trigger (the power key does).
 function T.onDriveKey(key)
     local core = getCore()
-    local forward = key == core:getKey("Forward") or key == core:getAltKey("Forward")
     -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl
     -- drives on a Ctrl+W binding, while this event sees only the key just pressed. Either key of a binding counts.
-    if not forward and key ~= core:getKey("Backward") and key ~= core:getAltKey("Backward") then return end
+    if key ~= core:getKey("Forward") and key ~= core:getAltKey("Forward") and key ~= core:getKey("Backward")
+        and key ~= core:getAltKey("Backward") then return end
     for pn = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(pn)
         local v = p and p:getVehicle()
         local part = v and v:getDriver() == p and T.isTesla(v) and T.Battery.part(v)
         if part and T.Battery.dead(part) and T.Battery.check then T.Battery.check(v, part) end
-        -- the keyboard drives player 0's car only
-        if part and forward and v:isKeyboardControlled() then
-            if not watch then
-                Events.OnPlayerUpdate.Add(before)
-                Events.OnTick.Add(after)
-            end
-            watch = { key = key }
+        -- the keyboard drives player 0's car only; no Forward key down: gone again this very frame
+        if part and not watching and v:isKeyboardControlled() then
+            watching = true
+            Events.OnPlayerUpdate.Add(before)
+            Events.OnTick.Add(after)
         end
     end
 end
-if not isClient() and not isServer() then Events.OnKeyStartPressed.Add(T.onDriveKey) end
+-- W already down as the driver takes the seat: no key event is to come, but the controller reads the key all the same
+function T.onDriveSeat()
+    if forwardDown() then T.onDriveKey(getCore():getKey("Forward")) end
+end
+if not isClient() and not isServer() then
+    Events.OnKeyStartPressed.Add(T.onDriveKey)
+    Events.OnEnterVehicle.Add(T.onDriveSeat)
+    -- this event is the dashboard's own (ISVehicleDashboard.lua:716), a client file loaded after this one
+    Events.OnGameStart.Add(function() Events.OnSwitchVehicleSeat.Add(T.onDriveSeat) end)
+end

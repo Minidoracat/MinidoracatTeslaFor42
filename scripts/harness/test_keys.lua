@@ -1546,6 +1546,11 @@ do
         car.tries, car.charged, car.noKey, car.begun, car.v12 = 0, 0, 0, 0, volts
         car.drv, p.vehicle, p.icon = p.seat ~= 1 and p or nil, car, nil
     end
+    local function onRecord(log)
+        local n = 0
+        for _, e in ipairs(log) do if e[3] == "DRIVE" and not e[4] then n = n + 1 end end
+        return n
+    end
     local drawn -- SP: the missing-key icon was still up when a frame was drawn
     local function mpW(p)
         reset(p)
@@ -1573,7 +1578,7 @@ do
             if not H.paused then
                 H.fire("OnPlayerUpdate", other1) -- split screen: must not count as the driver's
                 H.fire("OnPlayerUpdate", p)
-                if p.vehicle == car then
+                if p.vehicle == car and car.drv == p then -- isKeyboardControlled
                     if pedal and not tried and not (car.running or car:isEngineStarted() or car.stopping) then
                         tried = true
                         vanilla(p)
@@ -1678,10 +1683,7 @@ do
         -- VehicleManager: refused = no start from us; UNCLAIMED and an admin override start. A real use, on its record
         local log, allow = asked()
         allow(nil)
-        local refused = not press(wallet) and car.charged == 1 and drawn
-        local onRecord = 0
-        for _, e in ipairs(log) do if e[3] == "DRIVE" and not e[4] then onRecord = onRecord + 1 end end
-        check(refused and onRecord == 1,
+        check(not press(wallet) and car.charged == 1 and drawn and onRecord(log) == 1,
             side .. ": VehicleManager refuses DRIVE: the bagged card does not start it, the refusal goes on its record once")
         allow(wallet, "UNCLAIMED")
         check(press(wallet), side .. ": VehicleManager, nobody's car: starts")
@@ -1699,6 +1701,30 @@ do
                 side .. ": motor " .. state .. ": no try, VehicleManager not asked")
         end
         MinidoracatVehicleManagerAPI = nil
+    end
+    -- MP: VehicleManager after 0.20.1 guards tryStartEngine itself (its ActionGuards.lua mayStart): one entry a press, its own
+    H.side(false, true)
+    local try, mvm = car.tryStartEngine, rawget(_G, "MinidoracatVehicleManager")
+    MinidoracatVehicleManager = { Guards = { wrapStart = function() end } }
+    function car:tryStartEngine(haveKey)
+        if MinidoracatVehicleManagerAPI.canUse(self.drv, self, "DRIVE", { query = self:isEngineStarted() }) then try(self, haveKey) end
+    end
+    local log1, allow1 = asked()
+    allow1(nil)
+    check(not mpW(wallet) and car.charged == 0 and onRecord(log1) == 1, "MP, VehicleManager guarding tryStartEngine: refused, on its record once")
+    log1, allow1 = asked()
+    allow1(wallet, "ADMIN")
+    check(mpW(wallet) and car.charged == 1 and onRecord(log1) == 1, "MP, VehicleManager guarding tryStartEngine: admin override starts, on its record once")
+    car.tryStartEngine, MinidoracatVehicleManager, MinidoracatVehicleManagerAPI = try, mvm, nil
+    -- the command again while the first start is on its way, then failed
+    check(mpW(wallet), "MP: starts")
+    for _, state in ipairs({ "starting", "failing" }) do
+        car.starting, car.failing = nil, nil
+        car[state] = 4
+        if state == "starting" then car.starting = true end
+        T.guardCommand("vehicle", "startEngine", wallet, {})
+        vanilla(wallet)
+        check(car.charged == 1 and car.noKey == 0, "MP: startEngine again while " .. state .. ": no second 12V charge, no icon")
     end
     check(passedOn, "MP: the command always goes on to vanilla")
 
@@ -1759,6 +1785,27 @@ do
     later({ [W] = true }, function() held.ctrl = true end, "W then Ctrl of a Ctrl+W binding")
     ctrlW = false
     later({ [W] = true, [S] = true }, function() held[S] = nil end, "S let go with W held")
+    later({ [W] = true, [ALT] = true, brake = true }, function()
+        T.onDriveKey(ALT)
+        held[ALT] = nil
+        frames(wallet, 2)
+        held.brake = nil
+    end, "the binding's second key tapped with W and the brake held")
+    -- W already down as he takes the driver's seat: no key event. The 12V reads one charge less than the last press saw
+    spW(none)
+    sit(wallet, { [W] = true })
+    wallet.seat, car.drv, car.v12 = 1, nil, 0.975
+    T.onDriveKey(W)
+    frames(wallet, 3)
+    check(settled() and car.tries == 0, "SP: W held in the passenger seat: nothing")
+    inFrame = function() inFrame, wallet.seat, car.drv = nil, nil, wallet; T.onDriveSeat() end
+    frames(wallet, 8)
+    check(car.starting and car.charged == 1 and not drawn, "SP: over to the driver's seat with W held: starts, 12V charged once")
+    held = {}
+    frames(wallet, 3)
+    sit(wallet, {})
+    T.onDriveSeat()
+    check(settled(), "SP: takes the seat with no key down: nothing watched")
     -- S tapped with W held must not end the watch on W
     sit(wallet, { [W] = true, brake = true })
     T.onDriveKey(W)
@@ -1808,6 +1855,8 @@ do
         frames(wallet, gap)
         held = { [W] = true }
         T.onDriveKey(W)
+        check(H.count("OnTick") == before.OnTick + 1 and H.count("OnPlayerUpdate") == before.OnPlayerUpdate + 1,
+            "SP: W again " .. gap .. " frames after: watched once")
         frames(wallet, 12)
         check(car.starting and car.charged == 1 and not drawn, "SP: W again " .. gap .. " frames after a press that started nothing: starts")
         held = {}
@@ -1821,6 +1870,15 @@ do
     H.paused = false
     frames(wallet, 3)
     check(car.starting and not drawn, "SP: W still held after the pause: starts")
+    held = {}
+    frames(wallet, 3)
+    -- split screen: the other player takes the 12V out while W is held with the brake on
+    sit(wallet, { [W] = true, brake = true })
+    T.onDriveKey(W)
+    frames(wallet, 2)
+    inFrame = function() inFrame, car.v12 = nil, 0 end
+    frames(wallet, 2)
+    check(car.begun == 0 and car.tries == 0 and car.v12 == 0, "SP: the 12V taken out: not the controller's try, no start")
     held = {}
     frames(wallet, 3)
     -- in the very frame of the controller's try: out of the car, or the key handed away
