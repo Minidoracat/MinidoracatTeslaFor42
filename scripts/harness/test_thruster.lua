@@ -545,7 +545,9 @@ check(part:getModData().thr.busy == nil and v.shut == 1 and v.transmits == tx + 
 part:getModData().thr.busy = { eng = true }
 v.running, v.shut = true, 0
 MinidoracatTesla.justBuilt[v] = "load"
+H.side(false, false)
 TH.onLoad(v)
+H.side(false, true)
 MinidoracatTesla.justBuilt[v] = nil
 check(part:getModData().thr.busy == nil and v.shut == 1, "a car from the save not settled yet: cleared too, its motor off")
 v.driver, v.running = p, true

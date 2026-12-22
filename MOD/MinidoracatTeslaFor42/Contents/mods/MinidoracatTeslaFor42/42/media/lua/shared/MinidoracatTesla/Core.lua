@@ -602,7 +602,8 @@ function T.isTesla(vehicle) return T.spec(vehicle) ~= nil end
 -- a Tesla the engine is building right now (server/Spawned.lua: OnSpawnVehicleStart on a car not created yet): its
 -- keyId and part modData are the spawn's own until the caller is done (Pack & Throw writes the saved ones right after,
 -- issue #20). In single-player also a car from the save until its chunk is in: its parts may still be swapped (issue
--- #21). The load handlers skip it; Spawned.lua runs them once on its final state. Always false on a client.
+-- #21). The load handlers skip it, but Thruster.onLoad (why: there); Spawned.lua runs them all once on its final state.
+-- Always false on a client.
 T.justBuilt = {}
 function T.newSpawn(v) return T.justBuilt[v] ~= nil end
 -- the car has a front trunk (Specs frunk ~= false; spec = a T.Specs entry or nil): the frunk, and the hood on the

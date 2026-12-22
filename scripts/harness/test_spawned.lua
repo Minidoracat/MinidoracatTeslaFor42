@@ -200,7 +200,7 @@ H.fire("OnSpawnVehicleStart", m)
 H.fire("OnSpawnVehicleEnd", m)
 m.removed = true
 H.fire("OnTick")
-check(#calls == 0 and not T.newSpawn(m) and H.count("OnTick") == ticks0, "12: added and removed at once: no handlers")
+check(#calls == 0 and not T.newSpawn(m) and H.count("OnTick") == ticks0, "12: added and removed at once: not settled")
 m.removed = nil
 H.fire("OnSpawnVehicleStart", m)
 H.fire("OnSpawnVehicleEnd", m)
@@ -251,7 +251,7 @@ for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
     if s[4] then T[s[1]] = nil else T[s[1]][s[2]] = s[3] end
 end
 for _, k in ipairs({ "770001", "770002", "880006", "880007", "880008", "880009", "880010", "880011", "880012", "880013",
-    "770014", "880015", "880016" }) do keyIds()[k] = nil end
+    "770014", "880015", "880016", "880018" }) do keyIds()[k] = nil end
 Events.OnSpawnVehicleEnd.Remove(realRemoteLoad)
 T.Remote = nil
 F.done()
