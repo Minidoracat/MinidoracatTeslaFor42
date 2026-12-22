@@ -58,7 +58,7 @@ container = function(...)
     function c:getItemWithIDRecursiv(id) return walk(self, function(it) return it.id == id end) end
     function c:getItemWithID(id) for _, it in ipairs(self.items) do if it.id == id then return it end end end
     function c:getItems() return jlist(self.items) end
-    -- ItemContainer.java:3242-3256: loose keys and keyrings only, not wallets or bags
+    -- ItemContainer.java:3302-3316: loose keys and keyrings only, not wallets or bags
     function c:haveThisKeyId(id)
         for _, it in ipairs(self.items) do
             if it.keyId == id and it.isKey then return it end
@@ -1497,6 +1497,178 @@ v.hotwired = true
 check(K.bagKeyStarts(phoneOnly, v) == false and K.bagKeyStarts(walletOnly, v) == false, "start: hotwired -> vanilla path")
 v.hotwired, walletOnly.vehicle, stranger.vehicle, otherCard.vehicle, phoneOnly.vehicle = nil, nil, nil, nil, nil
 
+-- ------------------------------------------------------------------ the accelerator: same keys as the power key (issue #22)
+H.section("W with the key in a bag (issue #22)")
+do
+    local names = { "getCore", "getNumActivePlayers", "getSpecificPlayer", "isKeyDown", "KeybindId",
+        "MinidoracatVehicleManagerAPI" }
+    local save = {}
+    for _, n in ipairs(names) do save[n] = rawget(_G, n) end
+    local savedActive, passedOn = T.Thruster.active, true
+    local car, other = tesla({ pct = 70 }), tesla({ pct = 70 })
+    car.keyId, other.keyId = v.keyId + 50, v.keyId + 51
+    local engine = { id = "Engine" }
+    car.parts.Engine = engine
+    local cond, quality, keyboard, operational = 100, 100, true, true
+    engine.getCondition = function() return cond end
+    function car:getEngineQuality() return quality end
+    function car:isKeyboardControlled() return keyboard end
+    function car:isOperational() self.opAsked = (self.opAsked or 0) + 1; return operational end
+    function car:isDriver(p) return p.vehicle == self and p.seat ~= 1 end
+    function car:getDriver() return self.drv end
+    function car:isEngineRunning() return self.running == true end
+    -- BaseVehicle.java:7586-7628: from Idle only, the 12V charged before the key is looked at
+    function car:tryStartEngine(haveKey)
+        self.tries = (self.tries or 0) + 1
+        if self.running or self.starting then return end
+        self.charged = (self.charged or 0) + 1
+        if haveKey or self:isHotwired() then self.starting = true else self.noKey = (self.noKey or 0) + 1 end
+    end
+    local function vanilla(p) -- VehicleCommands.lua:10-26; SP CarController.java:334-337
+        local w = p:getVehicle()
+        if w and w:isDriver(p) then w:tryStartEngine(p:getInventory():haveThisKeyId(w:getKeyId()) ~= nil) end
+    end
+    local function reset(p)
+        car.starting, car.running, car.tries, car.charged, car.noKey, car.opAsked = nil, nil, 0, 0, 0, 0
+        car.drv, p.vehicle = p.seat ~= 1 and p or nil, car
+    end
+    local function mpW(p)
+        reset(p)
+        passedOn = T.guardCommand("vehicle", "startEngine", p, {}) == false and passedOn
+        vanilla(p)
+        return car.starting == true
+    end
+    local held = {}
+    KeybindId = { FORWARD = "f", BACKWARD = "b", BRAKE = "k", CRUISE_CONTROL = "c" }
+    isKeyDown = function(k) return held[k] == true end
+    getCore = function()
+        return { getKey = function(_, n) return n == "Forward" and 17 or 31 end,
+            getAltKey = function(_, n) return n == "Forward" and 200 or 208 end }
+    end
+    getNumActivePlayers = function() return 1 end
+    T.Thruster.active = function() return nil end
+    local function spW(p, k)
+        reset(p)
+        if held.f == nil then held.f = true end
+        getSpecificPlayer = function(i) return i == 0 and p or nil end
+        T.onDriveKey(k or 17)
+        local ours = car.starting == true
+        vanilla(p)
+        return ours, car.starting == true
+    end
+    local n = 0
+    local function driver(...) n = n + 1; return player("wdrv" .. n, container(...), car.x, car.y) end
+    local phoneTwo = key(K.PHONE_KEY, other.keyId) -- paired with car, then with other: vanilla sees other's keyId only
+    T.Store.get("phones")[tostring(phoneTwo.id)] = { car.keyId, other.keyId }
+    local bagged = {
+        { "card in a wallet", driver(bag("Base.Wallet", key(K.CARD, car.keyId))) },
+        { "card in a bag", driver(bag("Base.Bag_Schoolbag", key(K.CARD, car.keyId))) },
+        { "phone key in a bag", driver(bag("Base.Bag_Schoolbag", key(K.PHONE_KEY, car.keyId))) },
+        { "loose phone paired last with another car", driver(phoneTwo) },
+    }
+    local wallet = bagged[1][2]
+    local loose, ring = driver(key(K.CARD, car.keyId)), driver(bag("Base.KeyRing", key(K.CARD, car.keyId)))
+    local none, wrong = driver(), driver(bag("Base.Wallet", key(K.CARD, car.keyId + 7)))
+    local rider = driver(bag("Base.Wallet", key(K.CARD, car.keyId)))
+    rider.seat = 1
+
+    local function asked() -- a VehicleManager that lets `yes` drive
+        local log = {}
+        return log, function(yes, why)
+            MinidoracatVehicleManagerAPI = { canUse = function(p, w, code, ctx)
+                log[#log + 1] = { p, w, code, ctx.query == true }
+                return p == yes, p == yes and (why or "OWNER") or "NOT_AUTHORIZED"
+            end }
+        end
+    end
+    for _, side in ipairs({ "MP", "SP" }) do
+        local sp = side == "SP"
+        H.side(false, not sp)
+        local function W(p) if sp then local _, on = spW(p); return on end return mpW(p) end
+        for _, vm in ipairs({ "no VehicleManager", "VehicleManager" }) do
+            local at = side .. ", " .. vm .. ": "
+            for _, c in ipairs(bagged) do
+                MinidoracatVehicleManagerAPI = nil
+                if vm == "VehicleManager" then local _, allow = asked(); allow(c[2]) end
+                check(W(c[2]) and car.charged == 1 and car.noKey == 0, at .. c[1] .. ": starts, 12V charged once, no missing-key icon")
+            end
+            MinidoracatVehicleManagerAPI = nil
+            if vm == "VehicleManager" then local _, allow = asked(); allow(none) end
+            check(not W(none) and car.charged == 1 and car.noKey == 1, at .. "no key: vanilla's refusal, as before")
+            check(not W(wrong) and car.noKey == 1, at .. "another car's card in the wallet: does not start")
+        end
+        MinidoracatVehicleManagerAPI = nil
+        check(W(loose) and car.tries == 1 and W(ring) and car.tries == 1, side .. ": loose card or keyring: vanilla's start alone")
+        car.hotwired = true
+        check(W(wallet) and car.tries == 1, side .. ": hotwired: vanilla's start alone")
+        car.hotwired = nil
+        check(not W(rider) and car.tries == 0, side .. ": a passenger's card: nothing")
+        cond = 0
+        W(wallet)
+        check(car.tries == 1, side .. ": drive unit at 0% condition: vanilla's try alone")
+        cond, quality = 100, 0
+        W(wallet)
+        check(car.tries == 1, side .. ": drive unit at quality 0: vanilla's try alone")
+        quality = 100
+        -- VehicleManager: refused = no start from us; UNCLAIMED and an admin override start. A real use, on its record
+        local log, allow = asked()
+        allow(nil)
+        check(not W(wallet) and car.noKey == 1 and log[1][3] == "DRIVE" and log[#log][4] == false,
+            side .. ": VehicleManager refuses DRIVE: the bagged card does not start it, and the refusal goes on its record")
+        allow(wallet, "UNCLAIMED")
+        check(W(wallet), side .. ": VehicleManager, nobody's car: starts")
+        allow(wallet, "ADMIN")
+        check(W(wallet) and log[#log][4] == false, side .. ": VehicleManager admin override: starts, on its record")
+        -- W while the motor runs or is starting asks nobody
+        MinidoracatVehicleManagerAPI = nil
+        local log2, allow2 = asked()
+        allow2(wallet)
+        reset(wallet)
+        car.running = true
+        getSpecificPlayer = function() return wallet end
+        if sp then T.onDriveKey(17) else T.guardCommand("vehicle", "startEngine", wallet, {}) end
+        car.running, car.starting = nil, true
+        if sp then T.onDriveKey(17) else T.guardCommand("vehicle", "startEngine", wallet, {}) end
+        check(car.tries == 0 and #log2 == 0, side .. ": motor running or starting: no try, VehicleManager not asked")
+        MinidoracatVehicleManagerAPI = nil
+    end
+
+    check(passedOn, "MP: the command always goes on to vanilla")
+
+    -- SP: only where the car controller itself would start it
+    H.side(false, false)
+    check(spW(wallet, 200), "SP: the binding's second key starts it too")
+    held = { f = true, b = true }
+    check(not spW(wallet, 31), "SP: reverse: no")
+    held = { f = true, k = true }
+    check(not spW(wallet), "SP: W with the brake held: no")
+    held = { f = false }
+    check(not spW(wallet), "SP: W of a Ctrl+W binding without Ctrl: no")
+    held = {}
+    check(not spW(wallet, 30), "SP: another key: no")
+    H.paused = true
+    check(not spW(wallet), "SP: paused: no")
+    H.paused = false
+    keyboard = false
+    check(not spW(wallet), "SP: a controller's player, or a towed car: no")
+    keyboard, operational = true, false
+    check(not spW(wallet) and car.opAsked == 1, "SP: the car takes no input (a tire missing): no")
+    operational = true
+    local md = T.Battery.part(car):getModData()
+    md.chg = {}
+    check(not spW(wallet) and car.opAsked == 0, "SP: plugged in: no, and the cable's hold is not run an extra time")
+    md.chg = nil
+    T.Thruster.active = function() return {} end
+    check(not spW(wallet) and car.opAsked == 0, "SP: thruster action: no, and its hold is not run an extra time")
+    T.Thruster.active = function() return nil end
+    check(spW(wallet), "SP: and with all of that gone it starts")
+
+    T.Store.get("phones")[tostring(phoneTwo.id)] = nil
+    T.Thruster.active = savedActive
+    for _, name in ipairs(names) do rawset(_G, name, save[name]) end
+    H.side(false, true)
+end
+
 -- ------------------------------------------------------------------ one phone key, several cars (app v2)
 H.section("one phone key, several cars")
 local carA, carB = tesla({ pct = 70 }), tesla({ pct = 60 })
@@ -2069,7 +2241,7 @@ do
     drv.inv:AddItem(sack)
     check(K.phoneKey(drv, pc) == phone and leave(ISExitVehicle) == false, "a start asked a moment ago, the phone key in a bag: goes")
     drv.inv:Remove(sack)
-    -- on a key ring vanilla does take it (ItemContainer.java:3290-3301 returns the key, not the ring)
+    -- on a key ring vanilla does take it (ItemContainer.java:3302-3316 returns the key, not the ring)
     local ring = bag("Base.KeyRing", phone)
     drv.inv:AddItem(ring)
     check(leave(ISExitVehicle) == true, "... on a key ring: waits")

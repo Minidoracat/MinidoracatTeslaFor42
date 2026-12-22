@@ -147,6 +147,7 @@ do
     end
     getNumActivePlayers = function() return 1 end
     getSpecificPlayer = function(i) return i == 0 and drv or nil end
+    v.isKeyboardControlled = function() return false end -- the start with a bagged key is test_keys' (issue #22)
     p:setContainerContentAmount(25)
     p:getModData().sentKwh = 25
     T.onDriveKey(30)
