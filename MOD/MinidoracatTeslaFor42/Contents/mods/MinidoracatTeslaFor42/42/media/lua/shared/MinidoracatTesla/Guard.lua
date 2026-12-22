@@ -18,17 +18,35 @@ local function neutralize(args)
 end
 
 -- The accelerator with the key in a wallet or bag, or on a phone paired last with another car (issue #22): vanilla's own
--- start looks with haveThisKeyId only, the power key with K.bagKeyStarts too (Keys.lua). Started here just before it:
--- vanilla then finds the motor not Idle and does nothing, no second 12V charge, no missing-key icon (BaseVehicle.java:
--- 7586-7628). VehicleManager's guard is on the start action, which this never runs, so it is asked here (vmRefusal is
--- nil without it). A drive unit at condition or quality 0 is left to vanilla: that failed start does not wait for Idle,
--- so two would draw zombies twice.
+-- start looks with haveThisKeyId only, the power key with K.bagKeyStarts too (Keys.lua). VehicleManager's guard is on
+-- the start action, which the accelerator never runs, so it is asked here (vmRefusal is nil without it).
+local function bagKeyMay(player, v)
+    return v:isDriver(player) and not v:isEngineRunning() and not v:isEngineStarted()
+        and T.Keys.bagKeyStarts(player, v) and not T.vmRefusal(player, v, { "DRIVE" })
+end
+-- MP: started just before vanilla's handler, which then finds the motor not Idle and does nothing: no second 12V charge,
+-- no missing-key icon (BaseVehicle.java:7586-7628). A drive unit at condition or quality 0 is left to vanilla: that
+-- failed start does not wait for Idle, so two would draw zombies twice.
 local function bagKeyStart(player, v)
     local engine = v:getPartById("Engine")
-    if not v:isDriver(player) or v:isEngineRunning() or v:isEngineStarted()
-        or not engine or engine:getCondition() <= 0 or v:getEngineQuality() <= 0
-        or not T.Keys.bagKeyStarts(player, v) or T.vmRefusal(player, v, { "DRIVE" }) then return end
-    v:tryStartEngine(true)
+    if engine and engine:getCondition() > 0 and v:getEngineQuality() > 0 and bagKeyMay(player, v) then v:tryStartEngine(true) end
+end
+-- SP: the car controller starts the motor itself, the frame after it reads W (IsoPlayer.java:4325-4341), once per press
+-- (engineStartingFromKeyboard, CarController.java:329-345). A start from here would not count as that one: a failed one
+-- (empty pack, W held) would be tried and charged again. So the car counts as hotwired for the few frames until then,
+-- and whether this press starts anything (brake, cable, aiming, a controller, cruise...) stays the controller's to say.
+-- OnTickEvenPaused: a pause in between does not leave it on.
+local LEND_FRAMES = 5 -- 2 are needed
+local function lendKey(v)
+    local n = 0
+    local function tick()
+        n = n + 1
+        if n < LEND_FRAMES and not v:isEngineStarted() then return end
+        Events.OnTickEvenPaused.Remove(tick)
+        v:setHotwired(false)
+    end
+    v:setHotwired(true)
+    Events.OnTickEvenPaused.Add(tick)
 end
 
 function T.guardCommand(module, command, player, args)
@@ -65,10 +83,6 @@ end
 -- A controller's trigger has no key event: a pack that died with charge left is cleared at the motor's next
 -- once-a-second check (Core.lua CheckEngine.Battery), so at most one start runs and shuts off within a second.
 -- For the same reason a key in a bag starts the motor on this key only, not on a trigger (the power key does).
-local function forwardHeld() -- as the controller reads it, bindings' modifiers included (CarController.java:153-225)
-    return isKeyDown(KeybindId.FORWARD) and not (isKeyDown(KeybindId.BACKWARD) or isKeyDown(KeybindId.BRAKE)
-        or isKeyDown(KeybindId.CRUISE_CONTROL))
-end
 function T.onDriveKey(key)
     local core = getCore()
     -- the bound keys themselves, modifiers aside (not isKey): the controller reads every key held, so W held then Ctrl
@@ -80,11 +94,8 @@ function T.onDriveKey(key)
         local v = p and p:getVehicle()
         local part = v and v:getDriver() == p and T.isTesla(v) and T.Battery.part(v)
         if part and T.Battery.dead(part) and T.Battery.check then T.Battery.check(v, part) end
-        -- only where the controller would start it: player 0's keyboard, not towed, not paused, nothing holding its input
-        -- back. The cable and a thruster action are asked before isOperational: their own holds (Core.lua
-        -- CheckOperate.Battery) count the calls
-        if part and v:isKeyboardControlled() and not isGamePaused() and part:getModData().chg == nil
-            and not T.Thruster.active() and forwardHeld() and v:isOperational() then bagKeyStart(p, v) end
+        -- the keyboard drives player 0's car only
+        if part and v:isKeyboardControlled() and isKeyDown(KeybindId.FORWARD) and bagKeyMay(p, v) then lendKey(v) end
     end
 end
 if not isClient() and not isServer() then Events.OnKeyStartPressed.Add(T.onDriveKey) end

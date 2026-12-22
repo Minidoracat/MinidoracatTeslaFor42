@@ -1504,16 +1504,16 @@ do
         "MinidoracatVehicleManagerAPI" }
     local save = {}
     for _, n in ipairs(names) do save[n] = rawget(_G, n) end
-    local savedActive, passedOn = T.Thruster.active, true
+    local passedOn, ticks = true, H.count("OnTickEvenPaused")
     local car, other = tesla({ pct = 70 }), tesla({ pct = 70 })
     car.keyId, other.keyId = v.keyId + 50, v.keyId + 51
     local engine = { id = "Engine" }
     car.parts.Engine = engine
-    local cond, quality, keyboard, operational = 100, 100, true, true
+    local cond, quality, keyboard = 100, 100, true
     engine.getCondition = function() return cond end
     function car:getEngineQuality() return quality end
     function car:isKeyboardControlled() return keyboard end
-    function car:isOperational() self.opAsked = (self.opAsked or 0) + 1; return operational end
+    function car:setHotwired(b) self.hotwired = b or nil end
     function car:isDriver(p) return p.vehicle == self and p.seat ~= 1 end
     function car:getDriver() return self.drv end
     function car:isEngineRunning() return self.running == true end
@@ -1529,7 +1529,7 @@ do
         if w and w:isDriver(p) then w:tryStartEngine(p:getInventory():haveThisKeyId(w:getKeyId()) ~= nil) end
     end
     local function reset(p)
-        car.starting, car.running, car.tries, car.charged, car.noKey, car.opAsked = nil, nil, 0, 0, 0, 0
+        car.starting, car.running, car.tries, car.charged, car.noKey = nil, nil, 0, 0, 0
         car.drv, p.vehicle = p.seat ~= 1 and p or nil, car
     end
     local function mpW(p)
@@ -1546,15 +1546,38 @@ do
             getAltKey = function(_, n) return n == "Forward" and 200 or 208 end }
     end
     getNumActivePlayers = function() return 1 end
-    T.Thruster.active = function() return nil end
+    -- SP frames after the key's event: OnTickEvenPaused, then the driver's update: the controller acts on the pedals read
+    -- the frame before, once per press while the motor is Idle (IsoPlayer.java:4325-4341, CarController.java:329-345)
+    local takesInput, dies, pedal, pressed = true, false, false, false
+    local function frames(p, count)
+        for _ = 1, count do
+            H.fire("OnTickEvenPaused")
+            if not H.paused then
+                if pedal and not pressed and not car.starting and not car.running then
+                    pressed = true
+                    vanilla(p)
+                    car.diesIn = dies and 4 or nil
+                elseif car.diesIn then -- a failed start is back to Idle 1.5 s later (VehicleEngine.java:212-214)
+                    car.diesIn = car.diesIn - 1
+                    if car.diesIn == 0 then car.starting, car.diesIn = nil, nil end
+                end
+                if not pedal then pressed = false end
+                if takesInput then pedal = held.f == true and not held.b and not held.k end
+            end
+        end
+    end
+    local lent
     local function spW(p, k)
         reset(p)
+        pedal, pressed, car.diesIn = false, false, nil
         if held.f == nil then held.f = true end
         getSpecificPlayer = function(i) return i == 0 and p or nil end
+        local was = car.hotwired
         T.onDriveKey(k or 17)
-        local ours = car.starting == true
-        vanilla(p)
-        return ours, car.starting == true
+        lent = car.hotwired and not was
+        frames(p, 12)
+        check(car.hotwired == was and H.count("OnTickEvenPaused") == ticks, "SP: the car is hotwired only if it was, no handler left")
+        return car.starting == true
     end
     local n = 0
     local function driver(...) n = n + 1; return player("wdrv" .. n, container(...), car.x, car.y) end
@@ -1584,7 +1607,7 @@ do
     for _, side in ipairs({ "MP", "SP" }) do
         local sp = side == "SP"
         H.side(false, not sp)
-        local function W(p) if sp then local _, on = spW(p); return on end return mpW(p) end
+        local W = sp and spW or mpW
         for _, vm in ipairs({ "no VehicleManager", "VehicleManager" }) do
             local at = side .. ", " .. vm .. ": "
             for _, c in ipairs(bagged) do
@@ -1629,42 +1652,45 @@ do
         if sp then T.onDriveKey(17) else T.guardCommand("vehicle", "startEngine", wallet, {}) end
         car.running, car.starting = nil, true
         if sp then T.onDriveKey(17) else T.guardCommand("vehicle", "startEngine", wallet, {}) end
-        check(car.tries == 0 and #log2 == 0, side .. ": motor running or starting: no try, VehicleManager not asked")
+        check(car.tries == 0 and #log2 == 0 and not car.hotwired, side .. ": motor running or starting: no try, VehicleManager not asked")
         MinidoracatVehicleManagerAPI = nil
     end
 
     check(passedOn, "MP: the command always goes on to vanilla")
 
-    -- SP: only where the car controller itself would start it
+    -- SP: whether and when a press starts the motor is the controller's to say
     H.side(false, false)
+    dies = true
+    check(not spW(wallet) and car.tries == 1 and car.charged == 1 and car.noKey == 0,
+        "SP: a start that fails (empty pack) with W held: one try, 12V charged once")
+    dies = false
     check(spW(wallet, 200), "SP: the binding's second key starts it too")
-    held = { f = true, b = true }
-    check(not spW(wallet, 31), "SP: reverse: no")
-    held = { f = true, k = true }
-    check(not spW(wallet), "SP: W with the brake held: no")
+    held = { f = true, c = true }
+    check(spW(wallet), "SP: with the cruise key held (cruise presses the accelerator itself): starts")
+    held = { f = false, b = true }
+    check(not spW(wallet, 31) and not lent, "SP: reverse: no")
     held = { f = false }
-    check(not spW(wallet), "SP: W of a Ctrl+W binding without Ctrl: no")
+    check(not spW(wallet) and not lent, "SP: W of a Ctrl+W binding without Ctrl: no")
     held = {}
-    check(not spW(wallet, 30), "SP: another key: no")
-    H.paused = true
-    check(not spW(wallet), "SP: paused: no")
-    H.paused = false
+    check(not spW(wallet, 30) and not lent, "SP: another key: no")
     keyboard = false
-    check(not spW(wallet), "SP: a controller's player, or a towed car: no")
-    keyboard, operational = true, false
-    check(not spW(wallet) and car.opAsked == 1, "SP: the car takes no input (a tire missing): no")
-    operational = true
-    local md = T.Battery.part(car):getModData()
-    md.chg = {}
-    check(not spW(wallet) and car.opAsked == 0, "SP: plugged in: no, and the cable's hold is not run an extra time")
-    md.chg = nil
-    T.Thruster.active = function() return {} end
-    check(not spW(wallet) and car.opAsked == 0, "SP: thruster action: no, and its hold is not run an extra time")
-    T.Thruster.active = function() return nil end
+    spW(wallet)
+    check(not lent, "SP: split screen, another player's car: not touched")
+    keyboard = true
+    held = { f = true, k = true }
+    check(not spW(wallet) and car.tries == 0, "SP: W with the brake held: no")
+    held = {}
+    takesInput = false
+    check(not spW(wallet) and car.tries == 0, "SP: the controller takes no input (cable, thruster, aiming, a tire missing): no")
+    takesInput = true
+    frames(wallet, 3)
+    check(car.noKey == 1, "SP: and the key is not lent any more when it does again")
+    H.paused = true
+    check(not spW(wallet) and car.tries == 0, "SP: paused: no")
+    H.paused = false
     check(spW(wallet), "SP: and with all of that gone it starts")
 
     T.Store.get("phones")[tostring(phoneTwo.id)] = nil
-    T.Thruster.active = savedActive
     for _, name in ipairs(names) do rawset(_G, name, save[name]) end
     H.side(false, true)
 end
