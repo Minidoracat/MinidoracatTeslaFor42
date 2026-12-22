@@ -21,8 +21,8 @@ end
 -- start looks with haveThisKeyId only, the power key with K.bagKeyStarts too (Keys.lua). VehicleManager is asked here
 -- (vmRefusal is nil without it): up to 0.20.1 it guards only the start action, which the accelerator never runs, and
 -- later ones tryStartEngine, which SP's controller calls from Java, past any guard on the Lua side.
--- Plugged in, W is no way to start the car (it says to unplug it, client ChargerMenu.lua) but the start does reach us:
--- with the motor off the controller drops our forced brake every update (park, CarController.java:345-354,985-990).
+-- Plugged in, W is no way to start the car: the driver's client holds it back and says to unplug (ChargerMenu.lua
+-- T.onPluggedDrive), so a start that still reaches us (W went down just before the plug) is left to vanilla.
 -- query: as T.vmRefusal.
 local function bagKeyMay(player, v, query)
     local pack = T.Battery.part(v) -- nil: no car, or not a Tesla

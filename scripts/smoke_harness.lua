@@ -346,6 +346,7 @@ function H.player(o)
         return math.abs(self.x - x) + math.abs(self.y - y)
     end
     function p:isDead() return self.dead == true end
+    function p:isBlockMovement() return false end
     function p:isBuildCheat() return self.buildCheat == true end -- an admin's build cheat (IsoGameCharacter.java:12113)
     function p:getRole() local me = self return { hasCapability = function() return me._admin == true end } end
     function p:getInventory()

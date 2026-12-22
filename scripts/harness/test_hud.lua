@@ -1283,8 +1283,17 @@ do
     keys.back = nil
     check(held(3) == 3, "motor off, no pedal: controls live")
     keys.fwd, speed = true, 3
-    held(2)
-    check(speed == 1 and set == 1, "fast forward: the pedal still ends it, once")
+    check(held(2) == 0 and speed == 1 and set == 1, "fast forward: the pedal still ends it, once, and is held back")
+    speed = 0
+    check(held(2) == 0 and set == 1, "paused: stays paused")
+    speed, drv.isBlockMovement = 3, function() return true end
+    check(held(2) == 0 and speed == 3, "fast forward under the world map (S works its legend): left alone")
+    speed, drv.isBlockMovement = 1, function() return false end
+    for _, kmh in ipairs({ 5, -10 }) do -- the game parks these every update (CarController.java:349, signed)
+        tesla.speed = kmh
+        check(held(60) == 0 and b1 == 0, "motor off, " .. kmh .. " km/h: held back")
+    end
+    tesla.speed = 0
     tesla.running = true
     check(held(1) == 0 and b1 == 1, "motor switched on with W still down: braked from the first frame")
     tesla.running = false
@@ -1299,6 +1308,7 @@ do
     part:getModData().chg = nil
     check(held(1) == 1, "unplugged with W still down: the pedal reaches the car on the next frame")
     keys.fwd, tesla.running = nil, true
+    getGameSpeed, setGameSpeed = nil, nil
 end
 T.Battery.part(tesla):getModData().chg = nil
 tesla.driver, tesla.running = nil, false

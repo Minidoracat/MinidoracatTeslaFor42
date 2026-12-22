@@ -815,9 +815,10 @@ end
 -- driver's client, so this is where it is stopped; the server still unplugs a car that got away (Charging checkCable).
 -- Plugged in, T.onPluggedDrive (client ChargerMenu.lua) brakes the car while a pedal is down and says why; with the
 -- motor on it holds the input back only on the frames it renews the brake, so the controls stay live (a pedal held
--- since before the plug is braked too) and the brake key works; with it off, all the while (issue #23). Cruise
--- control presses the accelerator by itself (CarController.java:242-246): switched off. A Roadster Rocket flying with
--- its motor off: client Thruster.lua H.offHold keeps vanilla from starting it again on W.
+-- since before the plug is braked too) and the brake key works; with it off, all the while unless the car rolls
+-- forward over 5 km/h (issue #23). Cruise control presses the accelerator by itself (CarController.java:242-246):
+-- switched off. A Roadster Rocket flying with its motor off: client Thruster.lua H.offHold keeps vanilla from starting
+-- it again on W.
 function T.CheckOperate.Battery(vehicle, part)
     local hold = T.Thruster and T.Thruster.offHold -- nil on a dedicated server
     if hold and hold(vehicle) then return false end
