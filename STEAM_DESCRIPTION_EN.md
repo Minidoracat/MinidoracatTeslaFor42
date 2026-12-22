@@ -2,7 +2,7 @@
 Ten cars to find, and one of them flips and flies.
 
 [img]https://images.steamusercontent.com/ugc/12146567883989809779/CBED4E5A2710917D2EFE57166E3761944C504334/[/img]
-[i]The Roadster Rocket leaps up on the spot, rolls over once and lands on its thrusters.[/i] ▶ [url=https://youtu.be/MTa106W0PW8]Watch the trailer[/url]
+[i]The Roadster Rocket leaps up on the spot, rolls over once and lands on its thrusters.[/i] ▶ [url=https://youtu.be/MTa106W0PW8]Watch the trailer[/url] | [url=https://youtu.be/GVMXVp5H-QM]한국어[/url] | [url=https://youtu.be/kY9aUnHsrGw]Español[/url]
 
 Required: just this mod | Single player and multiplayer | Can be added mid-save
 ⚠️ [b]Read the full guide before removing it[/b]: Teslas and the trailer turn into other vehicles, the mod's items vanish, and cargo can be lost too.
