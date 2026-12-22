@@ -32,7 +32,7 @@ check(D.max >= 2 * 20 and G.max < D.max and CR.LIMITS.motor.max == 10 and CR.LIM
 -- every row names a real command (a typo would quietly fall back to `default`): its handler is assigned somewhere
 -- (lists the files like smoke_harness.lua does: `ls` in a POSIX shell, else cmd's `dir`, which prints whole paths)
 local MEDIA_LUA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua"
-local handlers, scanned, dir = {}, 0, nil
+local handlers, scanned, dir = { startEngine = true }, 0, nil -- vanilla's own command, counted by Guard.lua
 local lister = io.popen('ls -R "' .. MEDIA_LUA .. '" 2>/dev/null || dir /s /b "' .. MEDIA_LUA:gsub("/", "\\") .. '\\*.lua" 2>nul')
 for line in lister:lines() do
     line = line:gsub("\r$", "")

@@ -1,6 +1,6 @@
 -- Key card and phone key (user 2026-10-26: "like the real car"; owner's manual, Keys).
 -- Both are vanilla Key items (ItemType base:key) carrying the car's keyId, so vanilla unlock, start and ignition accept
--- them (ItemContainer.haveThisKeyId, ItemContainer.java:3242-3256). Rules here are shared by the server handlers
+-- them (ItemContainer.haveThisKeyId, ItemContainer.java:3302-3316). Rules here are shared by the server handlers
 -- (server/MinidoracatTesla/KeyActions.lua) and the client menus (client/MinidoracatTesla/KeysUI.lua).
 require "MinidoracatTesla/Core"
 
@@ -227,7 +227,7 @@ end
 -- Phone key in a bag or belt bag, or one whose item keyId is another car (a phone paired with several, K.pairedWith):
 -- pulling a locked door's handle unlocks that door, as the real car does with the phone in a pocket or bag. Vanilla
 -- canUnlockDoor only sees loose keys and keyrings with this keyId (BaseVehicle.java:1287-1314 ->
--- ItemContainer.java:3290-3304), so without VehicleManager's virtual key (no VM, VirtualKey off, or an unclaimed car) the vanilla unlock action would fail; whole-car unlock runs
+-- ItemContainer.java:3302-3316), so without VehicleManager's virtual key (no VM, VirtualKey off, or an unclaimed car) the vanilla unlock action would fail; whole-car unlock runs
 -- after ISOpenVehicleDoor:complete below so VirtualKey mode (where VM unlocks or skips complete) shares the same rule.
 -- Runs right before the unlock action toggles the lock: in start() in SP (ISUnlockVehicleDoor.lua:22-36), in complete()
 -- on the server (:55-76); never on an MP client. Key cards keep vanilla rules (loose: auto; in wallet: tap reader).
@@ -365,8 +365,9 @@ end
 -- (K.pairedWith), also starts the car: the real one drives with the phone in a pocket or bag, and the card works from a
 -- wallet like the phone (user 2026-10-31, after a Workshop comment). Vanilla complete()
 -- passes haveKey from haveThisKeyId only (ISStartVehicleEngine.lua:29); here tryStartEngine(true) instead. complete()
--- runs on the server in MP, locally in SP. No key goes into the ignition: the Starting state's setKeysInIgnition looks
--- with haveThisKeyId too (BaseVehicle.java:7525,7544 -> :8690-8724), finds nothing and sends no putKeyInIgnition, so
+-- runs on the server in MP, locally in SP; the accelerator runs no action (Guard.lua bagKeyStart does the same there).
+-- No key goes into the ignition: the Starting state's setKeysInIgnition looks
+-- with haveThisKeyId too (BaseVehicle.java:7500,7519 -> :8678), finds nothing and sends no putKeyInIgnition, so
 -- no extra "container already has id" (pitfalls.md). A key loose or on a keyring: vanilla (into the ignition; the card
 -- stays there, on the console reader; the phone key comes back to its driver when the start ends, KeysUI.lua phoneBack).
 function K.bagKeyStarts(chr, vehicle)
