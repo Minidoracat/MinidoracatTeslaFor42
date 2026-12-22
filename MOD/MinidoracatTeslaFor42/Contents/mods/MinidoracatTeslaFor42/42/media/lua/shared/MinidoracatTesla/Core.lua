@@ -808,16 +808,16 @@ function T.CheckEngine.Battery(vehicle, part)
     return B.usable(part) and vehicle:hasEnoughGasToRun()
 end
 
--- GasTank checkOperate: the local driver's input reaches the car only while this is true (BaseVehicle.java:4616-4625
--- isOperational -> CarController.updateControls, called each frame for the local driver from IsoPlayer.java:4386-4387;
+-- GasTank checkOperate: the local driver's input reaches the car only while this is true (BaseVehicle.java:4670-4680
+-- isOperational -> CarController.updateControls, called each frame for the local driver from IsoPlayer.java:4325-4341;
 -- vanilla tires have the same per-frame hook, Vehicles.CheckOperate.Tire). Plugged in = no driving: "Model Y does not
 -- shift out of Park while a charge cable is plugged in" (owner's manual, Shifting). MP driving physics run on the
 -- driver's client, so this is where it is stopped; the server still unplugs a car that got away (Charging checkCable).
--- Plugged in, T.onPluggedDrive (client ChargerMenu.lua) brakes the car while a pedal is down and says why; it holds
--- the input back only on the frames it renews the brake, so the controls stay live (a pedal held since before the
--- plug is braked too) and the brake key works. Cruise control presses the accelerator by itself
--- (CarController.java:242-246): switched off. A Roadster Rocket flying with its motor off: client Thruster.lua
--- H.offHold keeps vanilla from starting it again on W.
+-- Plugged in, T.onPluggedDrive (client ChargerMenu.lua) brakes the car while a pedal is down and says why; with the
+-- motor on it holds the input back only on the frames it renews the brake, so the controls stay live (a pedal held
+-- since before the plug is braked too) and the brake key works; with it off, all the while (issue #23). Cruise
+-- control presses the accelerator by itself (CarController.java:242-246): switched off. A Roadster Rocket flying with
+-- its motor off: client Thruster.lua H.offHold keeps vanilla from starting it again on W.
 function T.CheckOperate.Battery(vehicle, part)
     local hold = T.Thruster and T.Thruster.offHold -- nil on a dedicated server
     if hold and hold(vehicle) then return false end

@@ -375,7 +375,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [list]
 [*] [b]Plug in[/b]: stand at the charger, right-click it and choose Plug in charge cable: <car>; every Tesla the cable reaches is listed (cable length: about 6 tiles for the Wall Connector, 5 for the Mobile Connector and the Supercharger).
 [*] [b]Who can plug in or unplug[/b]: on an unclaimed car any one of these is enough: all doors are unlocked, you carry this car's key, the key is in the ignition, the car is hotwired, or the vanilla sandbox option Easy Use is on. A car claimed in Vehicle Manager goes by its Fuel permission alone. Otherwise the rows are grey (see the FAQ What can I do without the key?). A charger you placed yourself has an exception; see the FAQ Someone else's car is plugged into my charger. What now?
-[*] [b]Motor on is fine[/b]: the car only has to stand still; you can also start it while plugged in.
+[*] [b]Motor on is fine[/b]: the car only has to stand still; you can also start it while plugged in, with the power button or the N key (the throttle does not start it).
 [*] [b]No driving off plugged in[/b]: throttle or reverse says Unplug the charge cable first and the dashboard shows P; unplug and drive away.
 [*] [b]Auto unplug[/b]: towed or pushed past the cable's reach, the car is unplugged and you are told.
 [*] [b]Charging speed[/b]: 11.5 kW at the Wall Connector, 7.6 kW at the Mobile Connector; for how long each car takes, see the table in Battery and range.

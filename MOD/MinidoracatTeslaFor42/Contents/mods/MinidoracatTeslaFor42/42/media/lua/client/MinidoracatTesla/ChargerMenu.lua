@@ -206,6 +206,10 @@ Events.OnGameStart.Add(C.guardMoveCursor)
 -- millisecond of the call, so it is renewed every BRAKE_MS and that frame's input is held back, never two calls in a
 -- row: the one after a renewal updates under that brake, so the controls refresh at least every other frame whatever
 -- the frame time (< 1 s), and a pedal held since before the plug is braked too and clears on release.
+-- With the motor off the game parks a car up to 5 km/h on every update, that brake and the pedals forgotten
+-- (CarController.java:347-353,983-993): a frame held back is then only the pedal let go and pressed again, and the
+-- controller tries the start again, 2.5% of the 12V each time (:329-345, issue #23). So all the input is held back:
+-- plugged in, the pedal does not start the motor, the power button and the engine key do.
 -- Says why at most every HINT_MS.
 C.HINT_MS = 3000
 C.BRAKE_MS = 500
@@ -222,6 +226,11 @@ function T.onPluggedDrive(vehicle)
     if now >= hintAt then
         hintAt = now + C.HINT_MS
         HaloTextHelper.addBadText(p, getText("IGUI_MinidoracatTesla_Deny_CABLE_PLUGGED"))
+    end
+    if not vehicle:isEngineRunning() and vehicle:getCurrentSpeedKmHour() <= 5 then
+        brakeAt[vehicle], renewed[vehicle] = nil, nil -- parked, brake forgotten: a motor coming on gets a new one at once
+        if getGameSpeed() > 1 then setGameSpeed(1) end -- as the pedal does (CarController.java:262)
+        return true
     end
     if renewed[vehicle] or now - (brakeAt[vehicle] or 0) < C.BRAKE_MS then renewed[vehicle] = nil; return false end
     brakeAt[vehicle], renewed[vehicle] = now, true

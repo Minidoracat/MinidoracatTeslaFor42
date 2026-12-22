@@ -1684,7 +1684,7 @@ do
         quality = 100
         local pack = T.Battery.part(car):getModData()
         pack.chg = { kind = "WallConnector" }
-        check(not press(wallet) and car.charged == 1 and drawn, side .. ": plugged in: vanilla's try alone, as before")
+        check(not press(wallet) and car.charged == 1 and drawn, side .. ": plugged in as W goes down (then held back, test_hud.lua): vanilla's try alone")
         pack.chg = nil
         -- VehicleManager: refused = no start from us; UNCLAIMED and an admin override start. A real use, on its record
         local log, allow = asked()

@@ -1260,6 +1260,46 @@ for _, ms in ipairs({ 16, 600 }) do
     check(gas <= 1 and fwd == false, ms .. " ms frames, accelerator held since before the plug: at most the first frame on gas ("
         .. gas .. "), released -> forward clears")
 end
+-- the motor off (issue #23): a frame held back now and then made the controller try the start again, 2.5% of the 12V each
+do
+    local b1, speed, set = 0, 1, 0
+    getGameSpeed = function() return speed end
+    setGameSpeed = function(n) speed, set = n, set + 1 end
+    tesla.setForceBrake = function() b1 = b1 + 1 end
+    local function held(frames) -- how many frames' input reached the car
+        local through = 0
+        for _ = 1, frames do
+            H.advanceMs(16)
+            if T.CheckOperate.Battery(tesla, part) then through = through + 1 end
+        end
+        return through
+    end
+    H.advanceMs(3001)
+    tesla.running, halo, keys.fwd = false, nil, true
+    check(held(375) == 0 and b1 == 0 and set == 0 and halo == "IGUI_MinidoracatTesla_Deny_CABLE_PLUGGED",
+        "motor off, W held 6 s: no frame reaches the car, so no start is tried; the hint says why")
+    keys.fwd, keys.back = nil, true
+    check(held(60) == 0, "motor off, reverse held: held back too")
+    keys.back = nil
+    check(held(3) == 3, "motor off, no pedal: controls live")
+    keys.fwd, speed = true, 3
+    held(2)
+    check(speed == 1 and set == 1, "fast forward: the pedal still ends it, once")
+    tesla.running = true
+    check(held(1) == 0 and b1 == 1, "motor switched on with W still down: braked from the first frame")
+    tesla.running = false
+    held(1)
+    tesla.running = true
+    check(held(1) == 0 and b1 == 2, "off and on again within BRAKE_MS: a new brake, the old one went with the motor")
+    tesla.running, tesla.speed = false, 5.1
+    held(1) -- the frame after a renewal always goes through
+    H.advanceMs(C.BRAKE_MS)
+    check(held(1) == 0 and held(1) == 1 and b1 == 3, "motor off, rolling over 5 km/h: braked as before")
+    tesla.speed, keys.fwd = 0, true
+    part:getModData().chg = nil
+    check(held(1) == 1, "unplugged with W still down: the pedal reaches the car on the next frame")
+    keys.fwd, tesla.running = nil, true
+end
 T.Battery.part(tesla):getModData().chg = nil
 tesla.driver, tesla.running = nil, false
 h:update(); h:update(); h:update()
