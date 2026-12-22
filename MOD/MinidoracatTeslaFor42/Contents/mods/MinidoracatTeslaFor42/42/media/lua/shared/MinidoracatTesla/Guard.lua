@@ -29,6 +29,15 @@ local function bagKeyMay(player, v, query)
     return pack and pack:getModData().chg == nil and v:isDriver(player) and not v:isEngineRunning()
         and not v:isEngineStarted() and T.Keys.bagKeyStarts(player, v) and not T.vmRefusal(player, v, { "DRIVE" }, query)
 end
+-- A start sure to fail (volts: the 12V once charged for it; VehicleEngine.java:310-316) is not begun, the driver is told
+-- why. The motor would come back to Idle with W still down, and a drunk driver's controller drops the pedals while it is
+-- not Idle (CarController.java:188-195,343-345): it would try again, a second 12V charge for the same press.
+local function canStart(player, v, volts)
+    local why = nil
+    if not v:hasEnoughGasToRun() then why = "CANT_START" elseif volts < 0.1 then why = "NO_12V" end
+    if why then T.deny(player, why, v:getId()) end
+    return not why
+end
 -- MP: started just before vanilla's handler, which then finds the motor not Idle and does nothing: no second 12V charge,
 -- no missing-key icon (BaseVehicle.java:7586-7628). A drive unit at condition or quality 0 is left to vanilla: that
 -- failed start does not wait for Idle, so two would draw zombies twice. A VehicleManager that guards tryStartEngine puts
@@ -37,18 +46,19 @@ local function bagKeyStart(player, v)
     local engine = v:getPartById("Engine")
     if not (engine and engine:getCondition() > 0 and v:getEngineQuality() > 0) then return end
     local guards = MinidoracatVehicleManager and MinidoracatVehicleManager.Guards
-    if bagKeyMay(player, v, guards ~= nil and guards.wrapStart ~= nil) then v:tryStartEngine(true) end
+    if bagKeyMay(player, v, guards ~= nil and guards.R.wrapped.tryStartEngine == true)
+        and canStart(player, v, v:getBatteryCharge() - 0.025) then v:tryStartEngine(true) end
 end
 -- SP: the car controller tries the start itself, from Java, once per press (engineStartingFromKeyboard,
 -- CarController.java:329-345). Not finding the key it charges the 12V its 0.025, shows the missing-key icon and leaves the
 -- motor Idle (BaseVehicle.java:7595-7611). That try is let happen, seen by its charge, and only the start it refused is
--- begun here: engineDoStarting charges nothing (VehicleEngine.java:348-353), and one that then fails (empty pack) is not
--- tried again with W held. Whether a press tries at all (brake, aiming, a controller, cruise...) stays the controller's
--- to say. Nothing is lent to the car or the player: isHotwired is saved with the car, at once when someone gets in or
--- out (BaseVehicle.java:2494,2558), and a start from here before the controller's would not count as the press's one.
+-- begun here: engineDoStarting charges nothing (VehicleEngine.java:348-353). Whether a press tries at all (brake, aiming,
+-- a controller, cruise...) stays the controller's to say. Nothing is lent to the car or the player: isHotwired is saved
+-- with the car, at once when someone gets in or out (BaseVehicle.java:2494,2558), and a start from here before the
+-- controller's would not count as the press's one.
 -- The 12V is read in the driver's OnPlayerUpdate, just before the controller (IsoPlayer.java:2286,2339), and again in the
--- same frame's OnTick. shortcut: a DC-DC top-up of a 12V below 95% in that very frame (once a game minute) hides the
--- charge, W then has to be pressed again; compare in CheckOperate.Battery if players notice.
+-- same frame's OnTick. shortcut: a DC-DC top-up in that very frame (once a game minute, of a 12V the charge leaves below
+-- 95%) hides the charge, W then has to be pressed again; compare in CheckOperate.Battery if players notice.
 local watching = false -- while a Forward key is down at the wheel
 local driver, car, charge -- player 0, his car and its 12V before the controller's turn
 local function forwardDown()
@@ -63,8 +73,9 @@ end
 local function after()
     local p, v = driver, car
     if not p then return end -- just took the seat (T.onDriveSeat): his next update is the first one watched
-    -- that charge alone: the other player of a split screen may be taking the 12V out
-    local refused = v and math.abs(charge - v:getBatteryCharge() - 0.025) < 0.005
+    -- that charge alone, of a 12V over 10% (vanilla fails the rest without looking for a key, :7600-7601): the other
+    -- player of a split screen may be taking the 12V out
+    local refused = v and charge > 0.1 and math.abs(charge - v:getBatteryCharge() - 0.025) < 0.005
     -- the keys up: the pedals read while one was down were acted on just now (:4325-4341), no try is still to come
     if refused or not forwardDown() or not v or not v:isDriver(p) or v:isEngineRunning() then
         Events.OnPlayerUpdate.Remove(before)
@@ -73,7 +84,7 @@ local function after()
     end
     if refused and bagKeyMay(p, v, false) then
         p:SayDebug("") -- over the icon, before it is drawn
-        v:engineDoStarting()
+        if canStart(p, v, v:getBatteryCharge()) then v:engineDoStarting() end
     end
 end
 

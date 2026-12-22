@@ -1510,7 +1510,7 @@ do
     car.keyId, other.keyId = v.keyId + 50, v.keyId + 51
     local engine = { id = "Engine" }
     car.parts.Engine = engine
-    local cond, quality, keyboard, volts = 100, 100, true, 1
+    local cond, quality, keyboard, volts, empty = 100, 100, true, 1, false
     engine.getCondition = function() return cond end
     function car:getEngineQuality() return quality end
     function car:isKeyboardControlled() return keyboard end
@@ -1518,6 +1518,9 @@ do
     function car:getDriver() return self.drv end
     function car:isEngineRunning() return self.running == true end
     function car:getBatteryCharge() return self.v12 end
+    function car:hasEnoughGasToRun() return not empty end
+    local denied, deny = {}, T.deny
+    T.deny = function(p, why) denied[#denied + 1] = p == car.drv and why end
     local lent -- something saved with the car, or that holds the player, was touched
     for _, f in ipairs({ "setHotwired", "setKeysInIgnition", "setKeyId" }) do car[f] = function() lent = true end end
     -- BaseVehicle.java:7586-7628: from Idle only, the 12V charged before the key is looked at; a dead 12V fails the start,
@@ -1543,7 +1546,7 @@ do
     end
     local function reset(p)
         car.starting, car.running, car.stopping, car.failing = nil, nil, nil, nil
-        car.tries, car.charged, car.noKey, car.begun, car.v12 = 0, 0, 0, 0, volts
+        car.tries, car.charged, car.noKey, car.begun, car.v12, denied = 0, 0, 0, 0, volts, {}
         car.drv, p.vehicle, p.icon = p.seat ~= 1 and p or nil, car, nil
     end
     local function onRecord(log)
@@ -1570,8 +1573,9 @@ do
     -- SP, a frame after the key events: the driver's OnPlayerUpdate; the controller on the pedals read the frame before, one
     -- try per press (its mark clears on a frame without force); a motor at rest parks the car, the pedals forgotten;
     -- the pedals read again; the player's actions (inFrame); OnTick; the picture (IsoPlayer.java:2286,4325-4341,
-    -- CarController.java:127-360,985-993, BaseVehicle.java:4670-4677, IngameState.java:1527,1644)
-    local takesInput, dies, inFrame, ctrlW, pedal, tried = true, false, nil, false, false, false
+    -- CarController.java:127-360,985-993, BaseVehicle.java:4670-4677, IngameState.java:1527,1644). A drunk driver's pedals
+    -- are dropped, now and then in the game, always here, while the motor is not Idle (:188-195)
+    local takesInput, drunk, inFrame, ctrlW, pedal, tried = true, false, nil, false, false, false
     local other1 = { getPlayerNum = function() return 1 end }
     local function frames(p, count)
         for _ = 1, count do
@@ -1579,7 +1583,9 @@ do
                 H.fire("OnPlayerUpdate", other1) -- split screen: must not count as the driver's
                 H.fire("OnPlayerUpdate", p)
                 if p.vehicle == car and car.drv == p then -- isKeyboardControlled
-                    if pedal and not tried and not (car.running or car:isEngineStarted() or car.stopping) then
+                    local idle = not (car.running or car:isEngineStarted() or car.stopping)
+                    if drunk and not idle then pedal = false end
+                    if pedal and not tried and idle then
                         tried = true
                         vanilla(p)
                     end
@@ -1591,7 +1597,7 @@ do
                 end
                 -- the motor: a failed start is back to Idle 1.5 s later (VehicleEngine.java:196-225), so is one shut off
                 for _, s in ipairs({ "failing", "stopping" }) do car[s] = car[s] and car[s] > 1 and car[s] - 1 or nil end
-                if dies and car.starting then car.starting, car.failing = nil, 4 end
+                if car.starting and (empty or car.v12 < 0.1) then car.starting, car.failing = nil, 4 end
                 if inFrame then inFrame() end
                 H.fire("OnTick")
                 drawn = drawn or p.icon == true
@@ -1705,7 +1711,7 @@ do
     -- MP: VehicleManager after 0.20.1 guards tryStartEngine itself (its ActionGuards.lua mayStart): one entry a press, its own
     H.side(false, true)
     local try, mvm = car.tryStartEngine, rawget(_G, "MinidoracatVehicleManager")
-    MinidoracatVehicleManager = { Guards = { wrapStart = function() end } }
+    MinidoracatVehicleManager = { Guards = { R = { wrapped = { tryStartEngine = true } } } }
     function car:tryStartEngine(haveKey)
         if MinidoracatVehicleManagerAPI.canUse(self.drv, self, "DRIVE", { query = self:isEngineStarted() }) then try(self, haveKey) end
     end
@@ -1715,7 +1721,23 @@ do
     log1, allow1 = asked()
     allow1(wallet, "ADMIN")
     check(mpW(wallet) and car.charged == 1 and onRecord(log1) == 1, "MP, VehicleManager guarding tryStartEngine: admin override starts, on its record once")
-    car.tryStartEngine, MinidoracatVehicleManager, MinidoracatVehicleManagerAPI = try, mvm, nil
+    -- one that could not put its guard on, or has none (0.20.1): the entry is ours
+    car.tryStartEngine, MinidoracatVehicleManager = try, { Guards = { R = { wrapped = {} } } }
+    log1, allow1 = asked()
+    allow1(nil)
+    check(not mpW(wallet) and onRecord(log1) == 1, "MP, VehicleManager without that guard: refused, on its record once")
+    MinidoracatVehicleManager, MinidoracatVehicleManagerAPI = mvm, nil
+    -- a start sure to fail is left to vanilla's one try, the driver told why
+    for _, c in ipairs({ { "empty pack", true, 1, "CANT_START" }, { "12V at 12%", false, 0.12, "NO_12V" } }) do
+        empty, volts = c[2], c[3]
+        check(not mpW(wallet) and not car:isEngineStarted() and car.charged == 1 and #denied == 1 and denied[1] == c[4],
+            "MP, " .. c[1] .. ": not begun, 12V charged once, " .. c[4])
+        mpW(none)
+        check(#denied == 0, "MP, " .. c[1] .. ", no key: only vanilla's refusal")
+    end
+    empty, volts = false, 0.125
+    check(mpW(wallet) and #denied == 0, "MP, 12V at 12.5%: starts")
+    volts = 1
     -- the command again while the first start is on its way, then failed
     check(mpW(wallet), "MP: starts")
     for _, state in ipairs({ "starting", "failing" }) do
@@ -1730,10 +1752,24 @@ do
 
     -- SP: whether and when a press starts the motor is the controller's to say
     H.side(false, false)
-    dies = true
-    check(not spW(wallet) and car.begun == 1 and car.charged == 1 and not drawn,
-        "SP: a start that fails (empty pack) with W held: begun once, 12V charged once")
-    -- let go and pressed again while that one still fails: a new press, a charge of its own
+    for _, c in ipairs({ { "empty pack", true, 1, "CANT_START" }, { "12V at 12%", false, 0.12, "NO_12V" } }) do
+        for _, d in ipairs({ false, true }) do
+            empty, volts, drunk = c[2], c[3], d
+            check(not spW(wallet) and car.begun == 0 and car.charged == 1 and not drawn and #denied == 1 and denied[1] == c[4],
+                "SP, " .. c[1] .. (d and ", drunk" or "") .. ", W held: not begun, 12V charged once, " .. c[4])
+            spW(none)
+            check(#denied == 0 and car.charged == 1, "SP, " .. c[1] .. (d and ", drunk" or "") .. ", no key: only vanilla's refusal")
+        end
+    end
+    empty, volts, drunk = true, 1, true
+    spW(loose)
+    check(car.charged > 1, "the model: drunk, empty pack, a loose card, W held: vanilla itself charges again")
+    empty = false
+    check(spW(wallet) and car.charged == 1 and not drawn, "SP, drunk: starts, 12V charged once")
+    drunk, volts = false, 0.125
+    check(spW(wallet) and #denied == 0, "SP, 12V at 12.5%: starts")
+    empty, volts = true, 1
+    -- let go and pressed again: a new press, a charge of its own
     sit(wallet, { [W] = true })
     T.onDriveKey(W)
     frames(wallet, 3)
@@ -1742,12 +1778,11 @@ do
     held = { [W] = true }
     T.onDriveKey(W)
     frames(wallet, 12)
-    check(car.begun == 2 and car.charged == 2 and not drawn, "SP: W again while the first start fails: tried once more, on its own charge")
+    check(car.begun == 0 and car.charged == 2 and #denied == 2 and not drawn, "SP, empty pack: W again: told again, on its own charge")
     held = {}
     frames(wallet, 3)
     check(settled(), "SP: and no handler left")
-    dies = false
-    volts = 0.08
+    empty, volts = false, 0.08
     spW(wallet)
     check(car.begun == 0 and car.charged == 1, "SP: a flat 12V: vanilla's failed start alone")
     volts = 1
@@ -1873,14 +1908,18 @@ do
     held = {}
     frames(wallet, 3)
     -- split screen: the other player takes the 12V out while W is held with the brake on
-    sit(wallet, { [W] = true, brake = true })
-    T.onDriveKey(W)
-    frames(wallet, 2)
-    inFrame = function() inFrame, car.v12 = nil, 0 end
-    frames(wallet, 2)
-    check(car.begun == 0 and car.tries == 0 and car.v12 == 0, "SP: the 12V taken out: not the controller's try, no start")
-    held = {}
-    frames(wallet, 3)
+    for _, left in ipairs({ 1, 0.025 }) do
+        sit(wallet, { [W] = true, brake = true })
+        car.v12 = left
+        T.onDriveKey(W)
+        frames(wallet, 2)
+        inFrame = function() inFrame, car.v12 = nil, 0 end
+        frames(wallet, 2)
+        check(car.begun == 0 and car.tries == 0 and car.v12 == 0 and #denied == 0,
+            "SP: a 12V at " .. left * 100 .. "% taken out: not the controller's try, nothing")
+        held = {}
+        frames(wallet, 3)
+    end
     -- in the very frame of the controller's try: out of the car, or the key handed away
     for _, c in ipairs({ { "got out", function() wallet.vehicle, car.drv = nil, nil end },
         { "the card gone from the wallet", function() car.keyId = car.keyId + 9 end } }) do
@@ -1904,6 +1943,7 @@ do
     check(mpW(wallet) == true, "MP: another driver's budget is his own")
     K.bagKeyStarts = real
 
+    T.deny = deny
     T.Store.get("phones")[tostring(phoneTwo.id)] = nil
     for _, name in ipairs(names) do rawset(_G, name, save[name]) end
     H.side(false, true)
