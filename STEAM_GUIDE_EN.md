@@ -496,7 +496,8 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]The cars go with the phone[/b]: hand the phone to someone and the cars it opens go with it, like a vanilla key.
 [/list]
 === 🧰 The Tesla app
-{{img:09-app-home-en.jpg}}
+{{img:app-control-en.gif}}
+[i]A Model Y: the padlock unlocks the car, the hood icon opens the frunk.[/i]
 [list]
 [*] [b]Open it[/b]: right-click the phone key and choose Open Tesla App. An unpaired phone lists it in red, with hover help on how to pair.
 [*] [b]Move it[/b]: hold any spot of the phone that is not a button and drag. It opens there next time, remembered for each split-screen player. If the app's saved position is corrupted, drag the phone again to reset it.

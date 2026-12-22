@@ -496,7 +496,8 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]跟著手機走[/b]：手機給了別人，能開的車也跟著給出去，和一般車鑰匙一樣。
 [/list]
 === 🧰 手機 Tesla App
-{{img:09-app-home-zh.jpg}}
+{{img:app-control-zh.gif}}
+[i]圖中是 Model Y：按鎖頭解鎖全車，按前蓋圖示打開前行李廂。[/i]
 [list]
 [*] [b]打開[/b]：右鍵手機鑰匙選「打開 Tesla App」。還沒配對的手機這一項是紅字，滑鼠移上去會說明怎麼配對。
 [*] [b]換位置[/b]：按住手機上按鈕以外的地方就能拖動，下次打開還在那裡。分割畫面每位玩家各記各的。位置記錄壞掉時，重新拖動就能重設。
