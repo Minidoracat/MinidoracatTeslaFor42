@@ -109,6 +109,10 @@ module Base
             {
                 file = MinidoracatTesla_LightbarRed,
             }
+            model Raised
+            {
+                file = MinidoracatTesla_LightbarRed,
+            }
         }
     }
 
@@ -218,6 +222,10 @@ module Base
         part lightbar
         {
             model Default
+            {
+                file = MinidoracatTesla_LightbarBlue,
+            }
+            model Raised
             {
                 file = MinidoracatTesla_LightbarBlue,
             }

@@ -27,24 +27,43 @@ local function part(id, o)
     function p:getModData() return self.md end
     function p:setModelVisible(m, b) self.shown[m] = b; self.log[#self.log + 1] = m .. "=" .. tostring(b) end
     function p:setContainerContentAmount(v) self.content = v end
+    function p:isContainer() return self.slot ~= nil end -- by the script (VehiclePart.java:340-342); `slot` = holds(p)
+    function p:getVehicle() return self.car end
     function p:getItemContainer() return self.box end
-    function p:setContainerCapacity(n) self.box.cap = n end -- VehiclePart.java:363-369
+    function p:setItemContainer(b) self.box = b; if b then b.part = self end end -- VehiclePart.java:90-97
+    function p:setContainerCapacity(n) if self.slot and self.box then self.box.cap = n end end -- VehiclePart.java:363-369
     return p
 end
+-- ItemContainer.java:126-135; things: what is in it
+local function container(...)
+    local a = { ... }
+    local b = { id = a[1], kind = a[2], sq = a[3], parent = a[4], cap = 50, things = {} } -- 50: Java's default size
+    function b:isEmpty() return #self.things == 0 end
+    function b:setExplored(on) self.explored = on end
+    function b:setAcceptItemFunction(f) self.accept = f end
+    function b:getAcceptItemFunction() return self.accept end
+    function b:getVehiclePart() return self.part end
+    return b
+end
+ItemContainer = { new = container }
+local function holding(p) p.slot = true; p:setItemContainer(container(0, p.id)); p.box.cap = 0; return p end -- as a load builds it
 local function item(full)
     local it = { full = full, cap = 12 }
     function it:getFullType() return self.full end
     function it:setItemCapacity(c) self.cap = c end
     function it:setMaxCapacity(c) self.max = c end
+    function it:getMaxCapacity() return self.max or -1 end
     return it
 end
 local function car(parts)
     local v = { parts = {}, list = parts, tx = 0 }
-    for _, p in ipairs(parts) do v.parts[p.id] = p end
+    for _, p in ipairs(parts) do v.parts[p.id], p.car = p, v end
     function v:getPartById(id) return self.parts[id] end
     function v:getPartCount() return #self.list end
     function v:getPartByIndex(i) return self.list[i + 1] end
     function v:transmitPartModData() self.tx = self.tx + 1 end
+    function v:getScriptName() return "Base.MinidoracatTesla_Roadster2" end
+    for _, n in ipairs({ "getVehicleTowing", "getVehicleTowedBy", "getTowAttachmentSelf" }) do v[n] = function() end end -- hitched to nothing
     return v
 end
 
@@ -90,8 +109,8 @@ check(armor.shown.Armor == true, "no server hooks (a client): init still syncs t
 H.section("Upgrades: the Outer kit's roof basket holds 40 (card #578)")
 -- a car whose script gives TeslaArmor a container (capacity 0); a kit from an older save has no MaxCapacity (nil here)
 do
-    local kit = part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") })
-    kit.box = { cap = 0 }
+    H.side(true, false) -- a client: its own box stays; the server's is below
+    local kit = holding(part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") }))
     local bv = car({ part("CabinGlass"), kit })
     T.Init.Armor(bv, kit)
     check(kit.box.cap == 40 and kit.item.max == 40, "an old save's Outer kit on load: the box and the item 40, nothing refitted")
@@ -105,7 +124,13 @@ do
     check(kit.box.cap == 0 and off.max == -1, "taken off: box 0, the loose kit without a capacity again (InventoryItem.java:1083)")
     kit.item, kit.box.cap = item("Base.MinidoracatTesla_ArmorInner"), 40
     T.InstallComplete.Armor(bv, kit)
-    check(kit.box.cap == 0 and kit.item.max == nil, "Inner fitted: box 0, no capacity on the item")
+    check(kit.box.cap == 0 and kit.item.max == 0,
+        "Inner fitted: box 0, the item 0 (without a box the part reads the item's, -1 when unset: VehiclePart.java:349-361)")
+    local inner = kit.item
+    kit.item = nil
+    T.UninstallComplete.Armor(bv, kit, inner)
+    check(inner.max == -1, "...taken off: the loose Inner kit without a capacity again")
+    kit.item = inner
     kit.box.cap = 40
     T.Init.Armor(bv, kit)
     check(kit.box.cap == 0, "Inner on load: box 0")
@@ -126,9 +151,100 @@ do
     check(all and not reach(bv, kit, at("Engine")) and not reach(bv, kit, at("TruckBed")) and not reach(bv, kit, at(nil))
         and not reach(bv, kit, at("SeatFrontLeft", bv)), "...not from the nose, the tail, afar or a seat")
     kit.item = item("Base.MinidoracatTesla_ArmorInner")
-    local inner = reach and reach(bv, kit, at("SeatFrontLeft"))
+    local shut = reach and reach(bv, kit, at("SeatFrontLeft"))
     kit.item = nil
-    check(inner == false and reach(bv, kit, at("SeatFrontLeft")) == false, "Inner kit or no kit: never opens")
+    check(shut == false and reach(bv, kit, at("SeatFrontLeft")) == false, "Inner kit or no kit: never opens")
+    kit.item = item("Base.MinidoracatTesla_ArmorInner")
+    kit.box.things = { "left by another MOD" }
+    local left = reach(bv, kit, at("SeatFrontLeft"))
+    kit.box.things = {}
+    check(left == true and reach(bv, kit, at("SeatFrontLeft")) == false,
+        "the Inner kit over something left in the slot: it opens until that is out (else the kit never comes off)")
+end
+
+H.section("Upgrades: no rack, no box (card #578)")
+-- what a transfer finds when it falls due (Transaction.java:239-240): the server's box, gone with the rack
+-- each part by its own script functions; the racks' sizes are the items' (upgrades_check.py), the kit's is ours to give
+for _, c in ipairs({ { "TeslaArmor", "Base.MinidoracatTesla_ArmorOuter", 40, T.InstallComplete.Armor, T.UninstallComplete.Armor, T.Init.Armor },
+    { "TeslaRoofRack", "Base.MinidoracatTesla_RoofRackSemi", 60, T.InstallComplete.RoofRack, T.UninstallComplete.RoofRack, T.Init.RoofRack },
+    { "TeslaRoofRack", "Base.MinidoracatTesla_RoofRackRoadster2", 20, T.InstallComplete.RoofRack, T.UninstallComplete.RoofRack, T.Init.RoofRack },
+    { "TeslaHitchRack", "Base.MinidoracatTesla_HitchRack", 40, T.InstallComplete.RoofRack, T.UninstallComplete.RoofRack, T.Init.HitchRack } }) do
+    local id, full, size, fit, off, init = table.unpack(c)
+    local function rack() local it = item(full); if id ~= "TeslaArmor" then it.max = size end; return it end
+    H.side(false, true)
+    local p = holding(part(id, { item = rack() }))
+    local bv = car({ part("CabinGlass"), p })
+    init(bv, p)
+    local first = p.box
+    check(first and first.cap == size and first.accept == A.ACCEPT and A.accepts(first), id .. ": on, its box of " .. size)
+    p.item = nil
+    off(bv, p)
+    check(p.box == nil and not A.accepts(first), id .. ": off, the server's box is gone, the old one takes nothing")
+    p.item = rack()
+    fit(bv, p)
+    check(p.box and p.box ~= first and p.box.cap == size and p.box.explored == true and p.box.id == 0 and p.box.kind == id
+        and p.box.parent == bv and p.box.accept == A.ACCEPT, id .. ": on again, a new box, its size, not to be filled with loot")
+    p.box.things, p.item = { "chain" }, nil
+    first = p.box
+    off(bv, p)
+    check(p.box == first and #first.things == 1 and first.cap == 0 and not A.accepts(first),
+        id .. ": forced off with something in it: the box and the thing stay, nothing more goes in")
+    p.item = rack()
+    fit(bv, p)
+    check(p.box == first and #first.things == 1 and first.cap == size, id .. ": on again: the thing is still there")
+    holding(p).item = nil
+    init(bv, p)
+    check(p.box == nil, id .. ": a load builds an empty slot's box again: its init drops it")
+    H.side(false, false)
+    p.item = rack()
+    holding(p)
+    init(bv, p)
+    p.item = nil
+    off(bv, p)
+    check(p.box and p.box.cap == 0 and not A.accepts(p.box), id .. ", SP: the box stays and takes nothing (vanilla asks it every tick)")
+end
+do -- the Inner kit in place of the Outer one: no basket either
+    H.side(false, true)
+    local p = holding(part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorInner") }))
+    local bv = car({ part("CabinGlass"), p })
+    T.Init.Armor(bv, p)
+    check(p.box == nil, "Inner kit: no box on the server")
+    H.side(true, false)
+    holding(p)
+    T.Init.Armor(bv, p)
+    check(p.box and p.box.cap == 0 and not A.accepts(p.box), "...a client's own box takes nothing")
+end
+do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
+    local vanilla, saved = true, ISInventoryTransferAction
+    ISInventoryTransferAction = { isValid = function(self) return vanilla end }
+    local file = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/RackTransfer.lua"
+    local real, before = require, ISInventoryTransferAction.isValid
+    require = function() return true end -- as test_hitch_rack
+    H.side(false, false); dofile(file)
+    check(ISInventoryTransferAction.isValid == before, "SP: vanilla's test alone")
+    H.side(true, false); dofile(file)
+    require = real
+    local p = holding(part("TeslaHitchRack", { item = item("Base.MinidoracatTesla_HitchRack") }))
+    function p.box:isItemAllowed() return A.accepts(self) end
+    A.box(p)
+    local function valid(o) return ISInventoryTransferAction.isValid(o) end
+    local act, bag = { destContainer = p.box, item = {} }, container(1, "bag")
+    function bag:isItemAllowed() error("not ours to ask") end
+    car({ p })
+    check(valid(act) == true, "MP client, into a fitted rack: goes on")
+    local fly = T.thrusting
+    T.thrusting = function(v) return v == p.car end
+    check(valid(act) == false, "...the car flies off meanwhile (Roadster Rocket): ends")
+    T.thrusting = fly
+    p.item = nil
+    check(valid(act) == false, "...the rack taken off meanwhile: ends")
+    act.dontAdd = true
+    check(valid(act) == true, "...but not one that is through already (dontAdd)")
+    check(valid({ destContainer = bag, item = {} }) == true, "any other box: vanilla's answer")
+    vanilla = false
+    check(valid({ item = {} }) == false, "vanilla refuses (no destination): refused")
+    ISInventoryTransferAction = saved
+    H.side(false, true)
 end
 
 H.section("Upgrades: a livery car's push bar gives way to the bull bar")
@@ -210,6 +326,23 @@ armorO.item = nil
 T.UninstallComplete.Armor(ownv, armorO)
 check(next(own.shown) == nil and #after == 2,
     "a pack's own light bar (no init of ours): never toggled by the kit, no glassAfter for it")
+-- the Cybercab: its kit has no basket, its roof rack is what the bar stands on
+local cbar, cAr = part("lightbar", { raised = true }), part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") })
+local cRk = part("TeslaRoofRack")
+local cbv = car({ cAr, cRk, cbar })
+T.Init.Lightbar(cbv, cbar)
+check(cbar.shown.Default == true and cbar.shown.Raised == false, "Cybercab, Outer kit, no rack: the light bar stays down")
+cRk.item = item("Base.MinidoracatTesla_RoofRackCybercab")
+T.InstallComplete.RoofRack(cbv, cRk)
+check(cbar.shown.Default == false and cbar.shown.Raised == true, "...its roof rack fitted: up on the rack")
+cAr.item = nil
+T.UninstallComplete.Armor(cbv, cAr)
+check(cbar.shown.Raised == true, "...the kit off, the rack still on: stays up")
+after = {}
+cRk.item = nil
+T.UninstallComplete.RoofRack(cbv, cRk)
+check(cbar.shown.Default == true and cbar.shown.Raised == false and #after == 1 and after[1][2][1] == cRk,
+    "...the rack off: down again, glassAfter with the rack's part")
 T.Liftgate.glassAfter = savedAfter
 local loneS = part("TeslaTaxiSign", { raised = true })
 T.Init.TaxiSign(car({ loneS }), loneS)
@@ -255,6 +388,14 @@ rk.item = item("Base.MinidoracatTesla_RoofRackBed")
 T.InstallComplete.RoofRack(rv, rk)
 check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false and rk.shown.RoofRackBed == true,
     "bed rack fitted: bed rack shown, others hidden")
+for full, id in pairs({ RoofRackCybercab = "RoofRackDeck", RoofRackSemi = "RoofRackDeck", RoofRackRoadster = "RoofRack",
+    RoofRackRoadster2 = "RoofRackPod", HitchRack = "HitchRack" }) do
+    rk.item, rk.shown = item("Base.MinidoracatTesla_" .. full), {}
+    T.InstallComplete.RoofRack(rv, rk)
+    local on = {}
+    for m, s in pairs(rk.shown) do if s then on[#on + 1] = m end end
+    check(#on == 1 and on[1] == id, full .. " fitted: only model " .. id .. " shown (two items share RoofRackDeck)")
+end
 rk.item = nil
 T.UninstallComplete.RoofRack(rv, rk)
 check(rk.shown.RoofRack == false and rk.shown.RoofRackDeck == false and rk.shown.RoofRackBed == false,

@@ -21,7 +21,8 @@ local models = read("scripts/models/MinidoracatTesla_vehicles.txt")
 
 -- every Tesla model but the wheels (<car>_Wheel, and <car>_WheelRear for a car with its own rear tyres, TIRE_AXLES, or
 -- <car>_WheelAxle for one whose rear tyres are whole axles, PHYS axle), the Viewpoint detail and the armour kit and
--- the livery push bar (<car>_Armor, skf/armor.py; <car>_PushBar, skf/pushbar.py: the kits' palette on vehiclewheel) on the merged shader;
+-- the livery push bar and the rack (<car>_Armor, skf/armor.py; <car>_PushBar, skf/pushbar.py; _RoofRack..., _HitchRack,
+-- skf/roofrack.py: the kits' palette on vehiclewheel) on the merged shader;
 -- the cabin glass model, no cabin / window models. The frunk lid only on a car with a frunk (T.hasFrunk: the
 -- Cybercab's hood is no model), the rear lid only on one with a trunk (Specs trunk ~= false: the Semi has none)
 local semi = read("scripts/vehicles/MinidoracatTesla_Semi.txt")
@@ -35,7 +36,8 @@ for _, car in ipairs(cars) do
             names[#names + 1] = name
             if name == car .. "_Wheel" or name == car .. "_WheelRear" or name == car .. "_WheelAxle" then
                 wheels = wheels + 1
-            elseif name == car .. "_Armor" or name == car .. "_PushBar" then
+            elseif name == car .. "_Armor" or name == car .. "_PushBar" or name:find("^_RoofRack", #car + 1)
+                or name == car .. "_HitchRack" then
                 armor = armor + 1
                 check(block:find("shader = vehiclewheel,", 1, true) ~= nil, name .. ": on vehiclewheel")
             elseif name ~= car .. "_Detail" then
@@ -71,11 +73,11 @@ table.sort(r2m)
 check(table.concat(r2m, ",") == "=MinidoracatTesla_vehicle,_Armor=vehiclewheel,_Detail=MinidoracatTesla_viewpoint,"
     .. "_DoorFrontLeft=MinidoracatTesla_vehicle,_DoorFrontRight=MinidoracatTesla_vehicle,_Glass=MinidoracatTesla_vehicle,"
     .. "_JetLift=MinidoracatTesla_jet,_JetRear=MinidoracatTesla_jet,_JetSide=MinidoracatTesla_jet,"
-    .. "_TeslaWing=MinidoracatTesla_vehicle,_TrunkDoor=MinidoracatTesla_vehicle,_Wheel=vehiclewheel,_WheelRear=vehiclewheel"
+    .. "_RoofRackPod=vehiclewheel,_TeslaWing=MinidoracatTesla_vehicle,_TrunkDoor=MinidoracatTesla_vehicle,_Wheel=vehiclewheel,_WheelRear=vehiclewheel"
     and read("models_X/vehicles/MinidoracatTesla_Roadster2_Cabin.fbx") == nil
     and read("textures/Vehicles/MinidoracatTesla_Roadster2_cabin.png") == nil,
     "Roadster Rocket: body, glass, 2 doors, trunk lid, wing on MinidoracatTesla_vehicle, 3 plumes on MinidoracatTesla_jet, "
-    .. "wheels, detail, armour; no cabin FBX or palette (" .. table.concat(r2m, ",") .. ")")
+    .. "wheels, detail, armour, roof box; no cabin FBX or palette (" .. table.concat(r2m, ",") .. ")")
 local r2glass = models:match("model MinidoracatTesla_Roadster2_Glass%s*(%b{})") or ""
 check(r2glass:find("static = true,", 1, true) and r2glass:find("mesh = vehicles/MinidoracatTesla_Roadster2_Glass,", 1, true)
     and read("models_X/vehicles/MinidoracatTesla_Roadster2_Glass.fbx") ~= nil, "Roadster Rocket: the glass model is static, its own FBX")

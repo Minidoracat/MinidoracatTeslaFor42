@@ -20,6 +20,7 @@ if isClient() then return end
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Sentry"
 require "MinidoracatTesla/Upgrades"
+require "MinidoracatTesla/HitchRack"
 require "Vehicles/TimedActions/ISInstallVehiclePart"
 require "Vehicles/TimedActions/ISUninstallVehiclePart"
 require "TimedActions/ISSmashWindow"
@@ -254,7 +255,7 @@ end
 -- phone key, as T.authorized counts them); then VehicleManager's SALVAGE right when it is there (T.mayUseCable's
 -- shape; its own action guard asks the same). requireEmpty is the client's test too (Vehicles.lua:948-949).
 -- Not RequiredKeyNotFound itself, nor canUninstallPart: both read ISVehicleMechanics.cheat, which a server lacks.
-A.GUARDED = { TeslaArmor = true, TeslaFridge = true, TeslaRoofRack = true }
+A.GUARDED = { TeslaArmor = true, TeslaFridge = true, TeslaRoofRack = true, TeslaHitchRack = true }
 
 local function holdsKey(player, v)
     local K = T.Keys
@@ -276,14 +277,16 @@ local function opens(player, v)
     return SandboxVars.VehicleEasyUse or VehicleUtils.CheckForUnlockedDoorsWindows(v) or holdsKey(player, v)
 end
 
--- true, or false and a deny reason (nil: no message, only a modified client gets here)
+-- Emptied first (requireEmpty), in SP and with the mechanics cheat too, which skips vanilla's own test: what is left
+-- inside, and a transfer the server has taken on already, would end in a slot nobody can open (Upgrades.lua A.box).
+local function holdsSomething(part)
+    local tbl, box = part:getTable("uninstall"), part:getItemContainer()
+    return tbl and tbl.requireEmpty and (part:getContainerContentAmount() >= 0.0005 or box and not box:isEmpty())
+end
+
+-- the server's: true, or false and a deny reason
 function A.mayRemove(player, v, part)
     if cheats(player) then return true end
-    local tbl = part:getTable("uninstall")
-    local box = part:getItemContainer()
-    if tbl and tbl.requireEmpty and (part:getContainerContentAmount() >= 0.0005 or box and not box:isEmpty()) then
-        return false, nil
-    end
     if not opens(player, v) then return false, "CAR_LOCKED" end
     if MinidoracatVehicleManagerAPI and MinidoracatVehicleManagerAPI.canUse then
         local ok, why = T.authorized(player, v, "SALVAGE")
@@ -328,13 +331,16 @@ end
 
 -- vanilla's complete fits self.item over whatever is there and takes it from the main inventory without asking
 -- (ISInstallVehiclePart.lua:61-99): two players fitting the same empty slot, the second one's kit replaced the first.
--- So on the server: the slot still empty, the item in the player's main inventory (where vanilla removes it from)
+-- So: the slot still empty (SP too: two players on one screen) and nothing on a Model X's hitch by now
+-- (T.HitchRack); on the server also the item in the player's main inventory (where vanilla removes it from)
 -- and one this part takes (no deny message, no reason key for it: the mechanics window flashes red); then the key
 -- rule, as for taking it off (a roof rack forced onto a locked truck would open a rack anyone can load). An admin's
 -- mechanics cheat skips the key rule only. VehicleManager's REPAIR right is its own action guard's.
 local function installRefusal(self)
     local part, it, chr = self.part, self.item, self.character
     if part:getInventoryItem() then return "taken" end
+    if part:getId() == "TeslaHitchRack" and T.HitchRack.towing(self.vehicle) then return "towing", "TOWED" end
+    if not isServer() then return nil end
     if not (it and chr:getInventory():contains(it)) then return "item" end
     local types = part:getItemType()
     if not (types and types:contains(it:getFullType())) then return "type" end
@@ -344,9 +350,12 @@ end
 local install = ISInstallVehiclePart.complete
 ISInstallVehiclePart.complete = function(self)
     local v, part, chr = self.vehicle, self.part, self.character
-    if isServer() and v and part and chr and A.GUARDED[part:getId()] then
+    if v and part and chr and A.GUARDED[part:getId()] then
         local bad, deny = installRefusal(self)
-        if bad then return refuse(v, part, chr, "install", bad, deny) end
+        if bad then
+            if self.item then self.item:setJobDelta(0) end -- as vanilla's complete: no bar left on it in SP
+            return refuse(v, part, chr, "install", bad, deny)
+        end
     end
     -- a 0% pack is dead: the client's list leaves it out (VehicleUtils.getItems), the server refuses it too
     if isServer() and v and part and chr and self.item and part:getId() == "GasTank" and T.isTesla(v)
@@ -359,9 +368,12 @@ end
 local uninstall = ISUninstallVehiclePart.complete
 ISUninstallVehiclePart.complete = function(self)
     local v, part, chr = self.vehicle, self.part, self.character
-    if isServer() and v and part and chr and A.GUARDED[part:getId()] and part:getInventoryItem() then
-        local ok, why = A.mayRemove(chr, v, part)
-        if not ok then return refuse(v, part, chr, "uninstall", why, why) end
+    if v and part and chr and A.GUARDED[part:getId()] and part:getInventoryItem() then
+        if holdsSomething(part) then return refuse(v, part, chr, "uninstall", "not empty") end
+        if isServer() then
+            local ok, why = A.mayRemove(chr, v, part)
+            if not ok then return refuse(v, part, chr, "uninstall", why, why) end
+        end
     end
     return A.around(v, function() return uninstall(self) end)
 end

@@ -405,4 +405,10 @@ CAR = dict(
                    bend=0.06),
         rear=None, sill=None, roof=None,
     ),
+    # TeslaRoofRack (roofrack.py, card #578): a level platform on the cab's roof, clear of a turning trailer's nose
+    ROOF_RACK=dict(
+        RoofRackDeck=dict(style="deck", level=True, x=0.84, y=(-2.7582, -1.5982), feet_x=0.86, bars=(-2.6582, -1.6982),
+                          bar=(0.03, 0.022), gap=0.03, corner=0.03, edge=(0.03, 0.03), slat=(0.05, 0.008), slats=11,
+                          fairing=(0.05, 55)),
+    ),
 )

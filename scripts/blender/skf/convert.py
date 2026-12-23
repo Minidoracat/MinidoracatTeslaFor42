@@ -4290,4 +4290,4 @@ if __name__ == "__main__":
         armor.build()
     elif argv[0] == "roofrack":
         import roofrack
-        roofrack.build()
+        roofrack.build(cy=script_cy())

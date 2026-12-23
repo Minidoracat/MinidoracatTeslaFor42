@@ -1,13 +1,15 @@
-"""TeslaRoofRack's models (the Cybertruck's roof rack, card #146; one per item, model <id>, file <NAME>_<id>): basket /
-deck: two crossbars on four feet on the roof behind the apex, the load frame on them, all along the roof's slope (or
-level), on the TeslaArmor palette (armor.py: same cells, same check). The car's ROOF_RACK (cars/<car>.py) holds one
-entry per model id and says where: |x|, y pre-centre like ARMOR. style "basket": armor.roof()'s tube basket (rails,
-posts, slats); "deck": a flat platform (flat bar edge, deck slats, a wind fairing at the front); "bed": a level frame on
-punched steel side panels along the sails, from over the rear doors to the bed's rear (no crossbar feet). check() is
-armor.check(): no triangle crosses the body or any door, the gate, the tonneau at any frame of its clip, nor hides a
-lamp from the game's eight views.
+"""TeslaRoofRack's models (the Cybertruck's, card #146; Cybercab, Semi and both Roadsters, card #578) and TeslaHitchRack's
+(Model X, card #578); one per item, model <id>, file <NAME>_<id>: basket / deck: two crossbars on four feet on the roof,
+the load frame on them, all along the roof's slope (or level), on the TeslaArmor palette (armor.py: same cells, same
+check). The car's ROOF_RACK (cars/<car>.py) holds one entry per model id and says where: |x|, y pre-centre like ARMOR.
+style "basket": armor.roof()'s tube basket (rails, posts, slats); "deck": a flat platform (flat bar edge, deck slats, a
+wind fairing at the front); "bed": a level frame on punched steel side panels along the sails, from over the rear doors
+to the bed's rear (no crossbar feet); "pod": a low closed box strapped to the roof; "hitch": a tray behind the tail on a
+bar from the tow hitch (part TeslaHitchRack; the others TeslaRoofRack, pzveh.geometry). check() is armor.check(): no
+triangle crosses the body or any door, the gate, the tonneau at any frame of its clip, nor hides a lamp from the game's
+eight views; and the car's own TeslaArmor kit stays clear of it.
 
-    "$B" -b --factory-startup --python scripts/blender/skf/convert.py -- roofrack     # these only, from the built car
+    "$B" -b --factory-startup --python scripts/blender/skf/convert.py -- roofrack     # these only, from the shipped car
 """
 import json, math, os
 import numpy as np
@@ -354,12 +356,72 @@ def bed(kit, car, g, P, Ysh):
     kit.sweep([(-lw / 2, yl, zl), (lw / 2, yl, zl)], am.rect(-ld / 2, ld / 2, -lh / 2, lh / 2), cell="mount", smooth=False)
 
 
-def build_kit(car, cy, g):
+def pod(kit, car, g, P, Ysh):
+    """A low closed box on the load floor, `h` tall at its highest, its shell rounded and falling towards the nose; a
+    strap over it at each of `bars`, on two rubber feet at +-feet_x."""
+    yr, yf = g["y"][0] + Ysh, g["y"][1] + Ysh
+    ys = np.linspace(yr, yf, 21)
+    t = (ys - yr) / (yf - yr)                                           # 0 the tail, 1 the nose
+    half = g["x"] * (1 - np.abs(2 * t - 1) ** 5 * (0.10 + 0.22 * (t > 0.5)))
+    tall = g["h"] * (1 - 0.30 * np.clip(1 - t / 0.25, 0, 1) ** 2 - 0.72 * np.clip((t - 0.45) / 0.55, 0, 1) ** 2)
+    arc = np.linspace(0, math.pi, 17)
+    n = len(arc)
+
+    def ring(w, h, y, off=0.0):             # one cross section, a rounded box, from +x over the top to -x
+        return [((w + off) * math.copysign(abs(math.cos(q)) ** 0.45, math.cos(q)), y,
+                 P(y) + (h + off) * abs(math.sin(q)) ** 0.55) for q in arc]
+
+    V = np.array([p for w, h, y in zip(half, tall, ys) for p in ring(w, h, y)])
+    T = []
+    for i in range(len(ys) - 1):            # the last strip (n - 1 -> 0) is the flat floor
+        for j in range(n):
+            a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + j, (i + 1) * n + (j + 1) % n
+            T += [(a, b, c), (b, d, c)]
+    nose = (len(ys) - 1) * n
+    T += [q for j in range(1, n - 1) for q in ((0, j + 1, j), (nose, nose + j, nose + j + 1))]
+    mid = V.mean(0)                         # a convex box: every face looks away from its middle
+    out = lambda f: np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ (V[list(f)].mean(0) - mid) > 0    # noqa: E731
+    kit.add(V, [f if out(f) else (f[0], f[2], f[1]) for f in T], "steel", "piece")
+    sw, st = g["bar"]
+    for y in [y + Ysh for y in g["bars"]]:
+        kit.sweep(ring(np.interp(y, ys, half), np.interp(y, ys, tall), y, st), am.rect(-sw / 2, sw / 2, -st, st),
+                  cell="rubber", up=(1, 0, 0), smooth=False)
+        for x in (-g["feet_x"], g["feet_x"]):
+            zr = max(car.roof(x + dx, y + dy) for dx in (-0.03, 0, 0.03) for dy in (-0.03, 0, 0.03))
+            kit.sweep([(x, y, zr + am.STANDOFF), (x, y, P(y) + st)], am.rect(-0.022, 0.022, -0.03, 0.03),
+                      cell="rubber", tag="mount", up=(0, 1, 0), smooth=False)
+
+
+def hitch(kit, car, g, zmid, Ysh):
+    """A cargo tray behind the tail (heights over the ground, like ARMOR's): its bar bolts under the floor (`mount`: y),
+    runs back under the rear guard at `low`, turns up at `ball` (y: the tow hitch) and carries the tray at `z`."""
+    x, (yr, yf), z = g["x"], (g["y"][0] + Ysh, g["y"][1] + Ysh), g["z"] - zmid
+    r, c = g["r"], am.circle(g["r"], g["sides"])
+    (w, h), low, ball, y0 = g["bar"], g["low"] - zmid, g["ball"] + Ysh, g["mount"] + Ysh
+    kit.sweep([(0, y0 + 0.04, low), (0, ball, low), (0, ball, z - r - h / 2), (0, yr + 0.06, z - r - h / 2)],
+              am.rect(-w / 2, w / 2, -h / 2, h / 2), smooth=False)
+    under = [car.hit((dx, y0 + dy, -4), (0, 0, 1)) for dx in np.linspace(-w, w, 9) for dy in np.linspace(-0.04, 0.04, 9)]
+    kit.sweep([(0, y0, low), (0, y0, min(p[2] for p in under) - am.STANDOFF)], am.rect(-w, w, -0.04, 0.04),
+              cell="mount", tag="mount", up=(0, 1, 0), smooth=False)
+    frame = [(-x, yr), (x, yr), (x, yf), (-x, yf)]
+    for lift in (0, g["rail"]):
+        kit.sweep(am.fillet([(a, y, z + lift) for a, y in frame], g["corner"], closed=True), c, closed=True)
+    for a, y in [(s * x, y) for s in (1, -1) for y in (yr + g["corner"], yf - g["corner"])] + \
+            [(s * x / 2, y) for s in (1, 0, -1) for y in (yr, yf)]:
+        kit.sweep([(a, y, z), (a, y, z + g["rail"])], c, up=(0, 1, 0))
+    for y in np.linspace(yr, yf, g["slats"] + 2)[1:-1]:
+        kit.sweep([(-x, y, z), (x, y, z)], am.circle(g["slat_r"], g["sides"]))
+
+
+def build_kit(car, zmid, cy, g):
     Ysh = -cy
     kit = am.Kit()
+    if g["style"] == "hitch":
+        hitch(kit, car, g, zmid, Ysh)
+        return kit
     P = load_floor(car, g, Ysh)
-    if g["style"] == "bed":     # its own feet: on the sails, not crossbars on four posts
-        bed(kit, car, g, P, Ysh)
+    if g["style"] in ("bed", "pod"):        # their own feet, not crossbars on four posts
+        {"bed": bed, "pod": pod}[g["style"]](kit, car, g, P, Ysh)
     else:
         bars(kit, car, g, P, Ysh)
         {"basket": basket, "deck": deck}[g["style"]](kit, g, P, Ysh)
@@ -368,17 +430,23 @@ def build_kit(car, cy, g):
 
 def build(zmid=None, cy=None):
     """Build each of the car's racks (ROOF_RACK, one per model id), check it (armor.check), write <NAME>_<id>.fbx.
-    zmid, cy: the body's centring (stage_build's), else TMP/geometry.json's. -> {model id: its triangles}."""
-    geo = json.load(open(os.path.join(pv.TMP, "geometry.json")))
-    zmid = geo["zmid"] if zmid is None else zmid
-    cy = geo["centre_y"] if cy is None else cy
-    car = am.Car()
+    zmid, cy: the body's centring in stage_build, on the car it just built; else (cy: convert.py's script_cy) the car as
+    shipped (armor.Shipped). -> {model id: its triangles}."""
+    if zmid is None:
+        car = am.Shipped()
+        geo = car.geo
+        zmid = geo["zmid"]
+    else:
+        car, geo = am.Car(), json.load(open(os.path.join(pv.TMP, "geometry.json")))
+    worn = os.path.join(pv.VEH_DIR, pv.NAME + "_Armor.fbx")
+    others = [("armour kit", v, t) for v, t, _ in pv.read_fbx(worn)] if os.path.isfile(worn) else []
+    os.makedirs(pv.TMP, exist_ok=True)
     tris = {}
     for mid, g in pv.CAR["ROOF_RACK"].items():
-        kit = build_kit(car, cy, g)
+        kit = build_kit(car, zmid, cy, g)
         ob = am.mesh(kit)
         ob.name = ob.data.name = f"{pv.NAME}_{mid}"
-        res, bad = am.check(car, ob, kit, zmid, cy, geo)
+        res, bad = am.check(car, ob, kit, zmid, cy, geo, others)
         V = np.concatenate(kit.V)
         res = {"tris": len(ob.data.polygons), "bbox": [V.min(0).round(4).tolist(), V.max(0).round(4).tolist()], **res}
         json.dump(res, open(os.path.join(pv.TMP, f"roofrack_check_{mid}.json"), "w"), indent=1)

@@ -677,7 +677,7 @@ module Base
         scale = 0.5495,
     }
 
-    /* TeslaRoofRack (Cybertruck only; skf/roofrack.py): the armour's steel and rubber atlas, as the armour */
+    /* TeslaRoofRack, TeslaHitchRack (skf/roofrack.py; the Cybertruck's three first): the armour's steel and rubber atlas, as the armour */
     model MinidoracatTesla_Cybertruck_RoofRack
     {
         mesh = vehicles/MinidoracatTesla_Cybertruck_RoofRack,
@@ -701,6 +701,57 @@ module Base
     model MinidoracatTesla_Cybertruck_RoofRackBed
     {
         mesh = vehicles/MinidoracatTesla_Cybertruck_RoofRackBed,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    /* the other cars' racks (card #578): TeslaRoofRack, Model X's TeslaHitchRack */
+    model MinidoracatTesla_Cybercab_RoofRackDeck
+    {
+        mesh = vehicles/MinidoracatTesla_Cybercab_RoofRackDeck,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_Roadster_RoofRack
+    {
+        mesh = vehicles/MinidoracatTesla_Roadster_RoofRack,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_Roadster2_RoofRackPod
+    {
+        mesh = vehicles/MinidoracatTesla_Roadster2_RoofRackPod,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_Semi_RoofRackDeck
+    {
+        mesh = vehicles/MinidoracatTesla_Semi_RoofRackDeck,
+        texture = Vehicles/MinidoracatTesla_Armor,
+        shader = vehiclewheel,
+        static = true,
+        invertX = false,
+        scale = 0.5495,
+    }
+
+    model MinidoracatTesla_ModelX_HitchRack
+    {
+        mesh = vehicles/MinidoracatTesla_ModelX_HitchRack,
         texture = Vehicles/MinidoracatTesla_Armor,
         shader = vehiclewheel,
         static = true,

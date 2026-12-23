@@ -62,6 +62,8 @@ local function windowVehicle(self) return self.vehicle end
 T.withPartNames(ISVehicleMechanics, "initParts", windowVehicle)
 -- render draws the car overlay tooltips and the selected part's detail (ISVehicleMechanics.lua:1142,1221): one wrap per frame
 T.withPartNames(ISVehicleMechanics, "render", windowVehicle)
+-- the install / uninstall tooltip names parts too ("needs to be empty", ISVehicleMechanics.lua:808-831)
+T.withPartNames(ISVehicleMechanics, "doMenuTooltip", windowVehicle)
 -- The out-of-charge line (charge <= 0.1, a dead pack too) skips getTextOrNull: vanilla appends " (0 / " .. the item's
 -- whole-number capacity .. ")" itself (ISVehicleMechanics.lua:1084,1265). The same swap to the effective capacity on
 -- the part detail it draws and the car overlay tooltip it sets.
@@ -98,12 +100,14 @@ local addContainerButton = ISInventoryPage.addContainerButton
 function ISInventoryPage:addContainerButton(container, texture, name, tooltip)
     local part = container and container:getVehiclePart() -- ItemContainer.java:3427
     local v = part and part:getVehicle()
-    local key = v and T.isTesla(v) and T.partNameKey(v:getScriptName(), "IGUI_VehiclePart" .. part:getId())
+    local key = v and T.isTesla(v) and (part:getId() == "TeslaArmor" and "IGUI_MinidoracatTesla_Part_RoofBasket" -- what the kit holds things in
+        or T.partNameKey(v:getScriptName(), "IGUI_VehiclePart" .. part:getId()))
     if key then name, tooltip = getText(key), getText(key) end
     return addContainerButton(self, container, texture, name, tooltip)
 end
 
--- the Cybertruck's roof rack (part TeslaRoofRack) gets the bed's button picture: a part id is its container's type,
--- and the button's picture is ContainerButtonIcons[type] (ISInventoryPage.lua:1498-1499), as FridgeUI.lua does
+-- the racks get the bed's button picture: a part id is its container's type, and the button's picture is
+-- ContainerButtonIcons[type] (ISInventoryPage.lua:1498-1499), as FridgeUI.lua does
 ContainerButtonIcons.TeslaRoofRack = ContainerButtonIcons.TruckBed
+ContainerButtonIcons.TeslaHitchRack = ContainerButtonIcons.TruckBed
 ContainerButtonIcons.TeslaArmor = ContainerButtonIcons.TruckBed -- the bull bar kit's roof basket

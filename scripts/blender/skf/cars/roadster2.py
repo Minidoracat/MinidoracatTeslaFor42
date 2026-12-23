@@ -314,4 +314,9 @@ CAR = dict(
         sill=dict(z=0.16, y=(-0.70, 0.62), r=0.020, sides=10, gap=0.012, bend=0.045, brackets=(-0.40, 0.0, 0.40)),
         roof=None,
     ),
+    # TeslaRoofRack (roofrack.py, card #578): a low closed box on the one-piece glass roof, short of the wing
+    ROOF_RACK=dict(
+        RoofRackPod=dict(style="pod", x=0.28, y=(-0.2903, 0.2697), h=0.105, feet_x=0.23, bars=(-0.1903, 0.1497),
+                         bar=(0.028, 0.004), gap=0.026),
+    ),
 )

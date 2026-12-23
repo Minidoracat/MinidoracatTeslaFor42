@@ -366,6 +366,28 @@ sittingBed.vehicle = v
 check(not rack(v, rp, sittingBed), "...nor from inside the truck")
 v.cabinLocked = true
 check(rack(v, rp, at("BedSide")), "...a locked truck too: open bed rack has no lock")
+local function reach(full) -- the areas a rack is reached from
+    rp.item = { getFullType = function() return full end }
+    local s = {}
+    for _, a in ipairs({ "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight", "BedSide", "TruckBed", "TeslaHitch" }) do
+        if rack(v, rp, at(a)) then s[#s + 1] = a end
+    end
+    return table.concat(s, ",")
+end
+check(reach("Base.MinidoracatTesla_RoofRackRoadster") == "TruckBed", "the Roadster's luggage rack: from behind only, as its trunk")
+check(reach("Base.MinidoracatTesla_HitchRack") == "TeslaHitch", "Model X's hitch rack: from the ground round it only")
+check(reach("Base.MinidoracatTesla_RoofRackSemi") == "SeatFrontLeft,SeatFrontRight,SeatRearLeft,SeatRearRight"
+    and reach("Base.MinidoracatTesla_RoofRackCybercab") == reach("Base.MinidoracatTesla_RoofRackSemi"),
+    "the Semi's and the Cybercab's: from beside the doors")
+local thrBat = T.Battery.part
+T.Battery.part = function() return { getModData = function() return { thr = rp.thr } end } end
+rp.thr = { gas = 1 }
+local boxOpen = reach("Base.MinidoracatTesla_RoofRackRoadster2")
+rp.thr = { gas = 0, busy = { act = "kickflip" } }
+local boxShut = reach("Base.MinidoracatTesla_RoofRackRoadster2")
+T.Battery.part = thrBat
+check(boxOpen == "SeatFrontLeft,SeatFrontRight,SeatRearLeft,SeatRearRight" and boxShut == "",
+    "the Roadster Rocket's box: from beside the doors, shut while the thrusters run")
 rp.item, v.cabinLocked = nil, false
 
 H.section("a new Tesla's body parts take its own grade out of the 1;2;3 list (BodyGrade.lua)")

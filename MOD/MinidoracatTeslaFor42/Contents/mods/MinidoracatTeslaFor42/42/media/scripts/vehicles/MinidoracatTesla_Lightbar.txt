@@ -12,7 +12,8 @@ module Base
        index (the network sends parts by index, VehicleParts.java:195,399-408; a save finds them by id, :275-302).
        One template per car: one part, one mount (the model's offset). Model 3 / Y / YL / S also have model Raised:
        the same bar lifted onto the Outer protection kit's roof basket (it stands where the bar does), shown instead
-       of Default while that kit is fitted (Upgrades.lua A.sync; skf/lightbar.py prints both mounts).
+       of Default while that kit is fitted (Upgrades.lua A.sync; skf/lightbar.py prints both mounts); the Cybercab's
+       Raised is on its roof rack.
        The bar's look is the model's own palette (MinidoracatTesla_vehicle.frag "light bar"), no skin paints it; its
        L / R lens follow the engine's flash. Model MinidoracatTesla_Lightbar's lenses are red (L, the car's left) and
        blue (R): give the same leftCol / rightCol, or the world lights take vanilla's blue left / red right
@@ -184,6 +185,11 @@ module Base
             {
                 file = MinidoracatTesla_Lightbar,
                 offset = 0.0000 0.2851 0.0000,
+            }
+            model Raised
+            {
+                file = MinidoracatTesla_Lightbar,
+                offset = 0.0000 0.3345 0.0000,
             }
             lua
             {

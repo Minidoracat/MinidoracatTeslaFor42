@@ -589,4 +589,10 @@ CAR = dict(
         sill=dict(z=0.19, y=(-0.62, 0.74), r=0.022, sides=10, gap=0.012, bend=0.05, brackets=(-0.45, 0.0, 0.45)),
         roof=None,
     ),
+    # TeslaRoofRack (roofrack.py, card #578): a level platform along the roof between the butterfly doors
+    ROOF_RACK=dict(
+        RoofRackDeck=dict(style="deck", level=True, x=0.375, y=(-0.5735, 0.2465), feet_x=0.385, bars=(-0.4735, 0.1465),
+                          bar=(0.03, 0.022), gap=0.03, corner=0.03, edge=(0.03, 0.03), slat=(0.05, 0.008), slats=6,
+                          fairing=(0.05, 55)),
+    ),
 )

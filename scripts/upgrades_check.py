@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""升級件（防護件 TeslaArmor、車用冰箱 TeslaFridge、Cybertruck 車頂架 TeslaRoofRack）與車身件類型的腳本契約：
+"""升級件（防護件 TeslaArmor、車用冰箱 TeslaFridge、六台車的架子 TeslaRoofRack／TeslaHitchRack）與車身件類型的腳本契約：
 scripts/verify_local.py 會呼叫；單獨跑
 `python scripts/upgrades_check.py`。每台車照 scripts/vehicle_parts.py 解析完範本與覆寫後檢查（references/upgrades.md）。
 
@@ -7,21 +7,22 @@ scripts/verify_local.py 會呼叫；單獨跑
 - 兩個升級件十台車都有；install／uninstall 都有 test（沒有就裝不上、拆不下，BaseVehicle.java:8459-8478）；
   category 不是 door／bodywork（殭屍與近戰挑這兩類，空零件也挑，BaseVehicle.java:9596-9599）；mechanicRequireKey；
   沒有 skills（門檻只放在配方；有 skills 就有失敗機率，Vehicles.lua:1463-1485）
-- TeslaFridge、TeslaRoofRack：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
-  拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，三種外觀各一個物品（Upgrades.lua 的 T.RoofRack.MODEL），itemType 等於
-  它的鍵集、物品 MaxCapacity = 60，三種物品除了 Icon、DisplayName 與 Tooltip、三條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
-  init 與拆裝 complete 照外觀顯示 model
+- TeslaFridge 與架子：capacity = 0（沒裝時打不開，BaseVehicle.java:8439-8453）、conditionAffectsCapacity = false、
+  拆卸 requireEmpty；架子照 RACKS 表（卡 #146、#578）：哪台車、哪個零件、收哪些物品、容量、技工站位、金工等級，其他車沒有這兩個
+  零件；itemType 等於那台車的物品、物品 MaxCapacity 等於表裡的容量；RACKS 的物品合起來等於 Upgrades.lua T.RoofRack.MODEL 的鍵集，
+  每個物品的 model 照 model Armor 的規則；架子是那台車的最後一個零件（舊車的零件順序不變）；Cybertruck 三種物品除了
+  Icon、DisplayName 與 Tooltip、三條配方除了產物都一樣；init 與拆裝 complete 照外觀顯示 model
 - TeslaArmor 的車頂籃（卡 #578）：只有 BASKET_CARS 四台有 container，寫法同上、test 是 ContainerAccess.RoofBasket；十台的拆卸都要
   requireEmpty（車頂籃有東西時拆不下）；ArmorOuter 物品不寫 MaxCapacity（其他車的套件不能放東西，容量由 T.Armor.sync 給）
-- TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
+- TeslaArmor 與架子不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的正倍數
   （一格車況是整數點）；兩個防護件各有一條 fixing（Require 只有它，Fixer、GlobalItem 的物品原版都有）；TeslaArmor 沒有
   repairMechanic（防護件只在拆下後修）
 - TeslaArmor 的 model Armor（有外觀件）：十台都要在本車腳本寫，file 是本車的 <車>_Armor、那個 model 區塊的 mesh 是
   vehicles/<車>_Armor（不借別台的護桿）、fbx 存在、兩層 UV（vehiclewheel 著色器讀第二層，verify_mod 第 17 項同理）、
   texture 是共用色盤 Vehicles/MinidoracatTesla_Armor 且圖檔存在
-- 六個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
-- 六條配方存在、各產出 1 個，產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／三種車頂架 MetalWelding:4）；本 MOD 每條
+- 每個升級件物品的 Icon 有對應的 textures/Item_<Icon>.png（不借原版圖示）
+- 每個升級件一條配方、各產出 1 個，產物與技能門檻照方案（MetalWelding:3／MetalWelding:5／Electricity:4／架子照 RACKS）；本 MOD 每條
   craftRecipe 都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）；Armor.lua 的 A.GUARDED
   含每個升級件（伺服器拆卸時查鑰匙）
 - 車身件三型都能裝（卡 #145）：itemType 是原版車身件（座椅、引擎蓋、尾門、門、擋風玻璃、車窗）的零件，都要
@@ -30,7 +31,8 @@ scripts/verify_local.py 會呼叫；單獨跑
   仍是 Advanced Mechanics、Mechanics:7（卡 #146）
 - MOD/ 沒有試做殘留（S0 的 ArmorTrial／FridgeTrial 等名稱與 TRIAL 註解）
 - Charging.lua C.UPGRADE_LOOT 的戰利品清單名稱都在原版 ProceduralDistributions.lua（injectLoot 遇到不存在的名稱會靜默略過）；
-  車頂架只列鋼管籃（各款各列會各擲一次、各加一次殭屍密度加成，ItemPickerJava.java:1037、2108；平台、車斗架由 C.rackLook 各換三分之一）
+  架子只列兩個：Cybertruck 的鋼管籃、其他車的 HitchRack（各款各列會各擲一次、各加一次殭屍密度加成，ItemPickerJava.java:1037、
+  2108；同組的其他款由 C.rackLook 平均換出）
 
 只靠本 repo 的檢查先跑（含十台車的 model Armor）；每台車的零件檢查（範本要用原版腳本解析）要原版腳本、戰利品清單名稱
 要原版 ProceduralDistributions.lua，各自缺哪個就只 SKIP 那一段，其他檢查照常判定。車數不是 10 台就 FAIL（腳本搬家或
@@ -46,8 +48,18 @@ import vehicle_parts as vp  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media")
-UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car; TeslaRoofRack is the Cybertruck's alone (RACK below)
-RACK, RACK_CAR = "TeslaRoofRack", "MinidoracatTesla_Cybertruck"
+UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car
+RACK_PARTS = ("TeslaRoofRack", "TeslaHitchRack")
+TRUCK = "MinidoracatTesla_Cybertruck"
+# car -> its rack: part, items (Base.MinidoracatTesla_<name>), capacity, area the mechanic stands in, Metal Welding level
+RACKS = {TRUCK: ("TeslaRoofRack", ("RoofRack", "RoofRackDeck", "RoofRackBed"), "60", "SeatFrontLeft", 4),
+         "MinidoracatTesla_ModelX": ("TeslaHitchRack", ("HitchRack",), "40", "TeslaHitch", 4),
+         "MinidoracatTesla_Cybercab": ("TeslaRoofRack", ("RoofRackCybercab",), "40", "SeatFrontLeft", 4),
+         "MinidoracatTesla_Roadster": ("TeslaRoofRack", ("RoofRackRoadster",), "20", "TruckBed", 3),
+         "MinidoracatTesla_Roadster2": ("TeslaRoofRack", ("RoofRackRoadster2",), "20", "SeatFrontLeft", 3),
+         "MinidoracatTesla_Semi": ("TeslaRoofRack", ("RoofRackSemi",), "60", "SeatFrontLeft", 4)}
+RACK_ITEMS = {"Base.MinidoracatTesla_" + n: (cap, lv) for _, names, cap, _, lv in RACKS.values() for n in names}
+truck_racks = ["Base.MinidoracatTesla_" + n for n in RACKS[TRUCK][1]]
 BASKET_CARS = {"MinidoracatTesla_" + c for c in ("Model3", "ModelY", "ModelYL", "ModelS")}   # the Outer kit's roof basket holds 40
 BODY = ("NormalCarSeat", "EngineDoor", "TrunkDoor", "Windshield", "RearWindshield", "FrontWindow", "RearWindow",
         "FrontCarDoor", "RearCarDoor")   # vanilla body part items, <name>1/2/3 per mechanic type (items/normal.txt)
@@ -94,9 +106,10 @@ for base, _, files in os.walk(os.path.join(REPO, "MOD")):
 KITS = {"MinidoracatTesla_MakeArmorInner": ("Base.MinidoracatTesla_ArmorInner", "MetalWelding:3"),
         "MinidoracatTesla_MakeArmorOuter": ("Base.MinidoracatTesla_ArmorOuter", "MetalWelding:5"),
         "MinidoracatTesla_MakeFridge": ("Base.MinidoracatTesla_Fridge", "Electricity:4"),
-        **{"MinidoracatTesla_Make" + it.removeprefix("Base.MinidoracatTesla_"): (it, "MetalWelding:4") for it in rack_model}}
-if len(rack_model) != 3:
-    bad.append(f"Upgrades.lua T.RoofRack.MODEL 要有三種車頂架（{rack_model}）")
+        **{"MinidoracatTesla_Make" + it.removeprefix("Base.MinidoracatTesla_"): (it, f"MetalWelding:{lv}")
+           for it, (_, lv) in RACK_ITEMS.items()}}
+if set(rack_model) != set(RACK_ITEMS):
+    bad.append(f"Upgrades.lua T.RoofRack.MODEL 的物品要等於 RACKS 的（差 {sorted(set(rack_model) ^ set(RACK_ITEMS))}）")
 for recipe, (item, _) in KITS.items():
     icon = items.get(item, {}).get("Icon", "")
     if not os.path.isfile(os.path.join(MEDIA, "textures", f"Item_{icon}.png")):
@@ -113,8 +126,8 @@ for recipe, (item, skill) in KITS.items():
     got = recipes.get(recipe)
     if not got or got[0] != [f"1 {item}"] or got[1] != skill:
         bad.append(f"配方 {recipe} 要產出 1 個 {item}、SkillRequired = {skill}（實際 {got and got[:2]}）")
-if len({recipes.get(r, (0, 0, r))[2] for r, (it, _) in KITS.items() if it in rack_model}) != 1:
-    bad.append("三種車頂架的配方除了產物要一樣（材料、工具、時間、學會條件）")
+if len({recipes.get(r, (0, 0, r))[2] for r, (it, _) in KITS.items() if it in truck_racks}) != 1:
+    bad.append("Cybertruck 三種車頂架的配方除了產物要一樣（材料、工具、時間、學會條件）")
 learn = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Recipes.lua"), encoding="utf-8").read()
 listed = re.search(r"\blocal RECIPES\s*=\s*\{(.*?)\}", learn, re.S)
 listed = set(re.findall(r'"(\w+)"', listed[1])) if listed else set()
@@ -122,14 +135,14 @@ bad += [f"配方 {r} 沒列在 Recipes.lua 的 RECIPES" for r in sorted(set(reci
 armor_lua = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Armor.lua"), encoding="utf-8").read()
 guarded = re.search(r"\bA\.GUARDED\s*=\s*\{(.*?)\}", armor_lua)
 guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
-bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
-if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k not in ("Icon", "DisplayName", "Tooltip"))) for it in rack_model}) != 1:
-    bad.append("三種車頂架的物品除了 Icon、DisplayName、Tooltip 要一樣（重量、容量、車況…）")
+bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, *RACK_PARTS) if u not in guarded]
+if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k not in ("Icon", "DisplayName", "Tooltip"))) for it in truck_racks}) != 1:
+    bad.append("Cybertruck 三種車頂架的物品除了 Icon、DisplayName、Tooltip 要一樣（重量、容量、車況…）")
 if "MaxCapacity" in items.get("Base.MinidoracatTesla_ArmorOuter", {}):
     bad.append("Base.MinidoracatTesla_ArmorOuter 不寫 MaxCapacity（只有四台車的車頂籃能放，T.Armor.sync 在裝上時給）")
-for it in rack_model:
-    if items.get(it, {}).get("MaxCapacity") != "60":
-        bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
+for it, (cap, _) in RACK_ITEMS.items():
+    if items.get(it, {}).get("MaxCapacity") != cap:
+        bad.append(f"{it} MaxCapacity 要 {cap}（{items.get(it, {}).get('MaxCapacity')}）")
 fixes = {}   # Require item -> [(fixing name, its Require items, Fixer items, GlobalItem items)]
 for p in glob.glob(os.path.join(MEDIA, "scripts", "**", "*.txt"), recursive=True):
     for m in re.finditer(r"\bfixing\s+(\w+)\s*\{([^{}]*)\}", vp.strip_comments(open(p, encoding="utf-8").read())):
@@ -153,13 +166,14 @@ DISTS = os.path.join(os.path.dirname(vp.PZ), "lua", "server", "Items", "Procedur
 charging = open(os.path.join(MEDIA, "lua/server/MinidoracatTesla/Charging.lua"), encoding="utf-8").read()
 loot = re.search(r"\bC\.UPGRADE_LOOT\s*=\s*\{(.*?)\n\}", charging, re.S)
 loot_lists = set(re.findall(r"(\w+)\s*=\s*[\d.]+", loot[1])) if loot else set()
-rack_listed = [it for it in rack_model if loot and f'["{it}"]' in loot[1]]
-if rack_listed != ["Base.MinidoracatTesla_RoofRack"]:
-    bad.append(f"C.UPGRADE_LOOT 的車頂架要只列鋼管籃（平台、車斗架由 C.rackLook 各換三分之一）：{rack_listed}")
-looks = re.search(r"\blocal RACK_LOOKS\s*=\s*\{([^}]*)\}", charging)
-looks = re.findall(r'"([\w.]+)"', looks[1]) if looks else []
-if sorted(looks) != sorted(set(rack_model) - {"Base.MinidoracatTesla_RoofRack"}):
-    bad.append(f"Charging.lua RACK_LOOKS 要剛好是鋼管籃以外的每一款，各一次（C.rackLook 擲 #RACK_LOOKS + 1 選款）：{looks}")
+looks = re.search(r"\blocal RACK_LOOKS\s*=\s*\{(.*?)\n\}", charging, re.S)   # listed -> the rest of its group (C.rackLook)
+looks = {k: re.findall(r'"([\w.]+)"', v) for k, v in re.findall(r'\["([\w.]+)"\]\s*=\s*\{([^}]*)\}', looks[1])} if looks else {}
+listed_racks = {it for it in RACK_ITEMS if loot and f'["{it}"]' in loot[1]}
+if listed_racks != set(looks):
+    bad.append(f"C.UPGRADE_LOOT 列的架子要剛好是 RACK_LOOKS 的鍵（{sorted(listed_racks)}、{sorted(looks)}）")
+groups = sorted(sorted([k, *v]) for k, v in looks.items())
+if groups != sorted([sorted(truck_racks), sorted(set(RACK_ITEMS) - set(truck_racks))]):
+    bad.append(f"Charging.lua RACK_LOOKS 要剛好兩組：Cybertruck 的三款、其他五台車的架子，每個物品各一次（{groups}）")
 if not loot_lists:
     bad.append("Charging.lua 找不到 C.UPGRADE_LOOT 的清單名稱")
 
@@ -179,12 +193,9 @@ for path in sorted(glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))):
         # the car's script is its body template plus its paints (livery packs inherit the body): the body's blocks count
         own = [c for v in b["values"] if vp.kv(v)[0] == "template!" and vp.kv(v)[1] in bodies
                for c in bodies[vp.kv(v)[1]]["children"]] + b["children"]
-        for pid, mid in (("TeslaArmor", "Armor"), *((RACK, m) for m in rack_model.values())):
+        rack = RACKS.get(car, ("", ()))
+        for pid, mid in (("TeslaArmor", "Armor"), *((rack[0], rack_model.get("Base.MinidoracatTesla_" + n)) for n in rack[1])):
             blocks = [c for c in own if c["type"] == "part" and c["id"] == pid]
-            if pid == RACK and car != RACK_CAR:
-                if blocks:
-                    bad.append(f"{car}: 只有 {RACK_CAR} 有 part {RACK}")
-                continue
             # the rack's own rules and its geometry are two blocks of one part (the geometry's comes last)
             model = next((c for p_ in blocks for c in p_["children"] if c["type"] == "model" and c["id"] == mid), None)
             f = dict(vp.kv(x) for x in model["values"]).get("file") if model else None
@@ -226,7 +237,13 @@ else:
         parts = dict(r["parts"])
         bad += [f"{car}: 容器零件 {pid} 的 id 是 {pid.lower()}" for pid, p in parts.items()
                 if "container" in p and pid.lower() in ("fridge", "freezer")]
-        for pid in UPGRADES + ((RACK,) if car == RACK_CAR else ()):
+        rack = RACKS.get(car, ("", (), "", "", 0))
+        got = [pid for pid in RACK_PARTS if pid in parts]
+        if got != ([rack[0]] if rack[0] else []):
+            bad.append(f"{car}: 架子零件要是 {rack[0] or '沒有'}（{got}）")
+        elif rack[0] and list(parts)[-1] != rack[0]:
+            bad.append(f"{car}: {rack[0]} 要是最後一個零件（舊車的零件順序不變；最後是 {list(parts)[-1]}）")
+        for pid in (*UPGRADES, *got):
             p = parts.get(pid)
             if not p:
                 bad.append(f"{car}: 沒有 part {pid}")
@@ -255,25 +272,29 @@ else:
                     bad.append(f"{car}: TeslaArmor container 要是 {want or '沒有'}（{p.get('container')}）")
                 if tabs.get("uninstall", {}).get("requireEmpty") != "true":
                     bad.append(f"{car}: TeslaArmor 拆卸沒有 requireEmpty = true")
-            if pid == RACK and set(types) != set(rack_model):
-                bad.append(f"{car}: {RACK} itemType {sorted(types)} 和 Upgrades.lua T.RoofRack.MODEL {sorted(rack_model)} 不同")
-            if pid in ("TeslaArmor", RACK) and v.get("setAllModelsVisible") != "false":
+            if pid in RACK_PARTS and (types != ["Base.MinidoracatTesla_" + n for n in rack[1]] or v.get("area") != rack[3]):
+                bad.append(f"{car}: {pid} 的 itemType、area 要照 RACKS 的 {rack[1]}、{rack[3]}（{types}、{v.get('area')}）")
+            if pid != "TeslaFridge" and v.get("setAllModelsVisible") != "false":
                 bad.append(f"{car}: {pid} 要 setAllModelsVisible = false（{v.get('setAllModelsVisible')}）")
-            if pid in ("TeslaFridge", RACK):
+            if pid != "TeslaArmor":
                 c = p.get("container", {})
                 if c.get("capacity") != "0" or c.get("conditionAffectsCapacity") != "false":
                     bad.append(f"{car}: {pid} container 要 capacity = 0、conditionAffectsCapacity = false（{c}）")
                 if tabs.get("uninstall", {}).get("requireEmpty") != "true":
                     bad.append(f"{car}: {pid} 拆卸沒有 requireEmpty = true")
-                init = "MinidoracatTesla.Init." + ("RoofRack" if pid == RACK else "Fridge")   # zeroes what repair() fills
+                init = "MinidoracatTesla.Init." + pid.removeprefix("Tesla")   # zeroes what repair() fills
                 if p.get("lua", {}).get("init") != init:
                     bad.append(f"{car}: {pid} 要 lua init = {init}（{p.get('lua')}）")
-            if pid == RACK:
+            if pid in RACK_PARTS:
                 done = {t: tabs.get(t, {}).get("complete") for t in ("install", "uninstall")}
                 if done != {"install": "MinidoracatTesla.InstallComplete.RoofRack",
                             "uninstall": "MinidoracatTesla.UninstallComplete.RoofRack"}:
-                    bad.append(f"{car}: {RACK} 拆裝 complete 要 Install／UninstallComplete.RoofRack（{done}）")
-        if car == RACK_CAR:   # a part's lua block replaces the whole block (VehicleScript LoadLuaFunctions)
+                    bad.append(f"{car}: {pid} 拆裝 complete 要 Install／UninstallComplete.RoofRack（{done}）")
+                test = ("MinidoracatTesla.InstallTest.HitchRack" if pid == "TeslaHitchRack"   # never with a trailer on
+                        else "Vehicles.InstallTest.Default")
+                if tabs.get("install", {}).get("test") != test:
+                    bad.append(f"{car}: {pid} install test 要是 {test}")
+        if car == TRUCK:   # a part's lua block replaces the whole block (VehicleScript LoadLuaFunctions)
             for pid in ("TruckBed", "GloveBox"):
                 lua = parts.get(pid, {}).get("lua", {})
                 if lua.get("init") != "MinidoracatTesla.Init.TruckCap" or lua.get("create") != "Vehicles.Create.Default":
@@ -302,16 +323,13 @@ else:
                     bad.append(f"{car}: 車身件 {pid} 拆裝要 Intermediate Mechanics（{rec}）")
         if body < 5:   # every car has at least two doors, two front windows and the windshield
             bad.append(f"{car}: 只認出 {body} 個車身件（itemType 讀不到？）")
-        if car == RACK_CAR and r["scalars"].get("mechanicType") != "2":
+        if car == TRUCK and r["scalars"].get("mechanicType") != "2":
             bad.append(f"{car}: mechanicType 要 2（{r['scalars'].get('mechanicType')}）")
         if car in COMMERCIAL:
             gt = parts.get("GasTank", {}).get("tables", {})
             for t in ("install", "uninstall"):
                 if gt.get(t, {}).get("recipes") != "Advanced Mechanics" or "Mechanics:7" not in gt.get(t, {}).get("skills", ""):
                     bad.append(f"{car}: GasTank {t} 要 Advanced Mechanics、Mechanics:7（{gt.get(t)}）")
-    racks = [c for c, r in cars.items() if dict(r["parts"]).get(RACK)]
-    if racks != [RACK_CAR]:
-        bad.append(f"有 part {RACK} 的車要只有 {RACK_CAR}（{racks}）")
     if checked != CARS:
         bad.append(f"原版範本解析出 {checked} 台車（要 {CARS} 台）")
 if os.path.isfile(DISTS):

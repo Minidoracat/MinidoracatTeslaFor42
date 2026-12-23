@@ -1,6 +1,7 @@
 -- Upgrades (references/upgrades.md): part TeslaArmor (protection kits) and part TeslaFridge (car fridge), both in
--- template MinidoracatTeslaCab, and the Cybertruck's TeslaRoofRack (its own script; T.Init.Fridge's zeroing and
--- T.RoofRack's look). Shared, so both sides have the data and the part inits; the install / uninstall
+-- template MinidoracatTeslaCab, and the racks: TeslaRoofRack (Cybertruck, Cybercab, both Roadsters, Semi) and Model X's
+-- TeslaHitchRack, in each car's script (T.Init.Fridge's zeroing and T.RoofRack's look). Shared, so both sides have the
+-- data and the part inits; the install / uninstall
 -- completes run where the timed action completes (the server, or SP). The server sides (server/MinidoracatTesla/
 -- Armor.lua, Fridge.lua) hook in through T.Armor.track / untrack and T.Fridge.track / untrack, called here only
 -- when they exist (never on a client).
@@ -46,8 +47,9 @@ end
 
 -- the bull bar (model Armor, in each car's script) shows with the Outer kit only, and moves a livery car's parts: the
 -- push bar gives way to it; a light bar or taxi sign whose template has a model Raised (the cars whose kit has a roof
--- basket where it stands: MinidoracatTesla_Lightbar.txt, MinidoracatTesla_TaxiSign.txt) moves up onto the basket; a
--- light bar without one stays. None of the parts is setAllModelsVisible, so the engine never toggles them
+-- basket where it stands: MinidoracatTesla_Lightbar.txt, MinidoracatTesla_TaxiSign.txt) moves up onto the basket (the
+-- Cybercab's onto its roof rack, `lifted`); a light bar without one stays. None of the parts is setAllModelsVisible, so
+-- the engine never toggles them
 -- (VehiclePart.java:148-162); a car without the model ignores the call (:467-472). On the server it reaches every
 -- client (PartModels, VehiclePartModels.java:23-60).
 local OUTER = "Base.MinidoracatTesla_ArmorOuter"
@@ -58,10 +60,21 @@ function A.outer(vehicle)
     return it ~= nil and it:getFullType() == OUTER
 end
 local LIVERY_PARTS = { TeslaPushBar = "PushBar", lightbar = "Default", TeslaTaxiSign = "Default" } -- part id -> its model
-local function place(part, outer)
-    local raised = part:getScriptPart():getModelById("Raised") ~= nil
-    part:setModelVisible(LIVERY_PARTS[part:getId()] or "Default", not (outer and (raised or part:getId() == "TeslaPushBar")))
-    if raised then part:setModelVisible("Raised", outer) end
+-- is what a model Raised stands on fitted? A car with a roof rack part: its rack (its kit has no basket); else the
+-- Outer kit's basket
+local function lifted(vehicle)
+    if vehicle:getPartById("TeslaRoofRack") then return T.RoofRack.look(vehicle) ~= nil end
+    return A.outer(vehicle)
+end
+local function place(vehicle, part)
+    local raised, away = part:getScriptPart():getModelById("Raised") ~= nil, false
+    if raised then
+        away = lifted(vehicle)
+    elseif part:getId() == "TeslaPushBar" then
+        away = A.outer(vehicle)
+    end
+    part:setModelVisible(LIVERY_PARTS[part:getId()] or "Default", not away)
+    if raised then part:setModelVisible("Raised", away) end
 end
 -- only the parts from this MOD's templates (their init is one of ours, below): a pack's own hand-written `lightbar`,
 -- shown by its item (setAllModelsVisible), stays the engine's to show and hide
@@ -72,28 +85,68 @@ local function liveryPart(vehicle, id)
     if p and OURS[p:getLuaFunction("init") or ""] then return p end
     return nil
 end
+local function placeAll(vehicle)
+    for id in pairs(LIVERY_PARTS) do
+        local p = liveryPart(vehicle, id)
+        if p then place(vehicle, p) end
+    end
+end
 local function hasLiveryPart(vehicle)
     for id in pairs(LIVERY_PARTS) do if liveryPart(vehicle, id) then return true end end
     return false
 end
+-- The boxes of the Outer kit's roof basket (Model 3 / Y / Y L / S) and of the racks. On a server a slot with nothing to
+-- hold things has no box at all: a transfer the server took on while the rack was fitted falls due after it is off, and
+-- would end in a box nobody can open (E2E basket-swap-mp); without one the server drops the transfer and the thing stays
+-- where it was (Transaction.java:239-240; it looks the box up again then, ContainerID.java:422). A box that still holds
+-- something stays as it is. A load builds an empty box again (VehicleParts.java:307-317), so every init comes here too.
+-- A client's own box stays (vanilla's Lua and the loot window hold on to it); MP looks at the server's.
+-- The accept test alone is not enough: the server never asks it for a thing off the ground (ItemTransactionPacket.java
+-- processServer sends no world item, id -1).
+-- shortcut: a request for a bag inside the rack that reaches the server after the bag and the rack are gone throws in
+-- the engine (ContainerID.java:436, no null check): logged, nothing moves; upgrade when the engine checks it.
+A.ACCEPT = "MinidoracatTesla.Armor.accepts" -- found by its dotted name (ItemContainer.java:299-307)
+local function holds(part) -- the Inner kit has no basket
+    local it = part:getInventoryItem()
+    return it ~= nil and (part:getId() ~= "TeslaArmor" or it:getFullType() == OUTER)
+end
+-- nothing goes into a box without its rack ("Organized" makes room for 1 of a size of 0, ItemContainer.java:202-214), nor
+-- into a flying Roadster Rocket's: a transfer never asks T.ContainerAccess again
+function A.accepts(box)
+    local part = box:getVehiclePart()
+    return part ~= nil and holds(part) and not T.thrusting(part:getVehicle())
+end
+function A.box(part)
+    if not part:isContainer() then return end
+    local box, open = part:getItemContainer(), holds(part)
+    if isServer() then
+        if open and not box then
+            box = ItemContainer.new(0, part:getId(), nil, part:getVehicle())
+            box:setExplored(true) -- else the next load clears it to roll its loot (BaseVehicle.java:8883-8920)
+            part:setItemContainer(box)
+        elseif box and not open and box:isEmpty() then
+            part:setItemContainer(nil)
+            return
+        end
+    end
+    if box then box:setAcceptItemFunction(A.ACCEPT) end
+    part:setContainerCapacity(open and part:getInventoryItem():getMaxCapacity() or 0)
+end
+
 -- Model 3 / Y / Y L / S: the bar's roof basket holds things. Their scripts give TeslaArmor a container of 0: an empty
 -- slot stays shut and sizes to 0 on both sides (BaseVehicle.java:8439-8453, VehiclePart.java:208-213). The Outer kit
 -- carries the size while fitted, as the Semi's cargo (Core.lua T.Init.SemiCargo): a kit from an older save has no
 -- MaxCapacity, so it is given here (load, repair, fitted) and reaches the clients with the item. Not in the item's
--- script: on the other cars the same kit holds nothing.
+-- script: on the other cars the same kit holds nothing. The Inner kit gets 0: without a box the part reads the item's
+-- (VehiclePart.java:349-361), and that is -1 when unset.
 A.BASKET_CAP = 40
 function A.sync(vehicle, part)
     local it = part:getInventoryItem()
     local show = it ~= nil and it:getFullType() == OUTER
-    if part:getItemContainer() then
-        if show then it:setMaxCapacity(A.BASKET_CAP) end
-        part:setContainerCapacity(show and A.BASKET_CAP or 0)
-    end
+    if it and part:isContainer() then it:setMaxCapacity(show and A.BASKET_CAP or 0) end
+    A.box(part)
     part:setModelVisible("Armor", show)
-    for id in pairs(LIVERY_PARTS) do
-        local p = liveryPart(vehicle, id)
-        if p then place(p, show) end
-    end
+    placeAll(vehicle)
     return show
 end
 
@@ -149,7 +202,7 @@ end
 -- (Liftgate.lua glassLast: a translucent pane drawn before the part would hide it). The bar's lights, siren, sync and
 -- save are vanilla's (BaseVehicle.java:3503-3538, 5936-5958); its and the sign's glow are the shader's.
 local function initLivery(vehicle, part)
-    place(part, A.outer(vehicle))
+    place(vehicle, part)
     T.Liftgate.glassLast(vehicle)
 end
 T.Init.PushBar, T.Init.TaxiSign, T.Init.Lightbar = initLivery, initLivery, initLivery
@@ -268,17 +321,22 @@ function T.UninstallComplete.Fridge(vehicle, part)
 end
 
 -- ---------------------------------------------------------------- Roof rack
--- the Cybertruck's TeslaRoofRack comes in three looks, one item each, each its own model in the truck's geometry block
--- (convert.py ROOF_RACK). Not setAllModelsVisible (it would show all), so the fitted item's model is shown here and
--- the others hidden, as A.sync; on the server it reaches every client (PartModels). Both calls are no-ops when nothing
--- changes (BaseVehicle.java:1719-1766).
+-- item -> the model it shows, in its car's geometry block (convert.py ROOF_RACK): the Cybertruck's TeslaRoofRack in
+-- three looks, the others' one each (Model X: part TeslaHitchRack). Not setAllModelsVisible (it would show all three),
+-- so the fitted item's model is shown here and the others hidden, as A.sync; on the server it reaches every client
+-- (PartModels). The calls are no-ops when nothing changes or the car lacks the model (BaseVehicle.java:1719-1766).
 local R = { MODEL = { ["Base.MinidoracatTesla_RoofRack"] = "RoofRack",
-    ["Base.MinidoracatTesla_RoofRackDeck"] = "RoofRackDeck", ["Base.MinidoracatTesla_RoofRackBed"] = "RoofRackBed" } }
+    ["Base.MinidoracatTesla_RoofRackDeck"] = "RoofRackDeck", ["Base.MinidoracatTesla_RoofRackBed"] = "RoofRackBed",
+    ["Base.MinidoracatTesla_RoofRackCybercab"] = "RoofRackDeck", ["Base.MinidoracatTesla_RoofRackRoadster"] = "RoofRack",
+    ["Base.MinidoracatTesla_RoofRackRoadster2"] = "RoofRackPod", ["Base.MinidoracatTesla_RoofRackSemi"] = "RoofRackDeck",
+    ["Base.MinidoracatTesla_HitchRack"] = "HitchRack" } }
 T.RoofRack = R
 function R.sync(vehicle, part)
     local it = part:getInventoryItem()
     local show = it and R.MODEL[it:getFullType()]
+    A.box(part)
     for _, id in pairs(R.MODEL) do part:setModelVisible(id, id == show) end
+    placeAll(vehicle)
     return show ~= nil
 end
 
@@ -288,7 +346,7 @@ function T.Init.RoofRack(vehicle, part)
     if R.sync(vehicle, part) then T.Liftgate.glassLast(vehicle) end
 end
 
--- the fitted rack's model id ("RoofRack", "RoofRackDeck", "RoofRackBed"), or nil: MinidoracatTeslaAPI.roofRack
+-- the fitted roof rack's model id, or nil (Model X's is on the hitch, not the roof): MinidoracatTeslaAPI.roofRack
 function R.look(vehicle)
     local p = vehicle and vehicle:getPartById("TeslaRoofRack")
     local it = p and p:getInventoryItem()
@@ -305,5 +363,6 @@ function T.InstallComplete.RoofRack(vehicle, part)
 end
 function T.UninstallComplete.RoofRack(vehicle, part)
     R.sync(vehicle, part)
-    if A.packInits(vehicle) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
+    local pack = A.packInits(vehicle)
+    if (pack or hasLiveryPart(vehicle)) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end
 end

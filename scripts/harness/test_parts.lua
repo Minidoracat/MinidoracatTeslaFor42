@@ -91,14 +91,25 @@ ISVehicleMechanics = {
     initParts = function(self) self.names = { getText("IGUI_VehiclePartGasTank"), getText("IGUI_VehiclePartGloveBox"),
         getText("IGUI_VehiclePartTrunkDoor") } end,
     render = function(self) if self.boom then error("boom") end return getText("Tooltip_outoffuel") end,
+    doMenuTooltip = function(_, part, option) option.text = getText("Tooltip_vehicle_needempty", getText("IGUI_VehiclePart" .. part)) end,
 }
 ISVehicleMenu = { showRadialMenuOutside = function(p) p.label = getText("IGUI_OpenHood") end,
     getVehicleToInteractWith = function(p) return p.target end }
 ISInventoryPage = { addContainerButton = function(self, container, texture, name, tooltip) return { name = name, tooltip = tooltip } end }
 local vanillaGetText = getText
 require "MinidoracatTesla/PartNames"
-check(ContainerButtonIcons.TeslaRoofRack == ContainerButtonIcons.TruckBed and ContainerButtonIcons.TruckBed ~= nil,
-    "the Cybertruck's roof rack: the bed's container button picture")
+check(ContainerButtonIcons.TeslaRoofRack == ContainerButtonIcons.TruckBed and ContainerButtonIcons.TruckBed ~= nil
+    and ContainerButtonIcons.TeslaHitchRack == ContainerButtonIcons.TruckBed and ContainerButtonIcons.TeslaArmor == ContainerButtonIcons.TruckBed,
+    "the racks and the bull bar kit's basket: the bed's container button picture")
+local function button(script, id)
+    local part = { getId = function() return id end, getVehicle = function() return H.vehicle({ script = script }) end }
+    return ISInventoryPage.addContainerButton({}, { getVehiclePart = function() return part end }, nil, "vanilla", "vanilla").name
+end
+check(button("Base.MinidoracatTesla_ModelY", "TeslaArmor") == "IGUI_MinidoracatTesla_Part_RoofBasket"
+    and button("Base.MinidoracatTesla_Roadster", "TeslaRoofRack") == "IGUI_MinidoracatTesla_Part_LuggageRack"
+    and button("Base.MinidoracatTesla_Roadster2", "TeslaRoofRack") == "IGUI_MinidoracatTesla_Part_RoofBox"
+    and button("Base.MinidoracatTesla_Semi", "TeslaRoofRack") == "vanilla",
+    "container buttons: the kit's basket (not \"Protection\"), the Roadsters' luggage rack and roof box, others as named")
 local tw = { vehicle = H.vehicle({}) }
 ISVehicleMechanics.initParts(tw)
 check(tw.names[1] == "IGUI_MinidoracatTesla_Part_GasTank" and tw.names[2] == "IGUI_VehiclePartGloveBox",
@@ -106,6 +117,20 @@ check(tw.names[1] == "IGUI_MinidoracatTesla_Part_GasTank" and tw.names[2] == "IG
 check(tw.names[3] == "IGUI_MinidoracatTesla_Part_TrunkDoor", "Model Y: TrunkDoor shows the liftgate")
 local m3w = { vehicle = H.vehicle({ script = "Base.MinidoracatTesla_Model3" }) }
 ISVehicleMechanics.initParts(m3w)
+do -- "needs to be empty" on the grey Uninstall names the part as the list does
+    local shown, realText = {}, getText
+    getText = function(key, arg) return arg and key .. ":" .. arg or key end
+    for car, script in pairs({ box = "Base.MinidoracatTesla_Roadster2", luggage = "Base.MinidoracatTesla_Roadster", semi = "Base.MinidoracatTesla_Semi" }) do
+        local option = {}
+        ISVehicleMechanics.doMenuTooltip({ vehicle = H.vehicle({ script = script }) }, "TeslaRoofRack", option)
+        shown[car] = option.text
+    end
+    getText = realText
+    check(shown.box == "Tooltip_vehicle_needempty:IGUI_MinidoracatTesla_Part_RoofBox"
+        and shown.luggage == "Tooltip_vehicle_needempty:IGUI_MinidoracatTesla_Part_LuggageRack"
+        and shown.semi == "Tooltip_vehicle_needempty:IGUI_VehiclePartTeslaRoofRack",
+        "the Uninstall tooltip: the Roadsters' roof box and luggage rack, others as named")
+end
 check(m3w.names[1] == "IGUI_MinidoracatTesla_Part_GasTank" and m3w.names[3] == "IGUI_MinidoracatTesla_Part_TrunkLid",
     "Model 3: the shared EV names, and TrunkDoor shows the trunk lid (T.CarPartNames)")
 local rdw = { vehicle = H.vehicle({ script = "Base.MinidoracatTesla_Roadster" }) }

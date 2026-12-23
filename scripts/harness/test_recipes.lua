@@ -42,7 +42,11 @@ for _, r in ipairs({ recipe("MinidoracatTesla_MakeWallConnector", 3), recipe("Mi
     recipe("MinidoracatTesla_MakeArmorInner", 3, "MetalWelding"), recipe("MinidoracatTesla_MakeArmorOuter", 5, "MetalWelding"),
     recipe("MinidoracatTesla_MakeFridge", 4), recipe("MinidoracatTesla_MakeRoofRack", 4, "MetalWelding"),
     recipe("MinidoracatTesla_MakeRoofRackDeck", 4, "MetalWelding"),
-    recipe("MinidoracatTesla_MakeRoofRackBed", 4, "MetalWelding") }) do byName[r.name] = r end
+    recipe("MinidoracatTesla_MakeRoofRackBed", 4, "MetalWelding"), recipe("MinidoracatTesla_MakeHitchRack", 4, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackCybercab", 4, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackRoadster", 3, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackRoadster2", 3, "MetalWelding"),
+    recipe("MinidoracatTesla_MakeRoofRackSemi", 4, "MetalWelding") }) do byName[r.name] = r end
 for full in pairs(MinidoracatTesla.Packs) do
     local r = packRecipe("MinidoracatTesla_Make" .. full:sub(#"Base.MinidoracatTesla_" + 1))
     byName[r.name] = r
@@ -120,9 +124,11 @@ check(p.known[mobile.name] == true and not p.known[wall.name] and #syncs == 1 an
 local w = character(0, 5)
 fire("LevelPerk", w, Perks.MetalWelding)
 check(w.known[inner.name] == true and w.known[outer.name] == true and w.known[rack.name] == true
-    and w.known[deck.name] == true and w.known[bed.name] == true
+    and w.known[deck.name] == true and w.known[bed.name] == true and w.known.MinidoracatTesla_MakeHitchRack == true
+    and w.known.MinidoracatTesla_MakeRoofRackCybercab == true and w.known.MinidoracatTesla_MakeRoofRackRoadster == true
+    and w.known.MinidoracatTesla_MakeRoofRackRoadster2 == true and w.known.MinidoracatTesla_MakeRoofRackSemi == true
     and not w.known[fridge.name] and #syncs == 2 and syncs[2].p == w,
-    "Metal Welding level-up: both armour kits and all three roof racks learned, the list sent")
+    "Metal Welding level-up: both armour kits and every car's racks learned, the list sent")
 local m = character(7, 0, 7)
 fire("LevelPerk", m, Perks.Mechanics)
 check(m.known[packY.name] == true and m.known[byName.MinidoracatTesla_MakeSemiBattery.name] == true and #syncs == 3
@@ -144,7 +150,7 @@ for name in f:read("*a"):gsub("/%*.-%*/", ""):gmatch("craftRecipe%s+(Minidoracat
     if not asked then okAll = false; io.write("    not learned by Recipes.lua: ", name, "\n") end
 end
 f:close()
-check(okAll and nScript == 25, "all 25 recipes in the script are learned on the server at use")
+check(okAll and nScript == 30, "all 30 recipes in the script are learned on the server at use")
 syncs = {}
 byName.MinidoracatTesla_MakeDriveUnitParts = nil -- its script missing
 logs = #H.logLines
@@ -198,6 +204,12 @@ check(select(2, weight(L.MechanicSpecial.items, RACK)) == 0.2 and select(2, weig
     and weight(L.MechanicSpecial.items, BED) == 0 and weight(L.GarageMechanics.items, BED) == 0
     and weight(L.KitchenCutlery.items, RACK) == 0 and C.UPGRADE_LOOT[DECK] == nil and C.UPGRADE_LOOT[BED] == nil,
     "roof racks: one listed look (listed looks would each roll and each get the zombie-density bonus), mechanics and garages")
+local HITCH = "Base.MinidoracatTesla_HitchRack"
+local OTHERS = { "Base.MinidoracatTesla_RoofRackCybercab", "Base.MinidoracatTesla_RoofRackRoadster",
+    "Base.MinidoracatTesla_RoofRackRoadster2", "Base.MinidoracatTesla_RoofRackSemi" }
+local okOthers = select(2, weight(L.MechanicSpecial.items, HITCH)) == 0.2 and select(2, weight(L.GarageMechanics.items, HITCH)) == 0.1
+for _, it in ipairs(OTHERS) do okOthers = okOthers and C.UPGRADE_LOOT[it] == nil and weight(L.MechanicSpecial.items, it) == 0 end
+check(okOthers, "the other cars' racks: one more roll, only the hitch rack listed")
 check(select(2, weight(L.CampingStoreCases.items, FRIDGE)) == 1 and weight(L.CampingStoreCases.items, INNER) == 0
     and select(2, weight(L.CrateElectronics.items, FRIDGE)) == 0.1, "camping and electronics: the fridge, no armour")
 check(#L.KitchenCutlery.items == 2, "lists not chosen stay as they are")
@@ -205,7 +217,7 @@ local okRack = true
 for name, wt in pairs(C.UPGRADE_LOOT[RACK]) do
     if C.UPGRADE_LOOT[FRIDGE][name] and wt > C.UPGRADE_LOOT[FRIDGE][name] then okRack = false end
 end
-check(okRack, "the roof rack (one car of ten takes one) never above the fridge in a list both are in")
+check(okRack, "a rack (each fits one car) never above the fridge in a list both are in")
 
 -- a fill's baskets: a third become platforms, a third become bed racks (ZombRand(3)), condition kept, nothing else touched
 local savedInst = instanceof
@@ -243,6 +255,15 @@ H.setRand(0.25) -- ZombRand(3) = 0: kept
 c = box({ RACK, RACK })
 H.fire("OnFillContainer", "garage", "crate", c)
 check(kinds(c)[RACK] == 2, "on 0 a basket stays a basket")
+local okEven = true
+for i = 0, 4 do -- ZombRand(5) = i: the hitch rack stays on 0, then each of the other four
+    H.setRand((i + 0.5) / 5)
+    c = box({ HITCH, RACK })
+    H.fire("OnFillContainer", "garage", "crate", c)
+    k = kinds(c)
+    okEven = okEven and k[OTHERS[i] or HITCH] == 1 and (k[RACK] or 0) + (k[DECK] or 0) + (k[BED] or 0) == 1
+end
+check(okEven, "a fill's hitch rack turns evenly into any of the five other cars' racks, never into a Cybertruck's")
 H.setRand(0.75) -- would swap to bed rack if not guarded
 c = box({ RACK }, true)
 H.fire("OnFillContainer", "garage", "crate", c)

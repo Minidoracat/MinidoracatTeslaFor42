@@ -3,7 +3,9 @@
 # dependencies = ["pillow>=10"]
 # ///
 """Upgrade kit item icons (Item_MinidoracatTesla_ArmorInner / ArmorOuter / Fridge / RoofRack / RoofRackDeck / RoofRackBed.png): primitives in Blender, the
-Workbench render and 32 px fit of drive_unit_icon.py (build.fit_icon). Drawn here, no Tesla artwork.
+Workbench render and 32 px fit of drive_unit_icon.py (build.fit_icon). Drawn here, no Tesla artwork. The two
+Roadsters' (FITTED) are their shipped models, tubes thickened to show at 32 px; a flat deck's slats run together there,
+so those are drawn too.
 
     uv run scripts/blender/props/upgrade_icons.py          # renders temp/props/icons/<kind>_icon.png, writes the MOD icons
     uv run scripts/blender/props/upgrade_icons.py RoofRack # only the kinds named
@@ -24,7 +26,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RAW = ROOT / "temp" / "props" / "icons"
 TEX = ROOT / "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures"
-KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack", "RoofRackDeck", "RoofRackBed")
+# item -> (its car's model file, how much each surface is pushed out, of a model 2 units long)
+FITTED = {"RoofRackRoadster": ("Roadster_RoofRack", 0.022), "RoofRackRoadster2": ("Roadster2_RoofRackPod", 0.01)}
+KINDS = ("ArmorInner", "ArmorOuter", "Fridge", "RoofRack", "RoofRackDeck", "RoofRackBed", "RoofRackCybercab",
+         "RoofRackSemi", "HitchRack", *FITTED)
 
 
 def mat(name, rgb, rough=0.85, spec=0.15):
@@ -196,10 +201,63 @@ def roof_rack_bed():
     add("cube", (x_rt - 0.04, 0, -0.06), (0, 0, 0), dark, (0.07, 0.24, 0.065), size=1)  # rear lamp housing
 
 
+def flat_deck(w, d, slats, long_slats, feet=()):
+    """A one-car rack's flat deck: a raised bar edge round w x d half sizes, slats across it or along it (long_slats),
+    cross bars with rubber feet at x = feet."""
+    gun, dark = mat("gunmetal", (0.26, 0.27, 0.29), rough=0.35, spec=0.6), mat("dark", (0.03, 0.03, 0.035))
+    e = 0.075
+    for loc, size in (((0, -d, 0.03), (2 * w + e, e, 0.1)), ((0, d, 0.03), (2 * w + e, e, 0.1)),
+                      ((-w, 0, 0.03), (e, 2 * d, 0.1)), ((w, 0, 0.03), (e, 2 * d, 0.1))):
+        add("cube", loc, (0, 0, 0), gun, size, size=1)
+    a, b = (d, w) if long_slats else (w, d)
+    pitch = 2 * a / (slats + 1)
+    for i in range(slats):
+        at = -a + pitch * (i + 1)
+        add("cube", (0, at, -0.01) if long_slats else (at, 0, -0.01), (0, 0, 0), gun,
+            (2 * b, pitch * 0.5, 0.03) if long_slats else (pitch * 0.5, 2 * b, 0.03), size=1)
+    for x in feet:
+        add("cube", (x, 0, -0.07), (0, 0, 0), dark, (0.09, 2 * d + 0.1, 0.06), size=1)
+        for s in (-1, 1):
+            add("cube", (x, s * d, -0.14), (0, 0, 0), dark, (0.14, 0.12, 0.09), size=1)
+    return gun, dark
+
+
+def hitch_rack():
+    """Model X's hitch rack: the deck with long slats, its square bar coming out under the near side, dropped to the
+    tow bar's height, the pin across it."""
+    gun, dark = flat_deck(0.78, 0.34, 3, True)
+    add("cube", (0, 0.02, -0.12), (0, 0, 0), dark, (0.16, 0.9, 0.12), size=1)
+    add("cube", (0, -0.45, -0.24), (0, 0, 0), dark, (0.16, 0.14, 0.36), size=1)
+    add("cube", (0, -0.66, -0.36), (0, 0, 0), gun, (0.15, 0.36, 0.13), size=1)
+    tube((-0.17, -0.7, -0.36), (0.17, -0.7, -0.36), dark, 0.035)
+
+
+def fitted(fbx, grow):
+    """A Roadster's rack as shipped: 2 units long, its long side along x, gunmetal, every surface pushed out by grow."""
+    bpy.ops.import_scene.fbx(filepath=str(TEX.parent / "models_X/vehicles" / f"MinidoracatTesla_{fbx}.fbx"))
+    ob = next(o for o in bpy.context.selected_objects if o.type == "MESH")
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    size = max(ob.dimensions)
+    ob.scale = (2 / size,) * 3
+    ob.rotation_euler.z = math.radians(90) if ob.dimensions.y > ob.dimensions.x else 0
+    ob.data.materials.clear()
+    ob.data.materials.append(mat("gunmetal", (0.30, 0.31, 0.34), rough=0.35, spec=0.6))
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    b = ob.modifiers.new("grow", "DISPLACE")
+    b.strength, b.mid_level = grow, 0
+    bpy.ops.object.modifier_apply(modifier="grow")
+
+
 def scene(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack,
-     "RoofRackDeck": roof_rack_deck, "RoofRackBed": roof_rack_bed}[kind]()
+    if kind in FITTED:
+        fitted(*FITTED[kind])
+    else:
+        {"ArmorInner": armor_inner, "ArmorOuter": armor_outer, "Fridge": fridge, "RoofRack": roof_rack,
+         "RoofRackDeck": roof_rack_deck, "RoofRackBed": roof_rack_bed, "HitchRack": hitch_rack,
+         "RoofRackCybercab": lambda: flat_deck(0.72, 0.5, 4, True, (-0.45, 0.45)),
+         "RoofRackSemi": lambda: flat_deck(0.8, 0.5, 6, False, (-0.55, 0, 0.55))}[kind]()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
     bpy.ops.object.join()

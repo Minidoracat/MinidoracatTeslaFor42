@@ -261,8 +261,8 @@ check(frag:find("const float LB_U = 64.0;", 1, true) and frag:find("if (texCoord
     "the frag: the bar's lenses read slots 2 (L) / 13 (R); the body's lamps never take those slots (colZone25 is the "
     .. "roof glass); the roof glass branch untouched")
 -- model Raised (the bar or sign lifted onto the Outer kit's roof basket, Upgrades.lua A.sync): on the cars whose kit
--- has one where the part stands, the same file, x and z as Default, higher; none elsewhere
-local BASKET = { Model3 = true, ModelY = true, ModelYL = true, ModelS = true }
+-- has one where the part stands (the Cybercab: on its roof rack), the same file, x and z as Default, higher; none elsewhere
+local BASKET = { Model3 = true, ModelY = true, ModelYL = true, ModelS = true, Cybercab = true }
 local function raisedOk(bare, file, want)
     local function mount(id)
         return { bare:match("model " .. id .. "%s*{%s*file = " .. file .. ",%s*offset = ([%d%.%-]+) ([%d%.%-]+) ([%d%.%-]+),") }
@@ -290,7 +290,7 @@ for c in ((readAll("scripts/livery/packgen.js") or ""):match("const LIGHTBAR_CAR
 end
 table.sort(toolCars)
 check(#lbCars == 8 and #lbBad == 0, "eight cars take the bar, each template the same one part on a Tesla's body, a "
-    .. "model Raised on Model 3 / Y / YL / S (" .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
+    .. "model Raised on Model 3 / Y / YL / S / Cybercab (" .. table.concat(lbCars, ",") .. "; bad: " .. table.concat(lbBad, ",") .. ")")
 check(table.concat(toolCars, ",") == table.concat(lbCars, ","), "the pack tool offers the bar for the same cars (" .. table.concat(toolCars, ",") .. ")")
 -- the same bar with both lenses red / blue (MinidoracatTesla_LightbarColors.txt; packgen.js LIGHTBAR_COLORS): for each
 -- car above, a template taking that car's red / blue part (its mounts, init) and swapping only the model file; Raised

@@ -465,6 +465,63 @@ module Base
         template = Headlight,
         template! = MinidoracatTeslaSoloNoFrunk,
     }
+    /* roof rack (card #578) for the Cybercab, the Semi and both Roadsters: `template = MinidoracatTeslaRack/part/` */
+    /* `TeslaRoofRack` as the last part line of the car's body, then its own itemType (one rack item a car, which */
+    /* gives the capacity). The Cybertruck's rules (card #146, its own script says why each), written out there */
+    template vehicle MinidoracatTeslaRack
+    {
+        part TeslaRoofRack
+        {
+            area = SeatFrontLeft,
+            category = upgrade,
+            specificItem = false,
+            mechanicRequireKey = true,
+            setAllModelsVisible = false,
+            container
+            {
+                capacity = 0,
+                conditionAffectsCapacity = false,
+                test = MinidoracatTesla.ContainerAccess.RoofRack,
+            }
+            lua
+            {
+                init = MinidoracatTesla.Init.RoofRack,
+            }
+            table install
+            {
+                items
+                {
+                    1
+                    {
+                        tags = base:wrench,
+                        count = 1,
+                        keep = true,
+                        equip = primary,
+                    }
+                }
+                time = 300,
+                test = Vehicles.InstallTest.Default,
+                complete = MinidoracatTesla.InstallComplete.RoofRack,
+            }
+            table uninstall
+            {
+                items
+                {
+                    1
+                    {
+                        tags = base:wrench,
+                        count = 1,
+                        keep = true,
+                        equip = primary,
+                    }
+                }
+                time = 300,
+                requireEmpty = true,
+                test = Vehicles.UninstallTest.Default,
+                complete = MinidoracatTesla.UninstallComplete.RoofRack,
+            }
+        }
+    }
     /* one seat (the Roadster Rocket): the driver's of vanilla PassengerSeat2 (template_passenger.txt) without its */
     /* switchSeat to a passenger seat the car does not have */
     template vehicle MinidoracatTeslaPassengerSeat1

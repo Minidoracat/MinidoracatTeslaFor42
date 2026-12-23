@@ -7,7 +7,7 @@
 -- kit has some left; the crash event only; settle before and a new snapshot after part actions (A.around); tracked
 -- again after an admin's vanilla vehicle commands only; the sentry scan registered first; the server's key / empty /
 -- VehicleManager check on taking TeslaArmor, TeslaFridge or the Cybertruck's TeslaRoofRack off and its slot / item
--- check on fitting them.
+-- check on fitting them; a taken slot and Model X's hitch in use (TeslaHitchRack) refused in SP too.
 local check = H.check
 local T = MinidoracatTesla
 local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua"
@@ -24,7 +24,8 @@ local saved = { require = require, ISInstallVehiclePart = ISInstallVehiclePart,
 local order, minuteAdd = {}, Events.EveryOneMinute.Add
 require = function(name)
     if name == "MinidoracatTesla/Sentry" then order[#order + 1] = "sentry"; return true end
-    if name == "MinidoracatTesla/Liftgate" or name == "MinidoracatTesla/Upgrades" or name == "TimedActions/ISSmashWindow" then
+    if name == "MinidoracatTesla/Liftgate" or name == "MinidoracatTesla/Upgrades" or name == "MinidoracatTesla/HitchRack"
+        or name == "TimedActions/ISSmashWindow" then
         return true
     end
     return saved.require(name)
@@ -65,6 +66,7 @@ ISSmashWindow = { complete = function(self)
     return true
 end }
 dofile(MEDIA .. "/shared/MinidoracatTesla/Upgrades.lua")
+dofile(MEDIA .. "/shared/MinidoracatTesla/HitchRack.lua")
 dofile(MEDIA .. "/server/MinidoracatTesla/Armor.lua")
 require, Events.EveryOneMinute.Add = saved.require, minuteAdd
 local A = T.Armor
@@ -77,6 +79,7 @@ local function item(full)
     function it:getFullType() return self.full end
     function it:getID() return self.id end
     function it:setCondition(c) self.cond = c end
+    function it:setJobDelta(d) self.job = d end
     return it
 end
 instanceItem = function(ft) return item(ft) end
@@ -103,6 +106,7 @@ local function part(id, o)
     function p:setModelVisible() end
     function p:getTable(name) return self.tbl and self.tbl[name] end
     function p:getItemContainer() return self.box end
+    function p:isContainer() return false end -- a kit or rack here has no box of its own (test_upgrades has)
     function p:getContainerContentAmount() return self.content end
     function p:getMechanicSkillInstaller() return 2 end
     function p:doInventoryItemStats(it, skill) self.stats = (self.stats or 0) + 1; self.statsArgs = { it, skill } end
@@ -548,6 +552,24 @@ check(r == true and ran, "VehicleEasyUse: allowed")
 v = car("Inner")
 r, ran = takeOff(player("adm", { admin = true }), v, "TeslaArmor")
 check(r == true and ran, "an admin's mechanics cheat: allowed")
+v.parts.TeslaRoofRack.box.n = 1
+r, ran = takeOff(player("adm", { admin = true }), v, "TeslaRoofRack")
+check(r == false and not ran and v.parts.TeslaRoofRack.item ~= nil,
+    "...not a rack with something on it (a transfer the server has taken on would still land in the slot)")
+v.parts.TeslaRoofRack.box.n = 0
+r, ran = takeOff(player("adm", { admin = true }), v, "TeslaRoofRack")
+check(r == true and ran, "...emptied first: allowed")
+H.side(false, false)
+v = car("Inner")
+for _, id in ipairs({ "TeslaRoofRack", "TeslaFridge" }) do
+    v.parts[id].box.n = 1
+    r, ran = takeOff(player("cheat"), v, id)
+    check(r == false and not ran and v.parts[id].item ~= nil, "...SP, whose cheat skips vanilla's test: " .. id .. " with something in it stays")
+    v.parts[id].box.n = 0
+    r, ran = takeOff(player("cheat"), v, id)
+    check(r == true and ran, "...emptied: off, no key asked for")
+end
+H.side(false, true)
 v = car("Inner")
 r, ran = takeOff(player("unverified", { admin = true, num = 1 }), v, "TeslaArmor")
 check(r == false and not ran and v.parts.TeslaArmor.item ~= nil and lastDeny() == "CAR_LOCKED",
@@ -696,9 +718,42 @@ hit(v, "WindowFrontLeft", 60)
 r, ran = fit(pa, v, "TeslaFridge", fr2)
 check(r == false and cond(v, "WindowFrontLeft") == 60, "refused install: no settling around it")
 H.side(false, false)
+v.parts.TeslaArmor.item = nil
 r, ran = fit(pb, v, "TeslaArmor", kitB)
+check(r == true and ran and v.parts.TeslaArmor.item == kitB, "SP: an item in no inventory of ours: vanilla's own business")
+local kitC = item("Base.MinidoracatTesla_ArmorInner")
+pa.inv[kitC] = true
+r, ran = fit(pa, v, "TeslaArmor", kitC)
+check(r == false and not ran and v.parts.TeslaArmor.item == kitB and pa.inv[kitC] == true and kitC.job == 0,
+    "SP, two players on one screen: the second kit on the same slot refused, kept, its progress bar cleared")
 H.side(false, true)
-check(r == true and ran and v.parts.TeslaArmor.item == kitB, "SP: no server check (vanilla's own on this machine)")
+-- Model X's hitch rack: nothing on the rear hitch when the work is done, an admin's cheat too
+local mx, hitch = car(nil), item("Base.MinidoracatTesla_HitchRack")
+mx.open = true
+mx.parts.TeslaHitchRack = part("TeslaHitchRack", { cat = "upgrade", types = list("Base.MinidoracatTesla_HitchRack") })
+local other = {}
+function mx:getVehicleTowing() return self.tows end
+function mx:getVehicleTowedBy() return self.towedBy end
+function mx:getTowAttachmentSelf() return self.hitchedAt end
+function mx:isWaitingToReattachTowingPartner() return self.waiting == true end
+local admin = fitter("admin", hitch)
+admin.admin = true
+local function tryHitch(tows, towedBy, at)
+    mx.tows, mx.towedBy, mx.hitchedAt, mx.parts.TeslaHitchRack.item, admin.inv[hitch] = tows, towedBy, at, nil, true
+    local okFit, ranFit = fit(admin, mx, "TeslaHitchRack", hitch)
+    return okFit and ranFit
+end
+check(not tryHitch(other, nil, "trailer") and admin.inv[hitch] == true and lastDeny() == "TOWED",
+    "hitch rack, a trailer hitched on while it was being fitted: refused, kept, told TOWED")
+check(not tryHitch(nil, other, "trailer"), "...towed backwards by its rear hitch: refused")
+H.side(false, false)
+check(not tryHitch(other, nil, "trailer"), "...in SP too")
+H.side(false, true)
+check(tryHitch(nil, other, "trailerfront"), "...towed by its front hitch: fitted")
+check(tryHitch(nil, nil, nil), "...nothing hitched: fitted")
+mx.waiting = true
+check(not tryHitch(nil, nil, "trailer") and lastDeny() == "TOWED", "...its saved trailer not loaded yet: refused")
+mx.waiting = nil
 
 -- leave the shared world as it was
 A.cars = {}

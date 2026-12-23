@@ -373,4 +373,10 @@ CAR = dict(
         sill=dict(z=0.15, y=(-0.66, 0.54), r=0.020, sides=10, gap=0.012, bend=0.045, brackets=(-0.40, -0.06)),
         roof=None,
     ),
+    # TeslaRoofRack (roofrack.py, card #578): a luggage basket on the tail's deck, behind the soft top
+    ROOF_RACK=dict(
+        RoofRack=dict(style="basket", level=True, x=0.42, y=(-1.29, -0.87), feet_x=0.46, bars=(-1.19, -0.97),
+                      bar=(0.03, 0.022), gap=0.03, r=0.013, sides=8, rail=0.045, corner=0.06,
+                      slats=(-0.294, -0.147, 0.0, 0.147, 0.294), slat_r=0.009),
+    ),
 )

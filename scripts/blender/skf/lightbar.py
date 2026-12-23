@@ -29,7 +29,8 @@ Raised (model Raised, the same file, shown while the car wears TeslaArmor): for 
 basket under the model, the same x and y lifted until the model's lowest point is RAISE_GAP over the basket's highest
 point under its plan rectangle (rays every 0.004), proved to cross no triangle of the basket, the body or any door at
 any frame of its clip (stops on a failure); printed as "<LIGHTBAR|TAXISIGN> <car> raised offset = x y z" with its
-numbers, and kept under "raised" in check.json. A car without a basket gets no line.
+numbers, and kept under "raised" in check.json. A car without a basket gets no line. The Cybercab's "armor" is its
+roof rack (its kit has no basket): Raised shows while that is fitted (Upgrades.lua).
 
 SHAPE=taxi: the Model 3 taxi roof sign (template MinidoracatTesla_TaxiSign_Model3, part TeslaTaxiSign) on the same
 palette and checks: a plate on four feet carrying a trapezoid sign with TAXI raised on its front and back faces; the
@@ -96,9 +97,9 @@ MOUNTS = {
     "model_x":    dict(body="MinidoracatTesla_ModelX", shell=("MinidoracatTesla_ModelX_Glass",), y=-0.10,
                        others=("MinidoracatTesla_ModelX_Doors",)),
     "cybercab":   dict(body="MinidoracatTesla_Cybercab", shell=("MinidoracatTesla_Cybercab_Glass",), y=0.00,
-                       others=("MinidoracatTesla_Cybercab_Doors",)),
+                       others=("MinidoracatTesla_Cybercab_Doors",), armor="MinidoracatTesla_Cybercab_RoofRackDeck"),
     "semi":       dict(body="MinidoracatTesla_Semi", shell=("MinidoracatTesla_Semi_Glass",), y=0.85,
-                       others=("MinidoracatTesla_Semi_Doors",)),
+                       others=("MinidoracatTesla_Semi_Doors", "MinidoracatTesla_Semi_RoofRackDeck")),
 }
 
 # ---- the taxi sign (SHAPE=taxi): about 60 x 23 cm on its plate, the sign 17.6 cm over the feet' underside; letters

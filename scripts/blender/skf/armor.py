@@ -132,6 +132,7 @@ class Car:
         self.doors = [bpy.data.objects[p] for p in pv.DOORS]
         self.body = bpy.data.objects[pv.NAME]
         self.fixed = [self.body, bpy.data.objects[pv.NAME + "_Glass"]]
+        self.script = open(os.path.join(pv.TMP, "geometry_block.txt"), encoding="utf-8").read()    # its wheels (check)
         self.bvh = BVHTree.FromPolygons(*self.merged(self.fixed + self.doors))
 
     def world(self, ob):
@@ -187,6 +188,45 @@ class Car:
     def roof(self, x, y):
         h = self.hit((x, y, 4), (0, 0, -1))
         return None if h is None else h[2]
+
+
+class Shipped(Car):
+    """The same car read from what the MOD ships (its body, glass and doors FBX, its vehicle script) instead of
+    TMP/skf_doors.blend: exactly what the game draws, on any machine, whatever TMP was last built with. geo: the numbers
+    of TMP/geometry.json the checks use, back from the script (4 decimals: +-0.0001 grid)."""
+
+    def __init__(self):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        new = {}
+        for part in ("", "_Glass", "_Doors"):
+            had = set(bpy.data.objects)
+            bpy.ops.import_scene.fbx(filepath=os.path.join(pv.VEH_DIR, pv.NAME + part + ".fbx"))
+            new[part] = [o for o in bpy.data.objects if o not in had]
+        (self.body,), (glass,) = ([o for o in new[p] if o.type == "MESH"] for p in ("", "_Glass"))
+        self.fixed = [self.body, glass]
+        self.arm, = (o for o in new["_Doors"] if o.type == "ARMATURE")
+        self.arm.animation_data_create()
+        self.arm.animation_data.action = None
+        for b in self.arm.pose.bones:       # the bind pose is the shut car (pzveh.geometry's part comments)
+            b.matrix_basis = Matrix()
+        # stand the armature up as Car does, by a parent: the imported clips key the armature's own transform too
+        root = bpy.data.objects.new("root", None)
+        bpy.context.scene.collection.objects.link(root)
+        root.matrix_world = Matrix.Rotation(math.pi / 2, 4, "X")
+        self.arm.parent = root
+        self.doors = [next(o for o in new["_Doors"] if o.name == p) for p in pv.DOORS]
+        for a in bpy.data.actions:          # the importer names a clip "<armature>|<part>_closing..."
+            for p in pv.DOORS:
+                if p + "_closing" in a.name:
+                    a.name = p + "_closing"
+        self.script = s = open(os.path.join(pv.MEDIA, "scripts", "vehicles", pv.NAME + ".txt"), encoding="utf-8").read()
+        num = lambda pat: [float(v) for v in re.search(pat, s, re.S).groups()]     # noqa: E731
+        zmid = -num(r"position outside\s*\{\s*offset = \S+ (\S+) \S+,")[0] * pv.S
+        px, pz, py = num(r"attachment chargeport\s*\{\s*offset = (\S+) (\S+) (\S+),")
+        wheel = lambda front: num(r"front = " + front + r",\s+offset = \S+ \S+ \S+,\s+radius = (\S+),")[0] * pv.S + 0.015  # noqa: E731
+        self.geo = {"zmid": zmid, "port_mesh": [-px * pv.S, py * pv.S, pz * pv.S + zmid],
+                    "wheel_radius": wheel("true"), "wheel_radius_rear": wheel("false")}
+        self.bvh = BVHTree.FromPolygons(*self.merged(self.fixed + self.doors))
 
 
 # ---- the pieces ----
@@ -371,7 +411,8 @@ def lamp_points(car):
     return {"front lamps": fc[fc[:, 1] > 0], "rear lamps": fc[fc[:, 1] < 0]}
 
 
-def check(car, ob, kit, zmid, cy, geo):
+def check(car, ob, kit, zmid, cy, geo, others=()):
+    """others: (name, vertices, triangles) of static meshes this one is worn with, kept MIN_GAP["piece"] apart."""
     V, T = np.concatenate(kit.V), np.concatenate(kit.T)
     tag = np.array(kit.tag)
     abvh = BVHTree.FromPolygons(V.tolist(), T.tolist())
@@ -408,6 +449,9 @@ def check(car, ob, kit, zmid, cy, geo):
     where = {}
     note("body", abvh.overlap(fbvh), gap(fbvh, np.array(fv), where=where), "piece")
     res["body"].update(where)
+    for name, ov, ot in others:
+        b = BVHTree.FromPolygons(ov.tolist(), ot.tolist())
+        note(name, abvh.overlap(b), gap(b, ov), "piece")
     for part in pv.DOORS:
         worst, pairs = {"piece": 9, "mount": 9}, []
         for f, v, t in car.poses(part):
@@ -419,12 +463,11 @@ def check(car, ob, kit, zmid, cy, geo):
         note(part + " (every frame)", pairs, {k: v for k, v in worst.items() if not k.endswith("_frame")}, "moving")
         res[part + " (every frame)"].update({k: v for k, v in worst.items() if k.endswith("_frame")})
     # tyres: cylinders at the script's wheel offsets (convert.py stage_view's WHEELS), front ones over the steering
-    block = open(os.path.join(pv.TMP, "geometry_block.txt"), encoding="utf-8").read()
     wheels = re.findall(
-        r"wheel (\w+)\s*\{\s*front = (\w+),\s+offset = (\S+) (\S+) (\S+),\s+radius = \S+,\s+width = (\S+),", block)
-    n_wheels = len(re.findall(r"\bwheel \w+\s*\{", block))
+        r"wheel (\w+)\s*\{\s*front = (\w+),\s+offset = (\S+) (\S+) (\S+),\s+radius = \S+,\s+width = (\S+),", car.script)
+    n_wheels = len(re.findall(r"\bwheel \w+\s*\{", car.script))
     if len(wheels) != n_wheels or n_wheels < 4:     # an unparsed wheel would pass unchecked
-        raise SystemExit(f"{pv.NAME} armour: parsed {len(wheels)} of {n_wheels} wheels in TMP/geometry_block.txt")
+        raise SystemExit(f"{pv.NAME} armour: parsed {len(wheels)} of {n_wheels} wheels in the car's script")
     for name, front, ox, oy, oz, wid in wheels:
         c = Vector((-float(ox) * pv.S, float(oz) * pv.S, float(oy) * pv.S + pv.WHEEL_LIFT))
         r = geo["wheel_radius_rear"] if front == "false" and "wheel_radius_rear" in geo else geo["wheel_radius"]

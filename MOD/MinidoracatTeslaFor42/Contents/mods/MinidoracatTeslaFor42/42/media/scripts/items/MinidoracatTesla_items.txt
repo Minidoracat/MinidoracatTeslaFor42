@@ -412,4 +412,78 @@ module Base
         WorldStaticModel = MetalSheet,
         Tooltip = Tooltip_MinidoracatTesla_RoofRackBed,
     }
+
+    /* The other cars' racks (card #578), one item a car as each car's part takes only its own: part TeslaRoofRack of the */
+    /* Cybercab, the Semi and both Roadsters, Model X's TeslaHitchRack. MaxCapacity is the container's, as above; */
+    /* weights by size (small 8, standard 12, large 15). Crafted or loot as the Cybertruck's */
+    item MinidoracatTesla_HitchRack
+    {
+        DisplayName = Model X Hitch Rack,
+        DisplayCategory = VehicleMaintenance,
+        Weight = 12.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_HitchRack,
+        MaxCapacity = 40,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_HitchRack,
+    }
+    item MinidoracatTesla_RoofRackCybercab
+    {
+        DisplayName = Cybercab Roof Rack,
+        DisplayCategory = VehicleMaintenance,
+        Weight = 12.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_RoofRackCybercab,
+        MaxCapacity = 40,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_RoofRackCybercab,
+    }
+    item MinidoracatTesla_RoofRackRoadster
+    {
+        DisplayName = Roadster Luggage Rack,
+        DisplayCategory = VehicleMaintenance,
+        Weight = 8.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_RoofRackRoadster,
+        MaxCapacity = 20,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_RoofRackRoadster,
+    }
+    item MinidoracatTesla_RoofRackRoadster2
+    {
+        DisplayName = Roadster Rocket Roof Box,
+        DisplayCategory = VehicleMaintenance,
+        Weight = 8.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_RoofRackRoadster2,
+        MaxCapacity = 20,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_RoofRackRoadster2,
+    }
+    item MinidoracatTesla_RoofRackSemi
+    {
+        DisplayName = Semi Roof Rack,
+        DisplayCategory = VehicleMaintenance,
+        Weight = 15.0,
+        ItemType = base:normal,
+        Icon = MinidoracatTesla_RoofRackSemi,
+        MaxCapacity = 60,
+        ConditionMax = 100,
+        ChanceToSpawnDamaged = 0,
+        MechanicsItem = true,
+        WorldStaticModel = MetalSheet,
+        Tooltip = Tooltip_MinidoracatTesla_RoofRackSemi,
+    }
 }

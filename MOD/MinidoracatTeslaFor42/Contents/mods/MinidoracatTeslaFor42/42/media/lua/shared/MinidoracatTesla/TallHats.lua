@@ -5,13 +5,13 @@
 -- input ModelY 5be7950143b8df1b
 -- input Model3 893e9a33e4c26734
 -- input ModelS 00fcb709f549d06c
--- input ModelX f534ecfa75608c87
+-- input ModelX 54682755c5580078
 -- input Cybertruck 9d462c3af022b86f
 -- input ModelYL 7e0974fab1eee88d
--- input Roadster 33d1c9c4b93dc7e6
--- input Cybercab d3611b841a2d9702
--- input Semi a77e7ecbb52179f7
--- input Roadster2 888715c672bc4f45
+-- input Roadster 7154abb5c5b5abec
+-- input Cybercab 20db47dcd736edde
+-- input Semi 0df6bc417ad3994a
+-- input Roadster2 ecf46bce3090c963
 MinidoracatTesla = MinidoracatTesla or {}
 MinidoracatTesla.TallHats = {
     ["Cybercab/FrontLeft"] = { Hat_Antlers = true, Hat_BunnyEarsBlack = true, Hat_BunnyEarsWhite = true, Hat_CrashHelmetFULL_Black_Spiked = true, Hat_CrashHelmetFULL_Spiked = true, Hat_DeerHeadress = true, Hat_GoldStar = true, Hat_Spiffo = true, Hat_Stovepipe = true, Hat_Stovepipe_Black = true, Hat_Stovepipe_UncleSam = true, Hat_TinFoilHat = true, Hat_Witch = true, Hat_Wizard = true },

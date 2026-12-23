@@ -271,6 +271,133 @@ module Base
             item 1 Base.MinidoracatTesla_RoofRackBed,
         }
     }
+    /* The other cars' racks (card #578): the Cybertruck's materials by size. Large (Semi) the same; standard (Model X, */
+    /* Cybercab) less; small (both Roadsters) half and Metal Welding 3, the Roadster Rocket's closed box of sheet */
+    craftRecipe MinidoracatTesla_MakeHitchRack
+    {
+        timedAction = Welding_Surface,
+        time = 750,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:4,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:4,
+        xpAward = MetalWelding:30,
+        inputs
+        {
+            item 5 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 3 [Base.MetalPipe],
+            item 5 [Base.MetalBar],
+            item 3 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_HitchRack,
+        }
+    }
+    craftRecipe MinidoracatTesla_MakeRoofRackCybercab
+    {
+        timedAction = Welding_Surface,
+        time = 750,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:4,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:4,
+        xpAward = MetalWelding:30,
+        inputs
+        {
+            item 5 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 3 [Base.MetalPipe],
+            item 5 [Base.MetalBar],
+            item 3 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoofRackCybercab,
+        }
+    }
+    craftRecipe MinidoracatTesla_MakeRoofRackRoadster
+    {
+        timedAction = Welding_Surface,
+        time = 500,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:3,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:3,
+        xpAward = MetalWelding:20,
+        inputs
+        {
+            item 3 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 2 [Base.MetalPipe],
+            item 3 [Base.MetalBar],
+            item 2 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoofRackRoadster,
+        }
+    }
+    craftRecipe MinidoracatTesla_MakeRoofRackRoadster2
+    {
+        timedAction = Welding_Surface,
+        time = 500,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:3,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:3,
+        xpAward = MetalWelding:20,
+        inputs
+        {
+            item 3 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 4 [Base.SmallSheetMetal],
+            item 2 [Base.MetalBar],
+            item 2 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoofRackRoadster2,
+        }
+    }
+    craftRecipe MinidoracatTesla_MakeRoofRackSemi
+    {
+        timedAction = Welding_Surface,
+        time = 900,
+        NeedToBeLearn = true,
+        SkillRequired = MetalWelding:4,
+        Tags = AnySurfaceCraft,
+        category = Metalworking,
+        AutoLearnAny = MetalWelding:4,
+        xpAward = MetalWelding:35,
+        inputs
+        {
+            item 6 [Base.BlowTorch],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 tags[base:sheetmetalsnips;base:metalsaw] mode:keep flags[MayDegradeLight],
+            item 4 [Base.MetalPipe],
+            item 6 [Base.MetalBar],
+            item 4 [Base.NutsBolts],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatTesla_RoofRackSemi,
+        }
+    }
 
     /* High voltage batteries (user 2026-12-09, decisions.md; plan research/battery-craft-plan-1209.md). */
     /* One recipe per car, MinidoracatTesla_Make<item short name>: shared/MinidoracatTesla/PackCraft.lua P.make reads the */

@@ -26,5 +26,10 @@
     "Base.MinidoracatTesla_RoofRack": "Cybertruck 用ルーフラック（バスケット）",
     "Base.MinidoracatTesla_RoofRackDeck": "Cybertruck 用ルーフラック（プラットフォーム）",
     "Base.MinidoracatTesla_RoofRackBed": "Cybertruck 用ルーフラック（ベッドラック）",
+    "Base.MinidoracatTesla_HitchRack": "Model X 用ヒッチラック",
+    "Base.MinidoracatTesla_RoofRackCybercab": "Cybercab 用ルーフラック",
+    "Base.MinidoracatTesla_RoofRackRoadster": "Roadster 用ラゲッジラック",
+    "Base.MinidoracatTesla_RoofRackRoadster2": "Roadster Rocket 用ルーフボックス",
+    "Base.MinidoracatTesla_RoofRackSemi": "Semi 用ルーフラック",
     "Base.MinidoracatTesla_Powershare": "Powershare"
 }

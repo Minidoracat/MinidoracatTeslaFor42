@@ -1468,8 +1468,11 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
                 "            position outside", "            {",
                 f"                offset = {f4(side * (w_body / 2 + SEAT['out']) / S, ground, oz / S)},", "                rotate = 0.0 0.0 0.0,",
                 f"                area = Seat{oa},", "            }", "        }"]
-    areas = [("Engine", 0, ext[2] / 2 + ah / 2, ext[0], ah), ("TruckBed", 0, -(ext[2] / 2 + ah / 2), ext[0], ah),
-             ("GasTank", sx, port[2], aw, ah)]
+    # a hitch rack (ROOF_RACK style hitch, Model X) stands where the trunk is reached from: TruckBed keeps its centre but
+    # spans the ground beside and behind the tray (its `area`, mesh units), and TeslaHitch, the rack's own, is the same
+    hitch = next((g for g in CAR.get("ROOF_RACK", {}).values() if g["style"] == "hitch"), None)
+    rear_ = (0, -(ext[2] / 2 + ah / 2), *((v / S for v in hitch["area"]) if hitch else (ext[0], ah)))
+    areas = [("Engine", 0, ext[2] / 2 + ah / 2, ext[0], ah), ("TruckBed", *rear_), ("GasTank", sx, port[2], aw, ah)]
     # a seat off its door (SEAT at) behind the door's rear edge (Semi's folding seat): its area's rear edge one stand
     # spacing behind the seat. A zombie hits a seat's window only standing in that seat's area, else its own area's door /
     # bodywork part, else nothing (AttackVehicleState.java:123-178), and reaches the passenger only there
@@ -1488,6 +1491,8 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
     else:
         areas[3 + len(places):3 + len(places)] = [("Tire" + names[(sxn, 1 if yc > 0 else -1)], -sxn * sx, yc / S, aw, ah)
                                                 for sxn, yc, zc, xo in wl]
+    if hitch:
+        areas.append(("TeslaHitch", *rear_))
     for nm, ax, az, w, h in areas:
         out += [f"        area {nm}", "        {", f"            xywh = {f4(ax, az, w, h)},", "        }"]
     if ph:      # PHYS attach: (name, prep point, canAttach) instead of the vanilla trailer / trailerfront hitches
@@ -1533,9 +1538,10 @@ def geometry(body, zmid, wl, r, tire_w, belt_z, doors_y, port_yz, extra_areas=()
     if CAR.get("ARMOR"):
         out += ["        part TeslaArmor", "        {", "            model Armor", "            {",
                 f"                file = {NAME}_Armor,", "            }", "        }"]
-    # the Cybertruck's roof racks (part TeslaRoofRack in its script, one model per item; skf/roofrack.py builds them)
+    # the car's racks (part TeslaRoofRack in its script, a tow hitch's TeslaHitchRack; one model per item;
+    # skf/roofrack.py builds them)
     if CAR.get("ROOF_RACK"):
-        out += ["        part TeslaRoofRack", "        {"]
+        out += [f"        part {'TeslaHitchRack' if hitch else 'TeslaRoofRack'}", "        {"]
         for mid in CAR["ROOF_RACK"]:
             out += [f"            model {mid}", "            {", f"                file = {NAME}_{mid},", "            }"]
         out += ["        }"]

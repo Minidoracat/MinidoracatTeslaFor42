@@ -488,6 +488,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_Tip_AppUnlock = "IGUI_MinidoracatTesla_Tip_AppUnlockRoadster",
         IGUI_MinidoracatTesla_Tip_AppTrunk = "IGUI_MinidoracatTesla_Tip_AppTrunkLid",
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubRoadster",
+        IGUI_VehiclePartTeslaRoofRack = "IGUI_MinidoracatTesla_Part_LuggageRack",
     },
     -- Cybercab rider guide: Trunk (p.7), Hood (p.4: "not equipped with a front trunk. The hood cannot be opened"), the
     -- doors. The hood keeps vanilla's own words in every language (ours say frunk lid in some); the app has no frunk
@@ -524,6 +525,7 @@ T.CarPartNames = {
         IGUI_MinidoracatTesla_Tip_AppUnlock = "IGUI_MinidoracatTesla_Tip_AppUnlockLid",
         IGUI_MinidoracatTesla_Tip_AppTrunk = "IGUI_MinidoracatTesla_Tip_AppTrunkLid",
         IGUI_MinidoracatTesla_App_ControlsSub = "IGUI_MinidoracatTesla_App_ControlsSubRoadster2",
+        IGUI_VehiclePartTeslaRoofRack = "IGUI_MinidoracatTesla_Part_RoofBox",
     },
     -- Semi: three axles on four physics wheels (references/semi.md 1): the RearLeft wheel's tire, brake and suspension
     -- are the whole middle axle's, the RearRight wheel's the whole rear axle's; SeatFrontLeft the centre driver's seat
@@ -905,25 +907,40 @@ function T.ContainerAccess.Vault(vehicle, part, chr)
     return vehicle:isInArea("BedSide", chr) and T.lidOpen(vehicle, "TrunkTonneau")
 end
 
--- Cybertruck roof rack (part TeslaRoofRack): open, reached on foot, never from inside. The basket and the platform sit
--- over the cabin: from either side of it (the four door areas). The bed rack runs from over the rear doors to the
--- bed's rear: from the rear doors' areas or the bed's flanks (area BedSide, as the bed), not from the front doors
+-- roof racks (part TeslaRoofRack) and Model X's hitch rack (TeslaHitchRack): open, reached on foot, never from inside.
+-- One over the cabin: from beside the doors (isInArea is false for an area the car lacks, BaseVehicle.java:8335-8339).
+-- The Cybertruck's bed rack runs from over the rear doors to the bed's rear: from the rear doors' areas or the bed's
+-- flanks (area BedSide, as the bed), not from the front doors. The Roadster's sits on the rear deck: from behind, as its
+-- trunk. The Roadster Rocket's box is shut while the thrusters run (`busy`, server Thruster.lua)
+function T.thrusting(vehicle)
+    local bp = T.Battery.part(vehicle)
+    local thr = bp and bp:getModData().thr
+    return type(thr) == "table" and thr.busy ~= nil
+end
 local RACK_SIDES = { "SeatFrontLeft", "SeatFrontRight", "SeatRearLeft", "SeatRearRight" }
-local BED_RACK, BED_RACK_SIDES = "Base.MinidoracatTesla_RoofRackBed", { "SeatRearLeft", "SeatRearRight", "BedSide" }
+local RACK_AREAS = {
+    ["Base.MinidoracatTesla_RoofRackBed"] = { "SeatRearLeft", "SeatRearRight", "BedSide" },
+    ["Base.MinidoracatTesla_RoofRackRoadster"] = { "TruckBed" },
+    ["Base.MinidoracatTesla_HitchRack"] = { "TeslaHitch" },
+}
 function T.ContainerAccess.RoofRack(vehicle, part, chr)
-    if chr:getVehicle() then return false end
+    if chr:getVehicle() or T.thrusting(vehicle) then return false end
     local item = part:getInventoryItem()
-    for _, a in ipairs(item and item:getFullType() == BED_RACK and BED_RACK_SIDES or RACK_SIDES) do
+    for _, a in ipairs(item and RACK_AREAS[item:getFullType()] or RACK_SIDES) do
         if vehicle:isInArea(a, chr) then return true end
     end
     return false
 end
 
 -- the bull bar kit's roof basket (part TeslaArmor on Model 3 / Y / Y L / S): on foot from beside any door, the Y L's
--- middle row too (isInArea is false for an area the car lacks, BaseVehicle.java:8335-8339); the Inner kit has none
+-- middle row too (isInArea is false for an area the car lacks, BaseVehicle.java:8335-8339). The Inner kit has none, but
+-- opens what another MOD left in the slot when it took a full basket off: else that kit never comes off either
+-- (requireEmpty)
 local BASKET_SIDES = { "SeatFrontLeft", "SeatFrontRight", "SeatMiddleLeft", "SeatMiddleRight", "SeatRearLeft", "SeatRearRight" }
 function T.ContainerAccess.RoofBasket(vehicle, part, chr)
-    if chr:getVehicle() or not T.Armor.outer(vehicle) then return false end
+    if chr:getVehicle() then return false end
+    local box = part:getItemContainer()
+    if not T.Armor.outer(vehicle) and (not box or box:isEmpty()) then return false end
     for _, a in ipairs(BASKET_SIDES) do
         if vehicle:isInArea(a, chr) then return true end
     end

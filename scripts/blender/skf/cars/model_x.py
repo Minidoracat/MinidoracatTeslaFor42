@@ -428,4 +428,13 @@ CAR = dict(
     # (|x| 0.20, face y 2.036), the low bar under the plate (0.34), the high one over its 45 deg sight line (top 0.50)
     PUSHBAR=dict(x=0.34, post=(0.04, 0.04), z=(0.10, 0.69), bars=(0.26, 0.63), bar=(0.03, 0.035), pad=(0.03, 0.008),
                  gap=0.015, mount=(0.115, 0.12)),
+    # TeslaHitchRack (roofrack.py, card #578): no room on this roof (the falcon wing doors), so a tray on the tow hitch.
+    # Heights over the ground like ARMOR's. The bar passes under the armour kit's rear guard (its low tube y -2.083..
+    # -2.041, z 0.188..0.232) and turns up behind it at the script's `trailer` attachment (y -2.1185); the tray's top
+    # stays under the tail lamps and the plate, its front edge clear of the opening liftgate
+    ROOF_RACK=dict(
+        HitchRack=dict(style="hitch", x=0.52, y=(-2.66, -2.16), z=0.4324, rail=0.05, r=0.013, sides=8, corner=0.05,
+                       slats=5, slat_r=0.009, bar=(0.06, 0.036), low=0.157, ball=-2.1186, mount=-1.94,
+                       area=(2.10, 1.10)),   # (across, along) of the ground it is reached from (pzveh.geometry)
+    ),
 )

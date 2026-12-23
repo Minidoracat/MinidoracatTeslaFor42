@@ -1284,13 +1284,16 @@ end
 -- Connector's, the Bull Bar Kit rarest; each beside vanilla's rarest stock of that list (ProceduralDistributions.lua
 -- 42.22: MechanicSpecial ModernTire3 / ModernBrake3 0.5, GarageMetalwork BenchAnvil 0.1, MechanicShelfElectric
 -- LightbarRedBlue 0.5, CarSupplyTools HeavyChain_Hook 1, CrateElectronics Mov_Microwave 0.1). Armour: mechanics,
--- garages, metalwork / hardware; fridge: camping, car supply, appliances, garages; roof rack (Cybertruck only, so
--- rarer than the fridge): car supply, mechanics, camping. New cars carry none. The three rack looks share one roll:
--- only the basket is listed and C.rackLook turns a third of the baskets a fill adds into platforms and a third into bed
--- racks; listed items would each roll and each get the zombie-density bonus (ItemPickerJava.java:1037, 2108), more racks
--- than the one chosen.
-local RACK = "Base.MinidoracatTesla_RoofRack"
-local RACK_LOOKS = { "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed" } -- ZombRand(#+1): 0 stays a basket
+-- garages, metalwork / hardware; fridge: camping, car supply, appliances, garages; roof racks (each fits one car, so
+-- rarer than the fridge): car supply, mechanics, camping. New cars carry none. Two rolls for the racks, the Cybertruck's
+-- three looks and the other cars' five racks (card #578): only the first of each is listed and C.rackLook turns each one a
+-- fill adds into any of its group, evenly; listed items would each roll and each get the zombie-density bonus
+-- (ItemPickerJava.java:1037, 2108), more racks than the one chosen.
+local RACK_LOOKS = { -- listed -> the rest of its group; ZombRand(#+1): 0 stays as listed
+    ["Base.MinidoracatTesla_RoofRack"] = { "Base.MinidoracatTesla_RoofRackDeck", "Base.MinidoracatTesla_RoofRackBed" },
+    ["Base.MinidoracatTesla_HitchRack"] = { "Base.MinidoracatTesla_RoofRackCybercab", "Base.MinidoracatTesla_RoofRackRoadster",
+        "Base.MinidoracatTesla_RoofRackRoadster2", "Base.MinidoracatTesla_RoofRackSemi" },
+}
 C.UPGRADE_LOOT = {
     ["Base.MinidoracatTesla_ArmorInner"] = { MechanicSpecial = 0.5, MechanicShelfTools = 0.5, ToolStoreMetalwork = 0.5,
         GarageMechanics = 0.2, GarageMetalwork = 0.2, CrateMechanics = 0.2, CrateMetalwork = 0.2 },
@@ -1299,6 +1302,8 @@ C.UPGRADE_LOOT = {
     ["Base.MinidoracatTesla_Fridge"] = { CampingStoreCases = 1, CarSupplyTools = 1, ElectronicStoreAppliances = 1,
         MechanicShelfElectric = 0.5, GarageMechanics = 0.2, CrateCamping = 0.2, CrateElectronics = 0.1 },
     ["Base.MinidoracatTesla_RoofRack"] = { CarSupplyTools = 0.5, MechanicSpecial = 0.2, MechanicShelfTools = 0.2,
+        CampingStoreCases = 0.2, GarageMechanics = 0.1, CrateMechanics = 0.1, CrateCamping = 0.1 },
+    ["Base.MinidoracatTesla_HitchRack"] = { CarSupplyTools = 0.5, MechanicSpecial = 0.2, MechanicShelfTools = 0.2,
         CampingStoreCases = 0.2, GarageMechanics = 0.1, CrateMechanics = 0.1, CrateCamping = 0.1 },
 }
 function C.injectLoot()
@@ -1323,19 +1328,21 @@ function C.injectLoot()
 end
 Events.OnPostDistributionMerge.Add(C.injectLoot)
 -- Some vanilla fills pass a distribution, not a container (ItemPickerJava.java:628-630, 1150-1151): instanceof first.
--- shortcut: loot respawn (hasBeenLooted, LootRespawn.java:140-160) adds baskets only, as the baskets players stored
--- there can't be told from new ones; upgrade if players ask for the other looks from respawned loot.
+-- shortcut: loot respawn (hasBeenLooted, LootRespawn.java:140-160) adds the listed ones only, as the racks players
+-- stored there can't be told from new ones; upgrade if players ask for the others from respawned loot.
 function C.rackLook(_, _, container)
-    if not instanceof(container, "ItemContainer") or container:isHasBeenLooted() or not container:contains(RACK) then
-        return
-    end
-    local racks = container:getAllType(RACK)
-    for i = 0, racks:size() - 1 do
-        local look = RACK_LOOKS[ZombRand(#RACK_LOOKS + 1)]
-        if look then
-            local rack = racks:get(i)
-            container:DoRemoveItem(rack)
-            container:AddItem(look):setCondition(rack:getCondition(), false)
+    if not instanceof(container, "ItemContainer") or container:isHasBeenLooted() then return end
+    for listed, looks in pairs(RACK_LOOKS) do
+        if container:contains(listed) then
+            local racks = container:getAllType(listed)
+            for i = 0, racks:size() - 1 do
+                local look = looks[ZombRand(#looks + 1)]
+                if look then
+                    local rack = racks:get(i)
+                    container:DoRemoveItem(rack)
+                    container:AddItem(look):setCondition(rack:getCondition(), false)
+                end
+            end
         end
     end
 end
