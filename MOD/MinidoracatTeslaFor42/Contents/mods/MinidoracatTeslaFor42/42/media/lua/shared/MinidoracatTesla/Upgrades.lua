@@ -76,9 +76,19 @@ local function hasLiveryPart(vehicle)
     for id in pairs(LIVERY_PARTS) do if liveryPart(vehicle, id) then return true end end
     return false
 end
+-- Model 3 / Y / Y L / S: the bar's roof basket holds things. Their scripts give TeslaArmor a container of 0: an empty
+-- slot stays shut and sizes to 0 on both sides (BaseVehicle.java:8439-8453, VehiclePart.java:208-213). The Outer kit
+-- carries the size while fitted, as the Semi's cargo (Core.lua T.Init.SemiCargo): a kit from an older save has no
+-- MaxCapacity, so it is given here (load, repair, fitted) and reaches the clients with the item. Not in the item's
+-- script: on the other cars the same kit holds nothing.
+A.BASKET_CAP = 40
 function A.sync(vehicle, part)
     local it = part:getInventoryItem()
     local show = it ~= nil and it:getFullType() == OUTER
+    if part:getItemContainer() then
+        if show then it:setMaxCapacity(A.BASKET_CAP) end
+        part:setContainerCapacity(show and A.BASKET_CAP or 0)
+    end
     part:setModelVisible("Armor", show)
     for id in pairs(LIVERY_PARTS) do
         local p = liveryPart(vehicle, id)
@@ -153,8 +163,11 @@ end
 
 -- removed: the part has no item any more (ISUninstallVehiclePart.complete takes it before calling this). A livery
 -- part shown again lands after the glass: the glass back to the end, on each client once the kit is gone there too.
--- glassAfter is on the server side only (Liftgate.lua), where this runs.
-function T.UninstallComplete.Armor(vehicle, part)
+-- glassAfter is on the server side only (Liftgate.lua), where this runs. The loose kit (the third argument, left out by
+-- an admin tool) drops the basket's capacity: its tooltip would read "0 / 40" (InventoryItem.java:1083-1092).
+function T.UninstallComplete.Armor(vehicle, part, ...)
+    local kit = ...
+    if kit then kit:setMaxCapacity(-1) end
     A.sync(vehicle, part)
     local pack = A.packInits(vehicle)
     if (pack or hasLiveryPart(vehicle)) and T.Liftgate.glassAfter then T.Liftgate.glassAfter(vehicle, { part }) end

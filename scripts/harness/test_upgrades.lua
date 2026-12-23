@@ -27,12 +27,15 @@ local function part(id, o)
     function p:getModData() return self.md end
     function p:setModelVisible(m, b) self.shown[m] = b; self.log[#self.log + 1] = m .. "=" .. tostring(b) end
     function p:setContainerContentAmount(v) self.content = v end
+    function p:getItemContainer() return self.box end
+    function p:setContainerCapacity(n) self.box.cap = n end -- VehiclePart.java:363-369
     return p
 end
 local function item(full)
     local it = { full = full, cap = 12 }
     function it:getFullType() return self.full end
     function it:setItemCapacity(c) self.cap = c end
+    function it:setMaxCapacity(c) self.max = c end
     return it
 end
 local function car(parts)
@@ -83,6 +86,50 @@ A.track, A.untrack = nil, nil
 armor.item = item("Base.MinidoracatTesla_ArmorOuter")
 T.Init.Armor(v, armor)
 check(armor.shown.Armor == true, "no server hooks (a client): init still syncs the bull bar")
+
+H.section("Upgrades: the Outer kit's roof basket holds 40 (card #578)")
+-- a car whose script gives TeslaArmor a container (capacity 0); a kit from an older save has no MaxCapacity (nil here)
+do
+    local kit = part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") })
+    kit.box = { cap = 0 }
+    local bv = car({ part("CabinGlass"), kit })
+    T.Init.Armor(bv, kit)
+    check(kit.box.cap == 40 and kit.item.max == 40, "an old save's Outer kit on load: the box and the item 40, nothing refitted")
+    kit.cond = 0
+    T.Init.Armor(bv, kit)
+    check(kit.box.cap == 40, "a spent Outer kit: its basket still holds 40")
+    kit.cond = 100
+    local off = kit.item
+    kit.item = nil
+    T.UninstallComplete.Armor(bv, kit, off)
+    check(kit.box.cap == 0 and off.max == -1, "taken off: box 0, the loose kit without a capacity again (InventoryItem.java:1083)")
+    kit.item, kit.box.cap = item("Base.MinidoracatTesla_ArmorInner"), 40
+    T.InstallComplete.Armor(bv, kit)
+    check(kit.box.cap == 0 and kit.item.max == nil, "Inner fitted: box 0, no capacity on the item")
+    kit.box.cap = 40
+    T.Init.Armor(bv, kit)
+    check(kit.box.cap == 0, "Inner on load: box 0")
+    kit.item = off
+    T.InstallComplete.Armor(bv, kit)
+    check(kit.box.cap == 40 and off.max == 40, "Outer fitted again: 40")
+    local plain = part("TeslaArmor", { item = item("Base.MinidoracatTesla_ArmorOuter") })
+    T.Init.Armor(car({ part("CabinGlass"), plain }), plain)
+    check(plain.item.max == nil, "a car whose kit has no basket (no container): the kit gets no capacity")
+
+    local reach, spots = T.ContainerAccess.RoofBasket, { "SeatFrontLeft", "SeatFrontRight", "SeatMiddleLeft",
+        "SeatMiddleRight", "SeatRearLeft", "SeatRearRight" }
+    local function at(area, inside) return { area = area, getVehicle = function() return inside end } end
+    function bv:isInArea(a, chr) return chr.area == a end
+    local all = reach ~= nil
+    for _, a in ipairs(spots) do all = all and reach(bv, kit, at(a)) == true end
+    check(all, "Outer fitted: reached from beside any door, the Y L's middle row too")
+    check(all and not reach(bv, kit, at("Engine")) and not reach(bv, kit, at("TruckBed")) and not reach(bv, kit, at(nil))
+        and not reach(bv, kit, at("SeatFrontLeft", bv)), "...not from the nose, the tail, afar or a seat")
+    kit.item = item("Base.MinidoracatTesla_ArmorInner")
+    local inner = reach and reach(bv, kit, at("SeatFrontLeft"))
+    kit.item = nil
+    check(inner == false and reach(bv, kit, at("SeatFrontLeft")) == false, "Inner kit or no kit: never opens")
+end
 
 H.section("Upgrades: a livery car's push bar gives way to the bull bar")
 -- part TeslaPushBar (MinidoracatTesla_PushBar.txt): no item, model PushBar shown unless the Outer kit's bull bar is

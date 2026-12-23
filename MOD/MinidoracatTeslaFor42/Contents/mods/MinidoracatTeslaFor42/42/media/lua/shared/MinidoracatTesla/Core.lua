@@ -919,6 +919,17 @@ function T.ContainerAccess.RoofRack(vehicle, part, chr)
     return false
 end
 
+-- the bull bar kit's roof basket (part TeslaArmor on Model 3 / Y / Y L / S): on foot from beside any door, the Y L's
+-- middle row too (isInArea is false for an area the car lacks, BaseVehicle.java:8335-8339); the Inner kit has none
+local BASKET_SIDES = { "SeatFrontLeft", "SeatFrontRight", "SeatMiddleLeft", "SeatMiddleRight", "SeatRearLeft", "SeatRearRight" }
+function T.ContainerAccess.RoofBasket(vehicle, part, chr)
+    if chr:getVehicle() or not T.Armor.outer(vehicle) then return false end
+    for _, a in ipairs(BASKET_SIDES) do
+        if vehicle:isInArea(a, chr) then return true end
+    end
+    return false
+end
+
 -- Semi trailer cargo init (each load, both sides). The box is sized from the part item's MaxCapacity, not the script, on
 -- load (VehicleParts.setScript ends in setInventoryItem -> doInventoryItemStats, VehicleParts.java:362-365,
 -- VehiclePart.java:184-190) and on a repair or a zombie hit; vanilla writes that MaxCapacity once on spawn

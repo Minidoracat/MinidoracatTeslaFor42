@@ -11,6 +11,8 @@ scripts/verify_local.py 會呼叫；單獨跑
   拆卸 requireEmpty；TeslaRoofRack 只有 Cybertruck 有，三種外觀各一個物品（Upgrades.lua 的 T.RoofRack.MODEL），itemType 等於
   它的鍵集、物品 MaxCapacity = 60，三種物品除了 Icon、DisplayName 與 Tooltip、三條配方除了產物都一樣，每個外觀的 model 照 model Armor 的規則；
   init 與拆裝 complete 照外觀顯示 model
+- TeslaArmor 的車頂籃（卡 #578）：只有 BASKET_CARS 四台有 container，寫法同上、test 是 ContainerAccess.RoofBasket；十台的拆卸都要
+  requireEmpty（車頂籃有東西時拆不下）；ArmorOuter 物品不寫 MaxCapacity（其他車的套件不能放東西，容量由 T.Armor.sync 給）
 - TeslaArmor、TeslaRoofRack 不是 setAllModelsVisible（引擎會把同一個零件的 model 全部打開，外觀由 Lua 決定）
 - itemType 的物品都存在、ConditionMax = 100；TeslaArmor 的 itemType 等於 Upgrades.lua 的 T.Armor.SOAK 鍵集，SOAK 都是 100 的正倍數
   （一格車況是整數點）；兩個防護件各有一條 fixing（Require 只有它，Fixer、GlobalItem 的物品原版都有）；TeslaArmor 沒有
@@ -46,6 +48,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media")
 UPGRADES = ("TeslaArmor", "TeslaFridge")   # every car; TeslaRoofRack is the Cybertruck's alone (RACK below)
 RACK, RACK_CAR = "TeslaRoofRack", "MinidoracatTesla_Cybertruck"
+BASKET_CARS = {"MinidoracatTesla_" + c for c in ("Model3", "ModelY", "ModelYL", "ModelS")}   # the Outer kit's roof basket holds 40
 BODY = ("NormalCarSeat", "EngineDoor", "TrunkDoor", "Windshield", "RearWindshield", "FrontWindow", "RearWindow",
         "FrontCarDoor", "RearCarDoor")   # vanilla body part items, <name>1/2/3 per mechanic type (items/normal.txt)
 # the vanilla family each body part id takes, so a front door listing rear doors fails (longest prefix wins: WindshieldRear
@@ -122,6 +125,8 @@ guarded = set(re.findall(r"(\w+)\s*=\s*true", guarded[1])) if guarded else set()
 bad += [f"Armor.lua A.GUARDED 沒有 {u}（伺服器拆卸不查鑰匙）" for u in (*UPGRADES, RACK) if u not in guarded]
 if len({tuple(sorted((k, v) for k, v in items.get(it, {}).items() if k not in ("Icon", "DisplayName", "Tooltip"))) for it in rack_model}) != 1:
     bad.append("三種車頂架的物品除了 Icon、DisplayName、Tooltip 要一樣（重量、容量、車況…）")
+if "MaxCapacity" in items.get("Base.MinidoracatTesla_ArmorOuter", {}):
+    bad.append("Base.MinidoracatTesla_ArmorOuter 不寫 MaxCapacity（只有四台車的車頂籃能放，T.Armor.sync 在裝上時給）")
 for it in rack_model:
     if items.get(it, {}).get("MaxCapacity") != "60":
         bad.append(f"{it} MaxCapacity 要 60（{items.get(it, {}).get('MaxCapacity')}）")
@@ -243,6 +248,13 @@ else:
                 bad.append(f"{car}: TeslaArmor itemType {sorted(types)} 和 Upgrades.lua T.Armor.SOAK {sorted(armor_soak)} 不同")
             if pid == "TeslaArmor" and v.get("repairMechanic") == "true":
                 bad.append(f"{car}: TeslaArmor 不能 repairMechanic（防護件拆下後才修）")
+            if pid == "TeslaArmor":
+                want = {"capacity": "0", "conditionAffectsCapacity": "false",
+                        "test": "MinidoracatTesla.ContainerAccess.RoofBasket"} if car in BASKET_CARS else {}
+                if p.get("container", {}) != want:
+                    bad.append(f"{car}: TeslaArmor container 要是 {want or '沒有'}（{p.get('container')}）")
+                if tabs.get("uninstall", {}).get("requireEmpty") != "true":
+                    bad.append(f"{car}: TeslaArmor 拆卸沒有 requireEmpty = true")
             if pid == RACK and set(types) != set(rack_model):
                 bad.append(f"{car}: {RACK} itemType {sorted(types)} 和 Upgrades.lua T.RoofRack.MODEL {sorted(rack_model)} 不同")
             if pid in ("TeslaArmor", RACK) and v.get("setAllModelsVisible") != "false":

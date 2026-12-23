@@ -106,3 +106,4 @@ end
 -- the Cybertruck's roof rack (part TeslaRoofRack) gets the bed's button picture: a part id is its container's type,
 -- and the button's picture is ContainerButtonIcons[type] (ISInventoryPage.lua:1498-1499), as FridgeUI.lua does
 ContainerButtonIcons.TeslaRoofRack = ContainerButtonIcons.TruckBed
+ContainerButtonIcons.TeslaArmor = ContainerButtonIcons.TruckBed -- the bull bar kit's roof basket
