@@ -195,6 +195,8 @@ function C.findGenerator(o, sq, skip)
     if o.gx then
         local r = T.Chargers[o.kind].genTiles
         local direct = r and o.gz == o.z and math.abs(o.gx - o.x) <= r and math.abs(o.gy - o.y) <= r
+        -- before generatorAt: a PSR whose names no longer match is shut out here, and its bank then powers nothing
+        local lit = wired and T.Solar.covers(o.gx, o.gy, o.gz, o.x, o.y, o.z)
         local g = (wired or direct) and T.generatorAt(o.gx, o.gy, o.gz, skip)
         -- a generator found there now powers the charger only inside the generator range, with LG on where LG lights it
         -- (a PSR bank in range, or where LG lights it), a PSR bank also through its cover (S.find): something else standing
@@ -202,7 +204,7 @@ function C.findGenerator(o, sq, skip)
         local gr, gvr = SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3
         local inRange = math.abs(o.gz - o.z) <= gvr and (o.gx - o.x) ^ 2 + (o.gy - o.y) ^ 2 <= gr * gr
         local bank = g and T.solarBank(g)
-        if g and (direct or (bank and T.Solar.covers(o.gx, o.gy, o.gz, o.x, o.y, o.z))
+        if g and (direct or (bank and lit)
             or (L and lgPowers(L, g, o.gx, o.gy, o.gz, ctx)) or ((bank or not L) and inRange)) then
             return g
         end

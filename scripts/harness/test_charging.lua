@@ -1020,6 +1020,12 @@ C.settle(lo5, H.hours())
 pb.PSR_coverRect = {}
 closed("its cover's fields renamed")
 pb.PSR_coverRect = nil
+TS.ChargeFuelMultiplier = 0
+C.settle(lo5, H.hours())
+pb.PSR_coverRect = {}
+closed("the same with charging free of cost")
+TS.ChargeFuelMultiplier = 1
+pb.PSR_coverRect = nil
 H.gosByName = { psr_powerbank = setmetatable({ distributeCharge = false }, { __index = psr }) }
 closed("its distributeCharge gone")
 H.gosByName = { psr_powerbank = psr }

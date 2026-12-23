@@ -255,7 +255,9 @@ end
 function S.covers(gx, gy, gz, x, y, z)
     local ok, yes = pcall(function()
         local sys = not broken.psr and system("psr")
-        return sys and lights(sys:getLuaObjectAt(gx, gy, gz), x, y, z) or false
+        if not sys then return false end
+        if not has(sys, K.psr.sysApi) then return mismatch("psr", "system API") end
+        return lights(sys:getLuaObjectAt(gx, gy, gz), x, y, z)
     end)
     if ok then return yes end
     mismatch("psr", yes)
