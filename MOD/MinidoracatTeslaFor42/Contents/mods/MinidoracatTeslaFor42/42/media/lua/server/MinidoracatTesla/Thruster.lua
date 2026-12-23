@@ -157,7 +157,7 @@ end
 
 -- the show's caller: how it went (PhoneApp.lua appDone shows the reason)
 local function appTell(p, why)
-    T.send(p.player, "appDone", { key = p.key, act = p.act, why = why })
+    T.send(p.player, "appDone", { key = p.key, act = p.act, why = why, pn = p.player:getPlayerNum() })
 end
 -- why its caller's machine would not start the show (cmds.thrustEnd): the only reasons of a client's passed on to him
 local SHOW_WHY = { THRUST_SAFEHOUSE = true, THRUST_FAST = true, THRUST_REVERSE = true, THRUST_ROOM = true }

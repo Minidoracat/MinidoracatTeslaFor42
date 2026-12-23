@@ -786,7 +786,8 @@ wait(2000)
 check(v.starts == 3 and entryOf(v) ~= nil, "not started: tried again every 2 s")
 wait(2000)
 check(entryOf(v) == nil and near(gas(part), 1) and last().command == "appDone" and last().args.why == "CANT_START"
-    and last().args.key == 7 and v:getNetPlayerId() == -1, "3 tries: the air back, CANT_START to the caller's app")
+    and last().args.key == 7 and last().args.pn == caller:getPlayerNum() and v:getNetPlayerId() == -1,
+    "3 tries: the air back, CANT_START to the caller's app")
 -- B2: the show's checks again before the physics goes (the motor started meanwhile)
 local function startedThen(change, undo)
     v.startsOk, v.starts, v.shut, v.running = true, 0, 0, false

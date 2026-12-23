@@ -12,6 +12,8 @@
     "ContextMenu_MinidoracatTesla_PairPhone": "设为手机钥匙",
     "ContextMenu_MinidoracatTesla_ChargeItem": "用车上插座充电",
     "ContextMenu_MinidoracatTesla_OpenApp": "打开 Tesla App",
+    "ContextMenu_MinidoracatTesla_PhoneMenu": "特斯拉",
+    "ContextMenu_MinidoracatTesla_SummonCome": "召唤到我这里",
     "ContextMenu_MinidoracatTesla_AddCar": "添加这辆车（已配对 %1 辆）",
     "ContextMenu_MinidoracatTesla_Fridge": "车载冰箱",
     "ContextMenu_MinidoracatTesla_FridgeOff": "关闭",

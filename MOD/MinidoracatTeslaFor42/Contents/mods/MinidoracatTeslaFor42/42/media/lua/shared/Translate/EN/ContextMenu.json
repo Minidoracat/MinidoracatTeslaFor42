@@ -12,6 +12,8 @@
     "ContextMenu_MinidoracatTesla_PairPhone": "Set Up as Phone Key",
     "ContextMenu_MinidoracatTesla_ChargeItem": "Charge from car outlet",
     "ContextMenu_MinidoracatTesla_OpenApp": "Open Tesla App",
+    "ContextMenu_MinidoracatTesla_PhoneMenu": "Tesla",
+    "ContextMenu_MinidoracatTesla_SummonCome": "Summon to Me",
     "ContextMenu_MinidoracatTesla_AddCar": "Add This Car (%1 Paired)",
     "ContextMenu_MinidoracatTesla_Fridge": "Car Fridge",
     "ContextMenu_MinidoracatTesla_FridgeOff": "Off",

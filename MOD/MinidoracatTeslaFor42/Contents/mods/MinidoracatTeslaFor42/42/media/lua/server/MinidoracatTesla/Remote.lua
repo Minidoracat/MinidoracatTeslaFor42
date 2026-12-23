@@ -361,7 +361,9 @@ local function coord(n) return type(n) == "number" and n == n and n >= 0 and n <
 function R.summonEnded(v, code, player, key)
     key = key or v and v:getKeyId()
     -- the app first: an error below is swallowed by AutoDrive's pcall and must not leave the app on "driving"
-    if player and key then T.send(player, "appDone", { key = key, act = "summonEnd", why = tostring(code) }) end
+    if player and key then
+        T.send(player, "appDone", { key = key, act = "summonEnd", why = tostring(code), pn = player:getPlayerNum() })
+    end
     T.log("summon end " .. tostring(code) .. " vid=" .. tostring(v and v:getId()) .. " key=" .. tostring(key) .. " by "
         .. (player and player:getUsername() or "-"))
     if v then
@@ -401,11 +403,12 @@ local function summon(player, v, on, args)
         api.stopSummon(v, "CANCELLED")
         return nil, false
     end
+    local mode = args.mode or "come"
     if info then -- already on its way: once per summoner, someone else's is theirs
         if not R.isSummoner(player, info) then return "UI_MinidoracatAutoDrive_SummonBusy" end
+        if info.mode ~= mode then return "SUMMON_RUNNING" end -- it goes on to where it was sent: not a yes
         return nil, true, true
     end
-    local mode = args.mode or "come"
     if not SUMMON_MODES[mode] then return "NO_TARGET" end
     local key = v:getKeyId()
     local opts = { mode = mode, startEngine = true, -- the phone key holder has the key
@@ -523,11 +526,12 @@ local ACT = {
 function R.state(player, key)
     local v = R.loadedCar(key)
     local ok, why = R.mayTrack(player, v, key)
-    if not ok then return { key = key, deny = why } end
+    local pn = player:getPlayerNum() -- which split-screen player's app this is for
+    if not ok then return { key = key, deny = why, pn = pn } end
     local link = K.appReach(player, v)
     local r = link and R.remember(v, true) or R.record(key)
     -- grid: the phone's own network (status bar), apart from whether it reaches this car
-    local out = { key = key, link = link, grid = getWorld():isHydroPowerOn() }
+    local out = { key = key, link = link, grid = getWorld():isHydroPowerOn(), pn = pn }
     if r then for k, val in pairs(r) do out[k] = val end end
     if link then
         out.vid = v:getId() -- the app finds the car its game has loaded (summon page)
@@ -584,7 +588,7 @@ T.ServerCommands.appAction = function(player, args)
             -- not a holder: counted, not logged (anyone can send these; a log line each would flood the console)
             if why ~= "NO_PHONE_KEY" then T.log("app " .. act .. " denied " .. why .. " key=" .. tostring(key) .. " by " .. player:getUsername()) end
         end
-        T.send(player, "appDone", { key = key, act = act, why = why, on = on, chirp = chirp })
+        T.send(player, "appDone", { key = key, act = act, why = why, on = on, chirp = chirp, pn = player:getPlayerNum() })
     end
     if not key then return done("NO_PHONE_KEY") end
     local v = R.loadedCar(key)
@@ -594,6 +598,11 @@ T.ServerCommands.appAction = function(player, args)
     local api = act == "summon" and args.on ~= true and R.summonApi()
     local ownStop = api and R.isSummoner(player, api.summonInfo(v))
     if not ownStop then
+        -- the app's summon page needs the car's state, so TRACK (R.state); the phone's menu starts one without it
+        if act == "summon" and args.on == true then
+            local ok, why = R.mayTrack(player, v, key)
+            if not ok then return done(why) end
+        end
         local why = R.appLink(player, v, key)
         if why then return done(why) end
         local codes = VM_CODES[act]
