@@ -366,7 +366,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]On the floor[/b]: place it like vanilla furniture; you place and pick it up with bare hands, no tool or skill needed.
 [*] [b]Power indoors[/b]: like the Wall Connector, the grid first, then a generator in range after the power cut. A roofed player-built base counts as indoors, but player-built houses get no grid power: use a generator or a supported power mod.
 [*] [b]Power outdoors[/b]: set it within 2 tiles of a running, fuelled generator (same floor, diagonals count) and it runs straight off that one, even when the server turns off the sandbox option Generator Working in Exterior.
-[*] [b]Plugged in but not charging[/b]: outdoors with no generator within 2 tiles there is no power, even inside a generator's range; right-clicking the charger shows a grey line saying so.
+[*] [b]Plugged in but not charging[/b]: outdoors with no generator within 2 tiles there is no power, even inside a generator's range; right-clicking the charger shows a red line saying so.
 [*] [b]Fuel[/b]: a full charge burns as much as on the Wall Connector; it charges slower, so per hour it burns about 2/3 as much.
 [/list]
 [h3]Plug in and charge[/h3]
@@ -401,7 +401,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] [b]Plug in[/b]: right-click it and plug in the charge cable like any charger, parked in the spot in front of the post. The Cybercab's charge port is at the back, so reverse it into the stall.
 [*] [b]Slower as it fills[/b]: fastest at about 5–15% charge, then slower and slower, and slow above 80%. The Roadster is the exception, a flat 16.8 kW.
 [*] [b]How long[/b]: for each car's time and peak power, see the table in Battery and range.
-[*] [b]Power[/b]: the same rule as a gas pump: outdoors on the grid it just works. After the power cut it charges at full speed within a generator's range or with a running, fuelled generator within 2 tiles (same floor); when the server turns off Generator Working in Exterior, only a generator within 2 tiles counts. With no power, right-clicking it shows a grey line saying so.
+[*] [b]Power[/b]: the same rule as a gas pump: outdoors on the grid it just works. After the power cut it charges at full speed within a generator's range or with a running, fuelled generator within 2 tiles (same floor); when the server turns off Generator Working in Exterior, only a generator within 2 tiles counts. With no power, right-clicking it shows a red line saying so.
 [*] [b]Fuel[/b]: each kWh burns the same fuel as on any charger, but at this power it goes much faster: at 250 kW a full vanilla generator runs dry in about 19 minutes.
 [*] [b]Take one home[/b]: picking one up or placing it takes Electrical 6 and a screwdriver; it weighs as much as a vanilla generator (40) and takes both hands, so drop other gear if you cannot pick it up. Once placed, the power rule above applies. A gas station's posts belong to nobody, so only the car decides who may plug in or unplug; one you place yourself is yours (see the FAQ Someone else's car is plugged into my charger. What now?).
 [*] [b]Destroy one[/b]: a vanilla sledgehammer's Destroy takes it down at any Electrical level; it is gone for good and drops nothing, and a car plugged into it is unplugged first. A server that allows sledgehammers only in safehouses applies that rule here too.
@@ -803,7 +803,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 === 🧰 Power mods and livery packs
 [h3]Plysken Solar Revolution (solar)[/h3]
 [list]
-[*] [b]A battery bank works like a generator[/b]: a bank that is on and still has charge powers Wall Connectors and Superchargers in its range.
+[*] [b]A battery bank works like a generator[/b]: a bank that is on and still has charge powers Wall Connectors and Superchargers in its range (wherever lamps light up).
 [*] [b]Plugged straight in[/b]: a Mobile Connector or Supercharger within 2 tiles of the bank, on the same floor, has power.
 [*] [b]It takes the bank's charge, not fuel[/b]: about 83 Ah per kWh, for charging and for the car's own loads while plugged in. PSR's consumption multiplier and this mod's Charging fuel multiplier scale it (0 = free), and banks on one network share the cost.
 [*] [b]A plugged-in car can drain the bank[/b]: charging keeps nothing back for the house, so it goes dark at night. To keep power for the house, lower the target or unplug.
@@ -964,7 +964,7 @@ On a car claimed in Vehicle Manager: only its permissions count, locked or not, 
 [h3]Why does the charger have no power?[/h3]
 {{img:16-mobile-nopower-en.jpg}}
 [list]
-[*] [b]Check the charge card first[/b]: it shows the current source. Right-clicking a Mobile Connector or Supercharger without power shows a grey line saying so.
+[*] [b]Check the charge card first[/b]: it shows the current source. Right-clicking a Mobile Connector or Supercharger without power shows a red line saying so.
 [*] [b]Wall Connector, grid still up[/b]: its square or one next to it must be inside a house.
 [*] [b]Wall Connector, after the power cut[/b]: a running, fuelled generator nearby (the vanilla generator range).
 [*] [b]Mobile Connector[/b]: indoors where there is power, or within 2 tiles of a running, fuelled generator (also when the server turns off Generator Working in Exterior). Outdoors, being in a generator's range alone is not enough.
