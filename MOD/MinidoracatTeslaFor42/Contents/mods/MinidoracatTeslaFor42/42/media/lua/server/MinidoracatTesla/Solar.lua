@@ -200,37 +200,63 @@ function S.take(g, ah)
     return 0
 end
 
-local function inCover(pb, x, y, z)
+-- Does PSR bank pb light (x, y, z) through its cover (issue #24): lit, inside. The cover is a whole building's bounds
+-- plus 2, 3 floors down (never below the ground floor) and 16 up (PowerBankObject_Server.lua:373-388). Each square of
+-- it that exists and holds no generator is written as a generator position into that square's own chunk (:437-548), and
+-- the engine powers a square from any position its 8x8 chunk holds, by the generator range (IsoChunk.java:5157-5170):
+-- so past the cover's edge up to the chunk's, and down into a basement.
+local function lights(pb, x, y, z)
     local r = pb and pb.PSR_coverRect
-    return r and x >= r.x1 and x <= r.x2 and y >= r.y1 and y <= r.y2 and z >= r.z1 and z <= r.z2
+    if not r then return false end
+    if x >= r.x1 and x <= r.x2 and y >= r.y1 and y <= r.y2 and z >= r.z1 and z <= r.z2 then return true, true end
+    local cell, cx, cy = getCell(), x - x % 8, y - y % 8
+    local vr = SandboxVars.GeneratorVerticalPowerRange or 3
+    for px = math.max(r.x1, cx), math.min(r.x2, cx + 7) do
+        for py = math.max(r.y1, cy), math.min(r.y2, cy + 7) do
+            for pz = math.max(r.z1, z - vr), math.min(r.z2, z + vr) do
+                if IsoGenerator.isPoweringSquare(px, py, pz, x, y, z) then -- IsoGenerator.java:720-726
+                    local sq = cell:getGridSquare(px, py, pz)
+                    if sq and not sq:getGenerator() then return true, false end
+                end
+            end
+        end
+    end
+    return false
 end
 
--- The PSR bank lighting (x, y, z) through PSR's cover of a whole building (its bounds plus 2, 3 floors down and 16 up,
--- PowerBankObject_Server.lua:373-388), which reaches past GeneratorTileRange: generator, gx, gy, gz. ISA has no cover.
+-- The PSR bank lighting (x, y, z) through its cover (lights), which reaches past GeneratorTileRange: generator, gx, gy,
+-- gz. One whose cover takes the square in comes first, then the nearest that lights it past its edge. ISA has no cover.
 function S.find(x, y, z)
     local ok, g, gx, gy, gz = pcall(function()
         local sys = not broken.psr and system("psr")
         if not sys then return nil end
         if not has(sys, { "getLuaObjectCount", "getLuaObjectByIndex" }) then return mismatch("psr", "system index API") end
+        local best, bx, by, bz, bd
         for i = 0, sys:getLuaObjectCount() - 1 do -- PSR's server index starts at 0 (PowerBankSystem_Server.lua:152-156)
             local pb = sys:getLuaObjectByIndex(i)
-            if inCover(pb, x, y, z) then
+            local lit, inside = lights(pb, x, y, z)
+            local d = lit and (pb.x - x) ^ 2 + (pb.y - y) ^ 2 + (pb.z - z) ^ 2
+            if lit and (inside or not bd or d < bd) then
                 local b = T.generatorAt(pb.x, pb.y, pb.z, nil)
-                if b and T.solarKind(b) == "psr" then return b, pb.x, pb.y, pb.z end
+                if b and T.solarKind(b) == "psr" then
+                    if inside then return b, pb.x, pb.y, pb.z end
+                    best, bx, by, bz, bd = b, pb.x, pb.y, pb.z, d
+                end
             end
         end
+        return best, bx, by, bz
     end)
     if ok then return g, gx, gy, gz end
     mismatch("psr", g)
     return nil
 end
 
--- Whether the PSR bank at gx, gy, gz still covers (x, y, z) (a cached S.find); PSR clears its cover while it is off
--- (:1953)
+-- Whether the PSR bank at gx, gy, gz still lights (x, y, z) through its cover (a cached S.find); PSR clears its cover
+-- while it is off (PowerBankObject_Server.lua:2019-2024)
 function S.covers(gx, gy, gz, x, y, z)
     local ok, yes = pcall(function()
         local sys = not broken.psr and system("psr")
-        return sys and inCover(sys:getLuaObjectAt(gx, gy, gz), x, y, z) or false
+        return sys and lights(sys:getLuaObjectAt(gx, gy, gz), x, y, z) or false
     end)
     return ok and yes or false
 end

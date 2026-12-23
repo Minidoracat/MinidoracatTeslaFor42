@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Energía: red eléctrica",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Energía: generador",
     "IGUI_MinidoracatTesla_Card_FullHint": "Carga detenida. Puedes desconectar el cable.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "No hay red eléctrica ni un generador en marcha cerca.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "No hay red eléctrica, ni un generador en marcha ni un banco de baterías solar con carga cerca.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Haz clic derecho en un cargador para conectar.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

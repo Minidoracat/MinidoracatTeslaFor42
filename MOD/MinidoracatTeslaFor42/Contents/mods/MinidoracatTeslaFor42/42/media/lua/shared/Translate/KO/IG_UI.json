@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "전원: 전력망",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "전원: 발전기",
     "IGUI_MinidoracatTesla_Card_FullHint": "충전을 멈췄습니다. 케이블을 뽑아도 됩니다.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "전력망 전기가 끊겼고 근처에 작동 중인 발전기도 없습니다.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "전력망 전기가 끊겼고 근처에 작동 중인 발전기나 충전된 태양광 배터리 뱅크도 없습니다.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "충전기를 우클릭하여 케이블을 꽂으십시오.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

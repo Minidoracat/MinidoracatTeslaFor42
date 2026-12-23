@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Zasilanie: sieć",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Zasilanie: agregat",
     "IGUI_MinidoracatTesla_Card_FullHint": "Ładowanie zatrzymane. Możesz odłączyć kabel.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Brak prądu z sieci i działającego agregatu w pobliżu.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Brak prądu z sieci, a w pobliżu nie ma działającego agregatu ani naładowanego solarnego banku energii.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Kliknij prawym przyciskiem ładowarkę, aby podłączyć.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "电源：市电",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "电源：发电机",
     "IGUI_MinidoracatTesla_Card_FullHint": "已停止充电，可以拔下充电线。",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "市电已停，附近没有运转中的发电机。",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "市电已停，附近没有运转中的发电机或有电的太阳能电池组。",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "在充电桩上按右键插上充电线。",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "特斯拉 Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "特斯拉 Model 3",

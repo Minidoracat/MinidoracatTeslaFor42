@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Source : réseau",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Source : groupe électrogène",
     "IGUI_MinidoracatTesla_Card_FullHint": "Recharge arrêtée. Vous pouvez débrancher le câble.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Ni courant du réseau, ni groupe électrogène en marche à proximité.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Ni courant du réseau, ni groupe électrogène en marche, ni batterie d'accumulateurs solaire chargée à proximité.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Faites un clic droit sur un chargeur pour brancher.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

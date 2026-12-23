@@ -143,7 +143,7 @@ end
 -- (pump: a gas pump's own feed, ItemContainer.java:2347-2349); a charger with genTiles (Mobile Connector) only indoors,
 -- vanilla's exterior flag off (IsoGridSquare.isOutside, :9431): a room or a roof overhead (:7306-7317;
 -- IsoChunk.java:2428-2440 on load, IsoCell.java:4393-4405 when one is built), so a roofed player-built base counts.
--- The same flag the sandbox AllowExteriorGenerator reads in haveElectricity (:9697).
+-- The same flag the sandbox AllowExteriorGenerator reads in haveElectricity (:8969).
 function T.onWiring(kind, sq)
     local c = T.Chargers[kind]
     return not (c and c.genTiles and not c.pump and sq:isOutside())
@@ -164,7 +164,7 @@ function T.gridReaches(kind, sq)
     return false
 end
 
--- a generator powers the charger through the wiring: in a generator's range (haveElectricity, IsoGridSquare.java:9696-9700)
+-- a generator powers the charger through the wiring: in a generator's range (haveElectricity, IsoGridSquare.java:8968-8972)
 function T.wiredPower(kind, sq)
     return T.onWiring(kind, sq) and sq:haveElectricity()
 end

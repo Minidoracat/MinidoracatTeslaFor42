@@ -180,11 +180,11 @@ local function lgGenerator(L, o, ctx, skip)
 end
 
 -- The generator the charger runs on, cached square first. On the wiring with generator power (T.wiredPower) one scan
--- of the generator range, the circle vanilla powers (IsoGenerator.isPoweringSquare, IsoGenerator.java:713-719), then
+-- of the generator range, the circle vanilla powers (IsoGenerator.isPoweringSquare, IsoGenerator.java:720-726), then
 -- with LG on its registry (lgGenerator), so the fuel comes from a generator that is powering it; otherwise only one
 -- plugged straight in: a running generator within genTiles of a Mobile Connector or a Supercharger (T.directGenerator,
 -- decisions.md 2026-10-28; sc-contract). A cached generator outside genTiles only counts while the square is on wired
--- power and in the generator range, with LG on where LG lights it, a PSR bank also inside its cover (below). skip: the
+-- power and in the generator range, with LG on where LG lights it, a PSR bank also where its cover does (below). skip: the
 -- plugged car's own Powershare record (Chargers.lua T.generatorAt): so its own truck never counts as other power for
 -- Powershare (C.settle -> PS.update).
 -- ponytail: square scan (41x41x7 at defaults) only when the cache misses; keep a generator index if it shows up in profiles
@@ -1051,7 +1051,7 @@ end
 -- sat on nopower for 40 minutes would book those 40 minutes on the curve the moment a generator came on (main agent
 -- review 2026-11-09). Reach: C.reach(true), an ISA bank's switch too (its square; no cover, it lights the generator
 -- range); a PSR bank's switch (no generator, its square) every plugged-in charger, as
--- PSR clears the bank's cover while it is off (PowerBankObject_Server.lua:1953). ISPlugGenerator is not wrapped:
+-- PSR clears the bank's cover while it is off (PowerBankObject_Server.lua:2019-2024). ISPlugGenerator is not wrapped:
 -- connected only sets the field (IsoGenerator.java:581-590); what powers a square (isActivated, isPoweringSquare,
 -- haveElectricity) never reads it, and vanilla offers unplugging only while it is off. complete() runs on the server / SP
 -- (NetTimedAction.java:132-134); Powershare.lua refuses it on its own generator on top of this. A hook error never

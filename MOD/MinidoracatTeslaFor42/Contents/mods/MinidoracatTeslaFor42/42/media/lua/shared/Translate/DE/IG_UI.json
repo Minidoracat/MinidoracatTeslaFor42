@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Strom: Netz",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Strom: Generator",
     "IGUI_MinidoracatTesla_Card_FullHint": "Laden gestoppt. Du kannst das Kabel abziehen.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Kein Netzstrom und kein laufender Generator in der Nähe.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Kein Netzstrom und weder ein laufender Generator noch eine geladene Solar-Batteriebank in der Nähe.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Rechtsklick auf ein Ladegerät zum Einstecken.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

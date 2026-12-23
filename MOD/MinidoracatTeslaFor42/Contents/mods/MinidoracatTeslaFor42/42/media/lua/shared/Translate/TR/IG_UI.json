@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Güç: şebeke",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Güç: jeneratör",
     "IGUI_MinidoracatTesla_Card_FullHint": "Şarj durdu. Kabloyu çıkarabilirsin.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Şebeke elektriği yok, yakında çalışan jeneratör de yok.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Şebeke elektriği yok, yakında çalışan jeneratör ya da boş olmayan güneş enerjili şarj bankası da yok.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Takmak için bir şarj cihazına sağ tıkla.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

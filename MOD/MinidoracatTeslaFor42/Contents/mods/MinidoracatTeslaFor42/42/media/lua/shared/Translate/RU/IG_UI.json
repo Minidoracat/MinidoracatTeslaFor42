@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Питание: сеть",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Питание: генератор",
     "IGUI_MinidoracatTesla_Card_FullHint": "Зарядка остановлена. Можно отключить кабель.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Нет электросети и рядом нет работающего генератора.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "Нет электросети, и рядом нет ни работающего генератора, ни заряженного солнечного блока аккумуляторов.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Нажмите ПКМ на зарядном устройстве, чтобы подключить.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

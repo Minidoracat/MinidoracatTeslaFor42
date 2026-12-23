@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "電源：送電網",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "電源：発電機",
     "IGUI_MinidoracatTesla_Card_FullHint": "充電を停止しました。ケーブルを抜いても大丈夫です。",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "送電が止まっていて、近くに動いている発電機もありません。",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "送電が止まっていて、近くに動いている発電機も残量のあるソーラーバッテリーバンクもありません。",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "充電器を右クリックしてケーブルを差し込みます。",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

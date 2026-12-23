@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "Power: grid",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "Power: generator",
     "IGUI_MinidoracatTesla_Card_FullHint": "Charging stopped. You can unplug the cable.",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "No grid power and no running generator nearby.",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "No grid power, and no running generator or charged solar battery bank nearby.",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "Right-click a charger to plug in.",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "Tesla Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "Tesla Model 3",

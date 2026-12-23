@@ -130,7 +130,7 @@
     "IGUI_MinidoracatTesla_Card_SrcGrid": "電源：市電",
     "IGUI_MinidoracatTesla_Card_SrcGenerator": "電源：發電機",
     "IGUI_MinidoracatTesla_Card_FullHint": "已停止充電，可以拔下充電線。",
-    "IGUI_MinidoracatTesla_Card_NoPowerHint": "市電已停，附近沒有運轉中的發電機。",
+    "IGUI_MinidoracatTesla_Card_NoPowerHint": "市電已停，附近沒有運轉中的發電機或有電的太陽能電池組。",
     "IGUI_MinidoracatTesla_Card_NotPluggedHint": "在充電座上按右鍵插上充電線。",
     "IGUI_VehicleNameMinidoracatTesla_ModelY": "特斯拉 Model Y",
     "IGUI_VehicleNameMinidoracatTesla_Model3": "特斯拉 Model 3",

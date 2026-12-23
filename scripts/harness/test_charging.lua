@@ -35,6 +35,10 @@ function getCell() return { getGridSquare = function(_, x, y, z) return squares[
 local apo = 1
 function getSandboxOptions() return { getTimeSinceApo = function() return apo end } end
 Vector3f = { new = function() local v = { _x = 0, _y = 0 }; function v:x() return self._x end; function v:y() return self._y end; return v end }
+IsoGenerator = { isPoweringSquare = function(gx, gy, gz, x, y, z) -- IsoGenerator.java:720-726
+    local r, vr = SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3
+    return z >= math.max(-32, gz - vr) and z <= math.min(31, gz + vr) and (x - gx) ^ 2 + (y - gy) ^ 2 <= r * r
+end }
 
 local function generator(fuel, on)
     local g = { fuel = fuel, on = on }
@@ -846,7 +850,15 @@ gain(lo4, v4, 1)
 check(c4.paused == "nopower" and cb.charge == a4, "its cover shrunk past the charger, the square still lit: the cached bank no longer pays")
 cb.PSR_coverRect = { x1 = 3490, x2 = 3520, y1 = 2990, y2 = 3010, z1 = 1, z2 = 16 }
 gain(lo4, v4, 1)
-check(c4.paused == "nopower" and cb.charge == a4, "a cover from the floor above: no bank")
+check(c4.paused == "nopower" and cb.charge == a4, "a cover from the floor above, no floor built there: no bank")
+square(3500, 3000, 1)
+B.part(v4):setContainerContentAmount(10)
+gain(lo4, v4, 0)
+gain(lo4, v4, 1)
+check(c4.src == "solar" and near(a4 - cb.charge, 11.5 * AH, 1e-6), "a floor built above the charger: lit from it, that bank pays")
+squares[key(3500, 3000, 1)] = nil
+a4 = cb.charge
+gain(lo4, v4, 0)
 local cb2 = bank(3530, 3000, 4800, 4800)
 cb2.PSR_coverRect = { x1 = 3495, x2 = 3540, y1 = 2995, y2 = 3005, z1 = 0, z2 = 16 }
 C.settle(lo4, H.hours())
@@ -859,6 +871,70 @@ getCell():getGridSquare(3500, 3000, 0).elec = false -- out of its cover the squa
 gain(lo4, v4, 1)
 check(c4.paused == "nopower", "outside the cover: nopower")
 C.unplug(p4, v4)
+
+-- issue #24: past the cover's edge the engine still lights the rest of the edge's 8x8 chunk (IsoChunk.java:5157-5170).
+-- The charger at 4000,4004 (chunk 4000..4007), the cover from 4004 on, its bank 24 tiles off
+SandboxVars.GeneratorTileRange = 20
+local eb, ebg = bank(4024, 4004, 4800, 4800)
+eb.PSR_coverRect = { x1 = 4004, x2 = 4030, y1 = 3990, y2 = 4010, z1 = 0, z2 = 16 }
+local lo7, v7, c7, p7 = plugAt(4000, 4004, 10, { elec = true }, "minidoracat_tesla_01_16")
+check(c7.paused == "nopower" and eb.charge == 4800, "the cover's edge has no square in the charger's chunk: no bank")
+local edge = square(4004, 4004, 0)
+gain(lo7, v7, 0)
+local k7 = B.kwh(B.part(v7))
+gain(lo7, v7, 0.02)
+k7 = B.kwh(B.part(v7)) - k7
+check(k7 > 1 and c7.src == "solar" and near(4800 - eb.charge, k7 * AH, 1e-6) and ebg.fuel == 5,
+    string.format("4 tiles outside the cover, the same chunk: +%.3f kWh for %.2f Ah of the bank 24 tiles off", k7, 4800 - eb.charge))
+local seen, byIndex = 0, psr.getLuaObjectByIndex
+psr.getLuaObjectByIndex = function(s, i) seen = seen + 1 return byIndex(s, i) end
+gain(lo7, v7, 0.02)
+check(seen == 0 and c7.src == "solar", "the next settle keeps the cached bank: the banks not searched again")
+psr.getLuaObjectByIndex = byIndex
+-- down to a basement: 3 floors, whatever the cover's lowest floor
+local function finds(x, y, z) return (select(2, T.Solar.find(x, y, z))) end
+check(finds(4000, 4004, -1) == 4024 and finds(4000, 4004, -3) == 4024 and finds(4004, 4004, -3) == 4024
+    and finds(4000, 4004, -4) == nil, "a basement: lit 3 floors below the cover, not 4")
+SandboxVars.GeneratorVerticalPowerRange = 1
+check(finds(4000, 4004, -1) == 4024 and finds(4000, 4004, -2) == nil, "GeneratorVerticalPowerRange 1: one floor")
+SandboxVars.GeneratorVerticalPowerRange = nil
+SandboxVars.GeneratorTileRange = 3
+check(finds(4000, 4004, 0) == nil and finds(4001, 4004, 0) == 4024, "GeneratorTileRange 3: 3 tiles from the lit square, not 4")
+SandboxVars.GeneratorTileRange = 20
+check(finds(3999, 4004, 0) == nil and finds(4000, 4007, 0) == 4024 and finds(4000, 4008, 0) == nil,
+    "the chunk's last square is lit, the next chunk's first is not")
+-- PSR writes no position on a square with a generator
+local e7 = eb.charge
+edge.gen = generator(0, false)
+gain(lo7, v7, 0.02)
+check(c7.paused == "nopower" and eb.charge == e7, "the only covered square of the chunk holds a generator: no bank, none billed")
+edge.gen = nil
+-- two houses either side: the nearer bank that is on pays, the other untouched; one whose cover takes the square in
+-- comes before both
+local fb, fbg = bank(4000, 4034, 4800, 4800)
+fb.PSR_coverRect = { x1 = 3990, x2 = 4010, y1 = 4007, y2 = 4040, z1 = 0, z2 = 16 }
+square(4000, 4007, 0)
+gain(lo7, v7, 0)
+gain(lo7, v7, 0.02)
+check(c7.src == "solar" and eb.charge < e7 and fb.charge == 4800, "two covers short of the charger: the nearer bank (24 tiles) pays, not the one 30 off")
+ebg.on, eb.on, e7 = false, false, eb.charge
+gain(lo7, v7, 0)
+gain(lo7, v7, 0.02)
+check(c7.src == "solar" and eb.charge == e7 and fb.charge < 4800, "the nearer bank off: the other pays")
+fbg.on = false
+gain(lo7, v7, 0.02)
+local f7 = fb.charge
+gain(lo7, v7, 0.02)
+check(c7.paused == "nopower" and eb.charge == e7 and fb.charge == f7, "both off: nopower")
+ebg.on, eb.on, fbg.on = true, true, true
+local ib = bank(4050, 4004, 4800, 4800)
+ib.PSR_coverRect = { x1 = 3995, x2 = 4060, y1 = 4000, y2 = 4010, z1 = 0, z2 = 16 }
+local last = finds(4000, 4004, 0)
+table.insert(list, 1, table.remove(list)) -- PSR lists it first
+check(last == 4050 and finds(4000, 4004, 0) == 4050,
+    "inside the cover of a bank 50 tiles off, past the edge of two nearer ones: that bank, wherever PSR lists it")
+C.unplug(p7, v7)
+SandboxVars.GeneratorTileRange = 1
 
 -- LG on (its range takeover, GeneratorTileRange 1): LG gives a PSR bank back the circle the takeover took
 -- (LGEEGrid.lua:5974-6045), so a bank 5 tiles off, its cover another house, pays in charge for a charger in that circle,
