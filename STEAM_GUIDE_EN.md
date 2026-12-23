@@ -1,7 +1,7 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879 -->
 <!-- Steam guide source (English). The full description lives in this guide; the Workshop page only has a summary. Format and sync: pz-family-docs/release.md "完整說明：Steam 指南" -->
 <!-- 標題：📖 Minidoracat Tesla Collection Mod Guide: Cars, Charging, Keys and the App -->
-<!-- 摘要：A picture guide to Minidoracat Tesla Collection: the Model Y and Model 3 Performance, the Model Y L (six seats), the Model S and Model X Plaid (falcon wing doors and six seats), the first-generation Roadster 2.5 Sport (soft top), the Roadster Rocket (one seat, a rear wing and thrusters: kickflip, backflip, boost and flight), the Cybertruck Cyberbeast (cargo bed, Powershare home backup and the bed outlets), the Cybercab (a two-seat robotaxi: doors that swing up, no steering wheel, the charge port at the back), the Tesla Semi (an electric semi truck: a centre driver's seat, 1,200 kW Supercharging and a 53 ft box trailer to hitch), the battery and towing, the Wall Connector, the Mobile Connector and the V4 Superchargers at gas stations, the Tesla-style dashboard, key cards and phone keys, the Tesla app and Summon, Sentry and Camp Mode, Bioweapon Defense Mode and Chill, drive unit parts, upgrades (the Car Fridge and protection kits), and how it works with Vehicle Manager, the MiniMap, AutoDrive and Project Viewpoint, plus the sandbox options. -->
+<!-- 摘要：A picture guide to Minidoracat Tesla Collection: the Model Y and Model 3 Performance, the Model Y L (six seats), the Model S and Model X Plaid (falcon wing doors and six seats), the first-generation Roadster 2.5 Sport (soft top), the Roadster Rocket (one seat, a rear wing and thrusters: kickflip, backflip, boost and flight), the Cybertruck Cyberbeast (cargo bed, Powershare home backup and the bed outlets), the Cybercab (a two-seat robotaxi: doors that swing up, no steering wheel, the charge port at the back), the Tesla Semi (an electric semi truck: a centre driver's seat, 1,200 kW Supercharging and a 53 ft box trailer to hitch), the battery and towing, the Wall Connector, the Mobile Connector and the V4 Superchargers at gas stations, the Tesla-style dashboard, key cards and phone keys, the Tesla app and Summon, Sentry and Camp Mode, Bioweapon Defense Mode and Chill, drive unit parts, upgrades (the Car Fridge, protection kits and racks), and how it works with Vehicle Manager, the MiniMap, AutoDrive and Project Viewpoint, plus the sandbox options. -->
 <!-- Screenshots: docs/screenshots/steam/en/, shot by guide-shots-sp in the family repo's e2e/MinidoracatTeslaFor42 (at 1920×1080 crop 04 to (656,477,1264,1080) and 14 to (450,210,1450,1080); use guide-mods-sp gm-map-3 (1078,463,1916,1050) for 21, gm-sum-3 (370,42,1560,992) for 22, and gc-outlet (80,48,1510,1000) for 26; 05, 29 and 49 now use controls-sp: wheel-summary, wheel-hepa and wheel-rocket (--define rocket=1 for 49). Crop 05 to (520,271,1400,1080) to include the dashboard. Crop 29 and 49 to WHEEL with 20 px padding and double 29. Save all three with guide-shots-sp/make_jpg.py save(). Chill only: --define part=feat; Cybertruck shots: guide-ct-sp; Model S / X: guide-sx-sp; Model Y L shots (33, 34): guide-yl-sp; Roadster shots (35, 36): guide-rd-sp (one CH run, same pictures as zh; 35 is four cars facing S at zoom 1.0 cropped (210,622,1710,967), 36 is one Radiant Red car with the soft top closed and stowed at zoom 0.5, each cropped (284,320,854,880), side by side with a 16 px gap); Cybercab shots (37, 38, 39): guide-cc-sp (one CH run, same pictures as zh; 37 is gcc-line-075, the left car facing S and the right one facing N at zoom 0.75 cropped (330,340,1590,710); 38 is one car facing S at zoom 0.5, gcc-doors-open-050 (both doors open by the app's Doors button) beside gcc-doors-trunk-050 (doors shut, trunk lid open), each cropped (220,260,935,820), side by side with a 16 px gap; 39 is gcc-charge-050, the car facing W with its tail plugged into a V4 Supercharger at zoom 0.5 cropped (150,320,1110,800)); Cybercab with two riders (40): seated2-mp with --clients 3 --define cam=1 (multiplayer, two accounts in one car, both doors open, a third client as the camera so no name or seat number is drawn), JPG made by the make_jpg.py in its folder (cam-seated2-open-SW beside cam-seated2-open-SE, each a 715x560 box around the car's screen position, 16 px gap, same picture as zh); Summon shots: phone-summon-sp; FSD: fsd-shot-sp (crop 01b from 1920×1080 at (240,40,1580,1080); 01c is 01b cropped (350,490,1090,1040), not used in the guide, referenced by the Workshop description: re-crop it when 01b is reshot and update the image URL in the description, see release.md); With other mods: guide-mods-sp; Project Viewpoint (31): vp-detail-sp run with --no-debug --define cars=Model3,ModelY,ModelS,ModelX,Cybertruck --define fast=1 (needs ZombieBuddy and Viewpoint), vd-first-ModelS-driver cropped (25,40,1605,1080), same picture as zh (the EN JPEG carries the comment Minidoracat Tesla guide (en): Steam refuses byte-identical zh and en files); V4 Supercharger (32): supercharger-sp's sc-EN-card / sc-CH-card, cropped (480,120,1480,990); Semi shots (41, 42, 43): guide-semi-sp, JPGs made by the make_jpg.py in its folder (41 is gsm-truck-side-125 from the CH run, the Semi with its trailer beside a Model Y for scale, zoom 1.25 cropped (400,0,1540,800), same picture as zh; 42 is gsm-hitch-075, the hitch radial opened with V from beside the fifth wheel, zoom 0.75 cropped (280,70,1350,790), one CH and one EN run; 43 needs its own run with --define only=charge, because charging after the whole run is already past the 1,200 kW stretch: gsm-charge-075, the tractor alone plugged into a V4 Supercharger, zoom 0.75 cropped (140,100,1230,970), one CH and one EN run); Upgrade shots (44, 45, 46): guide-upg-sp, one CH run and one EN run (EN with --define parts=a,c), hover.py running for both, JPGs made by the make_jpg.py in its folder (44 is gu-CH/EN-mech-armor, a Model Y with the Bull Bar Kit and the Car Fridge fitted, the mechanics window scrolled to the bottom with Protection selected, the window alone cropped (550,230,1370,850), one CH and one EN run; 45 is gu-CH-line3-075 from the CH run, a Model 3, Model X and Cybertruck facing S with the Bull Bar Kit, zoom 0.75 cropped (150,290,1770,700), same picture as zh; 46 is gu-CH/EN-fridge-100, standing at the back with the liftgate open, the loot pane on the fridge and the outside right-click menu's Car Fridge submenu open (Cool ticked); the passenger doors must be locked for Enable Sentry Mode to be white; zoom 1.0 cropped (586,0,1610,854), one CH and one EN run; to reshoot 46 alone, run both with --define parts=c and give make_jpg.py --only 46-upg-fridge); Roadster Rocket and thruster shots (47-52): r2ui-sp, its driver r2ui_drv.py run once for CH and once for EN (--lang CH / EN --font 1 --no-debug --define lang=ch / en --define parts=guide,radial,fly), JPGs made by the make_jpg.py in its folder (--run <collect> --lang ch / en, one CH and one EN run): 47 is g47-car-050, the car 4 tiles north of guide-shots-sp's yard wall connector facing E at zoom 0.5, the player screen-right, cropped (170,330,900,880); 48 is g48-wing-050 in the same spot, plugged in, both doors opened by the app, the wing up by itself, the same crop; 51 is g51-deny, a near-empty tank greying Kickflip with the reason, cropped (640,300,1280,780); 50 is g50-fly, flying over that street with both doors shut at zoom 0.75 cropped (560,330,1360,1080), altitude, air and remaining seconds on the dashboard; 52 is g52-flip-c, last in the guide part after unplugging (the kickflip slides the car out of the cable's reach): the empty car's kickflip from the app, shot about 1.7 s in with the car upside down and the app open, cropped (1080,128,1900,950)) -->
 === 🚀 Quick start
 [b]中文版：[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]Minidoracat Tesla Collection 完整說明[/url]
@@ -54,6 +54,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Part names in the mechanics window[/b]: High Voltage Battery, Drive Unit, Low Voltage Battery, Hood, Front Trunk, Rear Trunk.
 [*] [b]Body parts[/b]: doors, the hood, liftgate, seats and windows take vanilla parts, and Standard, Heavy-Duty and Sports ones all fit.
 [*] [b]Front Trunk[/b]: open the hood first to reach what is inside. With the hood open, press E at the front of the car to close it.
+[*] [b]Extra storage[/b]: with the Bull Bar Kit fitted, the Roof Basket holds 40 (see Upgrades).
 [/list]
 [h3]The High Voltage Battery[/h3]
 [list]
@@ -88,6 +89,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Performance[/b]: they pull harder than the Cybertruck, and the Model S has the quickest launch of them all after the Roadster Rocket; the heavier Model X launches a little slower than the Model S. Top speed, grip and braking match the other Teslas. The mechanics window shows 1,020 hp.
 [*] [b]Paints[/b]: 8 per car, one picked at random.
 [*] [b]Seats[/b]: 4 in the Model S (one per door), 6 in the Model X.
+[*] [b]Extra storage[/b]: with the Bull Bar Kit fitted, the Model S has a Roof Basket that holds 40. The Model X takes a Hitch Rack that holds 40; while it is fitted, no trailer goes on the rear hitch (see Upgrades).
 [/list]
 [table]
 [tr][th]Car[/th][th]Factory paints[/th][th]Front Trunk[/th][th]Rear Trunk[/th][/tr]
@@ -110,6 +112,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]One version only[/b]: a long-range, all-wheel-drive six-seater; there is no Performance.
 [*] [b]Performance[/b]: a little heavier than the Model Y and with less thrust, it launches slower than the Model Y; top speed, grip and braking match the other Teslas. The mechanics window shows 502 hp.
 [*] [b]Paints[/b]: 7, one picked at random; Cosmic Silver is exclusive to the Model Y L.
+[*] [b]Extra storage[/b]: with the Bull Bar Kit fitted, the Roof Basket holds 40 (see Upgrades).
 [/list]
 [table]
 [tr][th]Car[/th][th]Factory paints[/th][th]Front Trunk[/th][th]Rear Trunk[/th][/tr]
@@ -128,6 +131,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Charges at 16.8 kW at most[/b]: all three chargers work, but it takes no more than 16.8 kW from any of them, Superchargers included.
 [*] [b]Paints[/b]: 17, one picked at random.
 [*] [b]Seats[/b]: 2, no rear seats.
+[*] [b]Extra storage[/b]: it takes a Luggage Rack on the rear deck that holds 20 (see Upgrades).
 [/list]
 [table]
 [tr][th]Car[/th][th]Factory paints[/th][th]Front Trunk[/th][th]Rear Trunk[/th][/tr]
@@ -148,6 +152,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Performance[/b]: about 9 seconds to 100 km/h, slower than the Model Y (about 7) and on par with a vanilla sedan (about 10); top speed matches the other Teslas. The mechanics window shows 380 hp.
 [*] [b]No steering wheel, still drivable[/b]: drive it from the left seat with the keyboard or a controller.
 [*] [b]Self-driving is an add-on[/b]: like every other Tesla here, self-driving and Summon need AutoDrive, MiniMap and Minidoracat UI Library, and by default an Autopilot Module fitted in the car.
+[*] [b]Extra storage[/b]: it takes a Roof Rack that holds 40 (see Upgrades).
 [/list]
 [table]
 [tr][th]Car[/th][th]Factory paints[/th][th]Front Trunk[/th][th]Rear Trunk[/th][/tr]
@@ -176,6 +181,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Seats[/b]: 2: the driver's seat sits in the middle, with a folding seat behind it on the right.
 [*] [b]Repairs[/b]: as on the vanilla pickup, fitting and removing doors, the hood, seats and windows needs the Laines Commercial Auto Manual read.
 [*] [b]No trunk[/b]: no front trunk, rear trunk or glove box; the phone and Mobile Connector a new one may come with sit on the driver's seat and the folding seat.
+[*] [b]Extra storage[/b]: it takes a Roof Rack that holds 60 (see Upgrades).
 [*] [b]Charging[/b]: look for a Supercharger. The Wall Connector and Mobile Connector charge it too, but its battery is more than 10 times the Model Y's, so it takes a very long time.
 [/list]
 [table]
@@ -202,7 +208,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]It flips and flies[/b]: see the next chapter, Thrusters.
 [*] [b]The wing rises for charging[/b]: the charge port sits behind the wing, so plugging in raises the wing by itself and unplugging lowers it again (if the wing was already up before you plugged in, it stays up).
 [*] [b]One seat[/b]: only the driver's seat. The right door still opens: standing at it and pressing Interact only opens or closes the door, nobody gets in; locking the car locks both doors.
-[*] [b]Storage[/b]: an 18 trunk behind the seat and a glove box; no front trunk.
+[*] [b]Storage[/b]: an 18 trunk behind the seat and a glove box; no front trunk. It also takes a Roof Box that holds 20 (see Upgrades).
 [/list]
 [table]
 [tr][th]Car[/th][th]Factory paints[/th][th]Front trunk[/th][th]Rear trunk[/th][/tr]
@@ -676,17 +682,17 @@ Acceleration gets gentle, top speed stays the same.
 [tr][th]Recipe[/th][th]Tools (kept)[/th][th]Materials[/th][th]Makes[/th][/tr]
 [tr][td]Make Drive Unit Parts (learned automatically at Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]Scrap Electronics 2, Electrical Wire 2, Copper Scrap 1[/td][td]Drive Unit Parts 2[/td][/tr]
 [/table]
-=== 🧰 Upgrades: the Car Fridge, protection and the Roof Rack
+=== 🧰 Upgrades: the Car Fridge and protection
 {{img:44-upg-mech-en.jpg}}
 [list]
-[*] [b]Slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window with two slots, Protection and Fridge. The Cybertruck also has a Roof Rack slot. The 53 ft trailer has none.
+[*] [b]Slots[/b]: all ten Teslas have an Upgrades category at the bottom of the mechanics window with two slots, Protection and Fridge. The Cybertruck, Cybercab, Semi, Model X and both Roadsters have one more for a rack; see the next chapter. The 53 ft trailer has none.
 [*] [b]Where they come from[/b]: the slots are empty on a new car. Craft the upgrades or loot them; see Getting them below.
 [*] [b]Fitting and removing[/b]: right-click the slot in the mechanics window and choose Install or Uninstall. Any Mechanics level works and it never fails.
-[*] [b]Tools[/b]: Protection and the Roof Rack need a Wrench or Ratchet Wrench. The Car Fridge needs none.
-[*] [b]Empty it before removing[/b]: Uninstall is grey while anything is inside the Car Fridge or Roof Rack.
+[*] [b]Tools[/b]: Protection and racks need a Wrench or Ratchet Wrench. The Car Fridge needs none.
+[*] [b]Empty it before removing[/b]: Uninstall is grey while anything is inside the Car Fridge, a rack or the Bull Bar Kit's Roof Basket.
 [*] [b]Theft[/b]: with every door locked and every window shut and intact, only this car's key lets you take an upgrade off. With a door unlocked, or a window open or broken, anyone can.
 [*] [b]Cars claimed in Vehicle Manager[/b]: Salvage permission is needed on top of that rule, not instead of it.
-[*] [b]Overall condition[/b]: until fitted, empty slots lower the mechanics window's overall condition by about 4-6 (a bit more on a Cybertruck with all three empty). Driving is unaffected.
+[*] [b]Overall condition[/b]: until fitted, empty slots lower the mechanics window's overall condition by about 4-6 (a bit more on a car with three slots, all empty). Driving is unaffected.
 [/list]
 [h3]Car Fridge[/h3]
 {{img:46-upg-fridge-en.jpg}}
@@ -724,21 +730,7 @@ The Protection slot takes one of these two. To change, take the fitted one off f
 [*] [b]Zombies[/b]: the kit takes the damage zombies do too. With Sentry on, knocking notices keep coming until the kit runs out.
 [*] [b]Running short[/b]: the last part is only partly restored. At 0% it stops protecting but stays on the car.
 [*] [b]Repairing it[/b]: its condition in the mechanics window is what it has left. Take it off and right-click it in the inventory. Each repair gives back less than the last.
-[*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a roof rack; the other cars get none. The Semi only has the bar at the front.
-[/list]
-[h3]Roof Rack (Cybertruck)[/h3]
-Cybertruck only, holds 60, weight 15. Choose one of three:
-[table]
-[tr][th]Type[/th][th]Looks[/th][th]Where to stand to reach it[/th][/tr]
-[tr][td]Basket[/td][td]Railed tube basket over the cabin[/td][td]Any door[/td][/tr]
-[tr][td]Platform[/td][td]Flat slatted deck over the cabin with a front fairing[/td][td]Any door[/td][/tr]
-[tr][td]Bed Rack[/td][td]Trapezoidal rack from the rear doors to the tailgate with T-slotted steel sides (its rear lamp pod does not light up)[/td][td]Rear doors or bed sides, not the front doors or the tailgate[/td][/tr]
-[/table]
-[list]
-[*] [b]From inside the truck[/b]: you cannot reach the rack; get out first.
-[*] [b]No lock[/b]: anyone can take things from it, even on a locked truck, and Sentry Mode does not react.
-[*] [b]Cars claimed in Vehicle Manager[/b]: taking things follows the Trunk permission, but do not count on it as theft protection. Removing the rack needs Salvage.
-[*] [b]Fitting and removing[/b]: stand at the driver's door. Theft works as for Protection.
+[*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a Roof Basket you can load (see the next chapter); the other cars get no basket. The Semi only has the bar at the front.
 [/list]
 [h3]Getting them[/h3]
 You learn each recipe automatically at its level; craft next to a work surface such as a table.
@@ -747,12 +739,53 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][td]Make Reinforcement Kit (Welding 3)[/td][td]Welder Mask, Screwdriver[/td][td]Welding Torch 4 uses, Steel Sheet 2, Steel Sheet - Small 2, Screws 8[/td][td]Reinforcement Kit 1[/td][/tr]
 [tr][td]Make Bull Bar Kit (Welding 5)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 10 uses, Iron Pipe 6, Steel Rod 4, Steel Sheet - Small 2, Nuts and Bolts 6[/td][td]Bull Bar Kit 1[/td][/tr]
 [tr][td]Make Car Fridge (Electrical 4)[/td][td]Screwdriver, Pliers[/td][td]an empty Cooler 1 (any of the five kinds), Scrap Electronics 4, Electrical Wire 4, Screws 4[/td][td]Car Fridge 1[/td][/tr]
-[tr][td]Make Cybertruck Roof Rack (Basket), Make Cybertruck Roof Rack (Platform), Make Cybertruck Roof Rack (Bed Rack) (Welding 4)[/td][td]Welder Mask, Wrench, Sheet Metal Snips or Hacksaw[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][td]Cybertruck Roof Rack of that look 1[/td][/tr]
 [/table]
 [list]
 [*] [b]Looting Reinforcement and Bull Bar Kits[/b]: mechanic shop shelves, the metalwork aisle of tool stores, garages, and mechanics and metalwork crates.
 [*] [b]Looting Car Fridges[/b]: camping stores, car supply stores and electronics stores, now and then mechanic shops and garages.
-[*] [b]Looting Cybertruck Roof Racks[/b]: car supply stores, now and then mechanic shops, camping stores, garages, and mechanics and camping crates. All three types are equally likely; loot respawn adds Baskets only.
+[/list]
+=== 🧰 Upgrades: roof racks, Roof Baskets and the Hitch Rack
+Each rack fits its own car only, and new cars come without one. Tools, theft and emptying it before removal work as in the chapter above.
+[table]
+[tr][th]Car[/th][th]Rack[/th][th]Holds[/th][th]Weight[/th][th]Where to stand to reach it[/th][/tr]
+[tr][td]Cybertruck[/td][td]Roof Rack (one of three, see below)[/td][td]60[/td][td]15[/td][td]Depends on the type[/td][/tr]
+[tr][td]Semi[/td][td]Roof Rack[/td][td]60[/td][td]15[/td][td]Either door[/td][/tr]
+[tr][td]Cybercab[/td][td]Roof Rack[/td][td]40[/td][td]12[/td][td]Either door[/td][/tr]
+[tr][td]Model X[/td][td]Hitch Rack[/td][td]40[/td][td]12[/td][td]The back of the car, beside or behind the rack[/td][/tr]
+[tr][td]Roadster[/td][td]Luggage Rack[/td][td]20[/td][td]8[/td][td]The back of the car[/td][/tr]
+[tr][td]Roadster Rocket[/td][td]Roof Box[/td][td]20[/td][td]8[/td][td]Either door[/td][/tr]
+[tr][td]Model 3, Model Y, Model Y L, Model S[/td][td]The Bull Bar Kit's Roof Basket[/td][td]40[/td][td]Part of the kit[/td][td]Any door[/td][/tr]
+[/table]
+[list]
+[*] [b]Roof Basket[/b]: it comes with the Bull Bar Kit, and a car that already wore the kit before the update has it without refitting. The Reinforcement Kit has no basket.
+[*] [b]From inside the car[/b]: you cannot reach a rack or the Roof Basket; get out first.
+[*] [b]No lock[/b]: anyone can take things from them, even on a locked car, and Sentry Mode does not react.
+[*] [b]Cars claimed in Vehicle Manager[/b]: taking things out or putting them in follows the Trunk permission, but do not count on it as theft protection. Removing one needs Salvage.
+[*] [b]Fitting and removing a rack[/b]: stand at the back of a Model X or Roadster, and at the front left door of the others.
+[*] [b]Model X Hitch Rack[/b]: while it is fitted, the rear hitch takes no trailer and the car cannot be towed by its rear. It cannot be fitted while something is on the rear hitch. Being towed by the front still works.
+[*] [b]Roadster Rocket Roof Box[/b]: it stays shut during thruster moves, flight and the empty-car shows.
+[/list]
+[h3]The Cybertruck's three Roof Racks[/h3]
+They hold and weigh the same, and only one fits at a time:
+[table]
+[tr][th]Type[/th][th]Looks[/th][th]Where to stand to reach it[/th][/tr]
+[tr][td]Basket[/td][td]Railed tube basket over the cabin[/td][td]Any door[/td][/tr]
+[tr][td]Platform[/td][td]Flat slatted deck over the cabin with a front fairing[/td][td]Any door[/td][/tr]
+[tr][td]Bed Rack[/td][td]Trapezoidal rack from the rear doors to the tailgate with T-slotted steel sides (its rear lamp pod does not light up)[/td][td]Rear doors or bed sides, not the front doors or the tailgate[/td][/tr]
+[/table]
+[h3]Getting a rack[/h3]
+You learn each recipe automatically at its level; craft next to a work surface such as a table. All of them need a Welder Mask, a Wrench, and Sheet Metal Snips or a Hacksaw (kept), and make one rack.
+[table]
+[tr][th]Recipe[/th][th]Materials[/th][/tr]
+[tr][td]Make Cybertruck Roof Rack (Basket), Make Cybertruck Roof Rack (Platform), Make Cybertruck Roof Rack (Bed Rack), Make Semi Roof Rack (Welding 4)[/td][td]Welding Torch 6 uses, Iron Pipe 4, Steel Rod 6, Nuts and Bolts 4[/td][/tr]
+[tr][td]Make Model X Hitch Rack, Make Cybercab Roof Rack (Welding 4)[/td][td]Welding Torch 5 uses, Iron Pipe 3, Steel Rod 5, Nuts and Bolts 3[/td][/tr]
+[tr][td]Make Roadster Luggage Rack (Welding 3)[/td][td]Welding Torch 3 uses, Iron Pipe 2, Steel Rod 3, Nuts and Bolts 2[/td][/tr]
+[tr][td]Make Roadster Rocket Roof Box (Welding 3)[/td][td]Welding Torch 3 uses, Steel Sheet - Small 4, Steel Rod 2, Nuts and Bolts 2[/td][/tr]
+[/table]
+[list]
+[*] [b]Looting racks[/b]: car supply stores, now and then mechanic shops, camping stores, garages, and mechanics and camping crates.
+[*] [b]Cybertruck Roof Racks[/b]: all three types are equally likely; loot respawn adds Baskets only.
+[*] [b]The other five racks[/b]: all five are equally likely; loot respawn adds Model X Hitch Racks only.
 [/list]
 === 🧰 With other mods
 [h3]Vehicle Manager[/h3]
@@ -769,9 +802,9 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][th]Action[/th][th]Vehicle Manager permission[/th][/tr]
 [tr][td]Key card tap, app lock / unlock / Lock Sound, flash, honk, Sentry on / off, app falcon wing doors, the Cybercab's doors and the soft top, the Roadster Rocket's app Wing, dashboard doors other than your own / soft top / rear wing, Camp Mode, Bioweapon Defense Mode[/td][td]Ride[/td][/tr]
 [tr][td]App or dashboard liftgate / trunk / tonneau cover, and unlocking them together from inside or via phone key[/td][td]Trunk[/td][/tr]
-[tr][td]Switching the Car Fridge (right-click outside the car, or V → Tesla Controls); taking things from or putting things on the Cybertruck's Roof Rack[/td][td]Trunk[/td][/tr]
+[tr][td]Switching the Car Fridge (right-click outside the car, or V → Tesla Controls); taking things from or putting things in a Roof Rack, Roof Basket, Roof Box, Hitch Rack or Luggage Rack[/td][td]Trunk[/td][/tr]
 [tr][td]App or dashboard frunk / hood, and unlocking the hood together from inside or via phone key[/td][td]Repair or Salvage[/td][/tr]
-[tr][td]Taking off Protection, the Car Fridge or the Roof Rack[/td][td]Salvage[/td][/tr]
+[tr][td]Taking off Protection, the Car Fridge or a rack[/td][td]Salvage[/td][/tr]
 [tr][td]Plugging in or unplugging, the charge card, picking up or rotating a charger with the car plugged in; charging, Powershare, bed outlets and the discharge limit in the app[/td][td]Fuel (charger owners have exceptions; see the FAQ Someone else's car is plugged into my charger. What now?)[/td][/tr]
 [tr][td]App location and status (without it no app button works)[/td][td]Location[/td][/tr]
 [tr][td]App Summon, Chill, thrusters (the four moves from the driver's seat and the app stunts)[/td][td]Drive[/td][/tr]
@@ -836,10 +869,10 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]What they are[/b]: separate mods that add special looks to these cars (police, taxi, camouflage, a company fleet). The author's own pack: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3853850244]Minidoracat Tesla Liveries[/url].
 [*] [b]They drive like the factory cars[/b]: each livery is its own car, with the same driving, charging, locking and Tesla app. The app shows the livery's name.
 [*] [b]⚠️ Do not remove a pack from a running save[/b]: that pack's cars turn into other random cars and what was in the front trunk is lost. Putting the pack back does not bring them back.
-[*] [b]Light bar[/b]: every car but the two Roadsters can carry one on the roof, red and blue, all red or all blue. Its lights and siren work from the V radial menu like a vanilla police car's.
+[*] [b]Light bar[/b]: every car but the two Roadsters can carry one on the roof, red and blue, all red or all blue. Its lights and siren work from the V radial menu like a vanilla police car's. With a Bull Bar Kit that has a Roof Basket, or the Cybercab Roof Rack, the bar moves up on top of it.
 [*] [b]Push bar[/b]: a Cybertruck, Model 3, Model Y or Model X livery can carry one on the front, for looks only. The Bull Bar Kit replaces it while fitted.
 [*] [b]Taxi sign[/b]: a Model 3 livery can carry a yellow TAXI sign on the roof that lights with the headlights, instead of the light bar.
-[*] [b]The pack's own parts[/b]: a pack can also bring parts it made itself (a rear wing, a roof LED bar); lamp faces on them light up with the headlights. If the pack supports it, parts that overlap the Bull Bar Kit or a Cybertruck roof rack hide themselves while it is fitted.
+[*] [b]The pack's own parts[/b]: a pack can also bring parts it made itself (a rear wing, a roof LED bar); lamp faces on them light up with the headlights. If the pack supports it, parts that overlap the Bull Bar Kit or a rack hide themselves while it is fitted.
 [*] [b]Semi and trailer liveries[/b]: they park in long parking lots alongside the factory ones, at the share the pack sets.
 [*] [b]Make your own[/b]: draw five flat pictures of the car and the web tool builds the mod. [url=https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README.md]How to make one[/url]
 [/list]
@@ -878,6 +911,7 @@ Options elsewhere that also affect Teslas:
 [*] [b]No grid in player-built houses[/b]: they do not count as rooms, so a Wall Connector or Mobile Connector inside needs a generator or a supported power mod (see Power mods and livery packs).
 [*] [b]Sentry only sees the vanilla tow hitch[/b]: other mods' ways of hauling a car off (lifting it onto a flatbed, for one) do not set it off.
 [*] [b]The Cybertruck's roof lights[/b]: the strip itself does not glow; what lights up is the ground ahead.
+[*] [b]Model X Hitch Rack[/b]: parked with its back against a wall, the rack pokes into the wall. It is only a visual thing.
 [*] [b]Powershare's reach[/b]: it follows the vanilla generator sandbox settings and cannot be set apart for the Cybertruck.
 [*] [b]Double notices[/b]: with Vehicle Manager, one event may bring both its parking guard notice and a Sentry notice.
 [*] [b]Summon[/b]:
@@ -1005,7 +1039,7 @@ Do these three things first, in singleplayer and multiplayer alike:
 [olist]
 [*] Turn off every Cybertruck's Powershare.
 [*] Unplug the cables and pick up the chargers.
-[*] Move everything you want to keep out of the vehicles: Front and Rear Trunks, Cargo Beds, seats, glove boxes, Car Fridges, Roof Racks and the 53 ft trailer's cargo compartment.
+[*] Move everything you want to keep out of the vehicles: Front and Rear Trunks, Cargo Beds, seats, glove boxes, Car Fridges, Roof Racks, Roof Baskets, Roof Boxes, Hitch Racks, Luggage Racks and the 53 ft trailer's cargo compartment.
 [/olist]
 [list]
 [*] [b]Single player[/b]: back up the save, remove this mod from that save's mod list, then load it.
@@ -1027,7 +1061,7 @@ What happens after removal:
 [*] [b]The replacement car keeps the Tesla's pulling power[/b]: not its own type's, though its top speed is. An admin's full vehicle repair sets it back to the new type's.
 [*] [b]Things in the Front Trunk and the 53 ft trailer's cargo compartment[/b]: always lost.
 [*] [b]Things in the Rear Trunk, seats and glove box[/b]: kept if somebody opened that slot before and the new type has the same one. A slot nobody ever opened is emptied and refilled with the new type's random loot, and one the new type lacks is lost.
-[*] [b]Upgrades fitted to the car[/b]: lost, together with the food in the Car Fridge and whatever is on the Cybertruck's Roof Rack.
+[*] [b]Upgrades fitted to the car[/b]: lost, together with the food in the Car Fridge and whatever is on a rack or in the Roof Basket.
 [*] [b]Placed chargers[/b]: all three kinds (the gas stations' too) turn into invisible objects that cannot be picked up and stay on that square without blocking it. A plugged cable disappears too.
 [*] [b]A Cybertruck's Powershare[/b]: one left on stays as a vanilla generator (it makes noise and draws zombies) until its fuel runs out, 30 days at most.
 [*] [b]The server's Tesla data[/b]: gos_MinidoracatTeslaApp.bin and gos_MinidoracatTeslaCharger.bin in the save folder are harmless to leave there.

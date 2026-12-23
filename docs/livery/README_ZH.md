@@ -112,7 +112,7 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 工具把這些行寫在 `carModelName` 後面，順序是警示燈、推桿、計程車頂燈、你自己的零件，最後才是 skin。每個 `/part/<id>` 都要照寫：整台車的 `template =`
 會換掉車子的碰撞形狀。
 
-推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上；`MinidoracatTeslaAPI.outerKit`（以及防護件變動時自動重跑自帶零件 `init`）要 `42.22.2-0.19.0` 以上；`MinidoracatTeslaAPI.roofRack`（以及 Cybertruck 車頂架變動時重跑）要 `42.22.2-0.23.0` 以上。
+推桿和計程車頂燈要玩家的 Tesla Collection 是 `42.22.2-0.17.0` 以上；全紅、全藍的警示燈、`MinidoracatTeslaAPI.glassLast` 和跟大燈一起亮的燈面（`MinidoracatTeslaAPI.SHADER_API`）要 `42.22.2-0.18.0` 以上；`MinidoracatTeslaAPI.outerKit`（以及防護件變動時自動重跑自帶零件 `init`）要 `42.22.2-0.19.0` 以上；`MinidoracatTeslaAPI.roofRack`（以及 Cybertruck 車頂架變動時重跑）要 `42.22.2-0.23.0` 以上；其他車的架子（`roofRack` 的回傳值與變動時重跑、Model X 的車尾載物台、Cybercab 警示燈架高）要 `42.23.0-0.26.0` 以上。
 在更舊的版本，車照樣載入；找不到的範本，`console.txt` 會有一行 `template "..." not found`：車上沒有推桿、計程車頂燈；全紅、全藍的警示燈沒有車頂燈架，燈光與警笛照常（遊戲從 `lightbar` 區塊產生它們）。你自己的零件照常顯示（範本在你的外觀包裡），只是沒有 `glassLast`；照下方守衛寫的燈面不會顯示，守衛了 `outerKit` 或 `roofRack` 的零件會維持一直顯示。
 
 ### 警示燈
@@ -139,6 +139,7 @@ ID 裡其他的字會決定鑰匙在哪種殭屍身上（遊戲拿 ID 和殭屍�
 
 `<Car>` 是第 2 節有警示燈的車（`Cybertruck`、`Model3`、`ModelY`、`ModelYL`、`ModelS`、`ModelX`、`Cybercab`、`Semi`）；三種的零件都叫 `lightbar`，一台車只能接一個。
 Model 3、Model Y、Model Y L、Model S 的防撞桿套件（主 MOD 的升級件）在警示燈的位置有車頂籃：裝著套件時，警示燈會架到車頂籃上面。
+Cybercab 裝著車頂架時，警示燈同樣會架到車頂架上面；Cybercab 的防撞桿套件沒有車頂籃，不會移動警示燈。
 
 ### 推桿
 
@@ -314,9 +315,9 @@ end
 - **`init` 要能重複執行**：同一台車在每次載入、每次裝卸防護件與管理員修理時都會再跑一次 `init`，所以不要在裡面重複註冊事件監聽器或無條件累加計數器。
 - 呼叫前先以 `api and api.outerKit` 守衛：在沒有 `outerKit` 的舊版 Tesla Collection 上，`show` 會維持 `true`，零件照舊一直顯示。如果同一個零件也有跟大燈亮的 `Lamp` model，把 `Lamp` 也一併受 `show` 控制，才不會外殼藏起而燈面還留著。
 
-#### 讓位給 Cybertruck 車頂架
+#### 讓位給車頂架
 
-Cybertruck 的三款車頂架裝在同一個零件（`TeslaRoofRack`），一次只裝一款。如果你自己的零件裝在會和其中一款重疊的位置，可以在零件的 `init` 檢查 `MinidoracatTeslaAPI.roofRack(vehicle)`（需要 Tesla Collection `42.22.2-0.23.0` 以上）：
+有五款車的車頂架裝在 `TeslaRoofRack` 零件：Cybertruck（三款擇一）、Cybercab、Semi、Roadster（車尾行李架）和 Roadster Rocket（車頂箱）。如果你自己的零件裝在會和架子重疊的位置，可以在零件的 `init` 檢查 `MinidoracatTeslaAPI.roofRack(vehicle)`（Cybertruck 需要 Tesla Collection `42.22.2-0.23.0` 以上，其他四款車需要 `42.23.0-0.26.0` 以上）：
 
 ```lua
 MyPack = MyPack or {}
@@ -328,8 +329,20 @@ function MyPack.InitPlating(vehicle, part)
 end
 ```
 
-- `roofRack(vehicle)` 回裝著的款式：`"RoofRack"`（鋼管籃）、`"RoofRackDeck"`（平台）、`"RoofRackBed"`（車斗架，從後車門上方到尾門前）；沒裝車頂架，或車上沒有 `TeslaRoofRack` 零件時回 `nil`（Tesla Collection 的車只有 Cybertruck 與它的外觀有這個零件）。
-- 車頂架裝上、拆下或由管理員修車裝上時，會和上面的防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器或單人、包在 `pcall` 裡，拆下時把車窗玻璃排回最後），上一段的各點都適用：顯示與否用 `setModelVisible` 表達，`init` 要能重複執行。
+- `roofRack(vehicle)` 回裝著的款式，原廠車和外觀車都一樣：
+  - `"RoofRack"`：Cybertruck 鋼管籃、Roadster 車尾行李架
+  - `"RoofRackDeck"`：Cybertruck 平台、Cybercab 車頂架、Semi 車頂架
+  - `"RoofRackBed"`：Cybertruck 車斗架，從後車門上方到尾門前
+  - `"RoofRackPod"`：Roadster Rocket 車頂箱
+  - `nil`：沒有裝，或車上沒有 `TeslaRoofRack` 零件（Model 3、Model Y、Model Y L、Model S、Model X）
+- Model 3、Model Y、Model Y L、Model S 的車頂籃是防撞桿套件的一部分，要讓位給它就檢查 `outerKit`。
+- Model X 的車尾載物台是另一個零件 `TeslaHitchRack`，所以 `roofRack` 對 Model X 一律回 `nil`。要讓位給它，就自己看這個零件：
+
+  ```lua
+  local hitch = vehicle:getPartById("TeslaHitchRack")
+  local hitchRack = hitch ~= nil and hitch:getInventoryItem() ~= nil
+  ```
+- 架子（包括車尾載物台）裝上、拆下或由管理員修車裝上時，會和上面的防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器或單人、包在 `pcall` 裡，拆下時把車窗玻璃排回最後），上一段的各點都適用：顯示與否用 `setModelVisible` 表達，`init` 要能重複執行。
 - 同一個零件要同時讓位給防撞桿套件和車頂架時，在同一個 `init` 裡兩個都檢查。
 - 呼叫前先以 `api and api.roofRack` 守衛：在舊版 Tesla Collection 上零件照舊一直顯示。
 

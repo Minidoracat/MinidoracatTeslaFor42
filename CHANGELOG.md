@@ -12,6 +12,24 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 新增
+
+- **Model 3、Model Y、Model Y L、Model S 的防撞桿套件，車頂籃可以放東西了**：容量 40，站在任一車門旁就拿得到。已經裝著套件的車，更新後不用重裝。
+  - 籃子沒有鎖，誰都拿得到；裡面有東西時，套件拆不下來。車身補強套件沒有籃子。
+- **Model X、Cybercab、Semi、Roadster、Roadster Rocket 各多一種專用的架子**：裝在「車輛資訊」的「升級件」，要用扳手，新車不附。都沒有鎖，誰都拿得到；裡面有東西時拆不下來。
+  - Model X 車尾載物台：容量 40，站在車尾拿。裝著時車尾不能掛拖車，車尾掛著車時也裝不上；車頭被別的車拖不受影響。車尾貼著牆停時會穿進牆裡，只是外觀。
+  - Cybercab 車頂架（容量 40）、Semi 車頂架（容量 60）：站在左右車門旁拿。
+  - Roadster 車尾行李架（容量 20）：站在車尾拿。
+  - Roadster Rocket 車頂箱（容量 20）：站在左右車門旁拿，推進器動作、飛行和空車表演中打不開。
+  - 金工 3 級自動學會兩台 Roadster 的配方，4 級學會其他三種。
+  - 汽車用品店、修車廠、露營用品店與車庫也找得到，五種機率相同；沙盒開了戰利品重生時，重生補上的只有 Model X 車尾載物台。
+  - 這五款車多一個升級件位置，空著時維修介面的整體車況會再低一點，裝上就回來，不影響行駛。
+- **車頂有警示燈的 Cybercab 外觀車，裝上車頂架時，警示燈會架到車頂架上面**。
+
+> 技術要點：新物品 `Base.MinidoracatTesla_HitchRack`、`_RoofRackCybercab`、`_RoofRackSemi`、`_RoofRackRoadster`、`_RoofRackRoadster2`。Cybercab、Semi、Roadster、Roadster Rocket 多零件 `TeslaRoofRack`，Model X 多零件 `TeslaHitchRack`。`MinidoracatTeslaAPI.roofRack(vehicle)` 多一個回傳值 `"RoofRackPod"`（Roadster Rocket），對 Model X 一律回 `nil`；架子裝上、拆下時一樣重跑 `TeslaLivery*` 零件的 `init`。有裝 Vehicle Manager 且車已綁定時，拿放架子與車頂籃裡的東西照「後車廂」權限，拆下照「拆零件」權限。外觀包作者說明見 `docs/livery/README.md`「Giving way to a roof rack」。
+
 ## [42.23.0-0.25.5] - 2026-12-23
 
 ### 修正
@@ -115,7 +133,7 @@
   - 架子後段的燈座只有外型，不會亮。
   - 外觀包有支援的話，和車頂架重疊的外觀包零件會自己藏起來，拆下就回來：Armor Plated Cybertruck 裝車斗架時，車斗後段的門型架會讓位給車斗架（要一起更新外觀包）。
 
-> 技術要點：新物品 `Base.MinidoracatTesla_RoofRackBed`（model `RoofRackBed`）與配方 `MinidoracatTesla_MakeRoofRackBed`，裝在既有零件 `TeslaRoofRack`；已發布的物品、零件 id 與順序不變，舊存檔不受影響。戰利品清單仍只列鋼管籃，由伺服器在 `OnFillContainer` 把新填入的鋼管籃換款。新 API `MinidoracatTeslaAPI.roofRack(vehicle)` 回裝著的車頂架款式（`"RoofRack"`、`"RoofRackDeck"`、`"RoofRackBed"` 或 `nil`）；車頂架裝上、拆下時，和防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器端、各包 `pcall`，拆下時把車窗玻璃排回最後）。外觀包作者說明見 `docs/livery/README.md`「Giving way to the Cybertruck roof rack」。
+> 技術要點：新物品 `Base.MinidoracatTesla_RoofRackBed`（model `RoofRackBed`）與配方 `MinidoracatTesla_MakeRoofRackBed`，裝在既有零件 `TeslaRoofRack`；已發布的物品、零件 id 與順序不變，舊存檔不受影響。戰利品清單仍只列鋼管籃，由伺服器在 `OnFillContainer` 把新填入的鋼管籃換款。新 API `MinidoracatTeslaAPI.roofRack(vehicle)` 回裝著的車頂架款式（`"RoofRack"`、`"RoofRackDeck"`、`"RoofRackBed"` 或 `nil`）；車頂架裝上、拆下時，和防護件一樣重跑車上每個 `TeslaLivery*` 零件的 `init`（伺服器端、各包 `pcall`，拆下時把車窗玻璃排回最後）。外觀包作者說明見 `docs/livery/README.md`「Giving way to a roof rack」。
 
 ## [42.22.2-0.22.0] - 2026-12-10
 

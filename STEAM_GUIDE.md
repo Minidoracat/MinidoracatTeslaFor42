@@ -1,7 +1,7 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828 -->
 <!-- Steam 指南稿源（繁中）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Tesla Collection MOD 完整說明：車、充電、鑰匙與 App -->
-<!-- 摘要：Minidoracat Tesla Collection 的圖文說明：Model Y 與 Model 3 Performance、Model Y L（六座）、Model S 與 Model X Plaid（鷹翼門與 6 座）、初代 Roadster 2.5 Sport（敞篷軟頂篷）、Roadster Rocket（單座、尾翼、推進器：Kickflip 側翻、後空翻、推進起步與飛行）、Cybertruck Cyberbeast（車斗、Powershare 住宅備援與車斗插座）、Cybercab（兩座無人計程車：上掀門、沒有方向盤、充電口在車尾）、Tesla Semi（電動半掛卡車：中置駕駛座、1,200 kW 超充、掛接 53 呎廂式半拖車）、電池與拖車耗電、壁掛式充電座、行動充電器與加油站的 V4 超級充電座、特斯拉風格儀表、卡片鑰匙與手機鑰匙、手機 Tesla App 與召喚、哨兵與露營模式、生物武器防禦模式與舒適模式、驅動單元零件、升級件（車用冰箱與防護件），以及和 Vehicle Manager、小地圖、AutoDrive、Project Viewpoint 一起用的規則與沙盒選項。 -->
+<!-- 摘要：Minidoracat Tesla Collection 的圖文說明：Model Y 與 Model 3 Performance、Model Y L（六座）、Model S 與 Model X Plaid（鷹翼門與 6 座）、初代 Roadster 2.5 Sport（敞篷軟頂篷）、Roadster Rocket（單座、尾翼、推進器：Kickflip 側翻、後空翻、推進起步與飛行）、Cybertruck Cyberbeast（車斗、Powershare 住宅備援與車斗插座）、Cybercab（兩座無人計程車：上掀門、沒有方向盤、充電口在車尾）、Tesla Semi（電動半掛卡車：中置駕駛座、1,200 kW 超充、掛接 53 呎廂式半拖車）、電池與拖車耗電、壁掛式充電座、行動充電器與加油站的 V4 超級充電座、特斯拉風格儀表、卡片鑰匙與手機鑰匙、手機 Tesla App 與召喚、哨兵與露營模式、生物武器防禦模式與舒適模式、驅動單元零件、升級件（車用冰箱、防護件與車頂架等架子），以及和 Vehicle Manager、小地圖、AutoDrive、Project Viewpoint 一起用的規則與沙盒選項。 -->
 <!-- 截圖：docs/screenshots/steam/zh/，拍法見家族庫 e2e/MinidoracatTeslaFor42 的 guide-shots-sp（1920×1080 的 04 裁 (656,477,1264,1080)、14 裁 (450,210,1450,1080)；21、22 取 guide-mods-sp 的 gm-map-3 (1078,463,1916,1050)、gm-sum-3 (370,42,1560,992)，26 取 gc-outlet (80,48,1510,1000)；05、29、49 改用 controls-sp 的 wheel-summary、wheel-hepa、wheel-rocket（49 加 --define rocket=1），05 裁 (520,271,1400,1080) 保留儀表；29 與 49 照 WHEEL 座標取圓盤加四邊各 20 px，29 放大 2 倍；三張用 guide-shots-sp/make_jpg.py 的 save 壓圖；舒適模式用 --define part=feat；Cybertruck 圖用 guide-ct-sp、Model S／X 圖用 guide-sx-sp、Model Y L 的圖（33、34）用 guide-yl-sp、Roadster 的圖（35、36）用 guide-rd-sp（只跑 CH 一輪、中英同一張；35 是四台車頭朝 S、縮放 1.0 裁 (210,622,1710,967)，36 是同一台 Radiant Red 軟頂篷蓋著與收起、縮放 0.5 各裁 (284,320,854,880) 左右拼、間隔 16）、Cybercab 的圖（37、38、39）用 guide-cc-sp（只跑 CH 一輪、中英同一張；37 是 gcc-line-075，左台朝 S、右台朝 N、縮放 0.75 裁 (330,340,1590,710)；38 是同一台朝 S、縮放 0.5，左 gcc-doors-open-050（App 車門鍵兩門全開）、右 gcc-doors-trunk-050（門關、行李廂蓋全開），各裁 (220,260,935,820) 左右拼、間隔 16；39 是 gcc-charge-050，車頭朝 W、車尾對 V4 超級充電座插著線、縮放 0.5 裁 (150,320,1110,800)）、Cybercab 坐進兩個人那張（40）用 seated2-mp 跑 --clients 3 --define cam=1（多人、兩個帳號坐同一台、兩扇門全開，第三台客戶端當鏡頭，畫面沒有名字與座位號），JPG 用它資料夾裡的 make_jpg.py 做（cam-seated2-open-SW 與 cam-seated2-open-SE 依車在畫面上的座標各裁 715×560，左右拼、間隔 16，中英同一張）、召喚圖用 phone-summon-sp、FSD 圖用 fsd-shot-sp（01b 取 1920×1080 的 (240,40,1580,1080)，01c 是 01b 裁 (350,490,1090,1040)，指南不用，給 Workshop 簡介引用：重拍 01b 要一起重裁，並照 release.md 換簡介裡的圖片網址）、「和其他 MOD 一起用」用 guide-mods-sp；Project Viewpoint 那張（31）用 vp-detail-sp 跑 --no-debug --define cars=Model3,ModelY,ModelS,ModelX,Cybertruck --define fast=1（要裝 ZombieBuddy 與 Viewpoint），vd-first-ModelS-driver 裁 (25,40,1605,1080)，中英同一張（英文檔的 JPEG 加註解 Minidoracat Tesla guide (en)，中英逐位元相同 Steam 會拒收）；V4 超級充電座那張（32）是 supercharger-sp 的 sc-CH-card／sc-EN-card 裁 (480,120,1480,990)；Semi 的圖（41、42、43）用 guide-semi-sp，JPG 用它資料夾裡的 make_jpg.py 壓（41 是 CH 那輪的 gsm-truck-side-125，Semi 掛著拖車、旁邊一台 Model Y 比大小、縮放 1.25 裁 (400,0,1540,800)，中英同一張；42 是 gsm-hitch-075，站在鞍座旁按 V 的掛接圓盤、縮放 0.75 裁 (280,70,1350,790)，CH／EN 各一輪；43 要另跑 --define only=charge：整輪拍完才充電會超過 1,200 kW 那段，gsm-charge-075 是單車頭插著 V4 超級充電座、縮放 0.75 裁 (140,100,1230,970)，CH／EN 各一輪）；升級件的圖（44、45、46）用 guide-upg-sp，CH 一輪、EN 一輪（EN 加 --define parts=a,c），兩輪都要開 hover.py，JPG 用它資料夾裡的 make_jpg.py 壓（44 是 gu-CH／EN-mech-armor，Model Y 裝好防撞桿套件與冰箱，維修視窗捲到最下面選「防護件」，只裁視窗 (550,230,1370,850)，CH／EN 各一輪；45 是 CH 那輪的 gu-CH-line3-075，Model 3、Model X、Cybertruck 朝 S 裝著防撞桿套件、縮放 0.75 裁 (150,290,1770,700)，中英同一張；46 是 gu-CH／EN-fridge-100，站在車尾、尾門開著、附近欄選冰箱，車外右鍵選單展開「車用冰箱」子選單（冷藏打勾），乘客門要上鎖，哨兵那列才是白字，縮放 1.0 裁 (586,0,1610,854)，CH／EN 各一輪；只重拍 46 時兩輪都用 --define parts=c，make_jpg.py 加 --only 46-upg-fridge）；Roadster Rocket 與推進器的圖（47～52）用 r2ui-sp，驅動 r2ui_drv.py 跑 CH、EN 各一輪（--lang CH／EN --font 1 --no-debug --define lang=ch／en --define parts=guide,radial,fly），JPG 用它資料夾裡的 make_jpg.py 做（--run <collect> --lang ch／en，CH／EN 各一輪）：47 是 g47-car-050，車停在 guide-shots-sp 院子充電座北邊 4 格、朝 E，縮放 0.5，玩家站在畫面右邊、裁 (170,330,900,880)；48 是同一處的 g48-wing-050，插著線、App 開兩扇門、尾翼自己升起，同樣裁；51 是 g51-deny，氣罐只剩一點、Kickflip 那格變灰寫原因，裁 (640,300,1280,780)；50 是 g50-fly，同一條路上飛行中、兩扇門關著、縮放 0.75 裁 (560,330,1360,1080)，下緣是儀表上的高度、空氣量與剩餘秒數；52 是 g52-flip-c，指南段最後拔線、用 App 叫空車 Kickflip（側翻會把車往前滑出充電線範圍，所以排最後），起跳約 1.7 秒車子倒過來、App 開著時拍，裁 (1080,128,1900,950)） -->
 === 🚀 快速上手
 [b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]
@@ -54,6 +54,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]維修介面的零件名[/b]：高電壓電池、驅動單元、低電壓電池、前蓋、前行李廂、後行李廂。
 [*] [b]車身零件[/b]：車門、前蓋、尾門、座椅與車窗用原版零件，標準型、商用型、效能型的都裝得上。
 [*] [b]前行李廂[/b]：要先打開前蓋才拿得到裡面的東西。前蓋開著時站在車頭按 E 就會關上。
+[*] [b]加裝置物[/b]：裝上防撞桿套件後，車頂籃可以放東西，容量 40（見「升級件」）。
 [/list]
 [h3]高電壓電池[/h3]
 [list]
@@ -88,6 +89,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]性能[/b]：推力比 Cybertruck 更大，Model S 起步是 Roadster Rocket 以外全系列最快；Model X 車比較重，起步比 Model S 慢一點。極速、抓地與煞車和其他特斯拉同級。維修介面顯示 1,020 hp。
 [*] [b]車色[/b]：每台 8 種，生成時隨機一種。
 [*] [b]座位[/b]：Model S 4 個（一扇門一位），Model X 6 個。
+[*] [b]加裝置物[/b]：Model S 裝上防撞桿套件後，車頂籃可以放東西，容量 40。Model X 可以裝容量 40 的車尾載物台，裝著時車尾不能掛拖車（見「升級件」）。
 [/list]
 [table]
 [tr][th]車型[/th][th]原廠車色[/th][th]前行李廂[/th][th]後行李廂[/th][/tr]
@@ -110,6 +112,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]只有一個版本[/b]：長續航、全輪驅動的六座版，沒有 Performance。
 [*] [b]性能[/b]：車比 Model Y 略重、推力也比較小，起步比 Model Y 慢；極速、抓地與煞車和其他特斯拉同級。維修介面顯示 502 hp。
 [*] [b]車色[/b]：7 種，生成時隨機一種；Cosmic Silver 是 Model Y L 專屬。
+[*] [b]加裝置物[/b]：裝上防撞桿套件後，車頂籃可以放東西，容量 40（見「升級件」）。
 [/list]
 [table]
 [tr][th]車型[/th][th]原廠車色[/th][th]前行李廂[/th][th]後行李廂[/th][/tr]
@@ -128,6 +131,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]充電最高 16.8 kW[/b]：三種充電設備都能充，但從任何設備最多拿 16.8 kW，超級充電座也一樣。
 [*] [b]車色[/b]：17 種，生成時隨機一種。
 [*] [b]座位[/b]：2 個，沒有後座。
+[*] [b]加裝置物[/b]：可以裝容量 20 的車尾行李架（見「升級件」）。
 [/list]
 [table]
 [tr][th]車型[/th][th]原廠車色[/th][th]前行李廂[/th][th]後行李廂[/th][/tr]
@@ -148,6 +152,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]性能[/b]：0 到 100 km/h 約 9 秒，比 Model Y（約 7 秒）慢，和原版一般轎車（約 10 秒）同級；極速和其他特斯拉一樣。維修介面顯示 380 hp。
 [*] [b]沒有方向盤也能開[/b]：坐左邊座位，照樣用鍵盤或手把開。
 [*] [b]自駕要另外裝[/b]：和其他特斯拉一樣，自駕和召喚要裝 AutoDrive、MiniMap 和 Minidoracat UI Library，預設還要在車上裝「自動駕駛模組」。
+[*] [b]加裝置物[/b]：可以裝容量 40 的車頂架（見「升級件」）。
 [/list]
 [table]
 [tr][th]車型[/th][th]原廠車色[/th][th]前行李廂[/th][th]後行李廂[/th][/tr]
@@ -176,6 +181,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]座位[/b]：2 個：駕駛座在正中間，右後方一張折疊座。
 [*] [b]維修[/b]：和原版皮卡一樣，車門、前蓋、座椅與車窗的拆裝要讀過《Laines 車輛型錄 - 商務款》。
 [*] [b]沒有行李廂[/b]：沒有前車廂、後行李廂和手套箱；新車可能附贈的手機放在駕駛座、行動充電器放在折疊座。
+[*] [b]加裝置物[/b]：可以裝容量 60 的車頂架（見「升級件」）。
 [*] [b]充電[/b]：找超級充電座。壁掛式與行動充電器也能充，但電池是 Model Y 的 10 倍多，要充很久。
 [/list]
 [table]
@@ -202,7 +208,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]會翻會飛[/b]：見下一章「推進器」。
 [*] [b]充電時尾翼會升起[/b]：充電口在尾翼後面，插線時尾翼自動升起、拔線時收回（插線前就是升著的，拔線後維持升起）。
 [*] [b]單座[/b]：只有駕駛座。右邊車門一樣打得開：站在右門旁按互動鍵只開關車門、不會上車；鎖車時兩扇門一起鎖。
-[*] [b]置物[/b]：座椅後方的行李廂 18 與手套箱；沒有前車廂。
+[*] [b]置物[/b]：座椅後方的行李廂 18 與手套箱；沒有前車廂。可以加裝容量 20 的車頂箱（見「升級件」）。
 [/list]
 [table]
 [tr][th]車型[/th][th]原廠車色[/th][th]前行李廂[/th][th]後行李廂[/th][/tr]
@@ -676,17 +682,17 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][th]配方[/th][th]工具（不消耗）[/th][th]材料[/th][th]產出[/th][/tr]
 [tr][td]製作驅動單元零件（電工 4 級自動學會）[/td][td]螺絲起子、鉗子[/td][td]電子零件 2、電線 2、銅廢料 1[/td][td]驅動單元零件 2[/td][/tr]
 [/table]
-=== 🧰 升級件：車用冰箱、防護件與車頂架
+=== 🧰 升級件：車用冰箱與防護件
 {{img:44-upg-mech-zh.jpg}}
 [list]
-[*] [b]位置[/b]：十台特斯拉的維修介面最下面都有「升級件」分類，裡面是「防護件」和「車用冰箱」兩個位置，Cybertruck 另有「車頂架」。53 呎拖車沒有。
+[*] [b]位置[/b]：十台特斯拉的維修介面最下面都有「升級件」分類，裡面是「防護件」和「車用冰箱」兩個位置。Cybertruck、Cybercab、Semi、Model X 和兩台 Roadster 多一個裝架子的位置，見下一章。53 呎拖車沒有。
 [*] [b]哪裡來[/b]：新車的位置都是空的，升級件要自己做或搜刮，見下面「取得」。
 [*] [b]安裝與拆卸[/b]：在維修介面對那個位置按右鍵選「安裝」或「拆卸」，不看技工等級，一定成功。
-[*] [b]工具[/b]：防護件與車頂架要扳手或棘輪扳手，車用冰箱不用工具。
-[*] [b]拆卸前先清空[/b]：車用冰箱或車頂架裡有東西時，「拆卸」是灰的。
+[*] [b]工具[/b]：防護件與架子要扳手或棘輪扳手，車用冰箱不用工具。
+[*] [b]拆卸前先清空[/b]：車用冰箱、架子或防撞桿套件的車頂籃裡有東西時，「拆卸」是灰的。
 [*] [b]防偷[/b]：車門都鎖著、車窗都關著又完好時，要有這台車的鑰匙才拆得下。有門沒鎖，或有車窗開著、破了，沒有鑰匙也拆得走。
 [*] [b]車已在綁車 MOD 綁定[/b]：除了上面的條件，還要有「拆零件」權限，兩個都要。
-[*] [b]整體車況[/b]：空著的位置會讓維修介面的整體車況少約 4～6（Cybertruck 三個都空時再低一些），裝上就回來，不影響行駛。
+[*] [b]整體車況[/b]：空著的位置會讓維修介面的整體車況少約 4～6（有三個位置的車都空著時再低一些），裝上就回來，不影響行駛。
 [/list]
 [h3]車用冰箱[/h3]
 {{img:46-upg-fridge-zh.jpg}}
@@ -724,21 +730,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]殭屍拍打[/b]：殭屍造成的損傷也算。開著哨兵時，敲窗的通知會一直來，直到防護件耗盡。
 [*] [b]快用完時[/b]：最後一件只補一部分。耗到 0% 就不再保護，但還留在車上。
 [*] [b]修理[/b]：防護件還剩多少，看它在維修介面的車況。先拆下來，在物品欄右鍵「修理」，每修一次補回的比上一次少。
-[*] [b]各車造型[/b]：Model Y、Model Y L、Model 3、Model S 的防撞桿套件帶車頂架，其他車沒有。Semi 只有車頭的防撞桿。
-[/list]
-[h3]車頂架（Cybertruck）[/h3]
-只有 Cybertruck 有，容量 60，重 15，三款擇一：
-[table]
-[tr][th]款式[/th][th]樣子[/th][th]站在哪裡拿東西[/th][/tr]
-[tr][td]鋼管籃[/td][td]車頂有圍欄的鋼管架[/td][td]任一車門旁[/td][/tr]
-[tr][td]平台[/td][td]車頂平條板，前緣有導流板[/td][td]任一車門旁[/td][/tr]
-[tr][td]車斗架[/td][td]後車門上方到尾門前的梯形架，側板挖滿 T 形孔（後桿下的燈座不會亮）[/td][td]後車門旁或車斗兩側，前車門旁與車尾拿不到[/td][/tr]
-[/table]
-[list]
-[*] [b]坐在車上[/b]：拿不到架上的東西，要下車。
-[*] [b]沒有鎖[/b]：鎖了車，別人照樣拿得走，哨兵模式也不會因此觸發。
-[*] [b]車已在綁車 MOD 綁定[/b]：拿東西照「後車廂」權限，但不能當成防盜保證。拆架子要「拆零件」權限。
-[*] [b]安裝與拆卸[/b]：站在駕駛座車門旁。防偷規則和防護件一樣。
+[*] [b]各車造型[/b]：Model Y、Model Y L、Model 3、Model S 的防撞桿套件帶車頂籃，可以放東西（見下一章），其他車沒有籃子。Semi 只有車頭的防撞桿。
 [/list]
 [h3]取得[/h3]
 等級到了自動學會配方，要在桌子之類的工作面旁製作。
@@ -747,12 +739,53 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][td]製作車身補強套件（金工 3 級）[/td][td]焊接面罩、螺絲起子[/td][td]瓦斯噴槍的瓦斯 4 單位、金屬片 2、小金屬片 2、螺絲 8[/td][td]車身補強套件 1[/td][/tr]
 [tr][td]製作防撞桿套件（金工 5 級）[/td][td]焊接面罩、扳手、金屬剪或鋸子[/td][td]瓦斯噴槍的瓦斯 10 單位、鐵管 6、鐵棒 4、小金屬片 2、螺母與螺栓 6[/td][td]防撞桿套件 1[/td][/tr]
 [tr][td]製作車用冰箱（電工 4 級）[/td][td]螺絲起子、鉗子[/td][td]空的手提保溫箱 1（遊戲裡叫「保溫箱」「冷藏箱」或「冰箱」的五種都可以）、電子零件 4、電線 4、螺絲 4[/td][td]車用冰箱 1[/td][/tr]
-[tr][td]製作 Cybertruck 車頂架（鋼管籃）、製作 Cybertruck 車頂架（平台）、製作 Cybertruck 車頂架（車斗架）（金工 4 級）[/td][td]焊接面罩、扳手、金屬剪或鋸子[/td][td]瓦斯噴槍的瓦斯 6 單位、鐵管 4、鐵棒 6、螺母與螺栓 4[/td][td]那種外觀的 Cybertruck 車頂架 1[/td][/tr]
 [/table]
 [list]
 [*] [b]車身補強套件、防撞桿套件在哪搜[/b]：修車廠的貨架、五金行的金工區、車庫、修車與金工的木箱。
 [*] [b]車用冰箱在哪搜[/b]：露營用品店、汽車用品店與電器行，修車廠與車庫偶爾也有。
-[*] [b]Cybertruck 車頂架在哪搜[/b]：汽車用品店，修車廠、露營用品店、車庫、修車與露營的木箱偶爾也有。三款機率相同，戰利品重生補上的只有鋼管籃。
+[/list]
+=== 🧰 升級件：車頂架、車頂籃與載物台
+每種架子只裝得上自己那款車，新車都沒附。工具、防偷和拆卸前先清空的規則和上一章一樣。
+[table]
+[tr][th]車款[/th][th]架子[/th][th]容量[/th][th]重量[/th][th]站在哪裡拿東西[/th][/tr]
+[tr][td]Cybertruck[/td][td]車頂架（三款擇一，見下面）[/td][td]60[/td][td]15[/td][td]看款式[/td][/tr]
+[tr][td]Semi[/td][td]車頂架[/td][td]60[/td][td]15[/td][td]左右車門旁[/td][/tr]
+[tr][td]Cybercab[/td][td]車頂架[/td][td]40[/td][td]12[/td][td]左右車門旁[/td][/tr]
+[tr][td]Model X[/td][td]車尾載物台[/td][td]40[/td][td]12[/td][td]車尾，載物台旁邊或後面[/td][/tr]
+[tr][td]Roadster[/td][td]車尾行李架[/td][td]20[/td][td]8[/td][td]車尾[/td][/tr]
+[tr][td]Roadster Rocket[/td][td]車頂箱[/td][td]20[/td][td]8[/td][td]左右車門旁[/td][/tr]
+[tr][td]Model 3、Model Y、Model Y L、Model S[/td][td]防撞桿套件的車頂籃[/td][td]40[/td][td]含在套件裡[/td][td]任一車門旁[/td][/tr]
+[/table]
+[list]
+[*] [b]車頂籃[/b]：裝上防撞桿套件就有，更新前已經裝著套件的車也不用重裝。車身補強套件沒有籃子。
+[*] [b]坐在車上[/b]：拿不到架子和車頂籃裡的東西，要下車。
+[*] [b]沒有鎖[/b]：鎖了車，別人照樣拿得走，哨兵模式也不會因此觸發。
+[*] [b]車已在綁車 MOD 綁定[/b]：拿放東西照「後車廂」權限，但不能當成防盜保證。拆下來要「拆零件」權限。
+[*] [b]架子的安裝與拆卸[/b]：Model X 和 Roadster 站在車尾，其他車站在左前車門旁。
+[*] [b]Model X 車尾載物台[/b]：裝著時車尾不能掛拖車，也不能從車尾被拖；車尾掛著車時裝不上。車頭被別的車拖不受影響。
+[*] [b]Roadster Rocket 車頂箱[/b]：推進器動作、飛行和空車表演中打不開。
+[/list]
+[h3]Cybertruck 的三款車頂架[/h3]
+容量和重量都一樣，只能裝其中一款：
+[table]
+[tr][th]款式[/th][th]樣子[/th][th]站在哪裡拿東西[/th][/tr]
+[tr][td]鋼管籃[/td][td]車頂有圍欄的鋼管架[/td][td]任一車門旁[/td][/tr]
+[tr][td]平台[/td][td]車頂平條板，前緣有導流板[/td][td]任一車門旁[/td][/tr]
+[tr][td]車斗架[/td][td]後車門上方到尾門前的梯形架，側板挖滿 T 形孔（後桿下的燈座不會亮）[/td][td]後車門旁或車斗兩側，前車門旁與車尾拿不到[/td][/tr]
+[/table]
+[h3]取得架子[/h3]
+等級到了自動學會配方，要在桌子之類的工作面旁製作。工具都是焊接面罩、扳手、金屬剪或鋸子（不消耗），一次做一個。
+[table]
+[tr][th]配方[/th][th]材料[/th][/tr]
+[tr][td]製作 Cybertruck 車頂架（鋼管籃）、製作 Cybertruck 車頂架（平台）、製作 Cybertruck 車頂架（車斗架）、製作 Semi 車頂架（金工 4 級）[/td][td]瓦斯噴槍的瓦斯 6 單位、鐵管 4、鐵棒 6、螺母與螺栓 4[/td][/tr]
+[tr][td]製作 Model X 車尾載物台、製作 Cybercab 車頂架（金工 4 級）[/td][td]瓦斯噴槍的瓦斯 5 單位、鐵管 3、鐵棒 5、螺母與螺栓 3[/td][/tr]
+[tr][td]製作 Roadster 車尾行李架（金工 3 級）[/td][td]瓦斯噴槍的瓦斯 3 單位、鐵管 2、鐵棒 3、螺母與螺栓 2[/td][/tr]
+[tr][td]製作 Roadster Rocket 車頂箱（金工 3 級）[/td][td]瓦斯噴槍的瓦斯 3 單位、小金屬片 4、鐵棒 2、螺母與螺栓 2[/td][/tr]
+[/table]
+[list]
+[*] [b]架子在哪搜[/b]：汽車用品店，修車廠、露營用品店、車庫、修車與露營的木箱偶爾也有。
+[*] [b]Cybertruck 車頂架[/b]：三款機率相同，戰利品重生補上的只有鋼管籃。
+[*] [b]其他五種架子[/b]：五種機率相同，戰利品重生補上的只有 Model X 車尾載物台。
 [/list]
 === 🧰 和其他 MOD 一起用
 [h3]Vehicle Manager（綁車 MOD）[/h3]
@@ -769,9 +802,9 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][th]動作[/th][th]需要的綁車權限[/th][/tr]
 [tr][td]刷卡上鎖／解鎖、App 上鎖解鎖／確認音開關、閃燈、喇叭、哨兵開關、App 開關鷹翼門、Cybercab 的車門與軟頂篷、Roadster Rocket 的 App 尾翼、儀表開關他人座位的車門／軟頂篷／尾翼、露營模式、生物武器防禦模式[/td][td]搭乘[/td][/tr]
 [tr][td]App 或儀表開關尾門／車斗蓋、車外拉門或車內鍵順帶解鎖尾門／車斗蓋[/td][td]後車廂[/td][/tr]
-[tr][td]切換車用冰箱（車外右鍵或按 V 選「Tesla 控制」）；拿或放 Cybertruck 車頂架上的東西[/td][td]後車廂[/td][/tr]
+[tr][td]切換車用冰箱（車外右鍵或按 V 選「Tesla 控制」）；拿或放車頂架、車頂籃、車頂箱、車尾載物台與車尾行李架裡的東西[/td][td]後車廂[/td][/tr]
 [tr][td]App 或儀表開關前行李廂／引擎蓋、車外拉門或車內鍵順帶解鎖前蓋[/td][td]安裝修理或拆零件[/td][/tr]
-[tr][td]拆下防護件、車用冰箱或車頂架[/td][td]拆零件[/td][/tr]
+[tr][td]拆下防護件、車用冰箱或架子[/td][td]拆零件[/td][/tr]
 [tr][td]插拔線、充電卡、撿起或轉向插著車的充電座，App 的充電、Powershare、車斗插座與放電下限[/td][td]加油（充電座主人有例外，見常見問題「別人的車插在我的充電座上怎麼辦？」）[/td][/tr]
 [tr][td]App 看位置與車況（沒有它，App 的按鈕都不能按）[/td][td]查看位置[/td][/tr]
 [tr][td]App 召喚、舒適模式、推進器（駕駛座的四個動作與 App 表演）[/td][td]駕駛[/td][/tr]
@@ -836,10 +869,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]是什麼[/b]：另外的 MOD，替這些車加上特殊外觀（警車、計程車、迷彩、公司車隊）。作者做的一包：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3853850244]Minidoracat Tesla Liveries[/url]。
 [*] [b]和原廠車一樣開[/b]：每款外觀是獨立的一台車，開車、充電、上鎖、特斯拉 App 都相同，App 會顯示外觀的名稱。
 [*] [b]⚠️ 不要從進行中的存檔移除外觀包[/b]：那個外觀包的車會變成別的隨機車款，前車廂裡的東西會不見，之後裝回去也變不回來。
-[*] [b]警示燈[/b]：兩台 Roadster 以外的車都能在車頂加，燈罩可以是左紅右藍、全紅或全藍。燈和警笛在 V 鍵圓盤操作，和原版警車一樣。
+[*] [b]警示燈[/b]：兩台 Roadster 以外的車都能在車頂加，燈罩可以是左紅右藍、全紅或全藍。燈和警笛在 V 鍵圓盤操作，和原版警車一樣。裝上帶車頂籃的防撞桿套件或 Cybercab 車頂架時，警示燈會架到上面。
 [*] [b]警車推桿[/b]：Cybertruck、Model 3、Model Y、Model X 的外觀可以加在車頭，只是外觀。裝防撞桿套件時換成防撞桿。
 [*] [b]計程車頂燈[/b]：Model 3 的外觀可以在車頂加黃底的 TAXI 燈箱，開大燈時亮，和警示燈二選一。
-[*] [b]外觀包自己的零件[/b]：也可以帶自己做的零件（例如尾翼、車頂 LED 燈條），燈條這類的燈面開大燈時會亮。外觀包有支援的話，裝上防撞桿套件或 Cybertruck 車頂架時，重疊的零件會自己藏起來。
+[*] [b]外觀包自己的零件[/b]：也可以帶自己做的零件（例如尾翼、車頂 LED 燈條），燈條這類的燈面開大燈時會亮。外觀包有支援的話，裝上防撞桿套件或架子時，重疊的零件會自己藏起來。
 [*] [b]Semi 與半拖車的外觀[/b]：會和原廠車一起出現在夠長的停車場，比重由外觀包決定。
 [*] [b]自己做[/b]：畫五張車子的平面圖，網頁工具就會做出 MOD。[url=https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/docs/livery/README_ZH.md]製作說明[/url]
 [/list]
@@ -878,6 +911,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]自建房屋沒有市電[/b]：玩家自己蓋的房子不算房間，裡面的壁掛式與行動充電器要靠發電機或支援的供電 MOD（見「電力 MOD 與外觀包」）。
 [*] [b]哨兵只認原版拖車掛鉤[/b]：用其他 MOD 的方式載走（例如把車吊上拖板車）不會響。
 [*] [b]Cybertruck 的車頂照明燈[/b]：燈本身不會發亮，亮的是車頭前方的地面。
+[*] [b]Model X 車尾載物台[/b]：車尾貼著牆停時，載物台會穿進牆裡，只是外觀。
 [*] [b]Powershare 的範圍[/b]：照原版發電機的沙盒設定，不能只對 Cybertruck 另外調。
 [*] [b]重複通知[/b]：裝了綁車 MOD 時，同一件事可能同時收到綁車 MOD 的停車保全與哨兵兩則通知。
 [*] [b]召喚[/b]：
@@ -1005,7 +1039,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [olist]
 [*] 關掉 Cybertruck 的 Powershare。
 [*] 拔下充電線，撿起充電座。
-[*] 把要留的東西全部搬到車外：前後行李廂、車斗、座位、手套箱、車用冰箱、車頂架，還有 53 呎拖車的貨艙。
+[*] 把要留的東西全部搬到車外：前後行李廂、車斗、座位、手套箱、車用冰箱、車頂架、車頂籃、車頂箱、車尾載物台、車尾行李架，還有 53 呎拖車的貨艙。
 [/olist]
 [list]
 [*] [b]單機[/b]：備份存檔，把本 MOD 從這個存檔的 MOD 清單移除，再載入。
@@ -1027,7 +1061,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]換過的車沿用特斯拉的推力[/b]：不是新車型自己的，極速照新車型。管理員用「修好整台車」會改回新車型的數值。
 [*] [b]前行李廂和 53 呎拖車貨艙裡的東西[/b]：一定會不見。
 [*] [b]後行李廂、座位、手套箱裡的東西[/b]：有人打開看過、新車型又有同一個位置的會留著。沒人打開過的會清空、換成新車型的隨機物品，新車型沒有那個位置的也會不見。
-[*] [b]裝在車上的升級件[/b]：會不見，車用冰箱裡的食物和 Cybertruck 車頂架上的東西也一起不見。
+[*] [b]裝在車上的升級件[/b]：會不見，車用冰箱裡的食物和架子、車頂籃裡的東西也一起不見。
 [*] [b]放好的充電座[/b]：三種充電座（包括加油站長出來的）都變成看不見、撿不起來的空物件，留在那一格，不會擋路。插著的充電線也會不見。
 [*] [b]Cybertruck 的 Powershare[/b]：正在供電時移除，會留成一台原版發電機，有運轉聲、會引來殭屍，油用完（最多 30 天）才停。
 [*] [b]伺服器的特斯拉存檔[/b]：存檔資料夾的 gos_MinidoracatTeslaApp.bin 與 gos_MinidoracatTeslaCharger.bin，移除後留著無害。

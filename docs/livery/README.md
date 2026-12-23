@@ -153,11 +153,12 @@ The push bar and the taxi sign need Tesla Collection `42.22.2-0.17.0` or later; 
 `MinidoracatTeslaAPI.glassLast` and headlight-linked lamp faces (`MinidoracatTeslaAPI.SHADER_API`) need
 `42.22.2-0.18.0` or later; `MinidoracatTeslaAPI.outerKit` (and automatic re-runs of your parts' `init` on kit changes)
 needs `42.22.2-0.19.0` or later; `MinidoracatTeslaAPI.roofRack` (and the re-runs on Cybertruck roof rack changes) needs
-`42.22.2-0.23.0` or later. On an older one the car still loads, and each template it cannot find leaves a line
-`template "..." not found` in `console.txt`: the car has no push bar or taxi sign, and a red-only or blue-only light bar
-has no bar on the roof while its lights and siren still work (the game makes them from the `lightbar` block). Your own
-parts still show (their templates are in your pack), without `glassLast`; a lamp face guarded as shown below stays
-hidden, and a part guarded with `outerKit` or `roofRack` stays shown.
+`42.22.2-0.23.0` or later; the racks of the other cars (their `roofRack` values and re-runs, the Model X's hitch rack,
+and the Cybercab's light bar moving up) need `42.23.0-0.26.0` or later. On an older one the car still loads, and each
+template it cannot find leaves a line `template "..." not found` in `console.txt`: the car has no push bar or taxi sign,
+and a red-only or blue-only light bar has no bar on the roof while its lights and siren still work (the game makes them
+from the `lightbar` block). Your own parts still show (their templates are in your pack), without `glassLast`; a lamp
+face guarded as shown below stays hidden, and a part guarded with `outerKit` or `roofRack` stays shown.
 
 ### Light bar
 
@@ -187,7 +188,8 @@ tool writes them when you pick the colour):
 `<Car>` is the light bar cars' names in section 2 (`Cybertruck`, `Model3`, `ModelY`, `ModelYL`, `ModelS`, `ModelX`,
 `Cybercab`, `Semi`); the part is `lightbar` in all three, one per car. On the Model 3, Model Y, Model Y L and Model S
 the Bull Bar Kit (an upgrade of the main MOD) has a roof basket where the bar stands: while the kit is fitted, the bar
-sits up on the basket.
+sits up on the basket. The Cybercab's bar sits up on its Roof Rack the same way while the rack is fitted; the Cybercab's
+Bull Bar Kit has no basket and does not move the bar.
 
 ### Push bar
 
@@ -403,11 +405,12 @@ end
   and your part stays shown as before. If the same part also has a headlight-linked `Lamp` model, gate `Lamp` on `show`
   too so it hides with the housing.
 
-#### Giving way to the Cybertruck roof rack
+#### Giving way to a roof rack
 
-The Cybertruck takes one of three roof racks in the same part (`TeslaRoofRack`). If your own part sits where one of them
+Five cars take a roof rack in the part `TeslaRoofRack`: the Cybertruck (one of three), the Cybercab, the Semi, the
+Roadster (a luggage rack on the rear deck) and the Roadster Rocket (a roof box). If your own part sits where one of them
 goes, check `MinidoracatTeslaAPI.roofRack(vehicle)` in your part's `init` (needs Tesla Collection `42.22.2-0.23.0` or
-later):
+later for the Cybertruck, `42.23.0-0.26.0` or later for the other four):
 
 ```lua
 MyPack = MyPack or {}
@@ -419,12 +422,23 @@ function MyPack.InitPlating(vehicle, part)
 end
 ```
 
-- `roofRack(vehicle)` returns the fitted rack's look: `"RoofRack"` (Basket), `"RoofRackDeck"` (Platform) or
-  `"RoofRackBed"` (Bed Rack, over the bed from the rear doors to the tailgate); `nil` when nothing is fitted or the car
-  has no `TeslaRoofRack` part (of Tesla Collection's cars, only the Cybertruck and its liveries have one).
-- Fitting, taking off or an admin repair of a roof rack re-runs your `TeslaLivery*` parts' `init` exactly as for the
-  protection kits above (server or single player, under `pcall`, the glass moved back last when a rack comes off), and
-  everything in the list above applies: change visibility with `setModelVisible`, keep `init` safe to run again.
+- `roofRack(vehicle)` returns the fitted rack's look, on the factory cars and their liveries alike:
+  - `"RoofRack"`: the Cybertruck's Basket, the Roadster's Luggage Rack
+  - `"RoofRackDeck"`: the Cybertruck's Platform, the Cybercab's and the Semi's Roof Rack
+  - `"RoofRackBed"`: the Cybertruck's Bed Rack, over the bed from the rear doors to the tailgate
+  - `"RoofRackPod"`: the Roadster Rocket's Roof Box
+  - `nil`: nothing fitted, or a car without a `TeslaRoofRack` part (Model 3, Model Y, Model Y L, Model S and Model X)
+- The roof basket of the Model 3, Model Y, Model Y L and Model S is part of the Bull Bar Kit: check `outerKit` for it.
+- The Model X's Hitch Rack is another part, `TeslaHitchRack`, so `roofRack` is always `nil` on a Model X. To give way to
+  it, look at the part yourself:
+
+  ```lua
+  local hitch = vehicle:getPartById("TeslaHitchRack")
+  local hitchRack = hitch ~= nil and hitch:getInventoryItem() ~= nil
+  ```
+- Fitting, taking off or an admin repair of a rack (the Hitch Rack too) re-runs your `TeslaLivery*` parts' `init` as for
+  the protection kits above (server or single player, under `pcall`, the glass moved back last when a rack comes off),
+  and everything in the list above applies: change visibility with `setModelVisible`, keep `init` safe to run again.
 - A part that gives way to both the Outer kit and a rack checks both in the same `init`.
 - Guard the call with `api and api.roofRack`: on older Tesla Collection versions the part stays shown as before.
 
