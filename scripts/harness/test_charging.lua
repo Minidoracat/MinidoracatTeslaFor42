@@ -35,8 +35,9 @@ function getCell() return { getGridSquare = function(_, x, y, z) return squares[
 local apo = 1
 function getSandboxOptions() return { getTimeSinceApo = function() return apo end } end
 Vector3f = { new = function() local v = { _x = 0, _y = 0 }; function v:x() return self._x end; function v:y() return self._y end; return v end }
-IsoGenerator = { isPoweringSquare = function(gx, gy, gz, x, y, z) -- IsoGenerator.java:720-726
-    local r, vr = SandboxVars.GeneratorTileRange or 20, SandboxVars.GeneratorVerticalPowerRange or 3
+-- floors: the engine's own copy of GeneratorVerticalPowerRange, read when a generator is made (IsoGenerator.java:94-115)
+IsoGenerator = { floors = 3, isPoweringSquare = function(gx, gy, gz, x, y, z) -- IsoGenerator.java:720-726
+    local r, vr = SandboxVars.GeneratorTileRange or 20, IsoGenerator.floors
     return z >= math.max(-32, gz - vr) and z <= math.min(31, gz + vr) and (x - gx) ^ 2 + (y - gy) ^ 2 <= r * r
 end }
 
@@ -896,8 +897,10 @@ local function finds(x, y, z) return (select(2, T.Solar.find(x, y, z))) end
 check(finds(4000, 4004, -1) == 4024 and finds(4000, 4004, -3) == 4024 and finds(4004, 4004, -3) == 4024
     and finds(4000, 4004, -4) == nil, "a basement: lit 3 floors below the cover, not 4")
 SandboxVars.GeneratorVerticalPowerRange = 1
-check(finds(4000, 4004, -1) == 4024 and finds(4000, 4004, -2) == nil, "GeneratorVerticalPowerRange 1: one floor")
-SandboxVars.GeneratorVerticalPowerRange = nil
+check(finds(4000, 4004, -3) == 4024, "GeneratorVerticalPowerRange turned down in a running game: the engine still lights 3 floors")
+IsoGenerator.floors = 1
+check(finds(4000, 4004, -1) == 4024 and finds(4000, 4004, -2) == nil, "and one floor once it has read it")
+SandboxVars.GeneratorVerticalPowerRange, IsoGenerator.floors = nil, 3
 SandboxVars.GeneratorTileRange = 3
 check(finds(4000, 4004, 0) == nil and finds(4001, 4004, 0) == 4024, "GeneratorTileRange 3: 3 tiles from the lit square, not 4")
 SandboxVars.GeneratorTileRange = 20
@@ -917,6 +920,8 @@ square(4000, 4007, 0)
 gain(lo7, v7, 0)
 gain(lo7, v7, 0.02)
 check(c7.src == "solar" and eb.charge < e7 and fb.charge == 4800, "two covers short of the charger: the nearer bank (24 tiles) pays, not the one 30 off")
+table.insert(list, 1, table.remove(list))
+check(finds(4000, 4004, 0) == 4024, "the same with the farther one listed first")
 ebg.on, eb.on, e7 = false, false, eb.charge
 gain(lo7, v7, 0)
 gain(lo7, v7, 0.02)
@@ -933,6 +938,15 @@ local last = finds(4000, 4004, 0)
 table.insert(list, 1, table.remove(list)) -- PSR lists it first
 check(last == 4050 and finds(4000, 4004, 0) == 4050,
     "inside the cover of a bank 50 tiles off, past the edge of two nearer ones: that bank, wherever PSR lists it")
+local ib2, ib2g = bank(4040, 4004, 4800, 4800)
+ib2.PSR_coverRect = ib.PSR_coverRect
+check(finds(4000, 4004, 0) == 4040, "inside two covers: the nearer of the two")
+ib2g.on, ib2.on, ib.on = false, false, false
+check(finds(4000, 4004, 0) == 4024, "the banks whose covers take it in are off: the one lighting it past its edge")
+ib.on, ib.PSR_coverRect = true, { x1 = 3990, x2 = 4000, y1 = 3990, y2 = 4004, z1 = 0, z2 = 16 }
+getCell():getGridSquare(4000, 4004, 0).gen = generator(0, false)
+check(finds(4000, 4004, 0) == 4024, "in a cover's corner, a generator on the only square of it there is: that bank lights nothing here")
+getCell():getGridSquare(4000, 4004, 0).gen = nil
 C.unplug(p7, v7)
 SandboxVars.GeneratorTileRange = 1
 
@@ -1001,6 +1015,11 @@ end
 pb.charge = 4800
 H.gosByName = {}
 closed("PSR's system not found")
+H.gosByName = { psr_powerbank = psr }
+C.settle(lo5, H.hours())
+pb.PSR_coverRect = {}
+closed("its cover's fields renamed")
+pb.PSR_coverRect = nil
 H.gosByName = { psr_powerbank = setmetatable({ distributeCharge = false }, { __index = psr }) }
 closed("its distributeCharge gone")
 H.gosByName = { psr_powerbank = psr }
