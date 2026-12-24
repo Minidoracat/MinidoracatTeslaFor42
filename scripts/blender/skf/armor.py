@@ -21,7 +21,8 @@ import pzveh as pv
 TEX, TEX_PX, CELL_PX = "MinidoracatTesla_Armor", 64, 16
 RGB = {"steel": (46, 47, 50),     # matte black powder-coated steel
        "mount": (30, 30, 32),     # brackets and feet
-       "rubber": (18, 18, 19)}    # roof rack foot pads
+       "rubber": (18, 18, 19),    # roof rack foot pads
+       "shell": (112, 114, 118)}  # the Roadster Rocket's box: it stands on black glass, steel would not show (racks-sp look)
 TRAVEL = 0.10      # wheel travel each way checked (template maxSuspensionTravelCm = 10)
 STEER = 0.9        # full lock, rad (BaseVehicle steering clamp the views use, models.md)
 MIN_GAP = {"piece": 0.008, "mount": 0.001, "moving": 0.008, "tyre": 0.02}   # grid; 0.008 ~ 1 cm; mounts bolt on

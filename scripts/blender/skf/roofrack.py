@@ -381,7 +381,7 @@ def pod(kit, car, g, P, Ysh):
     T += [q for j in range(1, n - 1) for q in ((0, j + 1, j), (nose, nose + j, nose + j + 1))]
     mid = V.mean(0)                         # a convex box: every face looks away from its middle
     out = lambda f: np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ (V[list(f)].mean(0) - mid) > 0    # noqa: E731
-    kit.add(V, [f if out(f) else (f[0], f[2], f[1]) for f in T], "steel", "piece")
+    kit.add(V, [f if out(f) else (f[0], f[2], f[1]) for f in T], "shell", "piece")
     sw, st = g["bar"]
     for y in [y + Ysh for y in g["bars"]]:
         kit.sweep(ring(np.interp(y, ys, half), np.interp(y, ys, tall), y, st), am.rect(-sw / 2, sw / 2, -st, st),
@@ -455,4 +455,5 @@ def build(zmid=None, cy=None):
             raise SystemExit(f"{pv.NAME} {mid}: fails {bad} (TMP/roofrack_check_{mid}.json)")
         pv.export_fbx(ob, os.path.join(pv.VEH_DIR, f"{pv.NAME}_{mid}.fbx"))
         tris[mid] = len(ob.data.polygons)
+    am.texture()
     return tris
