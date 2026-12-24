@@ -153,8 +153,8 @@ module Base
         }
         physics box
         {
-            offset = 0.0000 0.1091 -1.3447,
-            extents = 1.1423 0.2542 1.5385,
+            offset = 0.0000 0.0819 -1.3447,
+            extents = 1.1423 0.1997 1.5385,
         }
         physics box
         {
