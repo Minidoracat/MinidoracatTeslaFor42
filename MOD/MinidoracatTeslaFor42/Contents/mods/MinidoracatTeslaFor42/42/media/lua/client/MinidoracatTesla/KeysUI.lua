@@ -1,7 +1,7 @@
 -- Key card and phone key, client side (rules: shared/MinidoracatTesla/Keys.lua; writes: server KeyActions.lua).
 --   * Right-click a Tesla outside with its card on you: "Tap key card: unlock/lock" (walk to the driver door, tap).
---   * Right-click a phone while seated with the card: "Set as phone key" (a phone key in another Tesla: "Add this
---     car"); "Remove from phone >" lists its cars.
+--   * Right-click a phone: "Tesla >" (UI.phoneMenu) with the app, "Summon to Me", "Set as phone key" while seated with
+--     the card (a phone key in another Tesla: "Add this car") and "Remove from phone >", which lists its cars.
 --   * Getting a Tesla CarKey (transfer, grab, a CarKey showing up on you however it came, getting in or out, its key
 --     back from the ignition, login) asks the server to swap it for a key card, seated too; a start waits for that swap
 --     (UI.swapPending). Admin Get Key: the server.
@@ -32,9 +32,10 @@ T.KeysUI = UI
 UI.stats = { sweeps = 0, watchAdds = 0, watchRemoves = 0, chirps = 0, chirpStops = 0, names = 0 }
 
 local function denyText(why) return getText("IGUI_MinidoracatTesla_Deny_" .. tostring(why)) end
+-- world: an entry of the world menu; else the inventory menu's. Each menu takes back only its own pool's tooltips.
 local function tip(option, text, ...)
-    local blocked = ...
-    local tt = ISWorldObjectContextMenu.addToolTip()
+    local blocked, world = ...
+    local tt = (world and ISWorldObjectContextMenu or ISInventoryPaneContextMenu).addToolTip()
     tt.description = text
     option.toolTip = tt
     if blocked then option.notAvailable = true end
@@ -372,7 +373,7 @@ function UI.vehicleOptions(player, context, vehicle)
     if not K.card(player, vehicle) then return end -- strangers see nothing
     local key = T.lockState(vehicle) and "ContextMenu_MinidoracatTesla_TapUnlock" or "ContextMenu_MinidoracatTesla_TapLock"
     local opt = context:addOption(getText(key), player, UI.tap, vehicle)
-    tip(opt, getText("Tooltip_MinidoracatTesla_TapCard"))
+    tip(opt, getText("Tooltip_MinidoracatTesla_TapCard"), false, true)
     return opt
 end
 
@@ -453,7 +454,8 @@ local function labelFor(player, item, keyId)
     end
     return getText("IGUI_MinidoracatTesla_App_Title")
 end
-local function validUnpair(player, phone, phoneId, keyId)
+-- a menu entry pressed later: the same player, alive, outside, still with this phone paired with this car
+local function validPhone(player, phone, phoneId, keyId)
     if not player or not phone or not phoneId or not keyId then return nil, nil, nil end
     local pn = player:getPlayerNum()
     local cur = getSpecificPlayer(pn)
@@ -468,14 +470,14 @@ local function validUnpair(player, phone, phoneId, keyId)
 end
 local function onUnpair(player, phone, keyId)
     local phoneId = phone and phone:getID() or nil
-    local cur, item, why = validUnpair(player, phone, phoneId, keyId)
+    local cur, item, why = validPhone(player, phone, phoneId, keyId)
     if not item then
         if cur and why and HaloTextHelper then HaloTextHelper.addBadText(cur, denyText(why)) end
         return
     end
     local text = getText("IGUI_MinidoracatTesla_ConfirmUnpair", labelFor(cur, item, keyId))
     return T.Confirm.open(cur:getPlayerNum(), text, function()
-        local now, still, reason = validUnpair(player, phone, phoneId, keyId)
+        local now, still, reason = validPhone(player, phone, phoneId, keyId)
         if not still then
             if now and reason and HaloTextHelper then HaloTextHelper.addBadText(now, denyText(reason)) end
             return
@@ -483,15 +485,20 @@ local function onUnpair(player, phone, keyId)
         T.request(now, "phoneUnpair", { id = still:getID(), key = keyId })
     end)
 end
+-- on the player, bags too: where the server and the app look for a phone key (K.phoneKeyFor)
+local function onPlayer(player, phone)
+    return player:getInventory():getItemWithIDRecursiv(phone:getID()) == phone
+end
 -- "Remove from phone >": one entry per car, in pairing order with #1, #2, ... so same-model same-paint cars stay
 -- distinct without exposing keyId (the car names come from the item's mirror; the paint from PhoneApp.carLabel).
--- Greyed in a car: the server refuses there (KeyActions phoneUnpair).
+-- Greyed in a car and off the player: the server refuses there (KeyActions phoneUnpair).
 function UI.unpairOption(player, context, phone)
     local ids = K.pairedIds(phone)
     local cars = phone:hasModData() and phone:getModData()[K.PAIRED_CARS] or nil
     local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_Unpair"))
-    if player:getVehicle() then
-        tip(opt, denyText("NOT_OUTSIDE"), true)
+    local why = player:getVehicle() and "NOT_OUTSIDE" or not onPlayer(player, phone) and "NO_PHONE" or nil
+    if why then
+        tip(opt, denyText(why), true)
         return opt
     end
     local sub = ISContextMenu:getNew(context)
@@ -503,16 +510,79 @@ function UI.unpairOption(player, context, phone)
     return opt, sub
 end
 
--- "Open Tesla App" right after "Set up as phone key" (plan-phone-app-1027): a paired phone key opens the app on its
--- car (client/MinidoracatTesla/PhoneApp.lua); an unpaired phone shows it greyed with how to pair.
+-- "Open Tesla App" (plan-phone-app-1027): a paired phone key opens the app on its car
+-- (client/MinidoracatTesla/PhoneApp.lua); an unpaired phone shows it greyed with how to pair.
 local function onApp(playerNum, phone)
     local App = T.PhoneApp
     if App then App.open(playerNum, { keyId = phone:getKeyId() }) end
 end
 function UI.appOption(playerNum, context, phone)
     local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_OpenApp"), playerNum, onApp, phone)
-    if phone:getFullType() ~= K.PHONE_KEY then tip(opt, getText("Tooltip_MinidoracatTesla_AppNotPaired"), true) end
+    if phone:getFullType() ~= K.PHONE_KEY then tip(opt, getText("Tooltip_MinidoracatTesla_AppNotPaired"), true)
+    elseif not onPlayer(getSpecificPlayer(playerNum), phone) then tip(opt, denyText("NO_PHONE"), true) end
     return opt
+end
+
+-- "Summon to Me": the app's own summon without opening it (PhoneApp.lua App.summonCome; the server checks the same).
+-- Greyed with the summon page's reason. One car: a click; several: one entry each, numbered as in "Remove from phone".
+local function onSummon(player, phone, keyId)
+    local App = T.PhoneApp
+    local cur, item, why = validPhone(player, phone, phone:getID(), keyId)
+    local text = why and denyText(why) or item and App.summonBlocked(cur) -- a summon started while the menu was open
+    if text then HaloTextHelper.addBadText(cur, text)
+    elseif item then App.summonCome(cur, keyId) end
+end
+-- the Teslas this game has loaded, by keyId. Two with one keyId: false, only the server knows which it takes
+-- (Remote.lua R.loadedCar)
+local function loadedTeslas()
+    local out, it = {}, getCell():getVehicles():iterator()
+    while it:hasNext() do
+        local v = it:next()
+        if T.isTesla(v) then out[v:getKeyId()] = out[v:getKeyId()] == nil and v end
+    end
+    return out
+end
+function UI.summonOption(player, context, phone)
+    local App, label = T.PhoneApp, getText("ContextMenu_MinidoracatTesla_SummonCome")
+    local ids = phone:getFullType() == K.PHONE_KEY and K.pairedIds(phone) or {}
+    local why = #ids == 0 and getText("Tooltip_MinidoracatTesla_AppNotPaired")
+        or not onPlayer(player, phone) and denyText("NO_PHONE") or App.summonBlocked(player)
+    if why then -- the same for every car: no list to open (a greyed parent would still open it)
+        local opt = context:addOption(label)
+        tip(opt, why, true)
+        return opt
+    end
+    local cars = phone:hasModData() and phone:getModData()[K.PAIRED_CARS] or nil
+    local index, loaded = phoneIndex(player, phone), loadedTeslas()
+    local opt, sub
+    if #ids > 1 then
+        opt = context:addOption(label)
+        sub = ISContextMenu:getNew(context)
+        context:addSubMenu(opt, sub)
+    end
+    for i, keyId in ipairs(ids) do
+        local name, no = carLabelAt(keyId, cars, i, index), App.summonCarWhy(player, loaded[keyId])
+        local o = (sub or context):addOption(sub and name or label, player, onSummon, phone, keyId)
+        tip(o, no or getText("IGUI_MinidoracatTesla_Tip_AppSummonCome"), no ~= nil)
+        if not sub then -- which car: phones with one car each share a name and stack
+            o.toolTip.name = name
+            opt = o
+        end
+    end
+    return opt, sub
+end
+
+-- everything of ours on a phone, under one first-level entry (issue #19)
+function UI.phoneMenu(playerNum, context, phone)
+    local player = getSpecificPlayer(playerNum)
+    local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_PhoneMenu"))
+    local sub = ISContextMenu:getNew(context)
+    context:addSubMenu(opt, sub)
+    UI.appOption(playerNum, sub, phone)
+    UI.summonOption(player, sub, phone)
+    UI.phoneOption(player, sub, phone)
+    if phone:getFullType() == K.PHONE_KEY then UI.unpairOption(player, sub, phone) end
+    return opt, sub
 end
 
 Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
@@ -520,13 +590,7 @@ Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
         local item = entry
         if type(entry) == "table" then item = entry.items and entry.items[1] end
         local ft = item and item:getFullType()
-        if ft == K.PHONE or ft == K.PHONE_KEY then
-            local player = getSpecificPlayer(playerNum)
-            UI.phoneOption(player, context, item)
-            UI.appOption(playerNum, context, item)
-            if ft == K.PHONE_KEY then UI.unpairOption(player, context, item) end
-            return
-        end
+        if ft == K.PHONE or ft == K.PHONE_KEY then return UI.phoneMenu(playerNum, context, item) end
     end
 end)
 

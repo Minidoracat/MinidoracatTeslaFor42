@@ -2223,7 +2223,8 @@ ISEnterVehicle = { start = function() end, waitToStart = function() return false
 ISExitVehicle = { perform = function(self) self.character.vehicle = nil end, waitToStart = function(self) return self.doorWait == true end,
     isValid = function() return true end }
 ISSwitchVehicleSeat = { waitToStart = function() return false end, isValid = function() return true end }
-ISWorldObjectContextMenu = { addToolTip = function() return {} end }
+ISWorldObjectContextMenu = { addToolTip = function() return { world = true } end }
+ISInventoryPaneContextMenu = { addToolTip = function() return {} end }
 ISInventoryPane = { refreshContainer = function(self) self.refreshed = (self.refreshed or 0) + 1 end } -- vanilla lists
 local function pane(inv, onCharacter) -- an inventory window's list: the player's own, or loot (floor, glove box)
     return setmetatable({ inventory = inv, player = 0, parent = { onCharacter = onCharacter } }, { __index = ISInventoryPane })
@@ -2251,7 +2252,7 @@ do -- one click on a phone that is not on the player (KeysUI onPair, user 2026-1
    -- request waits behind the transfer; a phone on the player, a bag too, goes at once and stays where it is
     local queued, carried = {}, {}
     ISTimedActionQueue.add = function(a) queued[#queued + 1] = a end
-    ISInventoryPaneContextMenu = { transferIfNeeded = function(_, it) carried[#carried + 1] = it; queued[#queued + 1] = "transfer" end }
+    ISInventoryPaneContextMenu.transferIfNeeded = function(_, it) carried[#carried + 1] = it; queued[#queued + 1] = "transfer" end
     local pick = { addOption = function(self, _, target, fn, a1, a2)
         self.last = { target = target, fn = fn, a1 = a1, a2 = a2 }
         return {}
@@ -2679,8 +2680,9 @@ do -- #8 broken lock client: watchTick stops, autoLocked stops watch, TapUnlock 
     function p:isDead() return false end
     getSpecificPlayer = function(n) return n == 0 and p or nil end
     local menu = { addOption = function(self, label) self.last = label; return {} end }
-    UI.vehicleOptions(p, menu, bv)
+    local tap = UI.vehicleOptions(p, menu, bv)
     check(menu.last == "ContextMenu_MinidoracatTesla_TapUnlock", "broken lock client: menu says TapUnlock")
+    check(tap.toolTip.world and not tap.notAvailable, "the world menu's entry: a tooltip from the world menu's pool")
     local from = #H.clientSent
     UI.watch(p, bv)
     for fn in pairs(ticks) do fn() end
@@ -2738,7 +2740,7 @@ H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-scre
     local saveNames = { "ISModalDialog", "ISPanelJoypad", "ISContextMenu", "JoypadState", "Joypad", "setJoypadFocus",
         "Keyboard", "getPlayerScreenLeft", "getPlayerScreenTop", "getPlayerScreenWidth", "getPlayerScreenHeight",
         "getTextManager", "UIFont", "HaloTextHelper", "getText", "getTextOrNull", "getSpecificPlayer",
-        "isClient", "isServer" }
+        "isClient", "isServer", "getCell" }
     local saved = {}
     for _, name in ipairs(saveNames) do saved[name] = rawget(_G, name) end
     local savedApp = T.PhoneApp
@@ -2914,8 +2916,10 @@ H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-scre
 
     -- fallback when PhoneApp is absent (known model vs unknown/nil model)
     T.PhoneApp = nil
-    local phFb = makePhone({ k1, k2 }, { "MinidoracatTesla_ModelY", "UnknownModel" })
+    local phFb, invFb = makePhone({ k1, k2 }, { "MinidoracatTesla_ModelY", "UnknownModel" }), p1.inv
+    p1.inv = container(phFb)
     local _, subFb = UI.unpairOption(p1, ISContextMenu:getNew(), phFb)
+    p1.inv = invFb
     check(subFb.options[1].label == "#1 Tesla Model Y" and subFb.options[2].label == "#2 Tesla"
         and not subFb.options[2].label:find(tostring(k2), 1, true),
         "F5: fallback without PhoneApp uses #i + car name or App_Title, never raw keyId")
@@ -3136,6 +3140,88 @@ H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-scre
     sent = H.clientSent[#H.clientSent]
     check(unpairCount(from) == 1 and sent.args.id == bagPhone:getID() and sent.args.key == k1,
         "F5: phone in bag confirms cleanly once; second YES click is idempotent")
+
+    -- issue #19: one first-level "Tesla" on a phone: app, Summon to Me, pairing, removing (PhoneApp.lua's half of the
+    -- summon: test_phone_app.lua)
+    H.section("keys: the phone's right-click menu, with Summon to Me")
+    local CM, D = "ContextMenu_MinidoracatTesla_", "IGUI_MinidoracatTesla_Deny_"
+    local app = { carLabel = function() return "Model Y · Pearl White" end, asked = {}, came = {} }
+    function app.summonBlocked() return app.blocked end
+    function app.summonCarWhy(_, veh) app.asked[#app.asked + 1] = veh == nil and "unloaded" or veh; return veh and app.no and app.no[veh] or nil end
+    function app.summonCome(p, keyId) app.came[#app.came + 1] = { p = p, key = keyId } end
+    T.PhoneApp = app
+    local here1, here2 = tesla({ keyId = k1 }), tesla({ keyId = k2 })
+    local near = { here1, here2 }
+    local scans = 0
+    getCell = function()
+        return { getVehicles = function()
+            local i = 0
+            scans = scans + 1
+            return { iterator = function() return { hasNext = function() return i < #near end, next = function() i = i + 1; return near[i] end } end }
+        end }
+    end
+    p1.inv = container(phone1)
+    local function open(pn, phone)
+        app.asked = {}
+        local first = ISContextMenu:getNew()
+        hooks.OnFillInventoryObjectContextMenu[1](pn, first, { { items = { phone } } })
+        local o = first.options[1]
+        return o and o.sub and o.sub.options or {}, first.options
+    end
+    local function labels(list)
+        local out = {}
+        for i, o in ipairs(list) do out[i] = o.label:gsub(CM, "") end
+        return table.concat(out, " ")
+    end
+    local function why(o) return o.notAvailable and o.toolTip.description or nil end
+
+    app.no = { [here2] = "TOO_FAR" }
+    local sub4, top = open(0, phone1)
+    check(#top == 1 and top[1].label == CM .. "PhoneMenu" and top[1].fn == nil
+        and labels(sub4) == "OpenApp SummonCome PairPhone Unpair", "one first-level entry; under it app, summon, pair, remove (" .. labels(sub4) .. ")")
+    local cars = sub4[2].sub.options
+    check(not sub4[2].notAvailable and #cars == 2 and cars[1].label == "#1 Model Y · Pearl White" and cars[2].label == "#2 Model Y · Pearl White"
+        and cars[1].label == sub4[4].sub.options[1].label, "two cars: Summon to Me lists them, numbered as in Remove from phone")
+    check(why(cars[1]) == nil and cars[1].toolTip.description == "IGUI_MinidoracatTesla_Tip_AppSummonCome" and why(cars[2]) == "TOO_FAR"
+        and scans == 1, "each car greys by its own reason, the list stays open; vehicles scanned once")
+    cars[1].fn(cars[1].target, cars[1].a1, cars[1].a2)
+    check(#app.came == 1 and app.came[1].p == p1 and app.came[1].key == k1, "a car's entry summons that car")
+    near = { here1 }
+    open(0, phone1)
+    check(app.asked[1] == here1 and app.asked[2] == "unloaded", "a car this game hasn't loaded is asked as none")
+    near = { here1, tesla({ keyId = k1 }), here2 }
+    open(0, phone1)
+    check(app.asked[1] == false and app.asked[2] == here2, "two loaded cars with one keyId: neither is guessed, the server picks")
+
+    local one = open(1, phone2)[2]
+    check(one.sub == nil and why(one) == nil and one.toolTip.name == "#1 Model Y · Pearl White", "one car: a click, the tooltip names the car")
+    one.fn(one.target, one.a1, one.a2)
+    check(#app.came == 2 and app.came[2].p == p2 and app.came[2].key == k1, "one car: the click summons it, for that player")
+    -- the press checks again: the menu may be older than the state
+    local function press(o) halos = {}; o.fn(o.target, o.a1, o.a2); return halos[1] and halos[1].p == p2 and halos[1].txt end
+    p2.vehicle = car
+    check(press(one) == D .. "NOT_OUTSIDE", "pressed in a car: refused over the head")
+    p2.vehicle = nil
+    app.blocked = "RUNNING"
+    check(press(one) == "RUNNING" and #app.came == 2, "a summon started since the menu opened: refused, nothing sent")
+    app.blocked = nil
+    check(not one.toolTip.world and not cars[1].toolTip.world, "phone tooltips: from the inventory menu's own pool")
+    p2.inv:Remove(phone2)
+    check(press(one) == D .. "NO_PHONE_KEY" and #app.came == 2, "pressed with the phone gone: refused, nothing sent")
+
+    app.blocked = "ON_FOOT" -- the same for every car: greyed without a list
+    local flat = open(0, phone1)[2]
+    check(why(flat) == "ON_FOOT" and flat.sub == nil, "nothing can be summoned now: greyed, no list to open")
+    app.blocked = nil
+    local loose = open(0, phone2)
+    check(why(loose[1]) == D .. "NO_PHONE" and why(loose[2]) == D .. "NO_PHONE" and why(loose[4]) == D .. "NO_PHONE" and loose[4].sub == nil,
+        "a phone in a glove box: app, summon and remove greyed (take it first)")
+    p2.inv:AddItem(phone2)
+    local bare = open(0, p1.inv:AddItem(item(K.PHONE)))
+    check(labels(bare) == "OpenApp SummonCome PairPhone" and why(bare[1]) == "Tooltip_MinidoracatTesla_AppNotPaired" and why(bare[2]) == why(bare[1]),
+        "a phone not set up: app and summon greyed with how to pair, no Remove")
+    local _, none = open(0, item("Base.Apple"))
+    check(#none == 0, "another item: nothing added")
     end)
     T.PhoneApp = savedApp
     for _, name in ipairs(saveNames) do rawset(_G, name, saved[name]) end

@@ -691,10 +691,11 @@ function App:showToast(text, ok)
 end
 
 -- ---------------------------------------------------------------- server -> client
-local function each(key, fn)
-    local hit = false
+-- pn: only this split-screen player's app
+local function each(key, fn, ...)
+    local hit, pn = false, ...
     for _, a in pairs(apps) do
-        if a.key ~= nil and a.key == key then fn(a); hit = true end
+        if a.key ~= nil and a.key == key and (pn == nil or a.playerNum == pn) then fn(a); hit = true end
     end
     return hit
 end
@@ -727,7 +728,7 @@ T.ClientCommands.appState = function(args)
         a.st = args
         a.stAt = getTimestampMs()
         a.stLive, a.stSeq = true, (a.stSeq or 0) + 1 -- the summon view trusts only these (App:summonRead)
-    end)
+    end, args.pn) -- link and summon.mine are the asking player's
 end
 
 -- the car list's batch (appStatusAll): the other paired cars' last view; an open list redraws its grey lines
@@ -742,6 +743,7 @@ end
 -- act "summonEnd" (Remote.lua R.summonEnded): why is AutoDrive's stop code, ARRIVED the good one
 T.ClientCommands.appDone = function(args)
     local text, ok
+    local pn = args.pn or 0
     local ended = args.act == "summonEnd"
     local seen = args.key ~= nil and App.seen[args.key]
     local script = seen and seen.car and "Base." .. seen.car -- lid texts name this car's lid (carKey)
@@ -760,11 +762,11 @@ T.ClientCommands.appDone = function(args)
         elseif args.act == "summon" then a:summonDone(args) end
         if args.why and GRID_TEX[args.act] then text = denyText(args.why, a:summonCar()) end -- the show's: its car here
         a:showToast(text, ok)
-    end)
+    end, pn)
     App.lastDone = args
     T.log("app done " .. tostring(args.act) .. " " .. tostring(args.why or "ok"))
     if not shown then -- no app open (or not a holder): say it over the player's head
-        local p = getSpecificPlayer(0)
+        local p = getSpecificPlayer(pn)
         if p then
             if ok then HaloTextHelper.addGoodText(p, text) else HaloTextHelper.addBadText(p, text) end
         end
@@ -872,8 +874,8 @@ function App:onSummon(id)
     end
     self.sumNext, self.sig = 0, nil
 end
--- the last summon this game asked for, by keyId: an app opened while it runs takes its x, y and dir from here (the
--- server's state says only the mode). ponytail: one table for all split-screen players, like App.seen.
+-- the last "target" or "dumb" summon this game asked for, by keyId: an app opened while it runs takes its x, y and dir
+-- from here (the server's state says only the mode). ponytail: one table for all split-screen players, like App.seen.
 App.sumReq = {}
 function App:summonSend(on, ...)
     local m = ...
@@ -885,13 +887,50 @@ function App:summonSend(on, ...)
     self:send("appAction", { act = "summon", on = true, mode = m.mode, x = m.x, y = m.y, dir = m.dir })
     self.sum = { phase = "starting", mode = m.mode, x = m.x, y = m.y, dir = m.dir }
     self.mapZoomDelta = 0 -- the run frames its own map; after it the range's view again
-    App.sumReq[self.key] = { mode = m.mode, x = m.x, y = m.y, dir = m.dir }
+    if m.mode ~= "come" then App.sumReq[self.key] = { mode = m.mode, x = m.x, y = m.y, dir = m.dir } end
+end
+-- "Summon to Me" in the phone's right-click menu (KeysUI.lua UI.summonOption), the app open or not. Why nothing can be
+-- summoned now, whatever the car (text), or nil. The player's own summon is running: stopping it stays in the app.
+function App.summonBlocked(player)
+    local api, pn = App.summonApi(), player:getPlayerNum()
+    if not api then return denyText("NO_AUTODRIVE") end
+    local ss, a = api.summonState(pn), apps[pn]
+    if ss and ss.phase ~= "ended" or a and a.active and running(a.sum) then return denyText("SUMMON_RUNNING") end
+    local ok, why = api.canSummon(pn, nil, SUM_START.come)
+    return not ok and denyText(why) or nil
+end
+-- Why this car can't come (text), or nil. v: this game's copy; nil: not loaded here; false: the server decides. The
+-- summon page's checks in its words; TRACK (the page needs the car's state) and DRIVE one by one: T.vmRefusal takes a
+-- list as "any of these". No B.dead / isEngineWorking here: in SP they can settle the pack (Core T.CheckEngine).
+function App.summonCarWhy(player, v)
+    if v == false then return nil end
+    if not v then return denyText(getWorld():isHydroPowerOn() and "UI_MinidoracatAutoDrive_SummonTooFar" or "NO_LINK") end
+    local why = T.vmRefusal(player, v, { "TRACK" }, true) or not K.appReach(player, v) and "NO_LINK"
+        or T.vmRefusal(player, v, { "DRIVE" }, true)
+    if why then return denyText(why) end
+    local ok, w = App.summonApi().canSummon(player:getPlayerNum(), v, SUM_START.come)
+    return not ok and denyText(w) or nil
+end
+-- The press. The app open on this car shows it (its pick page has no Stop); otherwise the words go over the player's
+-- head (appDone) and an app opened later takes the summon over (summonRead).
+function App.summonCome(player, keyId)
+    local a = apps[player:getPlayerNum()]
+    if a and a.active and a.key == keyId then
+        a:summonSend(true, SUM_START.come)
+        if a.page == "pick" then a:setPage("summon") end
+        a.sumNext, a.sig = 0, nil
+        return
+    end
+    App.stats.sent = App.stats.sent + 1
+    T.request(player, "appAction", { key = keyId, act = "summon", on = true, mode = "come" })
 end
 -- the server's answer to a press (appDone act = "summon"): on its way (the states after this one show it), refused,
 -- or stopped (on = false). A refused stop leaves the summon as it is, unless the server no longer has the car.
 function App:summonDone(args)
     local sum = self.sum
-    if args.why then
+    if args.why == "SUMMON_RUNNING" then -- one is on its way already: the next state brings it (summonRead)
+        self.sum, self.nextPoll = nil, 0
+    elseif args.why then
         if sum and sum.stopAsked and args.why ~= "NOT_LOADED" then
             sum.stopAsked = nil -- the toast says why
         else
@@ -962,7 +1001,8 @@ function App:summonRead(api)
         -- running when the app opened: x, y, dir from this game's last request for the car, else none (no retry)
         local mode, req = srv and srv.mode or ss and ss.mode, App.sumReq[self.key]
         sum = { phase = "starting", mode = mode, seq = self.stSeq }
-        if req and req.mode == mode then sum.x, sum.y, sum.dir = req.x, req.y, req.dir else sum.adopted = true end
+        if req and req.mode == mode then sum.x, sum.y, sum.dir = req.x, req.y, req.dir
+        elseif mode ~= "come" then sum.adopted = true end -- "come" needs none of them
         self.sum = sum
     elseif sum and running(sum) and sum.seq and self.stLive and st.link and not (st.summon and st.summon.mine)
         and self.stSeq > sum.seq then

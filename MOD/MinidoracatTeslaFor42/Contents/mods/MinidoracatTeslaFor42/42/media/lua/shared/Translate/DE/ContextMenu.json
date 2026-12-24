@@ -12,6 +12,8 @@
     "ContextMenu_MinidoracatTesla_PairPhone": "Als Handyschlüssel einrichten",
     "ContextMenu_MinidoracatTesla_ChargeItem": "An der Fahrzeugsteckdose laden",
     "ContextMenu_MinidoracatTesla_OpenApp": "Tesla-App öffnen",
+    "ContextMenu_MinidoracatTesla_PhoneMenu": "Tesla",
+    "ContextMenu_MinidoracatTesla_SummonCome": "Zu mir herbeirufen",
     "ContextMenu_MinidoracatTesla_AddCar": "Dieses Auto hinzufügen (%1 gekoppelt)",
     "ContextMenu_MinidoracatTesla_Fridge": "Autokühlschrank",
     "ContextMenu_MinidoracatTesla_FridgeOff": "Aus",

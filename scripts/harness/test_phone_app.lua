@@ -1015,11 +1015,38 @@ asked = {}
 answer.ok, answer.why = false, "NOT_AUTHORIZED"
 MinidoracatVehicleManagerAPI = { canUse = function(p, car, code, ctx)
     asked[#asked + 1] = { code = code, silent = ctx and ctx.silent }
+    if code == "TRACK" then return true, "MEMBER" end
     return answer.ok, answer.why
 end }
 d = summon(owner, true)
-check(d.why == "NOT_OWNER" and asked[1].code == "DRIVE" and not asked[1].silent and #AD.calls == 0,
-    "VehicleManager asked DRIVE (not silent); only TRACK shared -> NOT_OWNER, AutoDrive never called")
+check(d.why == "NOT_OWNER" and #asked == 2 and asked[1].code == "TRACK" and asked[1].silent and asked[2].code == "DRIVE"
+    and not asked[2].silent and #AD.calls == 0,
+    "VehicleManager asked TRACK (silent), then DRIVE (not silent); only TRACK shared -> NOT_OWNER, AutoDrive never called")
+do -- both rights, as the app: its summon page needs the car's state (TRACK) before the press (DRIVE)
+    local rights = { DRIVE = true }
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, code) return rights[code] == true, rights[code] and "MEMBER" or "NOT_AUTHORIZED" end }
+    d = summon(owner, true)
+    check(d.why == "NOT_OWNER" and #AD.calls == 0 and d.pn == 0, "only DRIVE shared (no TRACK): NOT_OWNER, AutoDrive never called")
+    F.sent = {}
+    cmds.appStatus(owner, { key = 9001 })
+    check(last("appState").deny == "NOT_OWNER" and last("appState").pn == 0, "...the same car the app shows nothing of")
+    owner.num = 1
+    check(summon(owner, true).pn == 1, "the answer names the split-screen player")
+    F.sent = {}
+    T.Remote.summonEnded(v, "ARRIVED", owner, 9001)
+    cmds.appStatus(owner, { key = 9001 })
+    check(last("appDone").act == "summonEnd" and last("appDone").pn == 1 and last("appState").pn == 1, "...so do the summon's end and the state")
+    owner.num = 0
+    rights.TRACK = true
+    d = summon(owner, true)
+    check(d.why == nil and #AD.calls == 1 and last("appState").pn == 0 and last("appState").summon.mine, "TRACK and DRIVE: on its way")
+    d = summon(owner, true, { mode = "dumb", dir = -1 })
+    check(d.why == "SUMMON_RUNNING" and #AD.calls == 1 and AD.info[v].mode == "come", "another kind while it runs: refused, not a yes for something else")
+    rights.TRACK = nil
+    d = summon(owner, false)
+    check(d.why == nil and #AD.stops == 1, "TRACK taken back while it runs: the summoner's Stop still works")
+    AD.calls, AD.stops = {}, {}
+end
 MinidoracatVehicleManagerAPI = nil
 owner.vehicle = v
 check(summon(owner, true).why == "NOT_OUTSIDE", "summoner in a car: NOT_OUTSIDE")
@@ -2949,6 +2976,106 @@ end)()
     SW, SH, FONT_H.Small = oldSW, oldSH, oldFH
     a:onLoseJoypadFocus(jd)
     a.toast, v.y = nil, vy
+    sread()
+end)()
+-- "Summon to Me" in the phone's right-click menu (KeysUI.lua UI.summonOption; the menu itself: test_keys.lua)
+;(function()
+    local D, AK = "IGUI_MinidoracatTesla_Deny_", "UI_MinidoracatAutoDrive_"
+    local p0, p1 = H.player({ name = "menu0", x = 1000, y = 1990 }), H.player({ name = "menu1", x = 1000, y = 1990, num = 1 })
+    local vm, gsp, halo = MinidoracatVehicleManagerAPI, getSpecificPlayer, HaloTextHelper
+    CL.st, a.sum = nil, nil
+    MinidoracatAutoDriveAPI = nil
+    check(App.summonBlocked(p0) == D .. "NO_AUTODRIVE", "menu: no AutoDrive -> says so")
+    MinidoracatAutoDriveAPI = CL
+    CL.asked = {}
+    check(App.summonBlocked(p0) == nil and #CL.asked == 1 and CL.asked[1].car == nil and CL.asked[1].mode == "come",
+        "menu: AutoDrive asked once without a car: nothing in the way")
+    CL.can.come = { false, AK .. "SummonOnFoot" }
+    check(App.summonBlocked(p0) == AK .. "SummonOnFoot" and App.summonCarWhy(p0, v) == AK .. "SummonOnFoot", "menu: AutoDrive's reason as it is")
+    CL.can.come = { true }
+    CL.st = { vid = VID, phase = "driving", dist = 12, mode = "come" }
+    check(App.summonBlocked(p0) == D .. "SUMMON_RUNNING", "menu: the player's own summon runs")
+    CL.st.phase = "ended"
+    check(App.summonBlocked(p0) == nil, "menu: an ended one is over")
+    CL.st = nil
+    a.sum = { phase = "starting", mode = "come" }
+    check(App.summonBlocked(p0) == D .. "SUMMON_RUNNING" and App.summonBlocked(p1) == nil, "menu: just pressed in the open app, for that player only")
+    a.sum = nil
+
+    check(App.summonCarWhy(p0, v) == nil and App.summonCarWhy(p0, false) == nil, "menu: a car in reach, or one only the server can tell: usable")
+    check(App.summonCarWhy(p0, nil) == AK .. "SummonTooFar", "menu: not loaded here, grid up: too far")
+    grid = false
+    check(App.summonCarWhy(p0, nil) == D .. "NO_LINK", "menu: not loaded here, grid down: no link")
+    p0.x = v.x + 51
+    check(App.summonCarWhy(p0, v) == D .. "NO_LINK", "menu: grid down, past Bluetooth: no link")
+    p0.x, grid = 1000, true
+    local rights = {}
+    MinidoracatVehicleManagerAPI = { canUse = function(_, _, code) return rights[code] == true, rights[code] and "MEMBER" or "NOT_AUTHORIZED" end }
+    check(App.summonCarWhy(p0, v) == D .. "NOT_OWNER", "menu: nothing shared: refused")
+    rights.TRACK = true
+    check(App.summonCarWhy(p0, v) == D .. "NOT_OWNER", "menu: TRACK alone is not enough")
+    rights.TRACK, rights.DRIVE = nil, true
+    check(App.summonCarWhy(p0, v) == D .. "NOT_OWNER", "menu: DRIVE alone is not enough")
+    rights.TRACK = true
+    check(App.summonCarWhy(p0, v) == nil, "menu: TRACK and DRIVE: usable")
+    MinidoracatVehicleManagerAPI = vm
+
+    a:setPage("pick")
+    App.summonCome(p0, 9001)
+    local c, q = sentLast()
+    check(c == "appAction" and q.key == 9001 and q.act == "summon" and q.on == true and q.mode == "come" and a.sum.phase == "starting"
+        and a.sum.mode == "come" and a.page == "summon", "menu, app open on this car: the page's own press, off the pick page to the Stop")
+    a.sum = nil
+    a:setPage("home")
+    App.summonCome(p0, 9001)
+    check(a.page == "home" and a.sum and a.sum.phase == "starting", "...any other page stays")
+    a.sum = nil
+    App.sumReq[9002] = nil
+    App.summonCome(p0, 9002)
+    c, q = sentLast()
+    check(c == "appAction" and q.key == 9002 and q.on == true and q.mode == "come" and a.sum == nil and App.sumReq[9002] == nil,
+        "menu, app open on another car: sent for the menu's car, the page left alone")
+
+    a:setPage("summon")
+    App.sumReq[9001] = nil
+    H.advanceMs(1) -- newer than the end before it, or summonRead ignores it whoever it is for
+    T.ClientCommands.appState({ key = 9001, link = true, grid = true, vid = VID, pn = 1, summon = { phase = "driving", mode = "come", mine = true } })
+    sread()
+    check(a.sum == nil and App.summonBlocked(p0) == nil, "the other player's summon of this car: not mine, my menu still works")
+    state({ vid = VID, summon = { phase = "driving", mode = "come", mine = true } })
+    sread()
+    check(a.sum and a.sum.mode == "come" and not a.sum.adopted, "called from the menu, the app opened later: known, Try again offered")
+    a.sum = nil
+    App.sumReq[9001] = { mode = "dumb", dir = -1 }
+    App.summonCome(p0, 9001) -- pressed before this game heard of the one on its way
+    T.ClientCommands.appDone({ key = 9001, act = "summon", why = "SUMMON_RUNNING", pn = 0 })
+    state({ vid = VID, summon = { phase = "driving", mode = "dumb", mine = true } })
+    sread()
+    check(a.sum and a.sum.mode == "dumb" and a.sum.dir == -1 and bs.rev.style == "stop",
+        "refused, one is on its way already: that one is shown, its dir kept, its button the Stop")
+    bs.rev:forceClick()
+    c, q = sentLast()
+    check(c == "appAction" and q.act == "summon" and q.on == false, "...and the Stop goes to the server")
+    a.sum = nil
+
+    local said = {}
+    HaloTextHelper = { addGoodText = function(p, t) said[#said + 1] = { p = p, t = t, ok = true } end,
+        addBadText = function(p, t) said[#said + 1] = { p = p, t = t } end }
+    getSpecificPlayer = function(pn) return ({ [0] = p0, [1] = p1 })[pn] end
+    a.toast = nil
+    T.ClientCommands.appDone({ key = 9001, act = "summon", why = "OCCUPIED", pn = 1 })
+    check(#said == 1 and said[1].p == p1 and said[1].t == D .. "OCCUPIED" and a.toast == nil and a.sum == nil,
+        "the answer goes to the player who asked, not to the other's open app")
+    T.ClientCommands.appDone({ key = 9001, act = "summonEnd", why = "ARRIVED", pn = 1 })
+    check(#said == 2 and said[2].p == p1 and a.sum == nil, "...the summon's end too")
+    table.remove(said)
+    T.ClientCommands.appDone({ key = 9001, act = "summon", why = "OCCUPIED", pn = 0 })
+    check(#said == 1 and a.toast and a.toast.text == D .. "OCCUPIED", "...and to that player's own app when it is open")
+    T.ClientCommands.appDone({ key = 9002, act = "summon", on = true, pn = 0 })
+    check(#said == 2 and said[2].p == p0 and said[2].ok, "app open on another car: over the head")
+    HaloTextHelper, getSpecificPlayer = halo, gsp
+    a.toast, a.sum = nil, nil
+    a:setPage("summon")
     sread()
 end)()
 -- a summonEnd with the app closed: over the player's head

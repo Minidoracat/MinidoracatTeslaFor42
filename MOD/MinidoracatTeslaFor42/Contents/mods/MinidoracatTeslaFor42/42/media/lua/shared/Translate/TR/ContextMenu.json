@@ -12,6 +12,8 @@
     "ContextMenu_MinidoracatTesla_PairPhone": "Telefon anahtarı olarak ayarla",
     "ContextMenu_MinidoracatTesla_ChargeItem": "Araç prizinden şarj et",
     "ContextMenu_MinidoracatTesla_OpenApp": "Tesla uygulamasını aç",
+    "ContextMenu_MinidoracatTesla_PhoneMenu": "Tesla",
+    "ContextMenu_MinidoracatTesla_SummonCome": "Yanıma çağır",
     "ContextMenu_MinidoracatTesla_AddCar": "Bu arabayı ekle (%1 eşleşmiş)",
     "ContextMenu_MinidoracatTesla_Fridge": "Araç Buzdolabı",
     "ContextMenu_MinidoracatTesla_FridgeOff": "Kapalı",
