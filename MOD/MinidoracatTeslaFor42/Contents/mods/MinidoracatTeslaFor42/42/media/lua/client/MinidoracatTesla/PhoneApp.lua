@@ -874,8 +874,8 @@ function App:onSummon(id)
     end
     self.sumNext, self.sig = 0, nil
 end
--- the last summon this game asked for, by keyId: an app opened while it runs takes its x, y and dir from here (the
--- server's state says only the mode). ponytail: one table for all split-screen players, like App.seen.
+-- the last "target" or "dumb" summon this game asked for, by keyId: an app opened while it runs takes its x, y and dir
+-- from here (the server's state says only the mode). ponytail: one table for all split-screen players, like App.seen.
 App.sumReq = {}
 function App:summonSend(on, ...)
     local m = ...
@@ -887,7 +887,7 @@ function App:summonSend(on, ...)
     self:send("appAction", { act = "summon", on = true, mode = m.mode, x = m.x, y = m.y, dir = m.dir })
     self.sum = { phase = "starting", mode = m.mode, x = m.x, y = m.y, dir = m.dir }
     self.mapZoomDelta = 0 -- the run frames its own map; after it the range's view again
-    App.sumReq[self.key] = { mode = m.mode, x = m.x, y = m.y, dir = m.dir }
+    if m.mode ~= "come" then App.sumReq[self.key] = { mode = m.mode, x = m.x, y = m.y, dir = m.dir } end
 end
 -- "Summon to Me" in the phone's right-click menu (KeysUI.lua UI.summonOption), the app open or not. Why nothing can be
 -- summoned now, whatever the car (text), or nil. The player's own summon is running: stopping it stays in the app.
@@ -928,7 +928,9 @@ end
 -- or stopped (on = false). A refused stop leaves the summon as it is, unless the server no longer has the car.
 function App:summonDone(args)
     local sum = self.sum
-    if args.why then
+    if args.why == "SUMMON_RUNNING" then -- one is on its way already: the next state brings it (summonRead)
+        self.sum, self.nextPoll = nil, 0
+    elseif args.why then
         if sum and sum.stopAsked and args.why ~= "NOT_LOADED" then
             sum.stopAsked = nil -- the toast says why
         else

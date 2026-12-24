@@ -2680,8 +2680,9 @@ do -- #8 broken lock client: watchTick stops, autoLocked stops watch, TapUnlock 
     function p:isDead() return false end
     getSpecificPlayer = function(n) return n == 0 and p or nil end
     local menu = { addOption = function(self, label) self.last = label; return {} end }
-    UI.vehicleOptions(p, menu, bv)
+    local tap = UI.vehicleOptions(p, menu, bv)
     check(menu.last == "ContextMenu_MinidoracatTesla_TapUnlock", "broken lock client: menu says TapUnlock")
+    check(tap.toolTip.world and not tap.notAvailable, "the world menu's entry: a tooltip from the world menu's pool")
     local from = #H.clientSent
     UI.watch(p, bv)
     for fn in pairs(ticks) do fn() end
@@ -3204,7 +3205,7 @@ H.section("keys: F5 phone unpair confirmation, #1/#2 labels, joypad & split-scre
     app.blocked = "RUNNING"
     check(press(one) == "RUNNING" and #app.came == 2, "a summon started since the menu opened: refused, nothing sent")
     app.blocked = nil
-    check(not one.toolTip.world and not cars[1].toolTip.world, "tooltips from the inventory menu's own pool (the world's comes back only with a world menu)")
+    check(not one.toolTip.world and not cars[1].toolTip.world, "phone tooltips: from the inventory menu's own pool")
     p2.inv:Remove(phone2)
     check(press(one) == D .. "NO_PHONE_KEY" and #app.came == 2, "pressed with the phone gone: refused, nothing sent")
 

@@ -3038,12 +3038,24 @@ end)()
 
     a:setPage("summon")
     App.sumReq[9001] = nil
+    H.advanceMs(1) -- newer than the end before it, or summonRead ignores it whoever it is for
     T.ClientCommands.appState({ key = 9001, link = true, grid = true, vid = VID, pn = 1, summon = { phase = "driving", mode = "come", mine = true } })
     sread()
     check(a.sum == nil and App.summonBlocked(p0) == nil, "the other player's summon of this car: not mine, my menu still works")
     state({ vid = VID, summon = { phase = "driving", mode = "come", mine = true } })
     sread()
     check(a.sum and a.sum.mode == "come" and not a.sum.adopted, "called from the menu, the app opened later: known, Try again offered")
+    a.sum = nil
+    App.sumReq[9001] = { mode = "dumb", dir = -1 }
+    App.summonCome(p0, 9001) -- pressed before this game heard of the one on its way
+    T.ClientCommands.appDone({ key = 9001, act = "summon", why = "SUMMON_RUNNING", pn = 0 })
+    state({ vid = VID, summon = { phase = "driving", mode = "dumb", mine = true } })
+    sread()
+    check(a.sum and a.sum.mode == "dumb" and a.sum.dir == -1 and bs.rev.style == "stop",
+        "refused, one is on its way already: that one is shown, its dir kept, its button the Stop")
+    bs.rev:forceClick()
+    c, q = sentLast()
+    check(c == "appAction" and q.act == "summon" and q.on == false, "...and the Stop goes to the server")
     a.sum = nil
 
     local said = {}
