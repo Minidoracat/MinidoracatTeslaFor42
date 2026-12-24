@@ -27,7 +27,7 @@ Calling the car and self-driving need three optional mods: AutoDrive, MiniMap an
 [*] [b]Find a car:[/b] look in parking lots and upscale neighbourhoods; pick up the car key and it becomes that car's Key Card
 [*] [b]Start it:[/b] sit in the driver's seat and click the power button at the top left of the dashboard
 [*] [b]Charge it:[/b] park at a V4 Supercharger next to a gas station, right-click it > "Plug in charge cable", and unplug before you drive off
-[*] [b]Set up the phone key:[/b] sit in the car with the Key Card, right-click a Smartphone > "Set Up as Phone Key"; then right-click it > "Open Tesla App"
+[*] [b]Set up the phone key:[/b] sit in the car with the Key Card, right-click a Smartphone > "Tesla" > "Set Up as Phone Key"; then right-click it > "Tesla" > "Open Tesla App"
 [/olist]
 
 [h2]❓ Common questions[/h2]

@@ -13,7 +13,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Get the key[/b]: a Tesla's car key turns into that car's Key Card when you pick it up.
 [*] [b]Start it[/b]: sit in the driver's seat and click the power button at the top left of the dashboard (or start it the vanilla way).
 [*] [b]Charge it[/b]: with Electrical 3, make a Tesla Wall Connector (Gen 3) and mount it on a powered wall, or set a Tesla Mobile Connector (Gen 3) on the floor; right-click it to plug in the charge cable. The Tesla V4 Superchargers next to gas stations fast-charge as soon as you plug in.
-[*] [b]Phone key[/b]: sit in the car with the key card, right-click a Smartphone and choose Set Up as Phone Key; then right-click the phone key and choose Open Tesla App. You can also bind Open Tesla App under Options → Mods → Minidoracat Tesla Collection (unbound by default). Carry a phone key to use it. Pressing it again keeps your current car and page.
+[*] [b]Phone key[/b]: sit in the car with the key card, right-click a Smartphone and choose Tesla → Set Up as Phone Key; then right-click the phone key and choose Tesla → Open Tesla App. You can also bind Open Tesla App under Options → Mods → Minidoracat Tesla Collection (unbound by default). Carry a phone key to use it. Pressing it again keeps your current car and page.
 [/olist]
 [b]Where each car turns up (the Model Y's chance = 1)[/b]
 [table]
@@ -485,7 +485,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [*] A newly spawned Tesla has a one-in-four chance of one in its glove box (on the driver's seat in the Semi)
 [*] Vanilla cordless phones cannot be paired
 [/list]
-[*] [b]Set it up[/b]: sit in the Tesla with its key card on you (or in the ignition), right-click the phone and choose Set Up as Phone Key. A phone in the glove box works too.
+[*] [b]Set it up[/b]: sit in the Tesla with its key card on you (or in the ignition), right-click the phone and choose Tesla → Set Up as Phone Key. A phone in the glove box works too.
 [*] [b]Set it up without a card[/b]: without Vehicle Manager, sitting in a hotwired car works too.
 [*] [b]Walk up and it unlocks[/b]: pull a door handle from outside and the whole car unlocks as that door opens, even with the phone in a backpack or fanny pack. Broken locks are skipped.
 [*] [b]Cars claimed in Vehicle Manager[/b]: pulling the handle unlocks only the doors and lids you have permission for.
@@ -496,8 +496,8 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 [h3]One phone, several cars[/h3]
 {{img:08-add-car-menu-en.jpg}}
 [list]
-[*] [b]Add a car[/b]: sit in another Tesla with that car's key card, right-click the phone key and choose Add This Car (N Paired).
-[*] [b]Remove a car[/b]: outside the car, right-click the phone key, choose Remove from Phone ▸, pick the car by its pairing number and confirm. Remove the last car and it is a plain phone again.
+[*] [b]Add a car[/b]: sit in another Tesla with that car's key card, right-click the phone key and choose Tesla → Add This Car (N Paired).
+[*] [b]Remove a car[/b]: outside the car, right-click the phone key, choose Tesla → Remove from Phone ▸, pick the car by its pairing number and confirm. Remove the last car and it is a plain phone again.
 [*] [b]Several phones[/b]: #2.1 means the first car on the second phone in your inventory.
 [*] [b]The cars go with the phone[/b]: hand the phone to someone and the cars it opens go with it, like a vanilla key.
 [/list]
@@ -505,7 +505,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 {{img:app-control-en.gif}}
 [i]A Model Y: the padlock unlocks the car, and the hood icon opens the frunk.[/i]
 [list]
-[*] [b]Open it[/b]: right-click the phone key and choose Open Tesla App. An unpaired phone lists it in red, with hover help on how to pair.
+[*] [b]Open it[/b]: right-click the phone key and choose Tesla → Open Tesla App. An unpaired phone lists it in red, with hover help on how to pair.
 [*] [b]Move it[/b]: hold any spot of the phone that is not a button and drag. It opens there next time, remembered for each split-screen player. If the app's saved position is corrupted, drag the phone again to reset it.
 [*] [b]Four quick icons[/b]: lock / unlock, stop / start charging, frunk, liftgate or trunk. White when on, dim when not available.
 [*] [b]Cars with fewer icons[/b]: the Cybercab and Roadster Rocket have no frunk, so they show three. The Semi shows only lock and charging.
@@ -546,7 +546,7 @@ The Controls page differs by model:
 [/list]
 === 🧰 Summon (needs AutoDrive)
 {{img:app-summon.gif}}
-[i]Press Come to me in the app and the empty car drives itself to you.[/i]
+[i]Press Come to me in the app, or right-click the phone key and choose Tesla → Summon to Me, and the empty car drives itself to you.[/i]
 [h3]What you need[/h3]
 [list]
 [*] Three mods installed: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]AutoDrive[/url], [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]MiniMap[/url] and [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
@@ -557,7 +557,7 @@ The Controls page differs by model:
 [h3]Calling the car[/h3]
 {{img:11-summon-en.jpg}}
 [list]
-[*] [b]Come to me[/b]: the car drives to you.
+[*] [b]Come to me[/b]: the car drives to you. No need to open the app: right-click the phone key and choose Tesla → Summon to Me, then pick the car if several are paired. When a car cannot come, the option is grey; hover it to see why.
 [*] [b]Pick a spot[/b]: tap a point inside the blue circle on the map, then press Go here.
 [*] [b]Forward / Reverse[/b]: the car creeps straight ahead or back a short way, no steering.
 [*] [b]Stopping[/b]: press the wide white Stop button below the map. It says Arrived at the end, or tells you why it stopped.
@@ -806,7 +806,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][td]App or dashboard frunk / hood, and unlocking the hood together from inside or via phone key[/td][td]Repair or Salvage[/td][/tr]
 [tr][td]Taking off Protection, the Car Fridge or a rack[/td][td]Salvage[/td][/tr]
 [tr][td]Plugging in or unplugging, the charge card, picking up or rotating a charger with the car plugged in; charging, Powershare, bed outlets and the discharge limit in the app[/td][td]Fuel (charger owners have exceptions; see the FAQ Someone else's car is plugged into my charger. What now?)[/td][/tr]
-[tr][td]App location and status (without it no app button works)[/td][td]Location[/td][/tr]
+[tr][td]App location and status, and Summon (without it no app button works, and the right-click Summon is off)[/td][td]Location[/td][/tr]
 [tr][td]App Summon, Chill, thrusters (the four moves from the driver's seat and the app stunts)[/td][td]Drive[/td][/tr]
 [tr][td]Setting up a new phone key without the key card[/td][td]Owner (cannot be shared; Virtual key for owners must be on)[/td][/tr]
 [/table]
