@@ -16,6 +16,7 @@ local function spot(part, dist, intensity, dot, r, g, b)
     local x = t and tonumber(t.xOffset) or 0
     local y = t and tonumber(t.yOffset) or 0
     part:createSpotLightColor(x, y, dist, intensity, dot, 0, r, g, b)
+    if not isClient() then part:setCondition(100) end -- server / SP, every load (Spawned.lua S.lights)
 end
 -- bed lights: all round (dot -1) over the bed, cool white LED
 function T.Init.BedLight(vehicle, part)

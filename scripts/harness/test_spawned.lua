@@ -243,7 +243,40 @@ local van = built(880017, true)
 van.script = "Base.CarNormal"
 H.fire("OnSpawnVehicleStart", van)
 check(not T.newSpawn(van) and H.count("OnTick") == ticks0, "15: a vanilla car from the save is not deferred")
+
+-- 16. the lights nobody can see or repair (issue #26), worn after their inits ran: SP, a car from the save whose parts
+-- are swapped (adoptParts)
+local function lamp(v, id, cond)
+    local p = { cond = cond }
+    function p:getCondition() return self.cond end
+    function p:setCondition(c) self.cond = c end
+    v.parts[id] = p
+    return p
+end
+local sl = built(880019, true)
+H.fire("OnSpawnVehicleStart", sl)
+lamp(sl, "CabinLight", 100)
+H.fire("OnSpawnVehicleEnd", sl)
+local kept = lamp(sl, "CabinLight", 50) -- adoptParts
+loadChunk()
+check(kept.cond == 100, "16: SP, from the save: the light on the parts the car keeps is full")
+H.fire("OnTick")
 isServer = serverSide
+
+-- 17. MP server: a story car rolled again after its inits: full before Armor's snapshot, only what changed is sent,
+-- other parts keep their wear
+local sc = built(880020)
+sc.script = "Base.MinidoracatTesla_Cybertruck"
+H.fire("OnSpawnVehicleStart", sc)
+H.fire("OnSpawnVehicleEnd", sc)
+local roof, bed, cabin = lamp(sc, "RoofLight", 12), lamp(sc, "BedLight", 14), lamp(sc, "CabinLight", 100)
+sc.parts.HeadlightLeft:setCondition(40)
+local track, atSnapshot = T.Armor.track, nil
+T.Armor.track = function() atSnapshot = roof.cond .. "/" .. bed.cond .. "/" .. cabin.cond end
+H.fire("OnTick")
+T.Armor.track = track
+check(atSnapshot == "100/100/100" and sc.condTx == 2, "17: three lights full at Armor's snapshot, the two changed are sent")
+check(sc.parts.HeadlightLeft.cond == 40, "17: a headlight keeps its wear")
 
 -- restore
 for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
@@ -251,7 +284,7 @@ for i = #saved, 1, -1 do -- backwards: Powershare is listed twice
     if s[4] then T[s[1]] = nil else T[s[1]][s[2]] = s[3] end
 end
 for _, k in ipairs({ "770001", "770002", "880006", "880007", "880008", "880009", "880010", "880011", "880012", "880013",
-    "770014", "880015", "880016", "880018" }) do keyIds()[k] = nil end
+    "770014", "880015", "880016", "880018", "880019", "880020" }) do keyIds()[k] = nil end
 Events.OnSpawnVehicleEnd.Remove(realRemoteLoad)
 T.Remote = nil
 F.done()

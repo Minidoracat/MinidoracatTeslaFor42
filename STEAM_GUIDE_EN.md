@@ -313,7 +313,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 {{img:24-ct-bed-en.jpg}}
 [list]
 [*] [b]Bed lights[/b]: on by themselves while the tailgate or the tonneau is open, off when both are shut.
-[*] [b]Roof lights[/b]: every Cybertruck has them. As the driver, press V and choose Tesla Controls → Turn on Roof Lights. In perfect condition they reach 54 tiles ahead of the lights, farther than the headlights. Damage affects brightness and range.
+[*] [b]Roof lights[/b]: every Cybertruck has them. As the driver, press V and choose Tesla Controls → Turn on Roof Lights. They reach 54 tiles ahead of the lights, farther than the headlights. Gunfire can dim them and cut their range until the truck next loads.
 [/list]
 [h3]Armor Glass and the stainless body[/h3]
 [list]

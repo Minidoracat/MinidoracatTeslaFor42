@@ -41,6 +41,7 @@ local function cabinLight(v)
     function l:getId() return "CabinLight" end
     function l:setLightActive(b) self.on = b end
     function l:createSpotLightColor(...) self.spot = { ... } end
+    function l:setCondition(c) self.cond = c end
     v.parts.CabinLight = l
     v.lights[#v.lights + 1] = l
     return l
@@ -157,5 +158,12 @@ T.Init.CabinLight(v, light)
 local s = light.spot
 check(s[5] == -1 and s[3] == C.LIGHT_DIST and s[4] == C.LIGHT_INTENSITY and s[7] == 1 and s[8] < s[7] and s[9] < s[8],
     "light init: all-round (dot -1), warm white")
+check(light.cond == 100, "light init: full condition from the server or SP (issue #26)")
+local onClient = isClient
+isClient = function() return true end
+light.cond = 12
+T.Init.CabinLight(v, light)
+isClient = onClient
+check(light.cond == 12, "light init: an MP client leaves the condition to the server")
 
 F.done()

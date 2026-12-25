@@ -152,6 +152,20 @@ v.cabinLocked, v.cover.locked = false, false
 local my = H.vehicle({ script = "Base.MinidoracatTesla_ModelY" })
 check(pcall(R.bedLight, my), "a car with no bed lights: nothing to do, no error")
 
+-- ------------------------------------------------------------------ light part inits
+H.section("Cybertruck: roof and bed light inits (full condition from the server or SP only, issue #26)")
+for _, side in ipairs({ { "SP", false, false, 100 }, { "MP server", false, true, 100 }, { "MP client", true, false, 12 } }) do
+    H.side(side[2], side[3])
+    for _, l in ipairs({ { "RoofLight", 54, 0.90 }, { "BedLight", 4, 0.45 } }) do
+        local p = { cond = 12, getTable = function() return { xOffset = "0", yOffset = "2" } end,
+            setCondition = function(self, c) self.cond = c end,
+            createSpotLightColor = function(self, x, y, dist, intensity) self.dist, self.intensity = dist, intensity end }
+        T.Init[l[1]](v, p)
+        check(p.cond == side[4] and p.dist == l[2] and p.intensity == l[3], side[1] .. ": " .. l[1] .. " built, condition " .. p.cond)
+    end
+end
+H.side(false, false)
+
 -- ------------------------------------------------------------------ roof light bar
 H.section("Cybertruck: roof light bar (roofLight command)")
 local rl = light(v, "RoofLight")

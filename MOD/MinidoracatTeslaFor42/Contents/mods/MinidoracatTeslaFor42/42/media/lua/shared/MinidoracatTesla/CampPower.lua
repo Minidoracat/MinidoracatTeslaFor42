@@ -75,6 +75,7 @@ C.LIGHT_DIST = 6
 C.LIGHT_INTENSITY = 0.5
 function T.Init.CabinLight(vehicle, part)
     part:createSpotLightColor(0, 0, C.LIGHT_DIST, C.LIGHT_INTENSITY, -1, 0, 1.0, 0.706, 0.42)
+    if not isClient() then part:setCondition(100) end -- server / SP, every load (Spawned.lua S.lights)
 end
 
 -- Server: camp on / off switches the cabin light (Camp.lua).

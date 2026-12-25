@@ -16,9 +16,26 @@ local T = MinidoracatTesla
 local S = {}
 T.Spawned = S
 
--- the load handlers, in an order that keeps what they rely on: Armor's snapshot before Battery's repay may use it,
--- Charge's relink before Fridge settles on its record, Remote last so the car it remembers is the settled one
+-- The light parts a player can neither see nor repair (nodisplay, no item) are full after every load (issue #26): the
+-- engine rolls their condition once (VehicleParts.java:240-243) and dims the light by it (VehiclePart.java:713-723).
+-- Their inits fill them (Truck.lua, CampPower.lua); this is for what comes after the init: a second roll by whoever
+-- built the car (addVehicleDebug, story cars), Pack & Throw's saved conditions, and in SP adoptParts (above).
+local LIGHTS = { "RoofLight", "BedLight", "CabinLight" }
+function S.lights(v)
+    for _, id in ipairs(LIGHTS) do
+        local p = v:getPartById(id)
+        if p and p:getCondition() < 100 then
+            p:setCondition(100)
+            v:transmitPartCondition(p)
+        end
+    end
+end
+
+-- the load handlers, in an order that keeps what they rely on: the lights filled before Armor's snapshot, that before
+-- Battery's repay may use it, Charge's relink before Fridge settles on its record, Remote last so the car it remembers
+-- is the settled one
 local ORDER = {
+    { "Spawned", "lights" },
     { "Liftgate", "onLoad" }, { "Armor", "track" }, { "Battery", "onLoad" }, { "Camp", "onLoad" }, { "Charge", "onLoad" },
     { "Fridge", "onLoad" }, { "Keys", "register" }, { "Powershare", "onLoad" }, { "Sentry", "onLoad" }, { "Thruster", "onLoad" },
     { "Remote", "onLoad" },
