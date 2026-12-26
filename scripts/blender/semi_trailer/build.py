@@ -303,7 +303,8 @@ def body():
         m.tape_x(TL + 0.002, c, e, TH - 0.62, TH - 0.06, horizontal=False)
         m.box(c, e, TL - 0.01, TL + 0.03, TH - 0.05, TH - 0.01, "marker_r", faces="xXyzZ")
     m.box(-hw + 0.14, hw - 0.14, REAR - 0.02, TL, TH - 0.18, TH, "frame", faces="yzZ")
-    m.box(-hw - 0.02, hw + 0.02, REAR - 0.06, TL, 1.0, T_FLOOR + 0.06, "plate", faces="xXyzZ")
+    sill = hw + 0.02 if TRAILER == "53" else hw - 0.14   # the 53's, as released, runs through the posts and speckles them
+    m.box(-sill, sill, REAR - 0.06, TL, 1.0, T_FLOOR + 0.06, "plate", faces="xXyzZ")
     m.tape_x(TL + 0.002, -hw + 0.32, hw - 0.32, T_FLOOR - 0.02, T_FLOOR + 0.05)
     for x in (-0.15, 0.0, 0.15):          # three ID lamps on the header
         m.box(x - 0.04, x + 0.04, TL - 0.0, TL + 0.03, TH - 0.12, TH - 0.07, "marker_r", faces="xXyzZ")
@@ -428,9 +429,10 @@ def box_body():
             m.box(lo, hi, a, b, T_FLOOR, z0, "box", faces=("x" if s < 0 else "X") + "Z", side_kind=painted(kind))
             m.box(lo, hi, a, b, z1, TH - 0.012, "box", faces=("x" if s < 0 else "X") + "zZ",
                   side_kind=painted(kind, Z="roof"))
-        for a, b, end in ((BOX0, s0, {"Y": "front"}), (s1, BOX1, {"y": "rear"})):
+        inner = "X" if s < 0 else "x"    # of a post: shows beside the end wall and the doors, which stand in from its face
+        for a, b, end in ((BOX0, s0, {"Y": "front", inner: "front"}), (s1, BOX1, {"y": "rear", inner: "rear"})):
             m.box(min(o, o - s * POST), max(o, o - s * POST), a, b, T_FLOOR, TH - 0.012, "box",
-                  faces=("x" if s < 0 else "X") + "yYZ", side_kind=painted(kind, Z="roof", **end))
+                  faces="xXyYZ", side_kind=painted(kind, Z="roof", **end))
         # corner castings, 5 mm proud, a dark hole in each outer face
         for front in (True, False):
             for zc in (T_FLOOR, TH - CAST[2]):
@@ -459,10 +461,10 @@ def box_body():
                 (a, BOX0 + 0.006 + DEPTH * da, z1)], (0, 1, 0), "front")
     m.box(-xi, xi, BOX0, BOX0 + 0.06, T_FLOOR, z0, "box", faces="YZ", side_kind=painted("front"))
     m.box(-xi, xi, BOX0, BOX0 + 0.06, z1, TH - 0.012, "box", faces="YzZ", side_kind=painted("front", Z="roof"))
-    # roof (its shallow cross folds are painted) and the floor's underside
+    # roof (its shallow cross folds are painted), running under the side rails' tops, and the floor's underside
     for k in range(CUTS):
         a, b = max(k * THIRD, BOX0), min((k + 1) * THIRD, BOX1)
-        m.quad([(-hw + 0.06, a, TH - 0.014), (hw - 0.06, a, TH - 0.014), (hw - 0.06, b, TH - 0.014), (-hw + 0.06, b, TH - 0.014)],
+        m.quad([(-hw + 0.01, a, TH - 0.014), (hw - 0.01, a, TH - 0.014), (hw - 0.01, b, TH - 0.014), (-hw + 0.01, b, TH - 0.014)],
                (0, 0, 1), "roof")
         m.quad([(-hw, a, T_FLOOR), (hw, a, T_FLOOR), (hw, b, T_FLOOR), (-hw, b, T_FLOOR)], (0, 0, -1), "under")
     # doors 3 cm in from the frame, sill and header; two lock rods a leaf with cams and a handle, hinges on the posts
