@@ -1,21 +1,21 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.26.1[/h1]
-[i]2026-12-25[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.27.0[/h1]
+[i]2026-12-27[/i]
 
 [b]English summary[/b]
 [list]
-[*] Some Cybertrucks had dimmer roof lights that reached less far and could not be repaired. Every Cybertruck's roof lights now have full brightness and range.
-[*] No need to find a new truck: cars already in your save are fixed the next time they load.
-[*] The Cybertruck's bed lights and the cabin light on all ten Teslas (the one Camp Mode turns on) had the same problem and are fixed too.
-[*] Gunfire can still dim all of these until the car loads again. Headlights and taillights still break and need repair as before.
+[*] The Cybertruck's roof lights now also light a ring of ground around the truck, and it moves with the truck. Before, the sides and the rear stayed pitch black.
+[*] From the seat, about 5-6 tiles on each side look clearly brighter. In multiplayer, people nearby see it too.
+[*] Same switch, no extra battery use: as the driver, press V, then Tesla Controls > Turn on Roof Lights. Trucks already in your save have it too.
+[*] It lights the ground; it will not let you see zombies farther away. Parked by a wall, the light also reaches into the building.
 [/list]
 
-[h3]🔧 修正[/h3]
+[h3]✨ 新增[/h3]
 [list]
-[*] [b]有些 Cybertruck 的車頂照明燈天生就比較暗、照得比較近，現在每台都照得到完整的亮度和距離[/b]。原本遊戲生車時會隨機決定燈的損耗，但這盞燈在車輛資訊裡看不到，也沒辦法修。
+[*] [b]Cybertruck 開車頂照明燈時，車身四周的地面也會亮一圈，跟著車走[/b]。以前只照得到車頭前方，兩側和車尾是全黑的。
 [list]
-[*] 車子每次載入都會補滿，存檔裡已經有的車也一樣，不用重新找車。
-[*] 車斗燈，以及十款車的車內燈（露營模式會亮的那盞）也一起修好。
-[*] 開槍打到這三個燈還是會讓它們變暗，下次載入就恢復。
-[*] 頭燈和尾燈不變，照樣會壞、要修。
+[*] 坐在車裡，左右各約 5～6 格看得出明顯變亮；多人連線時，旁邊的人也看得到。
+[*] 和車頂照明燈同一個開關，不用另外開，也不會多耗電：駕駛按 V，先選「Tesla 控制」，再選「開啟車頂照明燈」。
+[*] 這圈光是照亮地面，不會讓你看到更遠的殭屍。車停在牆邊時，光會照進屋裡。
+[*] 舊存檔裡的車也有，不用重新找車。
 [/list]
 [/list]
