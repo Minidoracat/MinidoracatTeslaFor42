@@ -44,7 +44,6 @@ local function lamp(on) return { getLight = function() return { getActive = func
 local function car(script, x, y, z)
     local v = H.vehicle({ script = script, x = x, y = y, z = z })
     v.parts.RoofLight = lamp(false)
-    function v:isRemovedFromWorld() return self.removed == true end
     function v:getSquare()
         if self.noSquare then return nil end
         local sx, sy, sz = math.floor(self.x), math.floor(self.y), math.floor(self.z)
@@ -54,7 +53,7 @@ local function car(script, x, y, z)
 end
 local function truck(x, y, z) return car("Base.MinidoracatTesla_Cybertruck", x, y, z) end
 local function spawn(v) G.onSpawn(v); return v end -- not H.fire: other files' handlers want more of a car
-local function unload(v) v.removed = true; frame(); H.removeVehicle(v) end
+local function unload(v) H.removeVehicle(v); frame() end -- every removal frees the id (BaseVehicle.java:8094-8100)
 
 H.side(true, false)
 local base = H.count(TICK)
@@ -115,7 +114,6 @@ frame()
 check(ours() == 2 and at(260, 300, 0) == 1 and H.count(TICK) == base + 1, "two trucks: a light each, one handler")
 unload(a)
 check(ours() == 1 and at(240, 280, 0) == 0 and #G.cars == 1, "one unloaded while lit: its light gone, the other's stays")
-a.removed = nil
 H.addVehicle(a)
 spawn(a)
 frame()
@@ -124,10 +122,8 @@ check(ours() == 2 and at(240, 280, 0) == 1, "loaded again: lit again")
 a.parts.RoofLight = nil
 frame()
 check(ours() == 1 and #G.cars == 1, "burnt out (the part is gone): light and record gone")
--- the server deleted b with the local player aboard: never marked removed, only its id freed, then given to a new car
-H.removeVehicle(b)
-frame()
-check(ours() == 0 and #G.cars == 0 and H.count(TICK) == base, "id freed without a removal: light gone, no Cybertruck left, handler gone")
+unload(b)
+check(ours() == 0 and #G.cars == 0 and H.count(TICK) == base, "the last one unloaded: light gone, handler gone")
 b = spawn(truck(260.5, 300.5, 0))
 b.parts.RoofLight = lamp(true)
 frame()
@@ -145,16 +141,8 @@ frame()
 check(at(270, 300, 0) == 1, "the spawn event before the id is known: lit on the first frame")
 unload(c)
 
-H.side(false, false)
-c = truck(280.5, 300.5, 0)
-c.parts.RoofLight = lamp(true)
-H.removeVehicle(c) -- SP keeps no such id map (BaseVehicle.java:799-808)
-spawn(c)
-frame()
-check(at(280, 300, 0) == 1, "SP: the id map is not asked")
-c.removed = true
-frame()
 check(ours() == 0 and #G.cars == 0 and H.count(TICK) == base, "nothing left: no light of ours, no handler")
+H.side(false, false)
 
 Events.OnSpawnVehicleEnd.Remove(G.onSpawn)
 getCell, ISSmashWindow = saved.getCell, saved.ISSmashWindow

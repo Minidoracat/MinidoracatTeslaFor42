@@ -21,11 +21,11 @@ local function off(c)
     end
 end
 
--- unloaded, deleted, or no longer a car with this part (burnt out). A client also asks the id map: a VehicleRemove
--- with the local player still aboard skips removeFromWorld (BaseVehicle.java:8055) but frees the id
--- (VehicleRemovePacket.java:43-51).
+-- unloaded, deleted, its id another car's, or no longer a car with this part (burnt out). Every removal frees the id
+-- (BaseVehicle.removeFromWorld, BaseVehicle.java:8094-8100); not isRemovedFromWorld: a server's VehicleRemove with the
+-- local player still aboard frees the id without it (:8055, VehicleRemovePacket.java:43-51).
 local function gone(v)
-    return v:isRemovedFromWorld() or not v:getPartById("RoofLight") or (isClient() and getVehicleById(v:getId()) ~= v)
+    return getVehicleById(v:getId()) ~= v or not v:getPartById("RoofLight")
 end
 
 local tick
