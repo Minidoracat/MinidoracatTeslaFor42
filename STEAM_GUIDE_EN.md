@@ -534,7 +534,7 @@ The Controls page differs by model:
 [list]
 [*] [b]While the grid is up[/b]: works at any distance. Generators and solar panels do not count as the grid.
 [*] [b]After the power goes out[/b]: Bluetooth only, within 50 m of the car (sandbox App Bluetooth range after power cut (tiles); 1 tile = 1 m).
-[*] [b]When it cannot reach the car[/b]: the buttons turn grey and it shows the last recorded location, charge and status. Recording starts once you have looked at the car in the app.
+[*] [b]When it cannot reach the car[/b]: the buttons turn grey and it shows the last recorded location, charge and status. The distance shown is then to that old spot, not to where the car is now, so it cannot tell you whether you are too far away. Recording starts once you have looked at the car in the app.
 [*] [b]Cars the game has not loaded[/b]: far away you only see the last record. Remote actions need the car in a loaded area (about 50 tiles around you in singleplayer).
 [*] [b]Multiplayer, unclaimed car[/b]: only someone carrying this car's phone key sees where it is and controls it.
 [*] [b]Multiplayer, car claimed in Vehicle Manager[/b]: seeing the car takes the Location permission. Remote control also takes the phone key on you and the permission for that action; see the table in With other mods.
