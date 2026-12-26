@@ -65,7 +65,7 @@
     "IGUI_MinidoracatTesla_Radial_CampOff": "关闭露营模式",
     "IGUI_MinidoracatTesla_Radial_RoofLightOn": "开启车顶照明灯",
     "IGUI_MinidoracatTesla_Radial_RoofLightOff": "关闭车顶照明灯",
-    "IGUI_MinidoracatTesla_Tip_RoofLight": "照亮车头前方的地面",
+    "IGUI_MinidoracatTesla_Tip_RoofLight": "照亮车头前方与车身四周的地面",
     "IGUI_MinidoracatTesla_Radial_BdmOn": "开启生物武器防御模式",
     "IGUI_MinidoracatTesla_Radial_BdmOff": "关闭生物武器防御模式",
     "IGUI_MinidoracatTesla_Tip_Bdm": "风扇经 HEPA 滤网送风，旋钮在 0 也运转",
