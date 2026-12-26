@@ -125,6 +125,7 @@ tool's escaped form.
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no | no | no |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no | no | no |
 | `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup` (28 ft) | no | no | no |
+| `MinidoracatTesla_Body_SemiTrailerContainer` | `MinidoracatTesla_SemiTrailerContainer` (40 ft container) | no | no | no |
 
 The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
 `colors`), no other id may, and no id may contain `burnt` or `smashed` in any mix of upper and lower case. Each `id`
@@ -483,8 +484,9 @@ if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
 end
 ```
 
-- The 28 ft trailer has its own table, `API.semiSpawns.pup`, for liveries of `MinidoracatTesla_SemiTrailerPup`; guard it
-  with `if API.semiSpawns.pup then`, older versions do not have it.
+- The 28 ft trailer and the 40 ft container have their own tables, `API.semiSpawns.pup` for liveries of
+  `MinidoracatTesla_SemiTrailerPup` and `API.semiSpawns.container` for `MinidoracatTesla_SemiTrailerContainer`; guard each
+  with `if API.semiSpawns.pup then` / `if API.semiSpawns.container then`, older versions do not have them.
 - The factory Semi and trailer each start at `spawnChance = 100`. The server reads `API.semiSpawns.<semi|trailer>.vehicles`
   each time it puts a vehicle down (so adding rows at file top level or scaling weights in `OnInitGlobalModData` both
   work) and picks in proportion to `spawnChance` (floating-point weights up to `1000000` are supported; `0` or less turns

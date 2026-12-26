@@ -38,9 +38,10 @@ CAR_ALIASES = {
     "semi": "semi",
     "semitrailer": "semi_trailer", "semi_trailer": "semi_trailer",
     "semitrailerpup": "semi_trailer_pup", "semi_trailer_pup": "semi_trailer_pup",
+    "semitrailercontainer": "semi_trailer_container", "semi_trailer_container": "semi_trailer_container",
 }
 # the Semi's trailers: scripts/blender/semi_trailer/build.py's TRAILERS key
-TRAILER_KEYS = {"semi_trailer": "53", "semi_trailer_pup": "pup"}
+TRAILER_KEYS = {"semi_trailer": "53", "semi_trailer_pup": "pup", "semi_trailer_container": "container"}
 
 def _canonical_car(raw):
     k = raw.strip().lower().replace("-", "_")
@@ -101,6 +102,7 @@ DISPLAY_NAMES = {
     "semi": "Tesla Semi Long Range",
     "semi_trailer": "Tesla Semi 53ft Dry Van Trailer",
     "semi_trailer_pup": "Tesla Semi 28ft Dry Van Trailer",
+    "semi_trailer_container": "Tesla Semi 40ft Container Trailer",
 }
 
 
@@ -1089,10 +1091,10 @@ def _export_semi_trailer(car_id, out_dir, args):
     print(f"PAINT CHECK {car_id}: paintPixels={int(paint_bool.sum())}")
 
     # Shade map derived from original base texture luminance relative to nominal paint albedo
-    white_lum = float(np.mean(st.SWATCH["white"]))
-    roof_lum = float(np.mean((0.82, 0.83, 0.84)))
+    coat_lum = float(np.mean(st.SWATCH[st.COAT]))
+    roof_lum = float(np.mean(st.ROOF_RGB))
     lum = (base_rgba[..., :3].astype(np.float32) / 255.0).mean(axis=-1)
-    ref_lum = np.where(island_id == 2, roof_lum, white_lum)
+    ref_lum = np.where(island_id == 2, roof_lum, coat_lum)
     shade = np.clip(lum / np.maximum(ref_lum, 1e-4), 0.15, SHADE_SCALE)
     shade_u8 = np.where(paint_bool, np.round(np.clip(shade / SHADE_SCALE, 0.0, 1.0) * 255.0).astype(np.uint8), 0)
 
@@ -1217,7 +1219,8 @@ def _export_semi_trailer(car_id, out_dir, args):
         "views": view_specs,
         "finishes": [{"id": "opaque", "label": "Trailer Paint (255)", "alpha": 255}],
         "defaultFinish": "opaque",
-        "baseColors": [{"id": "White", "label": "White (Original Base)", "rgb": None}] + BASE_COLORS_COMMON,
+        "baseColors": [{"id": "RedBrown", "label": "Red Brown (Original Base)", "rgb": None} if st.COAT == "box"
+                       else {"id": "White", "label": "White (Original Base)", "rgb": None}] + BASE_COLORS_COMMON,
         "files": {
             "base": "base.png",
             "paintMask": "paint_mask.png",

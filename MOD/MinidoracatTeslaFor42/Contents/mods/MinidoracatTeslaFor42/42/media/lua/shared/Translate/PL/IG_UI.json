@@ -144,6 +144,7 @@
     "IGUI_VehicleNameMinidoracatTesla_Semi": "Tesla Semi",
     "IGUI_VehicleNameMinidoracatTesla_SemiTrailer": "Naczepa furgon 53 ft",
     "IGUI_VehicleNameMinidoracatTesla_SemiTrailerPup": "Naczepa furgon 28 ft",
+    "IGUI_VehicleNameMinidoracatTesla_SemiTrailerContainer": "Naczepa kontenerowa 40 ft",
     "IGUI_MinidoracatTesla_Part_GasTank": "Akumulator wysokiego napięcia",
     "IGUI_MinidoracatTesla_Part_Engine": "Zespół napędowy",
     "IGUI_MinidoracatTesla_Part_Battery": "Akumulator niskiego napięcia",

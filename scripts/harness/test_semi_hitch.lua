@@ -94,7 +94,8 @@ local hitchable = true
 local nextId = 900
 local BOX = { ["Base.MinidoracatTesla_Semi"] = { 2.079, 6.492, -0.601 },
     ["Base.MinidoracatTesla_SemiTrailer"] = { 2.148, 13.343, 2.937 },
-    ["Base.MinidoracatTesla_SemiTrailerPup"] = { 2.148, 7.049, 1.996 } }
+    ["Base.MinidoracatTesla_SemiTrailerPup"] = { 2.148, 7.049, 1.996 },
+    ["Base.MinidoracatTesla_SemiTrailerContainer"] = { 2.014, 10.242, 2.511 } }
 local function car(script)
     nextId = nextId + 1
     local v = { script = script, id = nextId, x = 0, y = 0, z = 0, yaw = 0 }
@@ -206,7 +207,7 @@ check(#outside(trailer) == 2, "the factory Semi and a livery trailer: the slice"
 trailer.script = "Base.MinidoracatTesla_SemiTrailer"
 T.Specs[LSEMI], T.CarPartNames[LSEMI], T.Livery.byId[LSEMI], T.Livery.byId[LTRAILER] = nil, nil, nil, nil
 -- the Semi's other trailers and their liveries hitch the same; two trailers are no pair
-for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup" }) do
+for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup", "Base.MinidoracatTesla_SemiTrailerContainer" }) do
     local other = car(script)
     trailer.z = 1
     local a, b = outside(semi), outside(other)

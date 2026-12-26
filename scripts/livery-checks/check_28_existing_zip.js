@@ -7,6 +7,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { bootPage, loadRawPack, metaOf, pngFile, zipFile, zipLib, packgen, collectNodes } = require("./_page.js");
 
+// waits for what the page loads on its own; a fixed time is too short on a busy machine. Gives up after 5 s: the assert
+// after it then reports what is missing
+async function until(ok) {
+  for (let i = 0; i < 250 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+}
+
 function makeFake3dRuntime(opts = {}) {
   const calls = [];
   let createdCount = 0;
@@ -323,8 +329,8 @@ function makeFakeModelB64(car) {
     },
   });
 
-  // Wait for initial cybertruck 3D model load (a fixed 35 ms was too short on a busy machine)
-  for (let i = 0; i < 100 && !rt.calls.some((c) => c[0] === "setSkin"); i++) await new Promise((r) => setTimeout(r, 20));
+  // Wait for initial cybertruck 3D model load
+  await until(() => rt.calls.some((c) => c[0] === "setSkin"));
   await new Promise((r) => setTimeout(r, 35));
   assert.equal(rt.getCreatedCount(), 1, "3D viewer created lazily on initial 3D tab");
   assert(rt.calls.some((c) => c[0] === "setModel" && c[1] === "cybertruck"), "cybertruck 3D model applied");
@@ -360,7 +366,7 @@ function makeFakeModelB64(car) {
   assert(rt.calls.some((c) => c[0] === "setModel" && c[1] === null), "Switching car immediately calls setModel(null)");
   rt.calls.length = 0;
   await p3d.api.loadCarPack("model_y");
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => releaseCyberModel && rt.calls.some((c) => c[0] === "setModel" && c[1] === "model_y"));
   assert(rt.calls.some((c) => c[0] === "setModel" && c[1] === "model_y"), "model_y model applied");
   rt.calls.length = 0;
   assert(typeof releaseCyberModel === "function", "Delayed cybertruck model callback captured");
@@ -379,7 +385,7 @@ function makeFakeModelB64(car) {
   await p3d.api.loadCarPack("cybertruck");
   await new Promise((r) => setTimeout(r, 30));
   await p3d.api.loadCarPack("model_y");
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => p3d.api.getPreviewState().viewerModelCarId === "model_y");
   assert.equal(p3d.api.getPreviewState().viewerModelCarId, "model_y", "model_y mounted while cybertruck still decodes");
   rt.calls.length = 0;
   releaseDecode();
@@ -408,7 +414,7 @@ function makeFakeModelB64(car) {
   p3d.api.addCurrentToPack();
   // Switching back to model_y re-enables 3D preview because userPreferredPreview remained "3d"
   await p3d.api.loadCarPack("model_y");
-  await new Promise((r) => setTimeout(r, 25));
+  await until(() => !p3d.api.getPreviewState().disabled);
   assert.equal(p3d.api.getPreviewState().disabled, false);
   assert.equal(p3d.api.getPreviewState().mode, "3d");
 
@@ -452,7 +458,7 @@ function makeFakeModelB64(car) {
       }, 2);
     },
   });
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => pNoGl.api.getPreviewState().fallbackKey === "preview.fallbackWebGL2");
   assert.equal(pNoGl.api.getPreviewState().disabled, true);
   assert.equal(pNoGl.api.getPreviewState().fallbackKey, "preview.fallbackWebGL2");
 
@@ -474,7 +480,7 @@ function makeFakeModelB64(car) {
       }, 2);
     },
   });
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => pFail.api.getPreviewState().fallbackKey === "preview.fallbackLoadFailed");
   assert.equal(pFail.api.getPreviewState().disabled, true);
   assert.equal(pFail.api.getPreviewState().fallbackKey, "preview.fallbackLoadFailed");
   pFail.fire("input-mod-id", "input", "Fail3dOk");
@@ -503,7 +509,7 @@ function makeFakeModelB64(car) {
       }, 2);
     },
   });
-  await new Promise((r) => setTimeout(r, 40));
+  await until(() => pBoom.api.getPreviewState().viewerModelCarId === "cybertruck");
   assert.equal(pBoom.api.getPreviewState().viewerModelCarId, "cybertruck");
   rtBoom.state.failSkin = true;
   pBoom.get("paint-swatches").children.find((b) => b.dataset.paint === "red").click();
@@ -540,7 +546,7 @@ function makeFakeModelB64(car) {
       }, 40);
     },
   });
-  await new Promise((r) => setTimeout(r, 80));
+  await until(() => pD.api.getActiveCar() === "cybertruck");
   assert.equal(pD.api.getActiveCar(), "cybertruck");
   const [lw, lh] = viewSize("cybertruck", "left");
   const [rw, rh] = viewSize("cybertruck", "right");

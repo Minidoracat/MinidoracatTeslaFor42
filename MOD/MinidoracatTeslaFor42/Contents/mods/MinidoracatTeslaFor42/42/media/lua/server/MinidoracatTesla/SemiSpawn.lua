@@ -6,9 +6,9 @@
 -- Instead, on the server only:
 -- - map load: vanilla doMapZones registers each parking zone (metazoneHandler.lua:120,143); a wrap of
 --   registerVehiclesZone keeps the parkingstall ones long enough for each car (the same wrap VehicleSpawnControl uses,
---   MVSC_Respawn.lua:55-73): 1,563 lots for the Semi and the 28 ft trailer (8 squares or longer) and 1,293 for the 53
---   ft one (15 or longer: the squares its body covers with the margin, S.box) on the vanilla map (7,668 parkingstall
---   zones at z 0 once duplicates are dropped).
+--   MVSC_Respawn.lua:55-73): 1,563 lots for the Semi and the 28 ft trailer (8 squares or longer), 1,438 for the 40 ft
+--   container (11) and 1,293 for the 53 ft trailer (15: the squares its body covers with the margin, S.box) on the
+--   vanilla map (7,668 parkingstall zones at z 0 once duplicates are dropped).
 -- - each lot's roll is a hash of the lot and the world generation seed (S.seed): the same lot gets the same roll in
 --   every session, so a lot is rolled once and the misses need no record. Sandbox SemiSpawnChance (% of the lots,
 --   default 1.5, 0 = none; the 53 ft trailer's lots at twice it, S.CARS mul): about 23 Semis and 39 trailers on the
@@ -26,7 +26,7 @@
 --   facing a random way along it, and puts the car there (addVehicleDebug, as VehicleSpawnControl does), turned
 --   square to the lot; the script is drawn by S.pick (MinidoracatTeslaAPI.semiSpawns). Placed, no room, or the same car already
 --   standing in the lot, the lot is done for good: ModData keeps only the lots that rolled a hit (at most every
---   candidate lot, ~4,400 on the vanilla map).
+--   candidate lot, ~5,900 on the vanilla map).
 -- shortcut: the done mark is in global ModData and the car in vehicles.db, saved apart; after a crash between the two
 -- saves the car found in its lot stands for the lost mark, but one driven out of the lot before the crash is not seen,
 -- and the lot gets a second car next session.
@@ -52,6 +52,7 @@ S.CARS = {
     -- no room were out (23 to 11, the vanilla map at 1.5%)
     { key = "trailer", script = "Base.MinidoracatTesla_SemiTrailer", mul = 2 },
     { key = "pup", script = "Base.MinidoracatTesla_SemiTrailerPup", other = true },
+    { key = "container", script = "Base.MinidoracatTesla_SemiTrailerContainer", other = true },
 }
 -- the car's chance today (%), before its mul
 local function chance(car) return car.other and T.semiOtherSpawnPct() or T.semiSpawnPct() end

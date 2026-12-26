@@ -852,7 +852,7 @@ smc.parts.DoorFrontLeft.door.open = false
 smc.towing = nil
 h:update(); h:update(); h:update()
 check(h.st.tow == false and drawn("tow_Semi") == nil, "unhitched: the trailer gone")
-for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup" }) do
+for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup", "Base.MinidoracatTesla_SemiTrailerContainer" }) do
     smc.towing = { getScriptName = function() return script end, getMass = function() return 800 end }
     h:update(); h:update(); h:update()
     check(h.st.tow == true and drawn("tow_Semi") ~= nil, script .. " hitched: the same picture")

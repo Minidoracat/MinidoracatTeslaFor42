@@ -10,9 +10,9 @@
 --       picture? = "media/textures/MyPack/app_Cybertruck_Camo.png" }
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
 --   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.
---   A livery of one of the Semi's trailers (base MinidoracatTesla_SemiTrailer, ..._SemiTrailerPup) needs no colors; its
---   id must contain "Trailer", no other id may; none may contain "burnt" or "smashed" in any letter case (the engine
---   reads all three out of the script name).
+--   A livery of one of the Semi's trailers (base MinidoracatTesla_SemiTrailer, ..._SemiTrailerPup, ..._SemiTrailerContainer)
+--   needs no colors; its id must contain "Trailer", no other id may; none may contain "burnt" or "smashed" in any letter
+--   case (the engine reads all three out of the script name).
 --   The id is the pack's own vehicle script, with carModelName = its base.
 -- A pack queues instead of calling the API: its Lua may run before ours (a server's Mods= order without require;
 -- LuaManager.java:1152-1196 loads mod by mod). The queue is read when this file loads and again on OnGameBoot, which
@@ -33,13 +33,14 @@ L.UV = {
     ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 2, ["Base.MinidoracatTesla_Cybertruck"] = 2,
     ["Base.MinidoracatTesla_Roadster"] = 2, ["Base.MinidoracatTesla_Cybercab"] = 2, ["Base.MinidoracatTesla_Semi"] = 2,
     ["Base.MinidoracatTesla_Roadster2"] = 2, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
-    ["Base.MinidoracatTesla_SemiTrailerPup"] = 1,
+    ["Base.MinidoracatTesla_SemiTrailerPup"] = 1, ["Base.MinidoracatTesla_SemiTrailerContainer"] = 1,
 }
 -- the Semi's trailers, the bodies that are no Tesla (Core.lua Specs): their liveries get no spec, only their base. The
 -- one list of them: the Semi's hitch and its HUD picture ask L.isTrailer
 L.TRAILERS = {
     ["Base.MinidoracatTesla_SemiTrailer"] = true, -- 53 ft box
     ["Base.MinidoracatTesla_SemiTrailerPup"] = true, -- 28 ft box
+    ["Base.MinidoracatTesla_SemiTrailerContainer"] = true, -- 40 ft sea container on its chassis
 }
 -- "Base.<id>" -> the def registered for it; kept on T so a reload of this file does not take a queued table again as
 -- a duplicate

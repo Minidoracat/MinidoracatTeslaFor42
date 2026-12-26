@@ -172,7 +172,7 @@ for key, sp in pairs(T.Specs) do
 end
 local nTrailers = 0
 for key in pairs(L.TRAILERS) do nTrailers = nTrailers + (L.UV[key] == 1 and 1 or 0) end
-check(nTrailers == 2 and nUV == nSpecs + nTrailers, "the UV table: every Tesla and the Semi's trailers (" .. nUV .. ")")
+check(nTrailers == 3 and nUV == nSpecs + nTrailers, "the UV table: every Tesla and the Semi's trailers (" .. nUV .. ")")
 check(L.isTrailer("Base.MinidoracatTesla_SemiTrailerPup") and not L.isTrailer("Base.MinidoracatTesla_Semi")
     and not L.isTrailer("Base.Trailer"), "isTrailer: the Semi's own trailers only")
 

@@ -144,6 +144,7 @@
     "IGUI_VehicleNameMinidoracatTesla_Semi": "Tesla Semi",
     "IGUI_VehicleNameMinidoracatTesla_SemiTrailer": "53피트 박스 세미트레일러",
     "IGUI_VehicleNameMinidoracatTesla_SemiTrailerPup": "28피트 박스 세미트레일러",
+    "IGUI_VehicleNameMinidoracatTesla_SemiTrailerContainer": "40피트 컨테이너 세미트레일러",
     "IGUI_MinidoracatTesla_Part_GasTank": "고전압 배터리",
     "IGUI_MinidoracatTesla_Part_Engine": "구동 장치",
     "IGUI_MinidoracatTesla_Part_Battery": "저전압 배터리",

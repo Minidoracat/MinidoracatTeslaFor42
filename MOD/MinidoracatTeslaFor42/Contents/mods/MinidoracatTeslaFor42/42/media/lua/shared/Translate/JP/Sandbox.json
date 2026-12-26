@@ -13,7 +13,7 @@
     "Sandbox_MinidoracatTesla_SemiSpawnChance": "Semi とトレーラーの出現確率",
     "Sandbox_MinidoracatTesla_SemiSpawnChance_tooltip": "世界の長い駐車場ごとに一度だけ判定し、この確率（%%）で Tesla Semi が駐車されます。53 フィートトレーラーはその 2 倍の確率で別に判定され、連結された状態では出ません。\n空いた地面にだけ置かれます：セーフハウス、壁、木、車両、プレイヤーが建てた物や置いた物の上には置きません。既存のセーブで探索済みの場所にも一度だけ出ます。\n0 = 出現しません。Semi のほかのトレーラーも出ません。\n初期値 1.5。",
     "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance": "Semi のほかのトレーラーの出現確率",
-    "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance_tooltip": "Semi のほかのトレーラー（28 フィート箱型）が、十分に長い駐車場ごとに一度だけ、この確率（%%）で種類ごとに判定されます。Semi や 53 フィートトレーラーとは別の判定なので、全体の台数は増えます。\nその 2 台と同じく空いた地面にだけ置かれます。既存のセーブで探索済みの場所にも一度だけ出ます。\n0 = 出現しません。「Semi とトレーラーの出現確率」が 0 のときも出ません。\n初期値 1.5。",
+    "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance_tooltip": "Semi のほかのトレーラー（28 フィート箱型、40 フィートコンテナ）が、十分に長い駐車場ごとに一度だけ、この確率（%%）で種類ごとに判定されます。Semi や 53 フィートトレーラーとは別の判定なので、全体の台数は増えます。\nその 2 台と同じく空いた地面にだけ置かれます。既存のセーブで探索済みの場所にも一度だけ出ます。\n0 = 出現しません。「Semi とトレーラーの出現確率」が 0 のときも出ません。\n初期値 1.5。",
     "Sandbox_MinidoracatTesla_RangeMultiplier": "航続距離の倍率",
     "Sandbox_MinidoracatTesla_RangeMultiplier_tooltip": "満充電のバッテリーで走れる距離（0.25～10）。\n1.0 = 同クラスのバニラ車が満タンで走れる距離と同じ、2.0 = その2倍。\nバニラの「車両の燃料消費量」にも連動します：その設定が2なら半分の距離、0なら走行で電気を使いません。",
     "Sandbox_MinidoracatTesla_ChargeSpeedMultiplier": "充電速度の倍率",

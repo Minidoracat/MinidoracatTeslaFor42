@@ -133,6 +133,14 @@
       nonCommercial: false,
       credit: null,
     },
+    semi_trailer_container: {
+      car: "semi_trailer_container",
+      pascal: "SemiTrailerContainer",
+      base: "MinidoracatTesla_SemiTrailerContainer",
+      displayName: "Tesla Semi 40ft Container Trailer",
+      nonCommercial: false,
+      credit: null,
+    },
   };
 
   const ALIAS_TO_CAR = {};

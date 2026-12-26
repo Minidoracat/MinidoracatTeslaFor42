@@ -1,8 +1,9 @@
 """Tesla Semi's trailers: body FBX, skin, the vehicle script and its model script, one trailer a run. Stand-alone (no
 pzveh.py). TRAILERS below: 53 = the 53 ft dry van (Base.MinidoracatTesla_SemiTrailer; it alone writes the dual-tyre FBX
-and the mask / lights / wheel textures, the others' scripts name those), pup = the 28 ft one. White, no markings.
+and the mask / lights / wheel textures, the others' scripts name those), pup = the 28 ft one, container = a 40 ft high
+cube sea container on its skeleton chassis (box_body). No markings.
 
-    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/blender/semi_trailer/build.py [-- [53|pup] [render <dir>]]
+    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/blender/semi_trailer/build.py [-- [53|pup|container] [render <dir>]]
 
 A rebuild of 53 only changes its FBX's time stamp: put those files back (packs.json holds their hash).
 
@@ -29,6 +30,8 @@ PROTO = os.path.join(HERE, "proto_trailer.txt")  # the prototype's measured trai
 # Per trailer (metres; d = distance behind the nose). axles: one = two physics wheels (the Rear pair), two = four.
 # nose_up: (d, height) the collision floor is that high ahead of that d. The legs stand nearer a short trailer's axle,
 # so its parked nose dips further and would sit on the Semi's frame when it backs under (semi.md "慢慢倒車掛拖車")
+# stop: (d0, d1, h0, h1, width) one more collision box, only there to meet the Semi's jackknife stop posts where a van
+# 2.6 m wide does (semi.md 1): a narrower body would fold on past 80 degrees, where the coupling lets go
 TRAILERS = {
     # the prototype's T3 (do not change without a new stage-1 run)
     "53": dict(id="SemiTrailer", what="53 ft dry van", TL=16.154, axles=(12.47, 13.72), mass=400, stiff=40.0,
@@ -37,6 +40,10 @@ TRAILERS = {
     # the two wheels carries 0.44 of the weight instead of 0.22: twice the stiffness keeps the 53's ride height
     "pup": dict(id="SemiTrailerPup", what="28 ft dry van", TL=8.534, axles=(7.47,), mass=300, stiff=80.0,
                 cargo=500, uv1_cuts=2, nose_up=(2.10, 1.35)),
+    # Greenfield 40 ft gooseneck chassis plate, ISO 40 ft high cube box, as behind the Semis on tesla.com (2026)
+    "container": dict(id="SemiTrailerContainer", what="40 ft sea container on a skeleton chassis", TL=12.40, TW=2.438,
+                      axles=(9.75, 11.00), dual=0.91, mass=400, stiff=40.0, cargo=700, uv1_cuts=3, nose_up=(1.40, 1.28),
+                      stop=(1.60, 2.50, 1.50, 3.50, 2.60)),
 }
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if "TRAILER" not in globals():           # scripts/livery/export_pack.py sets it before it runs this source
@@ -54,8 +61,8 @@ NOSE_SHARE = 0.12                        # static load on the kingpin: COM 12 % 
 
 # ---- geometry (metres; d = distance behind the nose) ----
 R_TIRE, W_TIRE = 0.49, 0.27
-DUAL, DUAL_GAP = 0.925, 0.167            # dual pair centre (physics wheel), each tyre that far either side of it
-TL, TW, TH, T_FLOOR = P["TL"], 2.6, 4.115, 1.25
+DUAL, DUAL_GAP = P.get("dual", 0.925), 0.167   # dual pair centre (physics wheel), each tyre that far either side of it
+TL, TW, TH, T_FLOOR = P["TL"], P.get("TW", 2.6), 4.115, 1.25
 T_AX = P["axles"]
 KINGPIN, FIFTH_H = 0.914, 1.19
 LEG_D, LEG_LEN, LEG_W, LEG_X, LEG_LOW = 3.2, 0.3, 0.25, 0.9, 0.15
@@ -92,6 +99,10 @@ SWATCH = {   # sRGB 0..1
     "lens_l": (0.62, 0.05, 0.05), "lens_r": (0.62, 0.05, 0.05), "marker_r": (0.70, 0.08, 0.06),
     "marker_a": (0.95, 0.55, 0.08), "galv": (0.58, 0.60, 0.60), "plate": (0.16, 0.16, 0.17), "white": (0.90, 0.90, 0.89),
 }
+if TRAILER == "container":               # only append (at most 4): the mask and lights are the 53's, by cell
+    SWATCH.update({"box": (0.47, 0.17, 0.145), "high": (0.93, 0.72, 0.08)})
+COAT = "box" if TRAILER == "container" else "white"      # the body's paint; export_pack.py measures the shade by it
+ROOF_RGB = tuple(c * 1.06 for c in SWATCH["box"]) if TRAILER == "container" else (0.82, 0.83, 0.84)
 LENS_ZONE = {"lens_l": (0.50, 0.75, 0.00), "lens_r": (0.50, 0.25, 0.00)}   # mask StopLights L / R (vehicle_common.frag.h)
 LIT_RGB = (1.0, 0.12, 0.12)
 
@@ -325,6 +336,13 @@ def body():
         for a, b in (((s * (hw - 0.40), k0), (s * (hw - 0.02), k0 + 1.1)), ((s * (hw - 0.02), k0 + 1.1), (s * (hw - 0.02), k1))):
             m.slab(a, b, kz, kz + 0.06, s, "rubber")
             m.slab(a, b, kz + 0.06, T_FLOOR - 0.08, s, "frame")
+    gear(m)
+    return m.finish(NAME)
+
+
+def gear(m):
+    """What stands under every trailer: the landing gear, the axles, the mud flaps and the rear impact guard."""
+    hw = TW / 2
     # landing gear: outer tube, inner leg, sand shoe (the collision box: 0.25 x 0.30, bottom LEG_LOW), cross shaft,
     # brace to the main beam; gear box and crank handle on the curb (right) side
     for s in (-1, 1):
@@ -367,6 +385,132 @@ def body():
         a, b = sorted((s * 0.62, s * 0.72))
         m.box(a, b, bd - 0.04, bd + 0.04, 0.58, 1.0, "chassis", faces="xXyY")
         m.box(a, b, bd - 0.04, REAR - 0.06, 0.94, 1.0, "chassis", faces="xXyz")
+
+
+# ---------------- the sea container on its chassis ----------------
+BOX0, BOX1 = 0.06, 0.06 + 12.192         # the box, from (d) to: 40 ft; its height is T_FLOOR..TH (9 ft 6 in less 3 cm)
+POST, SILL, HEAD = 0.17, 0.16, 0.075     # corner post width, bottom rail and top rail height
+CAST = (0.178, 0.162, 0.118)             # ISO corner casting: along d, x, z
+WAVE, DEPTH = 0.278, 0.036               # side sheet: corrugation pitch and depth; flat out, slope in, flat in, slope out
+FLAT = ((0.0, 0), (0.26, 0), (0.50, 1), (0.76, 1), (1.0, 0))   # (share of the pitch, 1 = the inner plane)
+
+
+def waves(a, b, pitch=WAVE):
+    """The sheet from a to b: (position, 0 outer / 1 inner plane) of every fold."""
+    n = round((b - a) / pitch)
+    p = (b - a) / n
+    return [(a + (i + t) * p, deep) for i in range(n) for t, deep in FLAT[:-1]] + [(b, 0)]
+
+
+def box_body():
+    m = Mesh()
+    hw = TW / 2
+    z0, z1 = T_FLOOR + SILL, TH - HEAD
+    s0, s1 = BOX0 + POST, BOX1 - POST
+    for s, kind in ((-1, "side_l"), (1, "side_r")):
+        o = s * hw
+        # side sheet: real folds, so they catch the light and break the outline from every heading
+        fold = waves(s0, s1)
+        for (a, da), (b, db) in zip(fold, fold[1:]):
+            xa, xb = o - s * (0.006 + DEPTH * da), o - s * (0.006 + DEPTH * db)
+            m.quad([(xa, a, z0), (xb, b, z0), (xb, b, z1), (xa, a, z1)], (s, 0, 0), kind, smooth=False)
+        i = o - s * 0.06                 # rails and posts, flush with the outer folds
+        lo, hi = min(o, i), max(o, i)
+        side = {"x": kind, "X": kind}
+        for k in range(CUTS):
+            a, b = max(k * THIRD, s0), min((k + 1) * THIRD, s1)
+            m.box(lo, hi, a, b, T_FLOOR, z0, "box", faces=("x" if s < 0 else "X") + "Z", side_kind=side)
+            m.box(lo, hi, a, b, z1, TH - 0.012, "box", faces=("x" if s < 0 else "X") + "zZ", side_kind=side)
+        for a, b, inner_face in ((BOX0, s0, "y"), (s1, BOX1, "Y")):
+            m.box(min(o, o - s * POST), max(o, o - s * POST), a, b, T_FLOOR, TH - 0.012, "box",
+                  faces=("x" if s < 0 else "X") + ("yY" if inner_face == "y" else "Yy") + "Z",
+                  side_kind={**side, ("Y" if inner_face == "y" else "y"): "front" if inner_face == "y" else "rear"})
+        # corner castings, 5 mm proud, a dark hole in each outer face
+        for front in (True, False):
+            for zc in (T_FLOOR, TH - CAST[2]):
+                d0, d1 = (BOX0 - 0.005, BOX0 + CAST[0]) if front else (BOX1 - CAST[0], BOX1 + 0.005)
+                xo, xi = o + s * 0.005, o - s * CAST[1]
+                m.box(min(xo, xi), max(xo, xi), d0, d1, zc, zc + CAST[2], "box")
+                dc, zm = (d0 + d1) / 2, zc + CAST[2] / 2
+                xh = xo + s * 0.002
+                m.quad([(xh, dc - 0.05, zm - 0.03), (xh, dc + 0.05, zm - 0.03), (xh, dc + 0.05, zm + 0.03),
+                        (xh, dc - 0.05, zm + 0.03)], (s, 0, 0), "plate")
+                xm, dh = (xo + xi) / 2, d0 - 0.002 if front else d1 + 0.002
+                m.quad([(xm - 0.04, dh, zm - 0.03), (xm + 0.04, dh, zm - 0.03), (xm + 0.04, dh, zm + 0.03),
+                        (xm - 0.04, dh, zm + 0.03)], (0, 1 if front else -1, 0), "plate")
+            # the high cube's yellow and black corner marks on the top rail
+            for j in range(6):
+                a = BOX0 + 0.20 + 0.06 * j if front else BOX1 - 0.26 - 0.06 * j
+                x = o + s * 0.002
+                m.quad([(x, a, z1 + 0.008), (x, a + 0.06, z1 + 0.008), (x, a + 0.06, TH - 0.018), (x, a, TH - 0.018)],
+                       (s, 0, 0), "plate" if j % 2 else "high")
+    # front wall: folds along x between the posts, sill and header
+    xi = hw - POST
+    fold = waves(-xi, xi, 0.25)
+    for (a, da), (b, db) in zip(fold, fold[1:]):
+        m.quad([(a, BOX0 + 0.006 + DEPTH * da, z0), (b, BOX0 + 0.006 + DEPTH * db, z0), (b, BOX0 + 0.006 + DEPTH * db, z1),
+                (a, BOX0 + 0.006 + DEPTH * da, z1)], (0, 1, 0), "front")
+    m.box(-xi, xi, BOX0, BOX0 + 0.06, T_FLOOR, z0, "box", faces="YZ", side_kind={"Y": "front"})
+    m.box(-xi, xi, BOX0, BOX0 + 0.06, z1, TH - 0.012, "box", faces="YzZ", side_kind={"Y": "front"})
+    # roof (its shallow cross folds are painted) and the floor's underside
+    for k in range(CUTS):
+        a, b = max(k * THIRD, BOX0), min((k + 1) * THIRD, BOX1)
+        m.quad([(-hw + 0.06, a, TH - 0.014), (hw - 0.06, a, TH - 0.014), (hw - 0.06, b, TH - 0.014), (-hw + 0.06, b, TH - 0.014)],
+               (0, 0, 1), "roof")
+        m.quad([(-hw, a, T_FLOOR), (hw, a, T_FLOOR), (hw, b, T_FLOOR), (-hw, b, T_FLOOR)], (0, 0, -1), "under")
+    # doors 3 cm in from the frame, sill and header; two lock rods a leaf with cams and a handle, hinges on the posts
+    door = BOX1 - 0.03
+    m.quad([(-xi, door, T_FLOOR), (xi, door, T_FLOOR), (xi, door, TH - 0.012), (-xi, door, TH - 0.012)], (0, -1, 0), "rear")
+    m.box(-xi, xi, door, BOX1, T_FLOOR, T_FLOOR + 0.12, "box", faces="yZ", side_kind={"y": "rear"})
+    m.box(-xi, xi, door, BOX1, TH - 0.13, TH - 0.012, "box", faces="yzZ", side_kind={"y": "rear"})
+    for xc in (-0.82, -0.27, 0.27, 0.82):
+        m.box(xc - 0.018, xc + 0.018, door, door + 0.055, T_FLOOR + 0.05, TH - 0.06, "galv", faces="xXyzZ")
+        for zc in (T_FLOOR + 0.07, TH - 0.08):
+            m.box(xc - 0.055, xc + 0.055, door, door + 0.05, zc - 0.035, zc + 0.035, "steel", faces="xXyzZ")
+        for zc in (T_FLOOR + 0.75, TH - 0.75):
+            m.box(xc - 0.05, xc + 0.05, door, door + 0.045, zc - 0.03, zc + 0.03, "box", faces="xXyzZ")
+        hx = xc + (0.24 if abs(xc) > 0.5 else -0.24) * (1 if xc < 0 else -1)
+        m.box(min(xc, hx), max(xc, hx), door + 0.05, door + 0.075, 2.02, 2.06, "galv", faces="xXyzZ")
+    for s in (-1, 1):
+        for zc in (1.62, 2.30, 3.00, 3.70):
+            a, b = sorted((s * (xi - 0.13), s * (xi + 0.02)))
+            m.box(a, b, door, BOX1 + 0.012, zc - 0.05, zc + 0.05, "box", faces="xXyzZ")
+    # chassis: the coupler plate with the kingpin and the front bolster, the shallow gooseneck beams, stepping down to
+    # the main beams behind the Semi's frame; crossmembers and outriggers; the rear bolster with the lamps
+    m.box(-0.62, 0.62, 0.22, 1.9, FIFTH_H, T_FLOOR, "plate", faces="xXyYz")
+    m.box(-0.045, 0.045, KINGPIN - 0.045, KINGPIN + 0.045, FIFTH_H - 0.07, FIFTH_H, "steel", faces="xXyYz")
+    m.box(-hw, hw, 0.0, 0.22, FIFTH_H - 0.04, T_FLOOR - 0.002, "chassis")
+    neck, step = 2.35, 2.75
+    for s in (-1, 1):
+        a, b = sorted((s * 0.44, s * 0.58))
+        m.box(a, b, 1.9, neck, 1.10, T_FLOOR, "chassis", faces="xXYz")
+        for x, nx in ((a, -1), (b, 1)):
+            m.quad([(x, neck, 1.10), (x, step, 0.93), (x, step, T_FLOOR), (x, neck, T_FLOOR)], (nx, 0, 0), "chassis")
+        m.quad([(a, neck, 1.10), (b, neck, 1.10), (b, step, 0.93), (a, step, 0.93)], (0, 1, -1), "chassis")
+        m.box(a, b, step, REAR - 0.25, 0.93, T_FLOOR, "chassis", faces="xXyz")
+        m.box(a - 0.03, b + 0.03, step, REAR - 0.25, 0.93, 0.95, "chassis", faces="xXzZ")    # lower flange
+        # tape on a side bar at the box's edge, on outriggers
+        xo, xi2 = s * (hw - 0.03), s * (hw - 0.09)
+        m.box(min(xo, xi2), max(xo, xi2), step, REAR - 0.25, 1.13, 1.21, "chassis", faces="xXyYz")
+        m.tape(xo + s * 0.002, step + 0.1, REAR - 0.3, 1.145, 1.195, s, gap=sum(TAPE))
+        for dd, kind in ((step + 0.04, "marker_a"), (TL / 2, "marker_a"), (REAR - 0.12, "marker_r")):
+            a2, b2 = sorted((xo, s * (hw + 0.01)))
+            m.box(a2, b2, dd - 0.05, dd + 0.05, 1.145, 1.195, kind)
+    for dd in np.arange(step + 0.05, REAR - 0.3, 1.3):
+        m.box(-0.44, 0.44, dd - 0.05, dd + 0.05, 1.0, 1.18, "chassis", faces="yYz")
+        for s in (-1, 1):
+            a, b = sorted((s * 0.58, s * (hw - 0.09)))
+            m.box(a, b, dd - 0.04, dd + 0.04, 1.10, 1.20, "chassis", faces="yYzZ")
+    m.box(-hw - 0.01, hw + 0.01, REAR - 0.25, TL, 1.0, T_FLOOR - 0.004, "chassis")
+    m.tape_x(TL + 0.002, -0.72, 0.72, 1.10, 1.17)
+    for x in (-0.15, 0.0, 0.15):
+        m.box(x - 0.04, x + 0.04, TL, TL + 0.02, 1.185, 1.225, "marker_r", faces="xXyzZ")
+    for s, lens in ((-1, "lens_l"), (1, "lens_r")):
+        for xc in (0.83, 1.04):
+            m.box(s * xc - 0.08, s * xc + 0.08, TL, TL + 0.025, 1.06, 1.19, lens, faces="xXyzZ")
+        for dc in (0.11, REAR - 0.17):   # twist locks under the corner castings
+            m.box(s * (hw - 0.09) - 0.05, s * (hw - 0.09) + 0.05, dc - 0.05, dc + 0.05, T_FLOOR - 0.02, T_FLOOR + 0.02, "steel")
+    gear(m)
     return m.finish(NAME)
 
 
@@ -479,6 +623,37 @@ def lines(t, at, width):
     return (np.abs(t[..., None] - np.asarray(at)) < width / 2).any(-1)
 
 
+def box_skin(px):
+    """The container's five faces: one red brown coat, the folds' inner sheet and slopes shaded, road grime low down."""
+    n, coat, hw = px.shape[0], np.array(SWATCH[COAT], np.float32), TW / 2
+
+    def shade(t, a, b, pitch):           # the folds of waves(a, b, pitch) along t
+        s = ((t - a) / ((b - a) / round((b - a) / pitch))) % 1
+        return np.where((t < a) | (t > b), 1, np.where(s < FLAT[1][0], 1.04, np.where((s > FLAT[2][0]) & (s < FLAT[3][0]), 0.80, 0.90)))
+    for rect in (SIDE_L_UV, SIDE_R_UV, FRONT_UV, REAR_UV):
+        sl, (u, v) = region(n, rect)
+        z = T_FLOOR + v * (TH - T_FLOOR)
+        c = np.broadcast_to(coat, z.shape + (3,)).copy()
+        sheet = (z > T_FLOOR + SILL) & (z < TH - HEAD)
+        if rect in (SIDE_L_UV, SIDE_R_UV):
+            f = shade(u * TL, BOX0 + POST, BOX1 - POST, WAVE)
+        elif rect is FRONT_UV:
+            f = shade(u * TW - hw, -hw + POST, hw - POST, 0.25)
+        else:                            # doors: shallow cross ribs, black seals round and between the leaves
+            x = u * TW - hw
+            f = np.where(lines(z, np.arange(T_FLOOR + 0.42, TH - 0.3, 0.42), 0.09), 0.86, 1.0)
+            leaf = (np.abs(x) < hw - POST) & (z > T_FLOOR + 0.12) & (z < TH - 0.13)
+            seal = leaf & ((np.abs(x) < 0.02) | (np.abs(x) > hw - POST - 0.035) | (z < T_FLOOR + 0.155) | (z > TH - 0.165))
+            f, sheet = np.where(seal, 0.22, f), leaf
+        c *= np.where(sheet, f, 1.0)[..., None]
+        c *= (1 - 0.18 * np.clip((T_FLOOR + 0.55 - z) / 0.55, 0, 1))[..., None]
+        px[sl][..., :3] = c
+    sl, (u, v) = region(n, ROOF_UV)
+    c = np.broadcast_to(np.array(ROOF_RGB, np.float32), u.shape + (3,)).copy()
+    c[((u * TL) / 0.21) % 1 < 0.4] *= 0.88
+    px[sl][..., :3] = c
+
+
 def skin(n=SKIN_SIZE):
     px = np.zeros((n, n, 4), np.float32)
     px[..., :3], px[..., 3] = 0.5, 1.0
@@ -498,7 +673,7 @@ def skin(n=SKIN_SIZE):
     # roof: translucent-white panel with the roof bows every 0.6 m
     sl, (u, v) = region(n, ROOF_UV)
     d = u * TL
-    c = np.broadcast_to(np.array((0.82, 0.83, 0.84), np.float32), d.shape + (3,)).copy()
+    c = np.broadcast_to(np.array(ROOF_RGB, np.float32), d.shape + (3,)).copy()
     c[lines(d, np.arange(0.3, TL, 0.6), 0.05)] *= 0.90
     px[sl][..., :3] = c
     # rear doors: two leaves meeting at the middle (dark gap), edge shadows at the frame, grime at the bottom
@@ -517,6 +692,8 @@ def skin(n=SKIN_SIZE):
     c = np.broadcast_to(white, z.shape + (3,)).copy()
     c *= (1 - 0.15 * np.clip((T_FLOOR + 0.6 - z) / 0.6, 0, 1))[..., None]
     px[sl][..., :3] = c
+    if TRAILER == "container":
+        box_skin(px)                     # over the van's faces
     for name, rgb in SWATCH.items():
         su, sv = swatch_uv(name)
         h = SW_CELL / 2
@@ -654,6 +831,9 @@ def vehicle_script():
     if P["nose_up"]:                    # the floor behind the raised nose, back at T_FLOOR (into the main box)
         a = P["nose_up"][0]
         out += pbox(0, zc - (a + TL) / 2, TW, TL - a, T_FLOOR, 2.0, cz)
+    if P.get("stop"):
+        a, b, h0, h1, w = P["stop"]
+        out += pbox(0, zc - (a + b) / 2, w, b - a, h0, h1, cz)
     for nm, z in axles:
         for side, s in (("Left", 1), ("Right", -1)):
             out += wheel_lines(nm + side, nm == "Front", s * DUAL, z)
@@ -816,7 +996,7 @@ if NAME == SHARED:
     save_png(NAME + "_mask", mask)
     save_png(NAME + "_lights", lit)
     save_png(NAME + "_wheel", wheel_tex())
-body_ob, wheel_ob = body(), wheel()
+body_ob, wheel_ob = box_body() if TRAILER == "container" else body(), wheel()
 for o in (body_ob, wheel_ob) if NAME == SHARED else (body_ob,):
     export(o)
     print("FACES", o.name, "polygons %d triangles %d" % faces(o))

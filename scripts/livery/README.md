@@ -20,7 +20,7 @@ Offline 2D orthographic-view to 2048x2048 UV0 vehicle skin and B42 livery mod pa
 
 ## Export a Vehicle Pack
 
-Supported `--car` names: `model_y`, `model_yl`, `model_3`, `model_s`, `model_x`, `cybertruck`, `roadster`, `roadster2`, `cybercab`, `semi`, `semi_trailer`, `semi_trailer_pup`.
+Supported `--car` names: `model_y`, `model_yl`, `model_3`, `model_s`, `model_x`, `cybertruck`, `roadster`, `roadster2`, `cybercab`, `semi`, `semi_trailer`, `semi_trailer_pup`, `semi_trailer_container`.
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_pack.py -- --car cybertruck --out temp/livery-packs/cybertruck

@@ -27,7 +27,7 @@ __classmetatables = { [IsoWorld.class] = { __index = methods } }
 local function vec(x, y, z) return { x = function() return x end, y = function() return y end, z = function() return z end } end
 local DIMS = { ["Base.MinidoracatTesla_Semi"] = { 2.079, 6.492, -0.601 }, ["Base.MinidoracatTesla_SemiTrailer"] = { 2.148, 13.343, 2.937 } }
 -- the other trailers' from their own scripts
-for _, name in ipairs({ "MinidoracatTesla_SemiTrailerPup" }) do
+for _, name in ipairs({ "MinidoracatTesla_SemiTrailerPup", "MinidoracatTesla_SemiTrailerContainer" }) do
     local f = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/vehicles/" .. name .. ".txt"))
     local txt = f:read("*a")
     f:close()
@@ -137,7 +137,7 @@ H.setRand(0.5) -- ZombRand: E / W and N / S pick the second, no alarm, no rust
 H.side(false, true) -- a dedicated server until the single player section
 H.require("MinidoracatTesla/SemiSpawn")
 local S = T.SemiSpawn
-local SEMI, TRAILER, PUP = S.CARS[1], S.CARS[2], S.CARS[3]
+local SEMI, TRAILER, PUP, CONTAINER = S.CARS[1], S.CARS[2], S.CARS[3], S.CARS[4]
 
 H.section("semi spawn: the lots")
 check(S.installed, "the registerVehiclesZone wrap is in")
@@ -195,16 +195,17 @@ for _, car in ipairs(S.CARS) do
         car.key .. ": the same length facing either way (" .. n1 - n0 + 1 .. "), its body within S.NEAR of its position")
 end
 check(PUP.key == "pup" and PUP.need == 8, "the 28 ft trailer: lots of 8 or longer, the Semi's (" .. tostring(PUP.need) .. ")")
+check(CONTAINER.key == "container" and CONTAINER.need == 11, "the 40 ft container: 11 or longer (" .. tostring(CONTAINER.need) .. ")")
 local function lotsIn(wx, wy)
     local t, l = {}, S.byChunk[wx * 100000 + wy] or {}
     for i = 1, #l, 2 do t[#t + 1] = S.CARS[l[i + 1]].key .. "@" .. S.zones[l[i]].x end
     return table.concat(t, " ")
 end
-check(lotsIn(12, 12) == "semi@100 trailer@100 pup@100" and lotsIn(19, 13) == "semi@100 trailer@100 pup@100",
+check(lotsIn(12, 12) == "semi@100 trailer@100 pup@100 container@100" and lotsIn(19, 13) == lotsIn(12, 12),
     "the 60 x 5 lot: every car, in every chunk it touches (" .. lotsIn(12, 12) .. ")")
 check(lotsIn(112, 12) == "" and lotsIn(125, 12) == "", "too short (7) or too narrow: no lot")
-check(lotsIn(37, 12) == "semi@300 pup@300", "a 10 x 5 lot: not the 53 ft trailer")
-check(lotsIn(187, 12) == "semi@1500 pup@1500" and lotsIn(200, 12) == "semi@1600 trailer@1600 pup@1600",
+check(lotsIn(37, 12) == "semi@300 pup@300", "a 10 x 5 lot: not the 53 ft trailer, not the container")
+check(lotsIn(187, 12) == "semi@1500 pup@1500 container@1500" and lotsIn(200, 12) == "semi@1600 trailer@1600 pup@1600 container@1600",
     "14 long: not the 53 ft trailer; 15 long: it too")
 
 H.section("semi spawn: the roll")
@@ -465,7 +466,7 @@ check(T.semiSpawnPct() == 1.5, "unset: 1.5%")
 H.section("semi spawn: the other trailers' own roll and switch (SemiOtherTrailersSpawnChance)")
 do
     local SV = SandboxVars.MinidoracatTesla
-    local kP, n0 = S.lotKey(S.zones[1], PUP), #placed
+    local kP, kC, n0 = S.lotKey(S.zones[1], PUP), S.lotKey(S.zones[1], CONTAINER), #placed
     -- an old save: the 60 x 5 lot is done for the Semi and the 53 ft trailer
     check(done()[k1] == S.RULES and done()[S.lotKey(S.zones[1], TRAILER)] == S.RULES and done()[kP] == nil, "fixture: a lot of an old save")
     setMods({})
@@ -477,17 +478,21 @@ do
     check(queued() == 0 and T.semiOtherSpawnPct() == 0, "the Semi's chance 0: the other trailers off with it")
     SV.SemiSpawnChance = 100
     H.fire("LoadChunk", chunkAt(96, 96))
-    check(queued() == 1 and S.queue[kP], "on: the lot rolls for the 28 ft trailer alone")
+    check(queued() == 2 and S.queue[kP] and S.queue[kC], "on: the lot rolls for each of the other trailers, not again for the released two")
     SV.SemiOtherTrailersSpawnChance = 0
     H.fire("EveryOneMinute")
     check(queued() == 0 and done()[kP] == nil, "turned down while it waits: off the queue, not done")
     SV.SemiOtherTrailersSpawnChance = 100
     H.fire("LoadChunk", chunkAt(96, 96))
     settleTick()
-    local p = placed[#placed]
-    local f = { S.footprint(p.x, p.y, p.dir, PUP) }
-    check(#placed == n0 + 1 and p.script == PUP.script and f[1] >= 100 and f[3] <= 159 and done()[kP] == S.RULES and queued() == 0,
-        "put down inside the lot, done under its own key")
+    H.fire("EveryOneMinute")
+    local ok = #placed == n0 + 2 and queued() == 0 and done()[kP] == S.RULES and done()[kC] == S.RULES
+    for i, car in ipairs({ PUP, CONTAINER }) do
+        local p = placed[n0 + i]
+        local f = { S.footprint(p.x, p.y, p.dir, car) }
+        ok = ok and p.script == car.script and f[1] >= 100 and f[3] <= 159
+    end
+    check(ok, "each put down inside the lot, one a minute, done under its own key")
     H.fire("LoadChunk", chunkAt(96, 96))
     check(queued() == 0, "the lot loads again: once only")
     -- one lot, room for one, both rolled a hit in the same load: the older car goes first
@@ -495,17 +500,17 @@ do
     check(queued() == 2, "a Semi and a 28 ft trailer queued for the 10 long lot")
     settleTick()
     H.fire("EveryOneMinute")
-    check(#placed == n0 + 2 and placed[#placed].script == SEMI.script and done()[S.lotKey(S.zones[15], PUP)] == S.RULES and queued() == 0,
+    check(#placed == n0 + 3 and placed[#placed].script == SEMI.script and done()[S.lotKey(S.zones[15], PUP)] == S.RULES and queued() == 0,
         "the Semi takes it as before the new trailer existed; no room for the trailer")
     -- what people put on an old lot: blocks a car added later, the released two as they were
     setMods({ ["1,1"] = { crop = true }, ["2,1"] = { gen = true }, ["3,1"] = { chair = true }, ["4,1"] = { paint = true } })
-    local ok = true
+    ok = true
     for x = 1, 3 do ok = ok and not S.free(square(x, 1), PUP.other) and S.free(square(x, 1), SEMI.other) end
     check(ok and S.free(square(4, 1), PUP.other), "a crop, a generator, furniture: no room for the new trailer; road paint is")
     setMods({ ["505,102"] = { crop = true } }) -- under every place the trailer could take on the 10 long lot
     H.fire("LoadChunk", chunkAt(496, 96))
     settleTick()
-    check(#placed == n0 + 2 and done()[S.lotKey(S.zones[5], PUP)] == S.RULES, "a crop on the lot: nothing over it")
+    check(#placed == n0 + 3 and done()[S.lotKey(S.zones[5], PUP)] == S.RULES, "a crop on the lot: nothing over it")
     setMods({})
     SV.SemiSpawnChance, SV.SemiOtherTrailersSpawnChance = nil, nil
     check(T.semiOtherSpawnPct() == 1.5, "unset: 1.5%")

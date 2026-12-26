@@ -13,7 +13,7 @@
     "Sandbox_MinidoracatTesla_SemiSpawnChance": "Semi와 트레일러 출현 확률",
     "Sandbox_MinidoracatTesla_SemiSpawnChance_tooltip": "세계의 긴 주차장마다 한 번씩 판정해 이 확률(%%)로 Tesla Semi가 주차됩니다. 53피트 트레일러는 그 두 배의 확률로 따로 판정하며, 둘이 연결된 채로 나오지 않습니다.\n빈 땅에만 놓입니다: 안전가옥, 벽, 나무, 차량, 플레이어가 지었거나 놓은 물건 위에는 놓지 않습니다. 기존 저장에서 이미 탐험한 곳에도 한 번 나옵니다.\n0 = 나오지 않음. Semi의 다른 트레일러도 나오지 않습니다.\n기본값 1.5.",
     "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance": "Semi의 다른 트레일러 출현 확률",
-    "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance_tooltip": "Semi의 다른 트레일러(28피트 박스)를 종류마다, 길이가 충분한 주차장마다 한 번씩 이 확률(%%)로 판정합니다. Semi와 53피트 트레일러와는 따로 판정하므로 전체 수가 늘어납니다.\n그 둘처럼 빈 땅에만 놓입니다. 기존 저장에서 이미 탐험한 곳에도 한 번 나옵니다.\n0 = 나오지 않음. \"Semi와 트레일러 출현 확률\"이 0이면 역시 나오지 않습니다.\n기본값 1.5.",
+    "Sandbox_MinidoracatTesla_SemiOtherTrailersSpawnChance_tooltip": "Semi의 다른 트레일러(28피트 박스, 40피트 컨테이너)를 종류마다, 길이가 충분한 주차장마다 한 번씩 이 확률(%%)로 판정합니다. Semi와 53피트 트레일러와는 따로 판정하므로 전체 수가 늘어납니다.\n그 둘처럼 빈 땅에만 놓입니다. 기존 저장에서 이미 탐험한 곳에도 한 번 나옵니다.\n0 = 나오지 않음. \"Semi와 트레일러 출현 확률\"이 0이면 역시 나오지 않습니다.\n기본값 1.5.",
     "Sandbox_MinidoracatTesla_RangeMultiplier": "주행 거리 배율",
     "Sandbox_MinidoracatTesla_RangeMultiplier_tooltip": "배터리를 가득 채웠을 때 달릴 수 있는 거리입니다(0.25~10).\n1.0 = 같은 등급의 기본 차량이 연료를 가득 채웠을 때와 같은 거리, 2.0 = 그 두 배.\n기본 게임의 「차량 연료 소비량」에도 연동됩니다: 그 설정이 2면 절반 거리, 0이면 주행 시 전기를 쓰지 않습니다.",
     "Sandbox_MinidoracatTesla_ChargeSpeedMultiplier": "충전 속도 배율",
