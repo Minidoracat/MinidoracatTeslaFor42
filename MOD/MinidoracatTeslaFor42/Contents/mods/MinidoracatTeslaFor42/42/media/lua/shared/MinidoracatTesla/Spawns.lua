@@ -11,7 +11,7 @@
 -- in a lot), at 1, never the "good" zone.
 -- The Roadster Rocket (plan-roadster2-1124): the new Roadster's top version, rarer than the 2.5 Sport: the "good" zone
 -- only, at 1, the lowest weight here.
--- The Semi and its trailer are not in these tables: the server puts them down itself (server SemiSpawn.lua).
+-- The Semi and its trailers are not in these tables: the server puts them down itself (server SemiSpawn.lua).
 -- The five rare cars (Model S, Model X, Cybertruck, Roadster 2.5 Sport, Roadster Rocket) also get a tiny parking-stall
 -- weight (user 2026-12-09: "not doubled, a small chance in the normal zones"): about 20,600 stalls on the vanilla map
 -- park ~3,350 cars, so 0.02 is ~0.6 of each car per map and lifts a whole-map find from 30% to 62%; the Rocket gets

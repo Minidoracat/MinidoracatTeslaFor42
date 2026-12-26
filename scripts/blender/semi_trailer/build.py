@@ -402,6 +402,12 @@ def waves(a, b, pitch=WAVE):
     return [(a + (i + t) * p, deep) for i in range(n) for t, deep in FLAT[:-1]] + [(b, 0)]
 
 
+def painted(kind, **over):
+    """side_kind of a steel part in the box's paint: every face on that island (over: some on another), so a livery's
+    colour covers it; a swatch keeps the factory colour."""
+    return {**dict.fromkeys("xXyYzZ", kind), **over}
+
+
 def box_body():
     m = Mesh()
     hw = TW / 2
@@ -416,21 +422,21 @@ def box_body():
             m.quad([(xa, a, z0), (xb, b, z0), (xb, b, z1), (xa, a, z1)], (s, 0, 0), kind, smooth=False)
         i = o - s * 0.06                 # rails and posts, flush with the outer folds
         lo, hi = min(o, i), max(o, i)
-        side = {"x": kind, "X": kind}
         for k in range(CUTS):
             a, b = max(k * THIRD, s0), min((k + 1) * THIRD, s1)
-            m.box(lo, hi, a, b, T_FLOOR, z0, "box", faces=("x" if s < 0 else "X") + "Z", side_kind=side)
-            m.box(lo, hi, a, b, z1, TH - 0.012, "box", faces=("x" if s < 0 else "X") + "zZ", side_kind=side)
-        for a, b, inner_face in ((BOX0, s0, "y"), (s1, BOX1, "Y")):
+            m.box(lo, hi, a, b, T_FLOOR, z0, "box", faces=("x" if s < 0 else "X") + "Z", side_kind=painted(kind))
+            m.box(lo, hi, a, b, z1, TH - 0.012, "box", faces=("x" if s < 0 else "X") + "zZ",
+                  side_kind=painted(kind, Z="roof"))
+        for a, b, end in ((BOX0, s0, {"Y": "front"}), (s1, BOX1, {"y": "rear"})):
             m.box(min(o, o - s * POST), max(o, o - s * POST), a, b, T_FLOOR, TH - 0.012, "box",
-                  faces=("x" if s < 0 else "X") + ("yY" if inner_face == "y" else "Yy") + "Z",
-                  side_kind={**side, ("Y" if inner_face == "y" else "y"): "front" if inner_face == "y" else "rear"})
+                  faces=("x" if s < 0 else "X") + "yYZ", side_kind=painted(kind, Z="roof", **end))
         # corner castings, 5 mm proud, a dark hole in each outer face
         for front in (True, False):
             for zc in (T_FLOOR, TH - CAST[2]):
                 d0, d1 = (BOX0 - 0.005, BOX0 + CAST[0]) if front else (BOX1 - CAST[0], BOX1 + 0.005)
                 xo, xi = o + s * 0.005, o - s * CAST[1]
-                m.box(min(xo, xi), max(xo, xi), d0, d1, zc, zc + CAST[2], "box")
+                m.box(min(xo, xi), max(xo, xi), d0, d1, zc, zc + CAST[2], "box",
+                      side_kind=painted(kind, Z="roof", **({"Y": "front"} if front else {"y": "rear"})))
                 dc, zm = (d0 + d1) / 2, zc + CAST[2] / 2
                 xh = xo + s * 0.002
                 m.quad([(xh, dc - 0.05, zm - 0.03), (xh, dc + 0.05, zm - 0.03), (xh, dc + 0.05, zm + 0.03),
@@ -450,8 +456,8 @@ def box_body():
     for (a, da), (b, db) in zip(fold, fold[1:]):
         m.quad([(a, BOX0 + 0.006 + DEPTH * da, z0), (b, BOX0 + 0.006 + DEPTH * db, z0), (b, BOX0 + 0.006 + DEPTH * db, z1),
                 (a, BOX0 + 0.006 + DEPTH * da, z1)], (0, 1, 0), "front")
-    m.box(-xi, xi, BOX0, BOX0 + 0.06, T_FLOOR, z0, "box", faces="YZ", side_kind={"Y": "front"})
-    m.box(-xi, xi, BOX0, BOX0 + 0.06, z1, TH - 0.012, "box", faces="YzZ", side_kind={"Y": "front"})
+    m.box(-xi, xi, BOX0, BOX0 + 0.06, T_FLOOR, z0, "box", faces="YZ", side_kind=painted("front"))
+    m.box(-xi, xi, BOX0, BOX0 + 0.06, z1, TH - 0.012, "box", faces="YzZ", side_kind=painted("front", Z="roof"))
     # roof (its shallow cross folds are painted) and the floor's underside
     for k in range(CUTS):
         a, b = max(k * THIRD, BOX0), min((k + 1) * THIRD, BOX1)
@@ -461,20 +467,21 @@ def box_body():
     # doors 3 cm in from the frame, sill and header; two lock rods a leaf with cams and a handle, hinges on the posts
     door = BOX1 - 0.03
     m.quad([(-xi, door, T_FLOOR), (xi, door, T_FLOOR), (xi, door, TH - 0.012), (-xi, door, TH - 0.012)], (0, -1, 0), "rear")
-    m.box(-xi, xi, door, BOX1, T_FLOOR, T_FLOOR + 0.12, "box", faces="yZ", side_kind={"y": "rear"})
-    m.box(-xi, xi, door, BOX1, TH - 0.13, TH - 0.012, "box", faces="yzZ", side_kind={"y": "rear"})
+    m.box(-xi, xi, door, BOX1, T_FLOOR, T_FLOOR + 0.12, "box", faces="yZ", side_kind=painted("rear"))
+    m.box(-xi, xi, door, BOX1, TH - 0.13, TH - 0.012, "box", faces="yzZ", side_kind=painted("rear", Z="roof"))
     for xc in (-0.82, -0.27, 0.27, 0.82):
         m.box(xc - 0.018, xc + 0.018, door, door + 0.055, T_FLOOR + 0.05, TH - 0.06, "galv", faces="xXyzZ")
         for zc in (T_FLOOR + 0.07, TH - 0.08):
             m.box(xc - 0.055, xc + 0.055, door, door + 0.05, zc - 0.035, zc + 0.035, "steel", faces="xXyzZ")
         for zc in (T_FLOOR + 0.75, TH - 0.75):
-            m.box(xc - 0.05, xc + 0.05, door, door + 0.045, zc - 0.03, zc + 0.03, "box", faces="xXyzZ")
+            m.box(xc - 0.05, xc + 0.05, door, door + 0.045, zc - 0.03, zc + 0.03, "box", faces="xXyzZ",
+                  side_kind=painted("rear"))
         hx = xc + (0.24 if abs(xc) > 0.5 else -0.24) * (1 if xc < 0 else -1)
         m.box(min(xc, hx), max(xc, hx), door + 0.05, door + 0.075, 2.02, 2.06, "galv", faces="xXyzZ")
     for s in (-1, 1):
         for zc in (1.62, 2.30, 3.00, 3.70):
             a, b = sorted((s * (xi - 0.13), s * (xi + 0.02)))
-            m.box(a, b, door, BOX1 + 0.012, zc - 0.05, zc + 0.05, "box", faces="xXyzZ")
+            m.box(a, b, door, BOX1 + 0.012, zc - 0.05, zc + 0.05, "box", faces="xXyzZ", side_kind=painted("rear"))
     # chassis: the coupler plate with the kingpin and the front bolster, the shallow gooseneck beams, stepping down to
     # the main beams behind the Semi's frame; crossmembers and outriggers; the rear bolster with the lamps
     m.box(-0.62, 0.62, 0.22, 1.9, FIFTH_H, T_FLOOR, "plate", faces="xXyYz")
@@ -988,6 +995,11 @@ def faces(ob):
     return len(ob.data.polygons), tris
 
 
+def trailer_body():
+    """This trailer's body (also export_pack.py's templates)."""
+    return box_body() if TRAILER == "container" else body()
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(VEH_DIR, exist_ok=True)
 save_png(NAME, skin())
@@ -996,7 +1008,7 @@ if NAME == SHARED:
     save_png(NAME + "_mask", mask)
     save_png(NAME + "_lights", lit)
     save_png(NAME + "_wheel", wheel_tex())
-body_ob, wheel_ob = box_body() if TRAILER == "container" else body(), wheel()
+body_ob, wheel_ob = trailer_body(), wheel()
 for o in (body_ob, wheel_ob) if NAME == SHARED else (body_ob,):
     export(o)
     print("FACES", o.name, "polygons %d triangles %d" % faces(o))

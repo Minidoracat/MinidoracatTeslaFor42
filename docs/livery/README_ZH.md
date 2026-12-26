@@ -367,7 +367,7 @@ end
 
 ### Semi 與拖車
 
-Tesla Semi 與 53 呎半拖車不走 `VehicleZoneDistribution`（原版車位太短），所以不要把它們加進那張表；Tesla Collection 會自己在夠長的停車場放置，放車時從 `MinidoracatTeslaAPI.semiSpawns` 抽選要生成的腳本（需要 Tesla Collection `42.22.2-0.19.0` 以上）：
+Tesla Semi 與它的拖車不走 `VehicleZoneDistribution`（原版車位太短），所以不要把它們加進那張表；Tesla Collection 會自己在夠長的停車場放置，放車時從 `MinidoracatTeslaAPI.semiSpawns` 抽選要生成的腳本（需要 Tesla Collection `42.22.2-0.19.0` 以上）：
 
 ```lua
 require "MinidoracatTesla/API"
@@ -382,8 +382,8 @@ if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
 end
 ```
 
-- 28 呎拖車和 40 呎貨櫃各有自己的表：`API.semiSpawns.pup` 放 `MinidoracatTesla_SemiTrailerPup` 的外觀，`API.semiSpawns.container` 放 `MinidoracatTesla_SemiTrailerContainer` 的外觀；舊版沒有這兩張表，寫之前先用 `if API.semiSpawns.pup then`、`if API.semiSpawns.container then` 守衛。
-- 原廠 Semi 與拖車預設各是 `spawnChance = 100`。伺服器在每次放車當下才讀 `API.semiSpawns.<semi|trailer>.vehicles`（寫在檔案最外層或在 `OnInitGlobalModData` 調整權重都可以），並依 `spawnChance` 的比例抽選（支援浮點權重、上限 `1000000`；設為 `0` 以下會安靜停用該列）。
+- 28 呎拖車和 40 呎貨櫃各有自己的表：`API.semiSpawns.pup` 放 `MinidoracatTesla_SemiTrailerPup` 的外觀，`API.semiSpawns.container` 放 `MinidoracatTesla_SemiTrailerContainer` 的外觀；舊版沒有這兩張表，寫之前先用 `if API.semiSpawns.pup then`、`if API.semiSpawns.container then` 守衛。這兩款的車身範本也是同一版才有，守衛擋不住腳本：在舊版上，用它們的外觀讀不到車身，所以外觀包要註明需要有這兩款拖車的 Tesla Collection。
+- 原廠 Semi 與拖車預設各是 `spawnChance = 100`。伺服器在每次放車當下才讀 `API.semiSpawns.<semi|trailer|pup|container>.vehicles`（寫在檔案最外層或在 `OnInitGlobalModData` 調整權重都可以），並依 `spawnChance` 的比例抽選（支援浮點權重、上限 `1000000`；設為 `0` 以下會安靜停用該列）。
 - 只有腳本是該原廠車或其已登記的外觀才算合格；如果沒有合格列，會退回原廠車。
 - 寫之前先以 `API.semiSpawns` 與 `API.baseOf(...)` 守衛：在沒有 `semiSpawns` 的舊版 Tesla Collection 上會安全略過 Semi 與拖車列，不影響其他車款生成。
 - 放下你的外觀時，伺服器 log 的 `semi spawn: placed at ...` 那行結尾會加 `as <腳本>`（原廠車沒有）。不合格的列每個鍵記一次 `semi spawn: row <鍵> skipped: ...`。

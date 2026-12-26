@@ -43,14 +43,12 @@ function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
 -- car is drawn from, by spawnChance in proportion like a zone table's `vehicles`. A livery pack adds rows after
 -- `require "MinidoracatTesla/API"`, at file top level or later: the server reads the table at each put-down. A row
 -- counts when its weight is above 0 and its script is that car or a registered livery of it; none left: the factory
--- car. Keys are SemiSpawn.lua S.CARS' (never renamed). `or`: a reload of this file keeps the packs' rows.
+-- car. Keys are SemiSpawn.lua S.CARS' (never renamed). A table already there stays (a reload keeps the packs' rows).
 -- Test `if MinidoracatTeslaAPI.semiSpawns then`, and for pup and container (added later) `semiSpawns.<key>` too.
-API.semiSpawns = API.semiSpawns or {
-    semi = { vehicles = { ["Base.MinidoracatTesla_Semi"] = { spawnChance = 100 } } },
-    trailer = { vehicles = { ["Base.MinidoracatTesla_SemiTrailer"] = { spawnChance = 100 } } },
-    pup = { vehicles = { ["Base.MinidoracatTesla_SemiTrailerPup"] = { spawnChance = 100 } } },
-    container = { vehicles = { ["Base.MinidoracatTesla_SemiTrailerContainer"] = { spawnChance = 100 } } },
-}
+API.semiSpawns = API.semiSpawns or {}
+for key, car in pairs({ semi = "Semi", trailer = "SemiTrailer", pup = "SemiTrailerPup", container = "SemiTrailerContainer" }) do
+    API.semiSpawns[key] = API.semiSpawns[key] or { vehicles = { ["Base.MinidoracatTesla_" .. car] = { spawnChance = 100 } } }
+end
 -- A livery pack's own part (architecture.md 13): after its init or later code shows a part model on this machine, put
 -- the car's window glass back last so it is drawn after that model (Liftgate.lua L.glassLast has why). Only this
 -- machine, and nothing on a dedicated server: it draws nothing, and a change to its model list goes to every client

@@ -49,20 +49,24 @@ IsoPropertyType = { GARAGE_DOOR = "GarageDoor" }
 -- { tree = true }, { stairs = true }, { flag = "WallN" } that flag or property, { thump = true } a player's build,
 -- { item = true } something dropped on it, { paint = true } / { grass = true } an object with no collision, { safe =
 -- true } in a safehouse, { car = true } a car over it, { zombie = true } / { player = true } someone on it, { crop =
--- true }, { gen = true } a generator, { chair = true } furniture without collision);
+-- true }, { gen = true } a generator, { chair = true } furniture without collision, { trash = true } litter, { hedge =
+-- true } wild grass or a bush: both can be picked up, IsMoveAble like the chair);
 -- `unloaded` true: no chunk loaded, { x0, x1 }: none whose squares x0..x1; `others`: the cars in the cell
 local mods, squares, unloaded, others = {}, {}, false, {}
 local function square(x, y)
     local k = x .. "," .. y
     if squares[k] then return squares[k] end
-    local function obj(class, moveable)
-        local props = { has = function(_, p) return p == "IsMoveAble" and moveable == true end }
+    local function obj(class, name)
+        local props = { has = function(_, p) return p == "IsMoveAble" and name ~= nil or p == "vegitation" and name == "Hedge" end,
+            get = function(_, p) return p == "CustomName" and name or nil end }
         return { _class = class, getSprite = function() return { getProperties = function() return props end } end }
     end
     local o, floor = mods[k] or {}, obj()
     local objs = { floor }
     if o.paint or o.grass then objs[#objs + 1] = obj() end
-    if o.chair then objs[#objs + 1] = obj(nil, true) end
+    if o.chair then objs[#objs + 1] = obj(nil, "Chair") end
+    if o.trash then objs[#objs + 1] = obj(nil, "Trash") end
+    if o.hedge then objs[#objs + 1] = obj(nil, "Hedge") end
     if o.thump then objs[#objs + 1] = obj("IsoThumpable") end
     local mov = (o.zombie and { { _class = "IsoZombie" } }) or (o.player and { { _class = "IsoPlayer" } }) or {}
     local items = o.item and { { _class = "IsoWorldInventoryObject" } } or {}
@@ -222,6 +226,31 @@ check(same and hits > 100 and hits < 200, "the same lot rolls the same; 1.5% of 
 -- the rolls of the released cars: a change here gives old saves other lots than the ones they have done marks for
 check(math.floor(S.roll(S.zones[1], 1, seed) * 2147483647 + 0.5) == 1543951768
     and math.floor(S.roll(S.zones[1], 2, seed) * 2147483647 + 0.5) == 1782926988, "the Semi's and the trailer's rolls as released")
+-- the later cars' own rolls: at 10% each alone about 1 lot in 10, and any pair with one of them in it about 1 in 100
+do
+    local n1, n2 = {}, {}
+    for x = 0, 99 do
+        for y = 0, 99 do
+            local hit = {}
+            for ci = 1, #S.CARS do
+                hit[ci] = S.roll({ x = 3000 + x * 37, y = 9000 + y * 41, w = 20, h = 5 }, ci, seed) < 0.1
+                if hit[ci] then
+                    n1[ci] = (n1[ci] or 0) + 1
+                    for cj = 1, ci - 1 do if hit[cj] then n2[ci .. "+" .. cj] = (n2[ci .. "+" .. cj] or 0) + 1 end end
+                end
+            end
+        end
+    end
+    local ok, line = true, ""
+    for ci = 3, #S.CARS do
+        ok = ok and n1[ci] > 850 and n1[ci] < 1150
+        for cj = 1, ci - 1 do
+            local c = n2[ci .. "+" .. cj] or 0
+            ok, line = ok and c > 60 and c < 140, line .. " " .. ci .. "+" .. cj .. "=" .. c
+        end
+    end
+    check(ok, "the later cars roll apart from every other car (10000 lots at 10%, both hit:" .. line .. ")")
+end
 -- the trailer's lots at twice the chance (user 2026-11-18): a roll between the chance and twice it is the trailer's only
 local rs, rt = S.roll(S.zones[1], 1, seed) * 100, S.roll(S.zones[1], 2, seed) * 100
 check(S.hit(S.zones[1], 1, seed, rs * 1.01) and not S.hit(S.zones[1], 1, seed, rs * 0.99)
@@ -503,10 +532,13 @@ do
     check(#placed == n0 + 3 and placed[#placed].script == SEMI.script and done()[S.lotKey(S.zones[15], PUP)] == S.RULES and queued() == 0,
         "the Semi takes it as before the new trailer existed; no room for the trailer")
     -- what people put on an old lot: blocks a car added later, the released two as they were
-    setMods({ ["1,1"] = { crop = true }, ["2,1"] = { gen = true }, ["3,1"] = { chair = true }, ["4,1"] = { paint = true } })
+    setMods({ ["1,1"] = { crop = true }, ["2,1"] = { gen = true }, ["3,1"] = { chair = true }, ["4,1"] = { paint = true },
+        ["5,1"] = { trash = true }, ["6,1"] = { hedge = true } })
     ok = true
     for x = 1, 3 do ok = ok and not S.free(square(x, 1), PUP.other) and S.free(square(x, 1), SEMI.other) end
-    check(ok and S.free(square(4, 1), PUP.other), "a crop, a generator, furniture: no room for the new trailer; road paint is")
+    check(ok, "a crop, a generator, furniture: no room for the new trailer")
+    for x = 4, 6 do ok = ok and S.free(square(x, 1), PUP.other) end
+    check(ok, "road paint, litter, wild grass: room")
     setMods({ ["505,102"] = { crop = true } }) -- under every place the trailer could take on the 10 long lot
     H.fire("LoadChunk", chunkAt(496, 96))
     settleTick()
@@ -615,6 +647,18 @@ do
     check(badHits == 0 and skipLogs(log0, MY) == 1 and skipLogs(log0, LTRAILER) == 1 and trHits == 10,
         "Model Y and trailer livery in semi: 0 picks (logged); same trailer livery in trailer: picked (" .. trHits .. "/20)")
 end
+-- a livery of each later trailer: drawn from its own table, never from another trailer's
+do
+    local rows, ok = API.semiSpawns, true
+    for car, id in pairs({ [PUP] = "TestLivSpawn_SemiTrailerPup_Food", [CONTAINER] = "TestLivSpawn_SemiTrailerContainer_Food" }) do
+        ok = ok and H.livery({ api = 1, id = id, base = car.script:sub(6), uv = 1 })
+        for _, other in ipairs(S.CARS) do rows[other.key].vehicles["Base." .. id] = { spawnChance = 1000000 } end
+        H.setRand(0.5)
+        for _, other in ipairs(S.CARS) do ok = ok and (S.pick(other) == "Base." .. id) == (other == car) end
+        for _, other in ipairs(S.CARS) do rows[other.key].vehicles["Base." .. id] = nil end
+    end
+    check(ok, "a livery of the 28 ft trailer, of the container: picked for its own trailer only")
+end
 -- 5: bad rows and weights: 0, -5, "10", NaN, row=true, numeric key, a table key whose tostring fails -> none picked,
 -- no error; 0 and -5 not logged
 do
@@ -682,6 +726,16 @@ do
     ZombRandFloat = keepRand
     semiRows[LFOOD], semiRows[LRED], semiRows[SEMI.script].spawnChance = nil, nil, 100
     check(ok, "two Semi liveries at 1:1, weights 1e-50 and 1: each picked at rand 0.25 / 0.75")
+end
+-- a table that is already there without the later keys (a pack's own, a reload): the missing ones are added
+do
+    local mine = { vehicles = { ["Base.X"] = { spawnChance = 7 } } }
+    API.semiSpawns = { semi = mine }
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/API.lua")
+    local s = MinidoracatTeslaAPI.semiSpawns
+    check(s.semi == mine and s.pup and s.pup.vehicles[PUP.script] and s.container and s.container.vehicles[CONTAINER.script],
+        "a semiSpawns table already there keeps its rows and gets the keys it lacks")
+    MinidoracatTeslaAPI.semiSpawns = savedSpawns
 end
 -- 6: empty vehicles, semiSpawns.semi = nil, semiSpawns = nil -> fallback to car.script
 do

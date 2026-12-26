@@ -26,8 +26,9 @@ assert.throws(() => packgen.validateSuffix("SMASHED_art"), /Smashed/);
 assert.throws(() => packgen.validateModId("myBURNTpack"), /Burnt/);
 
 // 3) SemiTrailer middle segment from tool is allowed when suffix is clean
-const trailerVid = packgen.makeVehicleId("MyPack", "semi_trailer", "Cargo");
-assert.equal(trailerVid, "MyPack_SemiTrailer_Cargo");
+for (const [car, mid] of [["semi_trailer", "SemiTrailer"], ["semi_trailer_pup", "SemiTrailerPup"], ["semi_trailer_container", "SemiTrailerContainer"]]) {
+  assert.equal(packgen.makeVehicleId("MyPack", car, "Cargo"), `MyPack_${mid}_Cargo`);
+}
 
 // 4) CLI rejects forbidden words before writing files
 for (const [modId, suffix, label] of [

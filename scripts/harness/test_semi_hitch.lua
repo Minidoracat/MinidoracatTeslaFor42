@@ -404,14 +404,14 @@ local function spots(v)
     local g = a.engineGoal
     return g[1] == "Nearest" and g[2] or nil
 end
-local function kinds(v, locs)
+local function kinds(v, locs, wid, len, com)
     local k = { beside = 0, tail = 0, nose = 0, out = 0 }
-    local fx, fy, cz, half = math.floor(v.x), math.floor(v.y), 2.937, 13.343 / 2 + 0.3
+    local fx, fy, cz, half = math.floor(v.x), math.floor(v.y), com or 2.937, (len or 13.343) / 2 + 0.3
     for i = 1, #locs, 3 do
         local x, y = locs[i], locs[i + 1]
         local l = v:getLocalPos(x, y, 0, Vector3f.new())
         if locs[i + 2] ~= v.z or math.abs(x - fx) + math.abs(y - fy) > SH.WINDOW then k.out = k.out + 1 end
-        if math.abs(math.abs(l._x) - (2.148 / 2 + 0.35)) < 1e-9 then k.beside = k.beside + 1 end
+        if math.abs(math.abs(l._x) - ((wid or 2.148) / 2 + 0.35)) < 1e-9 then k.beside = k.beside + 1 end
         if math.abs(l._x) < 1e-9 and math.abs(l._z - (cz - half)) < 1e-9 then k.tail = k.tail + 1 end
         if math.abs(l._x) < 1e-9 and math.abs(l._z - (cz + half)) < 1e-9 then k.nose = k.nose + 1 end
     end
@@ -458,16 +458,16 @@ local function vanillaGoal(v)
     return a.engineGoal[1] == "VehicleAdjacent" and a.engineGoal[2] == v
 end
 check(vanillaGoal(my) and vanillaGoal(semi), "a Model Y, the Semi: vanilla's walk")
-do
-    local pup = car("Base.MinidoracatTesla_SemiTrailerPup")
-    pup.x, pup.y = 400.5, 400.5
-    local a, far = ISPathFindAction:pathToVehicleAdjacent(p, pup), 0
-    a:start()
-    local g = a.engineGoal[2]
-    for i = 1, a.engineGoal[1] == "Nearest" and #g or 0, 3 do
-        far = math.max(far, math.abs(g[i] - 400) + math.abs(g[i + 1] - 400))
+for name, d in pairs({ SemiTrailerPup = { 2.148, 7.049, 1.996 }, SemiTrailerContainer = { 2.014, 10.242, 2.511 } }) do
+    local v, ok, back = car("Base.MinidoracatTesla_" .. name), true, 0
+    for _, yaw in ipairs({ 0, 0.6, math.pi / 2, 2.4, math.pi, -math.pi / 2 }) do
+        for _, off in ipairs({ 0, 0.01, 0.5, 0.99 }) do
+            v.x, v.y, v.yaw = 400 + off, 400 + off, yaw
+            local k = kinds(v, spots(v), d[1], d[2], d[3])
+            ok, back = ok and k.out == 0 and k.beside == 6 and k.nose == 0, back + k.tail
+        end
     end
-    check(far > 0 and far <= 6 and #g >= 18, "the 28 ft trailer's mechanics walk: beside it, all within the window's reach (" .. far .. ")")
+    check(ok and back >= 4, name .. ": six headings, four offsets: beside it and its tail within the window's reach, never its nose")
     cars[#cars] = nil
 end
 -- the walk over: the window's own reach measured again from where it ended (ISVehicleMechanics.lua:20-22)

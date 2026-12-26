@@ -114,10 +114,11 @@ end
 -- of the origin, Manhattan on the truncated position (ISVehicleMechanics.lua:20-22, IsoMovingObject.java:601), the
 -- frame it opens in: from the nose end nothing happened (semimech-repro-a strl/front, DistTo 10.64); the tail end
 -- (5.53 there) kept it open. Here: beside the box at its origin and 1.5 either way, each <= 2.1 straight from it (<= 5
--- that way), near the tyres and the cargo door (the script's areas), plus those of vanilla's four inside the window's
--- reach (SH.WINDOW: the tail end when the heading lets it), so a trailer with both sides blocked still opens from its
--- tail. Worked out when the walk starts, as vanilla does (ISPathFindAction.lua:54-56): the trailer may have been towed
--- away while the walk waited in the queue. Every other vehicle: vanilla's spots.
+-- that way), near the tyres and the cargo door (the script's areas), plus vanilla's two sides and tail inside the
+-- window's reach (SH.WINDOW: the tail end when the heading lets it), so a trailer with both sides blocked still opens
+-- from its tail; never the nose end: the 28 ft one's is 5.82 from its origin, and the walk may stop 0.23 short (perform
+-- below). Worked out when the walk starts, as vanilla does (ISPathFindAction.lua:54-56): the trailer may have been
+-- towed away while the walk waited in the queue. Every other vehicle: vanilla's spots.
 SH.BESIDE, SH.WINDOW = { 0, -1.5, 1.5 }, 5.9
 function SH.mechSpots(v)
     local s = v:getScript()
@@ -136,7 +137,7 @@ function SH.mechSpots(v)
         for side = 1, -1, -2 do add(cx + side * half, lz) end
     end
     local vx, vz = e:x() / 2 + 0.3, e:z() / 2 + 0.3
-    add(cx - vx, cz, true); add(cx + vx, cz, true); add(cx, cz - vz, true); add(cx, cz + vz, true)
+    add(cx - vx, cz, true); add(cx + vx, cz, true); add(cx, cz - vz, true)
     return out
 end
 -- no spot reachable: vanilla's walk stops without a word (ISPathFindAction.lua:16-33); vanilla's own spots would not

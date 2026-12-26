@@ -466,7 +466,7 @@ rows added to a mixed-case zone (`luxuryDealership`, `middleClass`) never spawn.
 
 ### Semi and trailer
 
-The Tesla Semi and its 53 ft trailer do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them),
+The Tesla Semi and its trailers do not spawn from `VehicleZoneDistribution` (vanilla stalls are too short for them),
 so do not add them there.
 Instead, Tesla Collection places them itself in long parking lots and draws which script to spawn from
 `MinidoracatTeslaAPI.semiSpawns` (needs Tesla Collection `42.22.2-0.19.0` or later):
@@ -486,11 +486,13 @@ end
 
 - The 28 ft trailer and the 40 ft container have their own tables, `API.semiSpawns.pup` for liveries of
   `MinidoracatTesla_SemiTrailerPup` and `API.semiSpawns.container` for `MinidoracatTesla_SemiTrailerContainer`; guard each
-  with `if API.semiSpawns.pup then` / `if API.semiSpawns.container then`, older versions do not have them.
-- The factory Semi and trailer each start at `spawnChance = 100`. The server reads `API.semiSpawns.<semi|trailer>.vehicles`
-  each time it puts a vehicle down (so adding rows at file top level or scaling weights in `OnInitGlobalModData` both
-  work) and picks in proportion to `spawnChance` (floating-point weights up to `1000000` are supported; `0` or less turns
-  a row off silently).
+  with `if API.semiSpawns.pup then` / `if API.semiSpawns.container then`, older versions do not have them. Their body
+  templates came in the same version, and a Lua guard does not cover a script: on an older version a livery of them has no
+  body, so say in your pack that it needs a Tesla Collection with these two trailers.
+- The factory Semi and trailers each start at `spawnChance = 100`. The server reads
+  `API.semiSpawns.<semi|trailer|pup|container>.vehicles` each time it puts a vehicle down (so adding rows at file top level
+  or scaling weights in `OnInitGlobalModData` both work) and picks in proportion to `spawnChance` (floating-point weights
+  up to `1000000` are supported; `0` or less turns a row off silently).
 - Only rows whose script is that factory car or a registered livery of it count; if no valid row remains, the factory car
   spawns.
 - Guard with `API.semiSpawns` and `API.baseOf(...)` so older Tesla Collection versions simply skip the Semi and trailer

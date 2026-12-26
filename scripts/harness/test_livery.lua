@@ -109,7 +109,9 @@ end
 refused(def("TestLiv_Nope", { base = "MinidoracatTesla_Nope" }), "UNKNOWN_BASE", "unknown base")
 refused(def("TestLiv_Van", { base = "Base.StepVan" }), "UNKNOWN_BASE", "a vanilla car")
 refused(def("TestLiv_OnLivery", { base = "TestLiv_Cybertruck_Mark" }), "UNKNOWN_BASE", "a livery's livery")
-refused(def("TestLiv_Box", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "a trailer livery whose id lacks Trailer")
+for _, t in ipairs({ "SemiTrailer", "SemiTrailerPup", "SemiTrailerContainer" }) do
+    refused(def("TestLiv_Box", { base = "MinidoracatTesla_" .. t }), "BAD_ID", "a " .. t .. " livery whose id lacks Trailer")
+end
 refused(def("TestLiv_TrailerPark_Mark"), "BAD_ID", "a car's id with Trailer in it (the engine would tow it as a trailer)")
 refused(def("TestLiv_BurntOrange"), "BAD_ID", "an id with Burnt in it (the engine would take it for a wreck)")
 refused(def("TestLiv_SemiTrailer_Smashed", { base = "MinidoracatTesla_SemiTrailer" }), "BAD_ID", "Smashed, a trailer's id too")
@@ -173,7 +175,8 @@ end
 local nTrailers = 0
 for key in pairs(L.TRAILERS) do nTrailers = nTrailers + (L.UV[key] == 1 and 1 or 0) end
 check(nTrailers == 3 and nUV == nSpecs + nTrailers, "the UV table: every Tesla and the Semi's trailers (" .. nUV .. ")")
-check(L.isTrailer("Base.MinidoracatTesla_SemiTrailerPup") and not L.isTrailer("Base.MinidoracatTesla_Semi")
+check(L.isTrailer("Base.MinidoracatTesla_SemiTrailerPup") and L.isTrailer("Base.MinidoracatTesla_SemiTrailerContainer")
+    and not L.isTrailer("Base.MinidoracatTesla_Semi")
     and not L.isTrailer("Base.Trailer"), "isTrailer: the Semi's own trailers only")
 
 H.section("livery: a UV revision other than the car's is a warning, the livery still registers")

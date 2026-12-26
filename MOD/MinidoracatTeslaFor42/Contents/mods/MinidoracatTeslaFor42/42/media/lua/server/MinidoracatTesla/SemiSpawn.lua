@@ -173,10 +173,12 @@ function S.buildIndex()
         .. (S.installed and "" or " (zone wrap NOT installed: " .. tostring(S.indexError or "IsoWorld method table not found") .. ")"))
 end
 
--- the lot's roll in [0, 1): Park-Miller over the lot and the world's seed (all within 2^53, exact in a double)
+-- the lot's roll in [0, 1): Park-Miller over the lot and the world's seed (all within 2^53, exact in a double). 3 rounds
+-- for the first two cars, as released; one more for each later car: with the same rounds two cars' rolls of a lot are
+-- always the same 11 points apart, and at 1.5% no lot could hit both
 function S.roll(z, ci, seed)
     local h = (z.x * 92821 + z.y * 68917 + z.w * 331 + z.h * 337 + ci * 7919 + seed) % 2147483647
-    for _ = 1, 3 do h = (h * 48271) % 2147483647 end
+    for _ = 1, math.max(3, ci + 1) do h = (h * 48271) % 2147483647 end
     return h / 2147483647
 end
 -- the lot rolled a hit at this chance (%), the car's own multiple of it (S.CARS mul)
@@ -193,6 +195,9 @@ function S.hit(z, ci, seed, pct) return S.roll(z, ci, seed) * 100 < pct * (S.CAR
 -- SafeHouse.java:157-159).
 local EDGES = { "collideN", "collideW", "WallN", "WallW", "WallNW", "WallSE", "WindowN", "WindowW", "DoorWallN",
     "DoorWallW", "doorN", "doorW", "HoppableN", "HoppableW" }
+-- what the game itself strews on a lot (trash_01, d_trash_1, d_floorleaves_1, brokenglass_1); it can be picked up like
+-- furniture, so it has IsMoveAble too, as grass and bushes do (the vegitation flag)
+local LITTER = { Trash = true, Leaves = true, Glass = true }
 -- settled: for a car added to a save people already live in, whose old lots roll anew: also no crop (a car over one
 -- kills it, IsoGridSquare.java:9237-9241), generator or furniture without collision
 function S.free(sq, settled)
@@ -205,7 +210,10 @@ function S.free(sq, settled)
         local o = objs:get(i)
         if instanceof(o, "IsoThumpable") then return false end
         local spr = settled and o:getSprite()
-        if spr and spr:getProperties():has("IsMoveAble") then return false end
+        local p = spr and spr:getProperties()
+        if p and p:has("IsMoveAble") and not LITTER[p:get("CustomName") or ""] and not p:has(IsoFlagType.vegitation) then
+            return false
+        end
     end
     if settled and (sq:hasFarmingPlant() or sq:getGenerator() ~= nil) then return false end
     if not sq:isOutside() or sq:HasStairs() or sq:has(IsoPropertyType.GARAGE_DOOR) then return false end

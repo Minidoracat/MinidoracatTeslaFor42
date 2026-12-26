@@ -1,4 +1,4 @@
-"""Export 11 Tesla vehicles (body, closed doors, glass, wheels, optional accessories) into compact model.bin files.
+"""Export the Tesla vehicles (body, closed doors, glass, wheels, optional accessories) into compact model.bin files.
 
 Usage (from repo root):
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/livery/export_model.py -- --car all --out temp/livery-packs --verify

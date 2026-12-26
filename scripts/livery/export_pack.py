@@ -1033,7 +1033,17 @@ def _export_semi_trailer(car_id, out_dir, args):
     st = _load_semi_trailer_module(car_id)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    ob = st.body()
+    ob = st.trailer_body()
+    # the templates are drawn from this mesh, the game and the 3D view take the FBX: stop when they are not the same one
+    ob.data.calc_loop_triangles()
+    bpy.ops.import_scene.fbx(filepath=os.path.join(st.VEH_DIR, f"{st.NAME}.fbx"))
+    game = [o for o in bpy.context.selected_objects if o.type == "MESH"]
+    for o in game:
+        o.data.calc_loop_triangles()
+    mine, theirs = len(ob.data.loop_triangles), sum(len(o.data.loop_triangles) for o in game)
+    assert mine == theirs, f"{st.NAME}: {mine} triangles here, {theirs} in the game's FBX (run build.py again)"
+    for o in game:
+        bpy.data.objects.remove(o)
 
     base_skin_path = os.path.join(st.TEX_DIR, f"{st.NAME}.png")
     b_img = bpy.data.images.load(base_skin_path)
