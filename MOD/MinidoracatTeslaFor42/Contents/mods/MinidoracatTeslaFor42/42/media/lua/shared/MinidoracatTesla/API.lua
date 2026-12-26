@@ -45,7 +45,7 @@ function API.baseOf(vehicle) return T.Livery.baseOf(vehicle) end
 -- counts when its weight is above 0 and its script is that car or a registered livery of it; none left: the factory
 -- car. Keys are SemiSpawn.lua S.CARS' (never renamed). A table already there stays (a reload keeps the packs' rows).
 -- Test `if MinidoracatTeslaAPI.semiSpawns then`, and for pup and container (added later) `semiSpawns.<key>` too.
-API.semiSpawns = API.semiSpawns or {}
+API.semiSpawns = type(API.semiSpawns) == "table" and API.semiSpawns or {}
 for key, car in pairs({ semi = "Semi", trailer = "SemiTrailer", pup = "SemiTrailerPup", container = "SemiTrailerContainer" }) do
     API.semiSpawns[key] = API.semiSpawns[key] or { vehicles = { ["Base.MinidoracatTesla_" .. car] = { spawnChance = 100 } } }
 end

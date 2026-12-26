@@ -101,6 +101,7 @@ SWATCH = {   # sRGB 0..1
 }
 if TRAILER == "container":               # only append (at most 4): the mask and lights are the 53's, by cell
     SWATCH.update({"box": (0.47, 0.17, 0.145), "high": (0.93, 0.72, 0.08)})
+    REAR_UV = ((0.008, 0.358), (0.008, 0.398))   # its corner posts are painted from here: clear of the grey CORNER_PX
 COAT = "box" if TRAILER == "container" else "white"      # the body's paint; export_pack.py measures the shade by it
 ROOF_RGB = tuple(c * 1.06 for c in SWATCH["box"]) if TRAILER == "container" else (0.82, 0.83, 0.84)
 LENS_ZONE = {"lens_l": (0.50, 0.75, 0.00), "lens_r": (0.50, 0.25, 0.00)}   # mask StopLights L / R (vehicle_common.frag.h)

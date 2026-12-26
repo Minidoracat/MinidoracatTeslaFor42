@@ -1034,7 +1034,8 @@ def _export_semi_trailer(car_id, out_dir, args):
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob = st.trailer_body()
-    # the templates are drawn from this mesh, the game and the 3D view take the FBX: stop when they are not the same one
+    # the templates are drawn from this mesh, the game and the 3D view take the FBX: stop when it is another trailer's or
+    # another shape (a changed UV alone does not show here: run build.py after any change to it)
     ob.data.calc_loop_triangles()
     bpy.ops.import_scene.fbx(filepath=os.path.join(st.VEH_DIR, f"{st.NAME}.fbx"))
     game = [o for o in bpy.context.selected_objects if o.type == "MESH"]

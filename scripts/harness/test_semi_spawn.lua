@@ -656,6 +656,7 @@ do
         H.setRand(0.5)
         for _, other in ipairs(S.CARS) do ok = ok and (S.pick(other) == "Base." .. id) == (other == car) end
         for _, other in ipairs(S.CARS) do rows[other.key].vehicles["Base." .. id] = nil end
+        T.Livery.byId["Base." .. id], H.vehicleScripts["Base." .. id] = nil, nil
     end
     check(ok, "a livery of the 28 ft trailer, of the container: picked for its own trailer only")
 end
@@ -735,6 +736,10 @@ do
     local s = MinidoracatTeslaAPI.semiSpawns
     check(s.semi == mine and s.pup and s.pup.vehicles[PUP.script] and s.container and s.container.vehicles[CONTAINER.script],
         "a semiSpawns table already there keeps its rows and gets the keys it lacks")
+    MinidoracatTeslaAPI.semiSpawns, MinidoracatTeslaAPI.roofRack = true, nil
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/shared/MinidoracatTesla/API.lua")
+    check(MinidoracatTeslaAPI.semiSpawns.semi.vehicles[SEMI.script] and MinidoracatTeslaAPI.roofRack,
+        "a pack's semiSpawns that is no table: made anew, the rest of the API loads")
     MinidoracatTeslaAPI.semiSpawns = savedSpawns
 end
 -- 6: empty vehicles, semiSpawns.semi = nil, semiSpawns = nil -> fallback to car.script
