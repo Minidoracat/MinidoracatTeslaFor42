@@ -122,14 +122,30 @@ check(ours() == 2 and at(240, 280, 0) == 1, "loaded again: lit again")
 a.parts.RoofLight = nil
 frame()
 check(ours() == 1 and #G.cars == 1, "burnt out (the part is gone): light and record gone")
+local s = spawn(truck(250.5, 300.5, 0))
+s.parts.RoofLight = lamp(true)
+frame()
+s.script = "Base.CarNormal"
+spawn(s)
+frame()
+check(at(250, 300, 0) == 0 and #G.cars == 1, "its script changed to another MOD's car with a RoofLight part: light and record gone")
 unload(b)
 check(ours() == 0 and #G.cars == 0 and H.count(TICK) == base, "the last one unloaded: light gone, handler gone")
 b = spawn(truck(260.5, 300.5, 0))
 b.parts.RoofLight = lamp(true)
 frame()
-local van = H.vehicle({ script = "Base.CarNormal", id = b.id, x = 260.5, y = 300.5 })
+H.removeVehicle(b)
+local d = truck(265.5, 300.5, 0) -- the same id again before the next frame, as SP's last-in-first-out ids do
+H.removeVehicle(d)
+d.id = b.id
+d.parts.RoofLight = lamp(true)
+H.addVehicle(d)
+spawn(d)
 frame()
-check(getVehicleById(b.id) == van and ours() == 0 and H.count(TICK) == base, "id reused by another car: the truck's light gone")
+check(getVehicleById(b.id) == d and ours() == 1 and at(265, 300, 0) == 1 and #G.cars == 1,
+    "deleted and its id another truck's in one frame: the old light gone, the new one lit")
+unload(d)
+check(ours() == 0 and H.count(TICK) == base, "that one unloaded too: nothing left")
 
 -- an MP client gets the event before the car is in its id map (VehicleFullUpdatePacket.java:81-94)
 local c = truck(270.5, 300.5, 0)
@@ -142,7 +158,8 @@ check(at(270, 300, 0) == 1, "the spawn event before the id is known: lit on the 
 unload(c)
 
 check(ours() == 0 and #G.cars == 0 and H.count(TICK) == base, "nothing left: no light of ours, no handler")
-H.side(false, false)
+H.side(false, true) -- as the file before left it
 
 Events.OnSpawnVehicleEnd.Remove(G.onSpawn)
+check(H.count("OnSpawnVehicleEnd") == ends, "the handler hooked is the one tested")
 getCell, ISSmashWindow = saved.getCell, saved.ISSmashWindow

@@ -21,15 +21,16 @@ local function off(c)
     end
 end
 
--- unloaded, deleted, its id another car's, or no longer a car with this part (burnt out). Every removal frees the id
+local function isTruck(v) return T.isTesla(v) and v:getPartById("RoofLight") end -- another MOD's part may have the name
+
+-- unloaded, deleted, its id another car's, or another car now (burnt out, script changed). Every removal frees the id
 -- (BaseVehicle.removeFromWorld, BaseVehicle.java:8094-8100); not isRemovedFromWorld: a server's VehicleRemove with the
 -- local player still aboard frees the id without it (:8055, VehicleRemovePacket.java:43-51).
 local function gone(v)
-    return getVehicleById(v:getId()) ~= v or not v:getPartById("RoofLight")
+    return getVehicleById(v:getId()) ~= v or not isTruck(v)
 end
 
-local tick
-tick = function()
+local function tick()
     for i = #cars, 1, -1 do
         local c = cars[i]
         local v = c.v
@@ -55,7 +56,7 @@ end
 
 -- every load, SP and MP client (BaseVehicle.java:913); again on the same car after scriptReloaded
 function G.onSpawn(v)
-    if not T.isTesla(v) or not v:getPartById("RoofLight") then return end
+    if not isTruck(v) then return end
     for i = 1, #cars do
         if cars[i].v == v then return end
     end
