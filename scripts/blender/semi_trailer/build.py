@@ -772,7 +772,9 @@ def area_at(name, x, y, w, h):
 
 def vehicle_script():
     zc = TL / 2
-    # the last axle's wheels are the Rear pair (front = false: the engine brakes and holds only those)
+    # the last axle's wheels are the Rear pair. The parking brake holds only wheels with front = false; towed, the
+    # engine brakes neither kind (CarController.java:351-400,983-987). The 53's front pair, as released, has none, so
+    # loaded and nose downhill on a 7 degree ramp it creeps half a tile a minute; the others hold with every wheel
     axles = list(zip(("Front", "Rear")[-len(T_AX):], (zc - a for a in T_AX)))
     aw = 0.4725
     sx = sc(TW / 2) + aw / 2
@@ -846,7 +848,7 @@ def vehicle_script():
         out += pbox(0, zc - (a + b) / 2, w, b - a, h0, h1, cz)
     for nm, z in axles:
         for side, s in (("Left", 1), ("Right", -1)):
-            out += wheel_lines(nm + side, nm == "Front", s * DUAL, z)
+            out += wheel_lines(nm + side, nm == "Front" and TRAILER == "53", s * DUAL, z)
     out += area_at("TruckBed", 0, -(sc(TL / 2) + aw / 2) - sc(cz), sc(TW), aw)
     for nm, z in axles:
         for side, s in (("Left", 1), ("Right", -1)):

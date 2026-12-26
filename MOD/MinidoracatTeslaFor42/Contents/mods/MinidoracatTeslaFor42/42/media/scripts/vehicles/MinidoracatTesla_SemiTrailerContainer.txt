@@ -104,14 +104,14 @@ module Base
         }
         wheel FrontLeft
         {
-            front = true,
+            front = false,
             offset = 0.4130 0.1619 -1.6112,
             radius = 0.2141,
             width = 0.2230,
         }
         wheel FrontRight
         {
-            front = true,
+            front = false,
             offset = -0.4130 0.1619 -1.6112,
             radius = 0.2141,
             width = 0.2230,
