@@ -122,6 +122,16 @@ do -- the engine sets a part called TrailerTrunk to max(80, condition) on every 
     -- VehicleManager keeps its ownership record on part 0 of a car with no Engine, Battery, TrailerTrunk or TruckBed
     check(tr:find("\n%s*part SemiTrailerCargo") < tr:find("\n%s*template%s*="),
         "the trailer's cargo part comes before every template line: it is part 0")
+    -- the other trailers: their own capacity, part 0 as well, never the init that raises old 53 ft ones to 1000
+    for name, cap in pairs({ SemiTrailerPup = 500 }) do
+        local path = "vehicles/MinidoracatTesla_" .. name .. ".txt"
+        local f = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/" .. path))
+        local txt = f:read("*a")
+        f:close()
+        check(H.scriptValue(path, "capacity", "part SemiTrailerCargo") == cap and not txt:find("Init.SemiCargo", 1, true)
+            and not txt:find("\n%s*part TrailerTrunk") and txt:find("\n%s*part SemiTrailerCargo") < txt:find("\n%s*template%s*="),
+            name .. ": cargo part " .. cap .. ", part 0, no init")
+    end
     -- a trailer saved at 300 keeps it in the item and loads its box from it: init raises both to 1000
     check(tr:find("\n%s*init = MinidoracatTesla.Init.SemiCargo,") ~= nil, "the trailer's cargo part runs T.Init.SemiCargo")
     local max, box = 300, 300
@@ -734,7 +744,7 @@ check(Z.parkingstall.vehicles["Base.MinidoracatTesla_ModelYL"].spawnChance == 3
     and Z.good.vehicles["Base.MinidoracatTesla_ModelYL"].spawnChance == 4, "spawn table Model Y L: parkingstall 3, good 4")
 check(Z.parkingstall.vehicles["Base.MinidoracatTesla_Cybercab"].spawnChance == 1
     and Z.good.vehicles["Base.MinidoracatTesla_Cybercab"] == nil, "spawn table Cybercab: parkingstall 1, not in good (a fleet car)")
-for _, s in ipairs({ "Base.MinidoracatTesla_Semi", "Base.MinidoracatTesla_SemiTrailer" }) do
+for _, s in ipairs({ "Base.MinidoracatTesla_Semi", "Base.MinidoracatTesla_SemiTrailer", "Base.MinidoracatTesla_SemiTrailerPup" }) do
     check(Z.delivery.vehicles[s] == nil and Z.good.vehicles[s] == nil and Z.parkingstall.vehicles[s] == nil,
         "spawn table " .. s .. ": in no zone table (SemiSpawn.lua puts it down)")
 end

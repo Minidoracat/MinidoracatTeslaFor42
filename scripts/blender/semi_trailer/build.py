@@ -1,7 +1,10 @@
-"""Tesla Semi's 53 ft dry van (Base.MinidoracatTesla_SemiTrailer): body and dual-tyre FBX, skin / mask / lights / wheel
-textures, the vehicle script and its model script. White, no markings. Stand-alone (no pzveh.py).
+"""Tesla Semi's trailers: body FBX, skin, the vehicle script and its model script, one trailer a run. Stand-alone (no
+pzveh.py). TRAILERS below: 53 = the 53 ft dry van (Base.MinidoracatTesla_SemiTrailer; it alone writes the dual-tyre FBX
+and the mask / lights / wheel textures, the others' scripts name those), pup = the 28 ft one. White, no markings.
 
-    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/blender/semi_trailer/build.py [-- render <dir>]
+    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/blender/semi_trailer/build.py [-- [53|pup] [render <dir>]]
+
+A rebuild of 53 only changes its FBX's time stamp: put those files back (packs.json holds their hash).
 
 Units as the stage-1 prototype (branch proto/semi-1117, scripts/blender/semi_proto/build.py): Blender +Y front, +Z up,
 +X the trailer's right (script +x = left), 1 unit = 1 grid (K grid per metre); script = metres x K / S. The mesh stands
@@ -23,20 +26,37 @@ MEDIA = os.path.join(REPO, "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatT
 VEH_DIR = os.path.join(MEDIA, "models_X", "vehicles")
 TEX_DIR = os.path.join(MEDIA, "textures", "Vehicles")
 PROTO = os.path.join(HERE, "proto_trailer.txt")  # the prototype's measured trailer block, copied in (its header)
-NAME = "MinidoracatTesla_SemiTrailer"
-BODY = "MinidoracatTesla_Body_SemiTrailer"  # the template livery packs inherit: a published id
+# Per trailer (metres; d = distance behind the nose). axles: one = two physics wheels (the Rear pair), two = four.
+# nose_up: (d, height) the collision floor is that high ahead of that d. The legs stand nearer a short trailer's axle,
+# so its parked nose dips further and would sit on the Semi's frame when it backs under (semi.md "慢慢倒車掛拖車")
+TRAILERS = {
+    # the prototype's T3 (do not change without a new stage-1 run)
+    "53": dict(id="SemiTrailer", what="53 ft dry van", TL=16.154, axles=(12.47, 13.72), mass=400, stiff=40.0,
+               cargo=1000, uv1_cuts=3, nose_up=None),
+    # Wabash / XTRA 28 ft pup plates; single axle as ArcBest's behind a Semi (its place measured on that photo). Each of
+    # the two wheels carries 0.44 of the weight instead of 0.22: twice the stiffness keeps the 53's ride height
+    "pup": dict(id="SemiTrailerPup", what="28 ft dry van", TL=8.534, axles=(7.47,), mass=300, stiff=80.0,
+                cargo=500, uv1_cuts=2, nose_up=(2.10, 1.35)),
+}
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if "TRAILER" not in globals():           # scripts/livery/export_pack.py sets it before it runs this source
+    TRAILER = argv.pop(0) if argv and argv[0] in TRAILERS else "53"
+P = TRAILERS[TRAILER]
+SHARED = "MinidoracatTesla_SemiTrailer"      # the 53's name: its wheel, mask and lights serve every trailer
+NAME = "MinidoracatTesla_" + P["id"]
+BODY = "MinidoracatTesla_Body_" + P["id"]    # the template livery packs inherit: a published id
 K, S, LIFT = 0.826, 1.82, 0.11
 
-# ---- physics: the prototype's T3 (do not change without a new stage-1 run) ----
-MASS, WHEEL_FRICTION, ROLL, STOP_FORCE, STIFF = 400, 4.0, 0.3, 2.0, 40.0
+# ---- physics ----
+MASS, WHEEL_FRICTION, ROLL, STOP_FORCE, STIFF = P["mass"], 4.0, 0.3, 2.0, P["stiff"]
 H_COM = 1.0                              # centre of mass above the ground (m)
 NOSE_SHARE = 0.12                        # static load on the kingpin: COM 12 % of kingpin-tandem ahead of the tandem
 
 # ---- geometry (metres; d = distance behind the nose) ----
 R_TIRE, W_TIRE = 0.49, 0.27
 DUAL, DUAL_GAP = 0.925, 0.167            # dual pair centre (physics wheel), each tyre that far either side of it
-TL, TW, TH, T_FLOOR = 16.154, 2.6, 4.115, 1.25
-T_AX = (12.47, 13.72)
+TL, TW, TH, T_FLOOR = P["TL"], 2.6, 4.115, 1.25
+T_AX = P["axles"]
 KINGPIN, FIFTH_H = 0.914, 1.19
 LEG_D, LEG_LEN, LEG_W, LEG_X, LEG_LOW = 3.2, 0.3, 0.25, 0.9, 0.15
 REAR = TL - 0.04                         # door face (the rear frame stands 4 cm proud of it)
@@ -102,9 +122,10 @@ def uv0(kind, x, d, z):
 # UV1: the shared 512 maps (Veh_Damage1/2, Veh_Rust, Veh_Blood_*) in vanilla Vehicle_StepVan's layout, the vanilla box
 # body nearest to this one (its UV1 plotted on Veh_Damage1): sides on the top strip, roof on its roof panel, ends on a
 # rear panel. The trailer is cut in thirds along its length (each about StepVan's 5.1 m) so the pattern keeps StepVan's
-# density. Only rust really shows: the trailer has no part behind any damage zone (its cargo part is not TruckBed,
-# BaseVehicle.java:6221-6297), same as vanilla Trailer.
-THIRD = TL / 3
+# density (the pup in halves). Only rust really shows: the trailer has no part behind any damage zone (its cargo part is
+# not TruckBed, BaseVehicle.java:6221-6297), same as vanilla Trailer.
+CUTS = P["uv1_cuts"]
+THIRD = TL / CUTS
 
 
 def uv1(axis, x, d, z, k):
@@ -133,7 +154,7 @@ class Mesh:
         f.smooth = smooth
         ax = max(range(3), key=lambda i: abs(out[i]))
         cd = sum(p[1] for p in pts) / len(pts)
-        k = min(int(cd // THIRD), 2)
+        k = min(int(cd // THIRD), CUTS - 1)
         for lp in f.loops:
             x, y, z = (c / K for c in lp.vert.co)
             d = TL / 2 - y
@@ -208,7 +229,7 @@ def body():
 
     # box: sides and roof in thirds (UV1 thirds); the rear face is the doors, the bottom the floor's underside; the
     # first third's roof and floor follow the radiused nose corners
-    for k in range(3):
+    for k in range(CUTS):
         a, b = k * THIRD, min((k + 1) * THIRD, REAR)
         if k:
             m.box(-hw, hw, a, b, T_FLOOR, TH, "side_l", faces="xXzZ",
@@ -318,7 +339,7 @@ def body():
     m.box(LEG_X + 0.20, LEG_X + 0.23, LEG_D - 0.02, LEG_D + 0.02, 0.62, 1.00, "steel", faces="xXyYz")
     m.box(LEG_X + 0.20, LEG_X + 0.36, LEG_D - 0.02, LEG_D + 0.02, 0.60, 0.64, "rubber")
     # tandem slider: rails, crossmembers, axle tubes, hangers, air springs
-    s0, s1 = T_AX[0] - 0.8, T_AX[1] + 0.6
+    s0, s1 = T_AX[0] - 0.8, T_AX[-1] + 0.6
     for s in (-1, 1):
         a, b = sorted((s * 0.40, s * 0.60))
         m.box(a, b, s0, s1, 0.92, T_FLOOR - 0.12, "chassis", faces="xXyYz")
@@ -333,7 +354,7 @@ def body():
             m.box(a, b, ax - 0.30, ax + 0.06, R_TIRE - 0.02, R_TIRE + 0.06, "steel", faces="xXyYz")  # trailing arm
             m.box(a - 0.02, b + 0.02, ax + 0.14, ax + 0.36, R_TIRE + 0.10, 0.92, "rubber", faces="xXyYz")  # air spring
     # mud flaps behind the rear axle on a bar
-    fd = T_AX[1] + R_TIRE + 0.18
+    fd = T_AX[-1] + R_TIRE + 0.18
     m.box(-hw + 0.05, hw - 0.05, fd - 0.03, fd + 0.03, 0.95, 1.0, "alu", faces="xXyYzZ")
     for s in (-1, 1):
         a, b = sorted((s * (DUAL - 0.32), s * (DUAL + 0.32)))
@@ -564,10 +585,11 @@ def area_at(name, x, y, w, h):
 
 def vehicle_script():
     zc = TL / 2
-    z1, z2 = (zc - a for a in T_AX)
+    # the last axle's wheels are the Rear pair (front = false: the engine brakes and holds only those)
+    axles = list(zip(("Front", "Rear")[-len(T_AX):], (zc - a for a in T_AX)))
     aw = 0.4725
     sx = sc(TW / 2) + aw / 2
-    tan = sum(T_AX) / 2
+    tan = sum(T_AX) / len(T_AX)
     cz = zc - (tan - NOSE_SHARE * (tan - KINGPIN))     # COM along the body (+ = ahead of the body centre)
     h = g(H_COM)
     # the body template and the factory car that takes it, as every Tesla script (Livery.lua; two-seat.md "範本")
@@ -579,14 +601,16 @@ def vehicle_script():
            "       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file",
            "       may sort before or after this one. Renaming it breaks every pack: it is a published id. */",
            f"    template vehicle {BODY}", "    {",
-           "        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2); only the",
-           "           Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */",
+           *(["        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2); only the",
+              "           Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */"]
+             if TRAILER == "53" else
+             [f"        /* Tesla Semi's {P['what']} (semi.md); only the Semi hitches it, as the 53 ft one */"]),
            "        neverSpawnKey = true,", "        mechanicType = 1,", "        offRoadEfficiency = 0.8,",
            "        engineRepairLevel = 4,", "        playerDamageProtection = 0.8,",
            "        forcedColor = 0.0 0.0 0.9,",
            "        model", "        {", f"            file = {NAME},", f"            scale = {S},",
            f"            offset = {f4(0, -h / S, -sc(cz))},", "        }",
-           f"        textureMask = Vehicles/{NAME}_mask,", f"        textureLights = Vehicles/{NAME}_lights,",
+           f"        textureMask = Vehicles/{SHARED}_mask,", f"        textureLights = Vehicles/{SHARED}_lights,",
            "        textureDamage1Overlay = Vehicles/Veh_Blood_Mask,", "        textureDamage2Overlay = Vehicles/Veh_Blood_Hvy,",
            "        textureDamage1Shell = Vehicles/Veh_Damage1,", "        textureDamage2Shell = Vehicles/Veh_Damage2,",
            "        textureRust = Vehicles/Veh_Rust,",
@@ -600,35 +624,45 @@ def vehicle_script():
            "        suspensionDamping = 4.88,", "        maxSuspensionTravelCm = 10.0,", "        suspensionRestLength = 0.2,",
            f"        wheelFriction = {WHEEL_FRICTION},", "        frontEndHealth = 150,", "        rearEndHealth = 150,",
            "        seats = 2,",
-           "        /* The cargo box: vanilla's Trunk/part/TrailerTrunk under its own id. The engine sets a part called */",
-           "        /* TrailerTrunk to a capacity of max(80, condition) each time its condition is set, the random one on */",
-           "        /* spawn too (VehiclePart.java:893-895). 1000: the engine's cap for a vehicle container (ItemContainer.java:161-172), */",
-           "        /* the user's pick 2026-11-21 (vanilla's trailer 100, StepVan 160); vanilla writes it into the trunk item on spawn */",
-           "        /* (Vehicles.lua:1181-1183), init raises it on older trailers (Core.lua T.Init.SemiCargo). Before the */",
-           "        /* templates, so it is the first part as the template's was: VehicleManager keeps its record on a */",
-           "        /* car's first part when it has none of the four it looks for (its OwnershipSystem hostPart) */",
+           *(["        /* The cargo box: vanilla's Trunk/part/TrailerTrunk under its own id. The engine sets a part called */",
+              "        /* TrailerTrunk to a capacity of max(80, condition) each time its condition is set, the random one on */",
+              "        /* spawn too (VehiclePart.java:893-895). 1000: the engine's cap for a vehicle container (ItemContainer.java:161-172), */",
+              "        /* the user's pick 2026-11-21 (vanilla's trailer 100, StepVan 160); vanilla writes it into the trunk item on spawn */",
+              "        /* (Vehicles.lua:1181-1183), init raises it on older trailers (Core.lua T.Init.SemiCargo). Before the */",
+              "        /* templates, so it is the first part as the template's was: VehicleManager keeps its record on a */",
+              "        /* car's first part when it has none of the four it looks for (its OwnershipSystem hostPart) */"]
+             if TRAILER == "53" else
+             ["        /* The cargo box, as the 53 ft trailer's (its notes); no init: that one raises old 53s to 1000 */"]),
            "        part SemiTrailerCargo", "        {", "            mechanicArea = Back,", "            area = TruckBed,",
            "            category = bodywork,", "            itemType = Base.TrailerTrunk,",
            "            mechanicRequireKey = false,", "            repairMechanic = true,", "            durability = 5,",
-           "            container", "            {", "                capacity = 1000,",
+           "            container", "            {", f"                capacity = {P['cargo']},",
            "                conditionAffectsCapacity = false,",
            "                test = Vehicles.ContainerAccess.TruckBedOpen,", "            }",
            "            lua", "            {", "                create = Vehicles.Create.Default,",
-           "                init = MinidoracatTesla.Init.SemiCargo,", "            }", "        }",
+           *(["                init = MinidoracatTesla.Init.SemiCargo,"] if TRAILER == "53" else []),
+           "            }", "        }",
            # a whole `template = X` clears the physics boxes and resets useChassisPhysicsCollision
-           # (VehicleScript.java:1226-1241,1298-1305): every whole template before both
-           "        template = Tire,", "        template = Brake,", "        template = Suspension,",
+           # (VehicleScript.java:1226-1241,1298-1305): every whole template before both. One axle takes the Rear parts
+           # only: with the whole templates the mechanics window lists wheels that are not there
+           *([f"        template = {t}," for t in ("Tire", "Brake", "Suspension")] if len(T_AX) == 2 else
+             [f"        template = {t}/part/{t}Rear{s}," for t in ("Tire", "Brake", "Suspension") for s in ("Left", "Right")]),
            "        useChassisPhysicsCollision = false,",
-           *pbox(0, 0, TW, TL, T_FLOOR, TH, cz),
+           *pbox(0, 0, TW, TL, P["nose_up"][1] if P["nose_up"] else T_FLOOR, TH, cz),
            *pbox(LEG_X, zc - LEG_D, LEG_W, LEG_LEN, LEG_LOW, T_FLOOR, cz),
-           *pbox(-LEG_X, zc - LEG_D, LEG_W, LEG_LEN, LEG_LOW, T_FLOOR, cz),
-           *wheel_lines("FrontLeft", True, DUAL, z1), *wheel_lines("FrontRight", True, -DUAL, z1),
-           *wheel_lines("RearLeft", False, DUAL, z2), *wheel_lines("RearRight", False, -DUAL, z2)]
+           *pbox(-LEG_X, zc - LEG_D, LEG_W, LEG_LEN, LEG_LOW, T_FLOOR, cz)]
+    if P["nose_up"]:                    # the floor behind the raised nose, back at T_FLOOR (into the main box)
+        a = P["nose_up"][0]
+        out += pbox(0, zc - (a + TL) / 2, TW, TL - a, T_FLOOR, 2.0, cz)
+    for nm, z in axles:
+        for side, s in (("Left", 1), ("Right", -1)):
+            out += wheel_lines(nm + side, nm == "Front", s * DUAL, z)
     out += area_at("TruckBed", 0, -(sc(TL / 2) + aw / 2) - sc(cz), sc(TW), aw)
-    for nm, x, z in (("FrontLeft", sx, z1), ("FrontRight", -sx, z1), ("RearLeft", sx, z2), ("RearRight", -sx, z2)):
-        out += area_at("Tire" + nm, x, sc(z) - sc(cz), aw, aw)
+    for nm, z in axles:
+        for side, s in (("Left", 1), ("Right", -1)):
+            out += area_at("Tire" + nm + side, s * sx, sc(z) - sc(cz), aw, aw)
     out += ["        part Tire*", "        {", "            model InflatedTirePlusWheel", "            {",
-            f"                file = {NAME}_Wheel,", "            }", "        }"]
+            f"                file = {SHARED}_Wheel,", "            }", "        }"]
     out += attach("mtsemi_kingpin", 0, FIFTH_H, zc - KINGPIN, "mtsemi_fifthwheel")
     out += ["    }", "    /* the factory paint: saved games keep the skin index, so only append */",
             f"    vehicle {NAME}", "    {", f"        template! = {BODY},",
@@ -639,10 +673,10 @@ def vehicle_script():
 def model_script():
     return ["/* GENERATED by scripts/blender/semi_trailer/build.py. Meshes in grid units: model scale 1 / vehicle scale 1.82 */",
             "module Base", "{", f"    model {NAME}", "    {", f"        mesh = vehicles/{NAME},", "        shader = vehicle,",
-            "        static = true,", "        invertX = false,", f"        scale = {1 / S:.4f},", "    }", "",
-            f"    model {NAME}_Wheel", "    {", f"        mesh = vehicles/{NAME}_Wheel,",
-            f"        texture = Vehicles/{NAME}_wheel,", "        shader = vehiclewheel,", f"        scale = {1 / S:.4f},",
-            "    }", "}", ""]
+            "        static = true,", "        invertX = false,", f"        scale = {1 / S:.4f},", "    }",
+            *(["", f"    model {NAME}_Wheel", "    {", f"        mesh = vehicles/{NAME}_Wheel,",
+               f"        texture = Vehicles/{NAME}_wheel,", "        shader = vehiclewheel,", f"        scale = {1 / S:.4f},",
+               "    }"] if NAME == SHARED else []), "}", ""]
 
 
 def check_physics(lines):
@@ -691,7 +725,8 @@ def check_physics(lines):
 
 def write_scripts():
     vs = vehicle_script()
-    check_physics(vs)
+    if TRAILER == "53":
+        check_physics(vs)
     open(os.path.join(MEDIA, "scripts", "vehicles", NAME + ".txt"), "w", newline="\n").write("\n".join(vs))
     open(os.path.join(MEDIA, "scripts", "models", NAME + ".txt"), "w", newline="\n").write("\n".join(model_script()))
 
@@ -702,7 +737,7 @@ def render(out_dir, ob, wob):
     os.makedirs(out_dir, exist_ok=True)
     sc_ = bpy.context.scene
     tex = bpy.data.images.load(os.path.join(TEX_DIR, NAME + ".png"))
-    wtex = bpy.data.images.load(os.path.join(TEX_DIR, NAME + "_wheel.png"))
+    wtex = bpy.data.images.load(os.path.join(TEX_DIR, SHARED + "_wheel.png"))
     for o, im in ((ob, tex), (wob, wtex)):
         mat = bpy.data.materials.new(o.name)
         mat.use_nodes = True
@@ -713,7 +748,7 @@ def render(out_dir, ob, wob):
         o.data.materials.append(mat)
         o.data.uv_layers.active = o.data.uv_layers["UV0"]
     wob.hide_render = True
-    for i, (xm, ax) in enumerate(((DUAL, T_AX[0]), (-DUAL, T_AX[0]), (DUAL, T_AX[1]), (-DUAL, T_AX[1]))):
+    for i, (xm, ax) in enumerate((x, a) for a in T_AX for x in (DUAL, -DUAL)):
         w = bpy.data.objects.new(f"w{i}", wob.data)
         w.location = (g(xm), g(TL / 2 - ax), g(R_TIRE))
         sc_.collection.objects.link(w)
@@ -776,16 +811,16 @@ def faces(ob):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(VEH_DIR, exist_ok=True)
 save_png(NAME, skin())
-mask, lit = zone_maps()
-save_png(NAME + "_mask", mask)
-save_png(NAME + "_lights", lit)
-save_png(NAME + "_wheel", wheel_tex())
+if NAME == SHARED:
+    mask, lit = zone_maps()
+    save_png(NAME + "_mask", mask)
+    save_png(NAME + "_lights", lit)
+    save_png(NAME + "_wheel", wheel_tex())
 body_ob, wheel_ob = body(), wheel()
-for o in (body_ob, wheel_ob):
+for o in (body_ob, wheel_ob) if NAME == SHARED else (body_ob,):
     export(o)
     print("FACES", o.name, "polygons %d triangles %d" % faces(o))
 write_scripts()
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if argv[:1] == ["render"]:
     render(argv[1], body_ob, wheel_ob)
 print("SEMITRAILER built")

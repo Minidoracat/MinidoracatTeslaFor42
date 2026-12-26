@@ -118,5 +118,15 @@
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "b4410338704c368be0aced6a91f81080f1eea99c255d3fb9809f17003fc0ab48",
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailer.png": "27c674dad2c6645dc7422d55dc8ca583d502ab1303bc165a9bae26b377bb77c7"
     }
+  },
+  {
+    "car": "semi_trailer_pup",
+    "vehicle": "MinidoracatTesla_SemiTrailerPup",
+    "uv": 1,
+    "uvhash": "f2359225a7b098e7",
+    "sources": {
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerPup.fbx": "90b999afbc83480b55a8deb517b79842fa117a430ee7c727cf5d97d7c9860ff6",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailerPup.png": "5a6d5f7a1b3738f6c678aa6e9b93df3509bf5370dd16eb6261fc8170a8d4ec07"
+    }
   }
 ]

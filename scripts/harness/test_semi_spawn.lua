@@ -4,7 +4,9 @@ local check = H.check
 local T = MinidoracatTesla
 local saved = { getCell = getCell, SafeHouse = SafeHouse, ScriptManager = ScriptManager, addVehicleDebug = addVehicleDebug,
     IsoDirections = IsoDirections, cm = __classmetatables, IsoWorld = IsoWorld, WorldGenParams = WorldGenParams,
-    IsoFlagType = IsoFlagType, IsoPropertyType = IsoPropertyType, pct = SandboxVars.MinidoracatTesla.SemiSpawnChance }
+    IsoFlagType = IsoFlagType, IsoPropertyType = IsoPropertyType, pct = SandboxVars.MinidoracatTesla.SemiSpawnChance,
+    other = SandboxVars.MinidoracatTesla.SemiOtherTrailersSpawnChance }
+SandboxVars.MinidoracatTesla.SemiOtherTrailersSpawnChance = 0 -- the other trailers have their own section below
 -- the world generation seed string (single player: the new game screen's; a server: its ini's Seed)
 local seedString = "Kentucky1993"
 WorldGenParams = { INSTANCE = { getSeedString = function() return seedString end } }
@@ -24,6 +26,14 @@ __classmetatables = { [IsoWorld.class] = { __index = methods } }
 -- centre of mass 0.601 behind, trailer 2.148 x 13.343 with it 2.937 ahead
 local function vec(x, y, z) return { x = function() return x end, y = function() return y end, z = function() return z end } end
 local DIMS = { ["Base.MinidoracatTesla_Semi"] = { 2.079, 6.492, -0.601 }, ["Base.MinidoracatTesla_SemiTrailer"] = { 2.148, 13.343, 2.937 } }
+-- the other trailers' from their own scripts
+for _, name in ipairs({ "MinidoracatTesla_SemiTrailerPup" }) do
+    local f = assert(io.open("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/vehicles/" .. name .. ".txt"))
+    local txt = f:read("*a")
+    f:close()
+    local w, l = txt:match("\n%s*extents = (%S+) %S+ (%S+),")
+    DIMS["Base." .. name] = { w * 1.82, l * 1.82, txt:match("\n%s*centerOfMassOffset = %S+ %S+ (%S+),") * 1.82 }
+end
 ScriptManager = { instance = { getVehicle = function(_, name)
     local d = DIMS[name]
     return d and { getExtents = function() return vec(d[1], 2, d[2]) end,
@@ -38,17 +48,22 @@ IsoPropertyType = { GARAGE_DOOR = "GarageDoor" }
 -- the world: every square clear outdoor floor unless `mods` says otherwise ({ solid = true }, { trans = true } a fence,
 -- { tree = true }, { stairs = true }, { flag = "WallN" } that flag or property, { thump = true } a player's build,
 -- { item = true } something dropped on it, { paint = true } / { grass = true } an object with no collision, { safe =
--- true } in a safehouse, { car = true } a car over it, { zombie = true } / { player = true } someone on it);
+-- true } in a safehouse, { car = true } a car over it, { zombie = true } / { player = true } someone on it, { crop =
+-- true }, { gen = true } a generator, { chair = true } furniture without collision);
 -- `unloaded` true: no chunk loaded, { x0, x1 }: none whose squares x0..x1; `others`: the cars in the cell
 local mods, squares, unloaded, others = {}, {}, false, {}
 local function square(x, y)
     local k = x .. "," .. y
     if squares[k] then return squares[k] end
-    local o, floor = mods[k] or {}, { floor = true }
+    local function obj(class, moveable)
+        local props = { has = function(_, p) return p == "IsMoveAble" and moveable == true end }
+        return { _class = class, getSprite = function() return { getProperties = function() return props end } end }
+    end
+    local o, floor = mods[k] or {}, obj()
     local objs = { floor }
-    if o.paint then objs[#objs + 1] = { sprite = "street_decoration_01_40" } end
-    if o.grass then objs[#objs + 1] = { sprite = "e_newgrass_1_0" } end
-    if o.thump then objs[#objs + 1] = { _class = "IsoThumpable" } end
+    if o.paint or o.grass then objs[#objs + 1] = obj() end
+    if o.chair then objs[#objs + 1] = obj(nil, true) end
+    if o.thump then objs[#objs + 1] = obj("IsoThumpable") end
     local mov = (o.zombie and { { _class = "IsoZombie" } }) or (o.player and { { _class = "IsoPlayer" } }) or {}
     local items = o.item and { { _class = "IsoWorldInventoryObject" } } or {}
     local sq = { _safe = o.safe,
@@ -60,7 +75,8 @@ local function square(x, y)
         isWaterSquare = function() return false end, getObjects = function() return list(objs) end,
         getWorldObjects = function() return { isEmpty = function() return #items == 0 end } end,
         getFloor = function() return floor end, isVehicleIntersecting = function() return o.car == true end,
-        getDeadBody = function() return nil end, getMovingObjects = function() return list(mov) end }
+        getDeadBody = function() return nil end, getMovingObjects = function() return list(mov) end,
+        hasFarmingPlant = function() return o.crop == true end, getGenerator = function() return o.gen and {} or nil end }
     squares[k] = sq
     return sq
 end
@@ -121,7 +137,7 @@ H.setRand(0.5) -- ZombRand: E / W and N / S pick the second, no alarm, no rust
 H.side(false, true) -- a dedicated server until the single player section
 H.require("MinidoracatTesla/SemiSpawn")
 local S = T.SemiSpawn
-local SEMI, TRAILER = S.CARS[1], S.CARS[2]
+local SEMI, TRAILER, PUP = S.CARS[1], S.CARS[2], S.CARS[3]
 
 H.section("semi spawn: the lots")
 check(S.installed, "the registerVehiclesZone wrap is in")
@@ -144,7 +160,8 @@ zone("", "ParkingStall", 1300, 100, 0, 10, 5)             -- Semi only: the sett
 zone("", "ParkingStall", 1400, 100, 0, 10, 5)             -- Semi only: the chance turned down
 zone("", "ParkingStall", 1500, 100, 0, 14, 5)             -- 14 long: the Semi, not the trailer (15)
 zone("", "ParkingStall", 1600, 100, 0, 15, 5)             -- 15 long: both
-check(#S.zones == 14, "parkingstall zones at z 0, no duplicate rect: " .. #S.zones)
+zone("", "ParkingStall", 1700, 100, 0, 10, 5)             -- room for one: a Semi and a 28 ft trailer hit it at once
+check(#S.zones == 15, "parkingstall zones at z 0, no duplicate rect: " .. #S.zones)
 H.fire("OnLoadedMapZones")
 local function near(a, b) return math.abs(a - b) < 0.006 end
 check(near(SEMI.a, 2.64) and near(SEMI.b, 3.85) and near(TRAILER.a, 9.61) and near(TRAILER.b, 3.73)
@@ -170,17 +187,25 @@ for _, car in ipairs({ SEMI, TRAILER }) do
 end
 check(SEMI.need == 8 and TRAILER.need == 15, "a lot's long side needs the footprint: Semi " .. tostring(SEMI.need)
     .. ", trailer " .. tostring(TRAILER.need) .. " (vanilla map: 1,563 and 1,293 lots)")
+-- S.place draws one way along the lot and never tries the other: right only while both ways take the same length
+for _, car in ipairs(S.CARS) do
+    local _, n0, _, n1 = S.footprint(0, 0, "N", car)
+    local _, s0, _, s1 = S.footprint(0, 0, "S", car)
+    check(n1 - n0 == s1 - s0 and car.a <= S.NEAR and car.b <= S.NEAR,
+        car.key .. ": the same length facing either way (" .. n1 - n0 + 1 .. "), its body within S.NEAR of its position")
+end
+check(PUP.key == "pup" and PUP.need == 8, "the 28 ft trailer: lots of 8 or longer, the Semi's (" .. tostring(PUP.need) .. ")")
 local function lotsIn(wx, wy)
     local t, l = {}, S.byChunk[wx * 100000 + wy] or {}
     for i = 1, #l, 2 do t[#t + 1] = S.CARS[l[i + 1]].key .. "@" .. S.zones[l[i]].x end
     return table.concat(t, " ")
 end
-check(lotsIn(12, 12) == "semi@100 trailer@100" and lotsIn(19, 13) == "semi@100 trailer@100",
-    "the 60 x 5 lot: both cars, in every chunk it touches (" .. lotsIn(12, 12) .. ")")
+check(lotsIn(12, 12) == "semi@100 trailer@100 pup@100" and lotsIn(19, 13) == "semi@100 trailer@100 pup@100",
+    "the 60 x 5 lot: every car, in every chunk it touches (" .. lotsIn(12, 12) .. ")")
 check(lotsIn(112, 12) == "" and lotsIn(125, 12) == "", "too short (7) or too narrow: no lot")
-check(lotsIn(37, 12) == "semi@300", "a 10 x 5 lot: the Semi only")
-check(lotsIn(187, 12) == "semi@1500" and lotsIn(200, 12) == "semi@1600 trailer@1600",
-    "14 long: the Semi only; 15 long: the trailer too")
+check(lotsIn(37, 12) == "semi@300 pup@300", "a 10 x 5 lot: not the 53 ft trailer")
+check(lotsIn(187, 12) == "semi@1500 pup@1500" and lotsIn(200, 12) == "semi@1600 trailer@1600 pup@1600",
+    "14 long: not the 53 ft trailer; 15 long: it too")
 
 H.section("semi spawn: the roll")
 local seed = 12345
@@ -193,6 +218,9 @@ for x = 0, 99 do
     end
 end
 check(same and hits > 100 and hits < 200, "the same lot rolls the same; 1.5% of 10000 lots hit: " .. hits)
+-- the rolls of the released cars: a change here gives old saves other lots than the ones they have done marks for
+check(math.floor(S.roll(S.zones[1], 1, seed) * 2147483647 + 0.5) == 1543951768
+    and math.floor(S.roll(S.zones[1], 2, seed) * 2147483647 + 0.5) == 1782926988, "the Semi's and the trailer's rolls as released")
 -- the trailer's lots at twice the chance (user 2026-11-18): a roll between the chance and twice it is the trailer's only
 local rs, rt = S.roll(S.zones[1], 1, seed) * 100, S.roll(S.zones[1], 2, seed) * 100
 check(S.hit(S.zones[1], 1, seed, rs * 1.01) and not S.hit(S.zones[1], 1, seed, rs * 0.99)
@@ -433,6 +461,57 @@ check(not semiToo and #placed == 10 and last.script == TRAILER.script and last.x
     "a trailer's roll between the chance and twice it: the trailer put down, no Semi")
 SandboxVars.MinidoracatTesla.SemiSpawnChance = nil
 check(T.semiSpawnPct() == 1.5, "unset: 1.5%")
+
+H.section("semi spawn: the other trailers' own roll and switch (SemiOtherTrailersSpawnChance)")
+do
+    local SV = SandboxVars.MinidoracatTesla
+    local kP, n0 = S.lotKey(S.zones[1], PUP), #placed
+    -- an old save: the 60 x 5 lot is done for the Semi and the 53 ft trailer
+    check(done()[k1] == S.RULES and done()[S.lotKey(S.zones[1], TRAILER)] == S.RULES and done()[kP] == nil, "fixture: a lot of an old save")
+    setMods({})
+    SV.SemiSpawnChance, SV.SemiOtherTrailersSpawnChance = 100, 0
+    H.fire("LoadChunk", chunkAt(96, 96))
+    check(queued() == 0 and done()[kP] == nil, "0: none queued, the Semi's own chance no matter, not done")
+    SV.SemiSpawnChance, SV.SemiOtherTrailersSpawnChance = 0, 100
+    H.fire("LoadChunk", chunkAt(96, 96))
+    check(queued() == 0 and T.semiOtherSpawnPct() == 0, "the Semi's chance 0: the other trailers off with it")
+    SV.SemiSpawnChance = 100
+    H.fire("LoadChunk", chunkAt(96, 96))
+    check(queued() == 1 and S.queue[kP], "on: the lot rolls for the 28 ft trailer alone")
+    SV.SemiOtherTrailersSpawnChance = 0
+    H.fire("EveryOneMinute")
+    check(queued() == 0 and done()[kP] == nil, "turned down while it waits: off the queue, not done")
+    SV.SemiOtherTrailersSpawnChance = 100
+    H.fire("LoadChunk", chunkAt(96, 96))
+    settleTick()
+    local p = placed[#placed]
+    local f = { S.footprint(p.x, p.y, p.dir, PUP) }
+    check(#placed == n0 + 1 and p.script == PUP.script and f[1] >= 100 and f[3] <= 159 and done()[kP] == S.RULES and queued() == 0,
+        "put down inside the lot, done under its own key")
+    H.fire("LoadChunk", chunkAt(96, 96))
+    check(queued() == 0, "the lot loads again: once only")
+    -- one lot, room for one, both rolled a hit in the same load: the older car goes first
+    H.fire("LoadChunk", chunkAt(1696, 96))
+    check(queued() == 2, "a Semi and a 28 ft trailer queued for the 10 long lot")
+    settleTick()
+    H.fire("EveryOneMinute")
+    check(#placed == n0 + 2 and placed[#placed].script == SEMI.script and done()[S.lotKey(S.zones[15], PUP)] == S.RULES and queued() == 0,
+        "the Semi takes it as before the new trailer existed; no room for the trailer")
+    -- what people put on an old lot: blocks a car added later, the released two as they were
+    setMods({ ["1,1"] = { crop = true }, ["2,1"] = { gen = true }, ["3,1"] = { chair = true }, ["4,1"] = { paint = true } })
+    local ok = true
+    for x = 1, 3 do ok = ok and not S.free(square(x, 1), PUP.other) and S.free(square(x, 1), SEMI.other) end
+    check(ok and S.free(square(4, 1), PUP.other), "a crop, a generator, furniture: no room for the new trailer; road paint is")
+    setMods({ ["505,102"] = { crop = true } }) -- under every place the trailer could take on the 10 long lot
+    H.fire("LoadChunk", chunkAt(496, 96))
+    settleTick()
+    check(#placed == n0 + 2 and done()[S.lotKey(S.zones[5], PUP)] == S.RULES, "a crop on the lot: nothing over it")
+    setMods({})
+    SV.SemiSpawnChance, SV.SemiOtherTrailersSpawnChance = nil, nil
+    check(T.semiOtherSpawnPct() == 1.5, "unset: 1.5%")
+    SV.SemiOtherTrailersSpawnChance = 0
+    S.recent = {}
+end
 
 H.section("semi spawn: livery table (MinidoracatTeslaAPI.semiSpawns, R5)")
 local API = MinidoracatTeslaAPI
@@ -676,3 +755,4 @@ getCell, SafeHouse, ScriptManager, addVehicleDebug, IsoDirections, __classmetata
     saved.WorldGenParams
 IsoFlagType, IsoPropertyType = saved.IsoFlagType, saved.IsoPropertyType
 SandboxVars.MinidoracatTesla.SemiSpawnChance = saved.pct
+SandboxVars.MinidoracatTesla.SemiOtherTrailersSpawnChance = saved.other

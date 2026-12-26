@@ -37,7 +37,10 @@ CAR_ALIASES = {
     "cybercab": "cybercab",
     "semi": "semi",
     "semitrailer": "semi_trailer", "semi_trailer": "semi_trailer",
+    "semitrailerpup": "semi_trailer_pup", "semi_trailer_pup": "semi_trailer_pup",
 }
+# the Semi's trailers: scripts/blender/semi_trailer/build.py's TRAILERS key
+TRAILER_KEYS = {"semi_trailer": "53", "semi_trailer_pup": "pup"}
 
 def _canonical_car(raw):
     k = raw.strip().lower().replace("-", "_")
@@ -49,7 +52,7 @@ def _canonical_car(raw):
     return raw
 
 _CANON_CAR = _canonical_car(_PRE_ARGS.car)
-_IS_TRAILER = (_CANON_CAR == "semi_trailer")
+_IS_TRAILER = _CANON_CAR in TRAILER_KEYS
 if not _IS_TRAILER:
     os.environ["CAR"] = _CANON_CAR
 
@@ -97,6 +100,7 @@ DISPLAY_NAMES = {
     "cybercab": "Tesla Cybercab",
     "semi": "Tesla Semi Long Range",
     "semi_trailer": "Tesla Semi 53ft Dry Van Trailer",
+    "semi_trailer_pup": "Tesla Semi 28ft Dry Van Trailer",
 }
 
 
@@ -1007,7 +1011,7 @@ def _export_skf_car(car_id, out_dir, args):
     print("PACK DONE:", car_id, out_dir, "paintPixels=", meta["paintPixelCount"], "lutBytes=", len(lut_bytes))
 
 
-def _load_semi_trailer_module():
+def _load_semi_trailer_module(car_id):
     """Load scripts/blender/semi_trailer/build.py helpers without executing its top-level MOD/ export block."""
     build_path = os.path.join(TRAILER_DIR, "build.py")
     with open(build_path, encoding="utf-8") as f:
@@ -1018,12 +1022,13 @@ def _load_semi_trailer_module():
         raise RuntimeError(f"Expected main build marker not found in {build_path}")
     mod = types.ModuleType("semi_trailer_build_defs")
     mod.__file__ = build_path
+    mod.TRAILER = TRAILER_KEYS[car_id]
     exec(compile(src[:idx], build_path, "exec"), mod.__dict__)
     return mod
 
 
-def _export_semi_trailer(out_dir, args):
-    st = _load_semi_trailer_module()
+def _export_semi_trailer(car_id, out_dir, args):
+    st = _load_semi_trailer_module(car_id)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob = st.body()
@@ -1039,7 +1044,7 @@ def _export_semi_trailer(out_dir, args):
     lo_, hi_ = co.min(0).astype(np.float32), co.max(0).astype(np.float32)
     span = hi_ - lo_
     cx, cy, cz = (float((lo_[i] + hi_[i]) * 0.5) for i in range(3))
-    px_per_grid, view_specs = _compute_view_specs("semi_trailer", span)
+    px_per_grid, view_specs = _compute_view_specs(car_id, span)
 
     # Mark paintable regions on top-down image matching build.py's region(skin_size, rect, pad)
     paint_mask = np.zeros((skin_size, skin_size), dtype=np.uint8)
@@ -1081,7 +1086,7 @@ def _export_semi_trailer(out_dir, args):
     paint_mask[skin_size - sw_r_max_bu:skin_size, sw_c0:skin_size] = 0
 
     paint_bool = paint_mask > 0
-    print(f"PAINT CHECK semi_trailer: paintPixels={int(paint_bool.sum())}")
+    print(f"PAINT CHECK {car_id}: paintPixels={int(paint_bool.sum())}")
 
     # Shade map derived from original base texture luminance relative to nominal paint albedo
     white_lum = float(np.mean(st.SWATCH["white"]))
@@ -1159,7 +1164,7 @@ def _export_semi_trailer(out_dir, args):
     if args.no_update_packs:
         uv_rev = int(args.uv or 1)
     else:
-        uv_rev = _update_packs_json("semi_trailer", st.NAME, args.uv, uvhash, sources, reset_uvhash=args.reset_uvhash)
+        uv_rev = _update_packs_json(car_id, st.NAME, args.uv, uvhash, sources, reset_uvhash=args.reset_uvhash)
 
     shutil.copyfile(base_skin_path, os.path.join(out_dir, "base.png"))
     _write_png(os.path.join(out_dir, "paint_mask.png"), paint_mask)
@@ -1197,10 +1202,10 @@ def _export_semi_trailer(out_dir, args):
 
     meta = {
         "formatVersion": 1,
-        "car": "semi_trailer",
+        "car": car_id,
         "vehicle": st.NAME,
         "scriptName": f"Base.{st.NAME}",
-        "displayName": DISPLAY_NAMES["semi_trailer"],
+        "displayName": DISPLAY_NAMES[car_id],
         "uv": uv_rev,
         "uvhash": uvhash,
         "uvHash": uvhash,
@@ -1223,7 +1228,7 @@ def _export_semi_trailer(out_dir, args):
     }
     with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
-    print("PACK DONE: semi_trailer", out_dir, "paintPixels=", meta["paintPixelCount"], "lutBytes=", len(lut_bytes))
+    print("PACK DONE:", car_id, out_dir, "paintPixels=", meta["paintPixelCount"], "lutBytes=", len(lut_bytes))
 
 
 def main():
@@ -1243,8 +1248,8 @@ def main():
     out_dir = os.path.abspath(args.out or os.path.join(REPO, "temp", "livery-packs", car_id))
     os.makedirs(out_dir, exist_ok=True)
 
-    if car_id == "semi_trailer":
-        _export_semi_trailer(out_dir, args)
+    if car_id in TRAILER_KEYS:
+        _export_semi_trailer(car_id, out_dir, args)
     else:
         _export_skf_car(car_id, out_dir, args)
 

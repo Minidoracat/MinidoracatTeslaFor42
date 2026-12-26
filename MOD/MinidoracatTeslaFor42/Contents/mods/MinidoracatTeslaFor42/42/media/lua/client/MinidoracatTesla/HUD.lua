@@ -116,8 +116,9 @@ local ZONES = {
 -- its left side behind the cab (build_atlas.py car_semi, viewBox 67.0 = x 59.1); the cars' ports are at their tail
 local BOLT_AT = { Semi = { 50, 1 } }
 local BOLT_TAIL = { 2, -4 }
--- what a tractor tows, drawn over its top view while hitched (tow_<model>, build_atlas.py), by the trailer's script
-local TOWS = { Semi = "Base.MinidoracatTesla_SemiTrailer" }
+-- the tractors: a trailer of theirs (Livery.lua L.TRAILERS) is drawn over the top view while hitched (tow_<model>,
+-- build_atlas.py; broken off at the panel's edge, so one picture does for every length)
+local TOWS = { Semi = true }
 HUD.ZONES = ZONES
 local PART_KEY = {} -- vanilla part-name keys; the tip maps them through T.partNameKey (this car's Tesla names)
 for i = 1, #DOORS do PART_KEY[i] = "IGUI_VehiclePart" .. DOORS[i] end
@@ -349,9 +350,8 @@ function HUD:attach(vehicle)
     self.model = model
     self.script, self.carSpr, self.zones = vehicle:getScriptName(), "car_" .. model, ZONES[model]
     self.bolt = BOLT_AT[model] or BOLT_TAIL
-    -- the trailer this tractor tows, drawn while one is hitched (readSlow); nil for the cars
-    self.towScript = TOWS[model]
-    self.towSpr = self.towScript and T.HUDAtlas[1]["tow_" .. model] and "tow_" .. model or nil
+    -- the picture of a trailer behind this tractor, drawn while one is hitched (readSlow); nil for the cars
+    self.towSpr = TOWS[model] and T.HUDAtlas[1]["tow_" .. model] and "tow_" .. model or nil
     self.msgId = nil -- the message names this car's doors: rebuild it even when the door bits match the last car's
     self.altKey, self.altImp, self.altText = nil, nil, nil
     self.flyTagKey, self.flyTagText, self.flyTagW = nil, nil, 0
@@ -606,7 +606,7 @@ function HUD:readSlow()
     local dd = rp and rp:getDeviceData()
     st.radio = dd ~= nil and dd:getIsTurnedOn()
     local tw = self.towSpr and v:getVehicleTowing() -- a tractor only: the cars never ask
-    st.tow = tw and T.Livery.baseOf(tw) == self.towScript or false -- a livery of the trailer too
+    st.tow = tw and T.Livery.isTrailer(tw) or false -- a livery of a trailer too
     local md = part and part:getModData()
     st.camp = md ~= nil and md.camp ~= nil
     -- thrusters: the air tank in 5 % steps (Thruster.lua H.air), nil on a car without them

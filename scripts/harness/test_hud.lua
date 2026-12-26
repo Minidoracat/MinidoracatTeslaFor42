@@ -852,6 +852,13 @@ smc.parts.DoorFrontLeft.door.open = false
 smc.towing = nil
 h:update(); h:update(); h:update()
 check(h.st.tow == false and drawn("tow_Semi") == nil, "unhitched: the trailer gone")
+for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup" }) do
+    smc.towing = { getScriptName = function() return script end, getMass = function() return 800 end }
+    h:update(); h:update(); h:update()
+    check(h.st.tow == true and drawn("tow_Semi") ~= nil, script .. " hitched: the same picture")
+    smc.towing = nil
+    h:update(); h:update(); h:update()
+end
 local smPart = T.Battery.part(smc)
 smPart:getModData().chg = { kw = 0, last = H.hours(), added = 0, target = 100, paused = "full" }
 h:update(); h:update(); h:update()

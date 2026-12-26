@@ -1,4 +1,4 @@
--- The Semi and its 53 ft trailer in the world (plan-semi-1117, user ruling 2026-11-18: our own spawn, option c), each on
+-- The Semi and its trailers in the world (plan-semi-1117, user ruling 2026-11-18: our own spawn, option c), each on
 -- its own, never hitched. Not through VehicleZoneDistribution: vanilla puts a car's centre in a 3 x 5 stall and never
 -- looks at its tail or at walls (IsoChunk.AddVehicles_OnZone :940-1117, doSpawnedVehiclesInInvalidPosition :1239-1267),
 -- so of the 16,417 parkingstall stalls on the vanilla map only 39 hold a 6.5-square Semi and 32 the 13.3-square trailer
@@ -6,13 +6,15 @@
 -- Instead, on the server only:
 -- - map load: vanilla doMapZones registers each parking zone (metazoneHandler.lua:120,143); a wrap of
 --   registerVehiclesZone keeps the parkingstall ones long enough for each car (the same wrap VehicleSpawnControl uses,
---   MVSC_Respawn.lua:55-73): 1,563 lots for the Semi (8 squares or longer) and 1,293 for the trailer (15 or longer:
---   the squares its body covers with the margin, S.box) on the vanilla map (7,668 parkingstall zones at z 0 once
---   duplicates are dropped).
+--   MVSC_Respawn.lua:55-73): 1,563 lots for the Semi and the 28 ft trailer (8 squares or longer) and 1,293 for the 53
+--   ft one (15 or longer: the squares its body covers with the margin, S.box) on the vanilla map (7,668 parkingstall
+--   zones at z 0 once duplicates are dropped).
 -- - each lot's roll is a hash of the lot and the world generation seed (S.seed): the same lot gets the same roll in
 --   every session, so a lot is rolled once and the misses need no record. Sandbox SemiSpawnChance (% of the lots,
---   default 1.5, 0 = none; the trailer's lots at twice it, S.CARS mul): about 23 Semis and 39 trailers on the whole
---   vanilla map (the lots x the chance), before the lots with no room.
+--   default 1.5, 0 = none; the 53 ft trailer's lots at twice it, S.CARS mul): about 23 Semis and 39 trailers on the
+--   whole vanilla map (the lots x the chance), before the lots with no room. The other trailers (S.CARS other, user
+--   2026-12-24: more trucks in all, not a share of these) roll each on its own at SemiOtherTrailersSpawnChance; their
+--   keys are new, so a lot done before they existed rolls for them on its next load.
 -- - LoadChunk (new chunks and the save's, so explored worlds get them too, like SuperchargerSpawn.lua): one table
 --   lookup; a lot that rolled a hit and is not done yet is queued.
 -- - EveryOneMinute, only while the queue has something: the lot's roll again at today's chance (turned down, the
@@ -24,7 +26,7 @@
 --   facing a random way along it, and puts the car there (addVehicleDebug, as VehicleSpawnControl does), turned
 --   square to the lot; the script is drawn by S.pick (MinidoracatTeslaAPI.semiSpawns). Placed, no room, or the same car already
 --   standing in the lot, the lot is done for good: ModData keeps only the lots that rolled a hit (at most every
---   candidate lot, ~2,900 on the vanilla map).
+--   candidate lot, ~4,400 on the vanilla map).
 -- shortcut: the done mark is in global ModData and the car in vehicles.db, saved apart; after a crash between the two
 -- saves the car found in its lot stands for the lost mark, but one driven out of the lot before the crash is not seen,
 -- and the lot gets a second car next session.
@@ -43,12 +45,16 @@ S.TTL_MS = 300000     -- a lot whose squares do not all load in this long leaves
 S.RECENT_MS = 60000   -- a car just placed is not in its chunk's vehicle list for a few frames (MVSC_Respawn.lua:24)
 S.NEAR = 10           -- how far a parked car's body reaches from its position: our trailer's 9.61 (S.box, measured)
 S.MARGIN = 0.3        -- round the body's box (VehicleSpawnControl's footprint, MVSC_Respawn.lua:200-208)
+-- only append: the index goes into the roll (S.roll)
 S.CARS = {
     { key = "semi", script = "Base.MinidoracatTesla_Semi" },
     -- mul 2 (user 2026-11-18): at the same chance about half as many trailers as Semis were left once the lots with
     -- no room were out (23 to 11, the vanilla map at 1.5%)
     { key = "trailer", script = "Base.MinidoracatTesla_SemiTrailer", mul = 2 },
+    { key = "pup", script = "Base.MinidoracatTesla_SemiTrailerPup", other = true },
 }
+-- the car's chance today (%), before its mul
+local function chance(car) return car.other and T.semiOtherSpawnPct() or T.semiSpawnPct() end
 S.zones = {}   -- { x, y, w, h } parkingstall zones at z 0, as registered
 S.byChunk = {} -- [chunk key] = { zone index, car index, ... } candidate lots touching that chunk
 S.queue = {}   -- [lot key] = { zi, ci, at (ms queued), ready (ms its chunks were first seen all loaded) }
@@ -160,7 +166,9 @@ function S.buildIndex()
             end
         end
     end
-    T.log("semi spawn: " .. #S.zones .. " parking zones, lots for the Semi " .. lots[1] .. ", for the trailer " .. lots[2]
+    local each = ""
+    for ci = 2, #S.CARS do each = each .. ", for the " .. S.CARS[ci].key .. " " .. lots[ci] end
+    T.log("semi spawn: " .. #S.zones .. " parking zones, lots for the Semi " .. lots[1] .. each
         .. (S.installed and "" or " (zone wrap NOT installed: " .. tostring(S.indexError or "IsoWorld method table not found") .. ")"))
 end
 
@@ -184,15 +192,21 @@ function S.hit(z, ci, seed, pct) return S.roll(z, ci, seed) * 100 < pct * (S.CAR
 -- SafeHouse.java:157-159).
 local EDGES = { "collideN", "collideW", "WallN", "WallW", "WallNW", "WallSE", "WindowN", "WindowW", "DoorWallN",
     "DoorWallW", "doorN", "doorW", "HoppableN", "HoppableW" }
-function S.free(sq)
+-- settled: for a car added to a save people already live in, whose old lots roll anew: also no crop (a car over one
+-- kills it, IsoGridSquare.java:9237-9241), generator or furniture without collision
+function S.free(sq, settled)
     if not sq or not sq:isSolidFloor() or sq:isSolid() or sq:isSolidTrans() or sq:HasTree() or sq:isWaterSquare() then
         return false
     end
     if not sq:getWorldObjects():isEmpty() then return false end
     local objs = sq:getObjects()
     for i = 0, objs:size() - 1 do
-        if instanceof(objs:get(i), "IsoThumpable") then return false end
+        local o = objs:get(i)
+        if instanceof(o, "IsoThumpable") then return false end
+        local spr = settled and o:getSprite()
+        if spr and spr:getProperties():has("IsMoveAble") then return false end
     end
+    if settled and (sq:hasFarmingPlant() or sq:getGenerator() ~= nil) then return false end
     if not sq:isOutside() or sq:HasStairs() or sq:has(IsoPropertyType.GARAGE_DOOR) then return false end
     for _, flag in ipairs(EDGES) do
         if sq:has(IsoFlagType[flag]) then return false end
@@ -341,7 +355,7 @@ end
 
 -- one lot whose squares are loaded: "placed", "there" (its car stands in it already) or "noroom". Facing a random way
 -- along the lot; the other way would add no room: its footprints are the same windows of the lot, shifted (S.footprint,
--- the same length both ways for both cars). Nothing here asks the car just put down: isIntersectingSquare is false for
+-- the same length both ways for every car). Nothing here asks the car just put down: isIntersectingSquare is false for
 -- all its squares within the call that made it (semiA-bcd-1); S.recent keeps its footprint for the next ones.
 function S.place(z, car, now)
     local cars = carsNear(z, car)
@@ -353,7 +367,7 @@ function S.place(z, car, now)
     local dir = alongX and (ZombRand(2) == 0 and "E" or "W") or (ZombRand(2) == 0 and "S" or "N")
     local cell, seen = getCell(), {}
     local function free(x, y)
-        if not S.free(cell:getGridSquare(x, y, 0)) then return false end
+        if not S.free(cell:getGridSquare(x, y, 0), car.other) then return false end
         for i = 1, #cars do
             if cars[i]:isIntersectingSquare(x, y, 0) then return false end -- BaseVehicle.java:5785-5797
         end
@@ -404,21 +418,26 @@ end
 -- ---- the queue ----
 -- each game minute while a lot waits (no tick: AGENTS.md rule 2). Rolled again at today's chance (a miss leaves the
 -- queue, not done: the chance turned back up queues it on its next load). A lot whose chunks are not all loaded waits
--- (its settle starts over) without holding the others up; of the settled ones the oldest (queued first, then by key)
--- is put down or has no room, the one square scan of the minute. No table.sort (verify_mod): one pass keeps the
--- oldest. Unhooks itself when none is left.
+-- (its settle starts over) without holding the others up; of the settled ones the oldest (queued first, then in S.CARS'
+-- order, a car added later taking no older one's room, then by key) is put down or has no room, the one square scan of
+-- the minute. No table.sort (verify_mod): one pass keeps the oldest. Unhooks itself when none is left.
 local hooked = false
+local function older(k, q, k2, q2)
+    if q.at ~= q2.at then return q.at < q2.at end
+    if q.ci ~= q2.ci then return q.ci < q2.ci end
+    return k < k2
+end
 local function tick()
     local t, now = md(), getTimestampMs()
-    local pct, settle, seed = T.semiSpawnPct(), isServer() and S.SETTLE_MS or 0, S.seed()
+    local settle, seed = isServer() and S.SETTLE_MS or 0, S.seed()
     local pick, pq
     for k, q in pairs(S.queue) do
         if not q.ready and now - q.at > S.TTL_MS then S.queue[k] = nil -- never all loaded: its next load queues it again
-        elseif not S.hit(S.zones[q.zi], q.ci, seed, pct) then S.queue[k] = nil
+        elseif not S.hit(S.zones[q.zi], q.ci, seed, chance(S.CARS[q.ci])) then S.queue[k] = nil
         elseif not S.ready(S.zones[q.zi], S.CARS[q.ci]) then q.ready = nil
         else
             q.ready = q.ready or now
-            if now - q.ready >= settle and (not pq or q.at < pq.at or (q.at == pq.at and k < pick)) then pick, pq = k, q end
+            if now - q.ready >= settle and (not pq or older(k, q, pick, pq)) then pick, pq = k, q end
         end
     end
     if pick then
@@ -450,14 +469,13 @@ function S.onLoadChunk(chunk)
     if not ox then return end
     local list = S.byChunk[chunkKey(math.floor(ox / 8), math.floor(oy / 8))]
     if not list then return end
-    local pct = T.semiSpawnPct()
-    if pct <= 0 then return end
+    if T.semiSpawnPct() <= 0 then return end -- turns the other trailers off too (T.semiOtherSpawnPct)
     local t, seed = md(), S.seed()
     for i = 1, #list, 2 do
         local zi, ci = list[i], list[i + 1]
         local z, car = S.zones[zi], S.CARS[ci]
         local k = S.lotKey(z, car)
-        if not t.done[k] and not S.queue[k] and S.hit(z, ci, seed, pct) then
+        if not t.done[k] and not S.queue[k] and S.hit(z, ci, seed, chance(car)) then
             S.queue[k] = { zi = zi, ci = ci, at = getTimestampMs() }
             if not hooked then
                 hooked = true

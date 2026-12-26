@@ -467,7 +467,8 @@ def export_car(entry, out_root, acc_maps):
         bpy.data.objects.remove(src, do_unlink=True)
 
     textures_data = {}
-    wheel_tex_path = track(os.path.join(TEX_DIR, f"{vehicle}_wheel.png"))
+    # by the wheel model's name: the Semi's trailers share the 53 ft one's wheel
+    wheel_tex_path = track(os.path.join(TEX_DIR, f"{front_wheel_name.removesuffix('_Wheel')}_wheel.png"))
     textures_data["wheel"] = load_texture_rgba_topdown(wheel_tex_path)
 
     wheel_rear_tex_key = None

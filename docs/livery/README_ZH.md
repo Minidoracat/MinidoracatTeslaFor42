@@ -94,6 +94,7 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | 沒有 | 沒有 | 沒有 |
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 | 沒有 | 沒有 |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup`（28 呎） | 沒有 | 沒有 | 沒有 |
 
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
 `burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`；`colors` 的筆數要和那台車的 `skin` 數相同。
@@ -380,6 +381,7 @@ if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
 end
 ```
 
+- 28 呎拖車有自己的表 `API.semiSpawns.pup`，放 `MinidoracatTesla_SemiTrailerPup` 的外觀；舊版沒有這張表，寫之前先用 `if API.semiSpawns.pup then` 守衛。
 - 原廠 Semi 與拖車預設各是 `spawnChance = 100`。伺服器在每次放車當下才讀 `API.semiSpawns.<semi|trailer>.vehicles`（寫在檔案最外層或在 `OnInitGlobalModData` 調整權重都可以），並依 `spawnChance` 的比例抽選（支援浮點權重、上限 `1000000`；設為 `0` 以下會安靜停用該列）。
 - 只有腳本是該原廠車或其已登記的外觀才算合格；如果沒有合格列，會退回原廠車。
 - 寫之前先以 `API.semiSpawns` 與 `API.baseOf(...)` 守衛：在沒有 `semiSpawns` 的舊版 Tesla Collection 上會安全略過 Semi 與拖車列，不影響其他車款生成。

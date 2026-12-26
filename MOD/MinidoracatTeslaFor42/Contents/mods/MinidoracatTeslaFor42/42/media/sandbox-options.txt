@@ -48,6 +48,12 @@ option MinidoracatTesla.SemiSpawnChance
     page = MinidoracatTesla, translation = MinidoracatTesla_SemiSpawnChance,
 }
 
+option MinidoracatTesla.SemiOtherTrailersSpawnChance
+{
+    type = double, min = 0.0, max = 100.0, default = 1.5,
+    page = MinidoracatTesla, translation = MinidoracatTesla_SemiOtherTrailersSpawnChance,
+}
+
 option MinidoracatTesla.Thrusters
 {
     type = boolean, default = true,

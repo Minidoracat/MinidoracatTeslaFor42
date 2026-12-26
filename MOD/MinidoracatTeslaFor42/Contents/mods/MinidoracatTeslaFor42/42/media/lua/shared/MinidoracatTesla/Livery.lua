@@ -10,9 +10,9 @@
 --       picture? = "media/textures/MyPack/app_Cybertruck_Camo.png" }
 --   colors[i] is the variant script's skin i-1 (same rule as Core.lua Specs colors: only append).
 --   picture: the car in the phone app (480x240, as our app_car_*.png); without it, or the file missing, the factory car's.
---   A livery of the trailer (base MinidoracatTesla_SemiTrailer) needs no colors; its id must contain "Trailer", no
---   other id may; none may contain "burnt" or "smashed" in any letter case (the engine reads all three out of the
---   script name).
+--   A livery of one of the Semi's trailers (base MinidoracatTesla_SemiTrailer, ..._SemiTrailerPup) needs no colors; its
+--   id must contain "Trailer", no other id may; none may contain "burnt" or "smashed" in any letter case (the engine
+--   reads all three out of the script name).
 --   The id is the pack's own vehicle script, with carModelName = its base.
 -- A pack queues instead of calling the API: its Lua may run before ours (a server's Mods= order without require;
 -- LuaManager.java:1152-1196 loads mod by mod). The queue is read when this file loads and again on OnGameBoot, which
@@ -33,9 +33,14 @@ L.UV = {
     ["Base.MinidoracatTesla_ModelS"] = 2, ["Base.MinidoracatTesla_ModelX"] = 2, ["Base.MinidoracatTesla_Cybertruck"] = 2,
     ["Base.MinidoracatTesla_Roadster"] = 2, ["Base.MinidoracatTesla_Cybercab"] = 2, ["Base.MinidoracatTesla_Semi"] = 2,
     ["Base.MinidoracatTesla_Roadster2"] = 2, ["Base.MinidoracatTesla_SemiTrailer"] = 1,
+    ["Base.MinidoracatTesla_SemiTrailerPup"] = 1,
 }
--- the one body that is no Tesla (Core.lua Specs): its liveries get no spec, only their base (the Semi's hitch asks)
-L.TRAILER = "Base.MinidoracatTesla_SemiTrailer"
+-- the Semi's trailers, the bodies that are no Tesla (Core.lua Specs): their liveries get no spec, only their base. The
+-- one list of them: the Semi's hitch and its HUD picture ask L.isTrailer
+L.TRAILERS = {
+    ["Base.MinidoracatTesla_SemiTrailer"] = true, -- 53 ft box
+    ["Base.MinidoracatTesla_SemiTrailerPup"] = true, -- 28 ft box
+}
 -- "Base.<id>" -> the def registered for it; kept on T so a reload of this file does not take a queued table again as
 -- a duplicate
 L.byId = L.byId or {}
@@ -67,7 +72,7 @@ function L.add(def)
     if type(def.id) ~= "string" or not def.id:match("^[%w_]+$") then return refuse(def, "BAD_ID") end
     local base = type(def.base) == "string" and full(def.base) or nil
     if not (base and L.UV[base]) then return refuse(def, "UNKNOWN_BASE", tostring(def.base)) end
-    local spec = T.Specs[base] -- nil: the trailer
+    local spec = T.Specs[base] -- nil: a trailer
     -- the engine tells a trailer, a burnt and a smashed car by the script name (BaseVehicle.java:9272, 10117, 10387,
     -- 11639; CarController.java:389; lower-cased for the wrecks in IsoChunk.java:1028, ScriptManager.java:861),
     -- vanilla's menus and TowLink.lua too
@@ -141,14 +146,16 @@ function L.of(v)
     return name and L.byId[name] or nil
 end
 
--- the factory car a car or script name is ("Base.MinidoracatTesla_Cybertruck" for its liveries too, the trailer's for
--- the trailer and its liveries); nil for any other car
+-- the factory car a car or script name is ("Base.MinidoracatTesla_Cybertruck" for its liveries too, a trailer's for
+-- that trailer and its liveries); nil for any other car
 function L.baseOf(v)
     local name = scriptName(v)
     local def = name and L.byId[name]
     if def then return full(def.base) end
     return name and (T.Specs[name] or L.UV[name]) and name or nil
 end
+-- one of the Semi's trailers or a livery of one (vehicle or script name)
+function L.isTrailer(v) return L.TRAILERS[L.baseOf(v)] == true end
 
 L.drain()
 Events.OnGameBoot.Add(L.drain)

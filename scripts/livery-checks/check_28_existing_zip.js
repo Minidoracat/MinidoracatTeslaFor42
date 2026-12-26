@@ -323,7 +323,8 @@ function makeFakeModelB64(car) {
     },
   });
 
-  // Wait for initial cybertruck 3D model load
+  // Wait for initial cybertruck 3D model load (a fixed 35 ms was too short on a busy machine)
+  for (let i = 0; i < 100 && !rt.calls.some((c) => c[0] === "setSkin"); i++) await new Promise((r) => setTimeout(r, 20));
   await new Promise((r) => setTimeout(r, 35));
   assert.equal(rt.getCreatedCount(), 1, "3D viewer created lazily on initial 3D tab");
   assert(rt.calls.some((c) => c[0] === "setModel" && c[1] === "cybertruck"), "cybertruck 3D model applied");

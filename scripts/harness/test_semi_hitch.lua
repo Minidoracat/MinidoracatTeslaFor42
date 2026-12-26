@@ -93,7 +93,8 @@ local cars = {}
 local hitchable = true
 local nextId = 900
 local BOX = { ["Base.MinidoracatTesla_Semi"] = { 2.079, 6.492, -0.601 },
-    ["Base.MinidoracatTesla_SemiTrailer"] = { 2.148, 13.343, 2.937 } }
+    ["Base.MinidoracatTesla_SemiTrailer"] = { 2.148, 13.343, 2.937 },
+    ["Base.MinidoracatTesla_SemiTrailerPup"] = { 2.148, 7.049, 1.996 } }
 local function car(script)
     nextId = nextId + 1
     local v = { script = script, id = nextId, x = 0, y = 0, z = 0, yaw = 0 }
@@ -204,6 +205,24 @@ semi.script = "Base.MinidoracatTesla_Semi"
 check(#outside(trailer) == 2, "the factory Semi and a livery trailer: the slice")
 trailer.script = "Base.MinidoracatTesla_SemiTrailer"
 T.Specs[LSEMI], T.CarPartNames[LSEMI], T.Livery.byId[LSEMI], T.Livery.byId[LTRAILER] = nil, nil, nil, nil
+-- the Semi's other trailers and their liveries hitch the same; two trailers are no pair
+for _, script in ipairs({ "Base.MinidoracatTesla_SemiTrailerPup" }) do
+    local other = car(script)
+    trailer.z = 1
+    local a, b = outside(semi), outside(other)
+    check(#a == 2 and a[2].args[2] == semi and a[2].args[3] == other and #b == 2 and b[2].args[2] == semi and b[2].args[3] == other,
+        script .. ": the slice at either, the Semi tows")
+    local id = "TestLivHitch_" .. script:match("_(%w+)$") .. "_Snack"
+    check(H.livery({ api = 1, id = id, base = script:sub(6), uv = 1 }), "fixture: its livery")
+    other.script = "Base." .. id
+    a = outside(semi)
+    check(#a == 2 and a[2].args[3] == other, "its livery: the slice")
+    other.script, T.Livery.byId["Base." .. id] = script, nil
+    trailer.z, semi.z = 0, 1
+    check(#outside(other) == 1, "it and the 53 ft trailer side by side: no slice")
+    semi.z = 0
+    cars[#cars] = nil
+end
 
 H.section("Semi hitch: server option DisableTrailerTowing (as vanilla, MP only)")
 H.side(true, false)
@@ -438,6 +457,18 @@ local function vanillaGoal(v)
     return a.engineGoal[1] == "VehicleAdjacent" and a.engineGoal[2] == v
 end
 check(vanillaGoal(my) and vanillaGoal(semi), "a Model Y, the Semi: vanilla's walk")
+do
+    local pup = car("Base.MinidoracatTesla_SemiTrailerPup")
+    pup.x, pup.y = 400.5, 400.5
+    local a, far = ISPathFindAction:pathToVehicleAdjacent(p, pup), 0
+    a:start()
+    local g = a.engineGoal[2]
+    for i = 1, a.engineGoal[1] == "Nearest" and #g or 0, 3 do
+        far = math.max(far, math.abs(g[i] - 400) + math.abs(g[i + 1] - 400))
+    end
+    check(far > 0 and far <= 6 and #g >= 18, "the 28 ft trailer's mechanics walk: beside it, all within the window's reach (" .. far .. ")")
+    cars[#cars] = nil
+end
 -- the walk over: the window's own reach measured again from where it ended (ISVehicleMechanics.lua:20-22)
 local function walkedTo(v, dx, dy, own)
     local a = ISPathFindAction:pathToVehicleAdjacent(p, v)

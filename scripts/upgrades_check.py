@@ -178,7 +178,7 @@ if not loot_lists:
     bad.append("Charging.lua 找不到 C.UPGRADE_LOOT 的清單名稱")
 
 # local: each car's own script names its model Armor (the template has none: a model without a file throws)
-CARS = 10   # Model Y / 3 / S / X / YL, Roadster, Cybertruck, Cybercab, Semi, Roadster Rocket (the Semi's trailer is a separate script)
+CARS = 10   # Model Y / 3 / S / X / YL, Roadster, Cybertruck, Cybercab, Semi, Roadster Rocket (the Semi's trailers are separate scripts)
 ARMOR_TEX = "Vehicles/MinidoracatTesla_Armor"
 if not os.path.isfile(os.path.join(MEDIA, "textures", ARMOR_TEX + ".png")):
     bad.append(f"共用色盤 textures/{ARMOR_TEX}.png 不存在")
@@ -187,7 +187,7 @@ for path in sorted(glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))):
     text = open(path, encoding="utf-8").read()
     bodies = vp.Registry([text])   # a car's body template sits in its own file (template vehicle MinidoracatTesla_Body_<Car>)
     for car, b in vp.car_blocks(text):
-        if car.endswith("Trailer"):
+        if car.startswith("MinidoracatTesla_SemiTrailer"):
             continue
         local.append(car)
         # the car's script is its body template plus its paints (livery packs inherit the body): the body's blocks count
@@ -231,7 +231,7 @@ else:
     cars = vp.resolve({os.path.basename(p): open(p, encoding="utf-8").read()
                        for p in glob.glob(os.path.join(REPO, vp.VEH, "*.txt"))}, vanilla)
     for car, r in sorted(cars.items()):
-        if car.endswith("Trailer"):   # the Semi's trailer has its own script, not template Cab
+        if car.startswith("MinidoracatTesla_SemiTrailer"):   # the Semi's trailers have their own scripts, not template Cab
             continue
         checked += 1
         parts = dict(r["parts"])

@@ -1,6 +1,6 @@
--- Tesla Semi and its 53 ft trailer: the hitch slice in the vehicle radial menu.
+-- Tesla Semi and its trailers (Livery.lua L.TRAILERS): the hitch slice in the vehicle radial menu.
 -- Vanilla's towing slices (ISVehicleMenu.lua:564-592, only called from the outside radial, :356) look for the other
--- vehicle within 6 squares of this one's square (ISVehicleTrailerUtils.lua:3-19); the trailer's centre sits 7.97-8.03
+-- vehicle within 6 squares of this one's square (ISVehicleTrailerUtils.lua:3-19); the 53 ft one's centre sits 7.97-8.03
 -- squares from the Semi's (proto RESULTS.md:49), so vanilla never offers the pair. Here: the other half from the cell's
 -- vehicles, the engine's own test (canAttachTrailer: the two points within 1 m, BaseVehicle.java:10354-10391), then
 -- vanilla's walk, timed action and "attachTrailer" command (VehicleCommands.lua:330-341). No command of our own.
@@ -19,9 +19,10 @@ require "MinidoracatTesla/Core"
 local T = MinidoracatTesla
 local SH = {}
 T.SemiHitch = SH
-SH.TRACTOR, SH.TRAILER = "Base.MinidoracatTesla_Semi", "Base.MinidoracatTesla_SemiTrailer"
--- which of the two a vehicle is, its liveries too (Livery.lua); nil for any other
-local function kind(v) return T.Livery.baseOf(v) end
+SH.TRACTOR = "Base.MinidoracatTesla_Semi"
+-- the two sides of the hitch, their liveries too
+local function isTractor(v) return T.Livery.baseOf(v) == SH.TRACTOR end
+local function isTrailer(v) return T.Livery.isTrailer(v) end
 SH.FIFTH_WHEEL, SH.KINGPIN = "mtsemi_fifthwheel", "mtsemi_kingpin"
 -- as vanilla (ISVehicleMenu.lua:580-581): the server option only exists in MP
 function SH.disabled()
@@ -30,22 +31,22 @@ end
 -- the trailer's cargo part has its own id (the script's comment has why): vanilla's trailer icon for its loot button
 ContainerButtonIcons.SemiTrailerCargo = ContainerButtonIcons.TrailerTrunk
 
--- the Semi and the trailer ready to hitch, from either one; nil when this is neither or no other half is in place.
+-- the Semi and a trailer ready to hitch, from either one; nil when this is neither or no other half is in place.
 -- IsoCell.vehicles is a HashSet (IsoCell.java:159,2732): no get(i), walk it with iterator() (HashSet and Iterator are
 -- exposed, LuaManager.java:1709,1715). Runs once per menu opening. Same floor only: canAttachTrailer compares x and y
 -- alone (BaseVehicle.java:10354-10391); vanilla looks on the vehicle's own level (ISVehicleTrailerUtils.lua:3-10).
 local function level(v) return math.floor(v:getZ()) end
 function SH.pair(vehicle)
-    local name = kind(vehicle)
-    local want = (name == SH.TRACTOR and SH.TRAILER) or (name == SH.TRAILER and SH.TRACTOR) or nil
-    if not want then return nil end
+    local tractor = isTractor(vehicle)
+    if not (tractor or isTrailer(vehicle)) then return nil end
+    local want = tractor and isTrailer or isTractor
     local z = level(vehicle)
     local it = getCell():getVehicles():iterator()
     while it:hasNext() do
         local o = it:next()
-        if o ~= vehicle and kind(o) == want and level(o) == z then
+        if o ~= vehicle and want(o) and level(o) == z then
             local a, b = vehicle, o
-            if want == SH.TRACTOR then a, b = o, vehicle end
+            if not tractor then a, b = o, vehicle end
             if a:canAttachTrailer(b, SH.FIFTH_WHEEL, SH.KINGPIN) then return a, b end
         end
     end
@@ -92,7 +93,7 @@ end
 -- ISVehicleMenu.onTrailerPathFail, which does not exist)
 local origWalk = ISVehicleTrailerUtils.walkToTrailer
 function ISVehicleTrailerUtils.walkToTrailer(playerObj, vehicle, attachment, nextAction)
-    if ISVehicleMechanics.cheat or attachment ~= SH.FIFTH_WHEEL or kind(vehicle) ~= SH.TRACTOR then
+    if ISVehicleMechanics.cheat or attachment ~= SH.FIFTH_WHEEL or not isTractor(vehicle) then
         return origWalk(playerObj, vehicle, attachment, nextAction)
     end
     local spots = SH.standPoints(vehicle, vehicle:getVehicleTowing() or nextAction and nextAction.vehicleB)
@@ -107,8 +108,8 @@ function ISVehicleTrailerUtils.walkToTrailer(playerObj, vehicle, attachment, nex
     return true
 end
 
--- Vehicle Mechanics on the 53 ft trailer (no hood: ISVehicleMenu.onMechanic walks pathToVehicleAdjacent,
--- ISVehicleMenu.lua:1002-1005). The engine walks to the nearest of four spots 0.3 off each side and each end of the box
+-- Vehicle Mechanics on the Semi's trailers (the numbers are the 53 ft one's). No hood: ISVehicleMenu.onMechanic walks
+-- pathToVehicleAdjacent (ISVehicleMenu.lua:1002-1005). The engine walks to the nearest of four spots 0.3 off each side and each end of the box
 -- (PathFindBehavior2.java:497-546); the trailer's nose end is ~9.9 from its origin, and the window closes itself past 6
 -- of the origin, Manhattan on the truncated position (ISVehicleMechanics.lua:20-22, IsoMovingObject.java:601), the
 -- frame it opens in: from the nose end nothing happened (semimech-repro-a strl/front, DistTo 10.64); the tail end
@@ -146,7 +147,7 @@ end
 local origStart, origPerform = ISPathFindAction.start, ISPathFindAction.perform
 function ISPathFindAction:start()
     local g = self.goal
-    if g and g[1] == "VehicleAdjacent" and kind(g[2]) == SH.TRAILER then
+    if g and g[1] == "VehicleAdjacent" and isTrailer(g[2]) then
         self.semiTrailer = g[2]
         self.goal = { "Nearest", SH.mechSpots(g[2]) }
         if not self.onFailFunc then self.onFailFunc, self.onFailArgs = SH.noSpot, { self.character } end
@@ -186,7 +187,7 @@ SH.NEAR = 4
 local origDetach = ISDetachTrailerFromVehicle.perform
 function ISDetachTrailerFromVehicle:perform()
     local v, c, h = self.vehicle, self.character, self.hitchPos
-    if self.attachment ~= SH.FIFTH_WHEEL or kind(v) ~= SH.TRACTOR then return origDetach(self) end
+    if self.attachment ~= SH.FIFTH_WHEEL or not isTractor(v) then return origDetach(self) end
     self:stopSound()
     local dx, dy = c:getX() - h:x(), c:getY() - h:y()
     local seated = c:getVehicle() == v
@@ -236,7 +237,7 @@ function ISVehicleMenu.getVehicleToInteractWith(playerObj)
     local it = getCell():getVehicles():iterator()
     while it:hasNext() do
         local o = it:next()
-        if kind(o) == SH.TRACTOR and level(o) == z then
+        if isTractor(o) and level(o) == z then
             hitchW = hitchW or Vector3f.new()
             local h = o:getTowingLocalPos(SH.FIFTH_WHEEL, hitchW)
             if h then
@@ -253,7 +254,7 @@ end
 -- the driver's radial: vanilla has no towing slices there; the toggle and paused-game returns as HUDRadial.lua.
 -- Seated works: MP play gave the driver both cars' authority after the hitch (semiE-incar-1); the detach from the
 -- seat goes through the wrapped perform above. Standing still only, like every Park-only action (T.stopped): vanilla
--- unhitches from outside, and a 53 ft trailer let go at speed is a weapon.
+-- unhitches from outside, and a trailer this long let go at speed is a weapon.
 local origRadial = ISVehicleMenu.showRadialMenu
 function ISVehicleMenu.showRadialMenu(playerObj)
     local menu = getPlayerRadialMenu(playerObj:getPlayerNum())
@@ -263,7 +264,7 @@ function ISVehicleMenu.showRadialMenu(playerObj)
     local sc = UIManager.getSpeedControls()
     if sc and sc:getCurrentGameSpeed() == 0 then return end
     local v = playerObj:getVehicle()
-    if not v or kind(v) ~= SH.TRACTOR or not v:isDriver(playerObj) or not T.stopped(v) then return end
+    if not v or not isTractor(v) or not v:isDriver(playerObj) or not T.stopped(v) then return end
     local towed = v:getVehicleTowing()
     if towed then
         menu:addSlice(getText("ContextMenu_Vehicle_DetachTrailer", ISVehicleMenu.getVehicleDisplayName(towed)),

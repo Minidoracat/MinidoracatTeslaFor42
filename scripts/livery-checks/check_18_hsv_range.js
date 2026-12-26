@@ -48,8 +48,8 @@ for (const okHsv of [
   assert.deepEqual(v.hsv, okHsv);
 }
 
-// 3) All 11 car packs produce identical HSV to before baseline and stay in valid range
-const before11 = JSON.parse(fs.readFileSync(path.join(__dirname, "hsv_11cars.json"), "utf8"));
+// 3) Every car pack produces its baseline's HSV and stays in valid range
+const baseline = JSON.parse(fs.readFileSync(path.join(__dirname, "hsv_cars.json"), "utf8"));
 const packs = JSON.parse(fs.readFileSync(path.join(root, "scripts", "livery", "packs.json"), "utf8"));
 const workOut = path.join(root, "temp", "livery-checks", "_work_18.png");
 for (const p of packs) {
@@ -66,9 +66,9 @@ for (const p of packs) {
   );
   assert.equal(r.status, 0, `bake failed for ${p.car}: ${r.stderr || r.stdout}`);
   const got = JSON.parse(r.stdout).hsv;
-  assert.deepEqual(got, before11[p.car], `HSV changed for ${p.car}`);
+  assert.deepEqual(got, baseline[p.car], `HSV changed for ${p.car}`);
   assert(got.h >= 0 && got.h < 1 && got.s >= 0 && got.s <= 1 && got.v >= 0 && got.v <= 1, `Out of range HSV for ${p.car}: ${JSON.stringify(got)}`);
 }
 fs.rmSync(workOut, { force: true });
 
-console.log(`PASS: rgbToDamageHsv(255,0,0.5)=${JSON.stringify(edgeHsv)}, validateEntry rejects out-of-range HSV, all 11 packs unchanged`);
+console.log(`PASS: rgbToDamageHsv(255,0,0.5)=${JSON.stringify(edgeHsv)}, validateEntry rejects out-of-range HSV, all ${packs.length} packs unchanged`);

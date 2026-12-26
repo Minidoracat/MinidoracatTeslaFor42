@@ -160,7 +160,7 @@ for base in pairs(L.UV) do
     local tb = txt:match("\n    template vehicle " .. bodyName .. "%s*(%b{})") or ""
     local vb = (txt:match("\n    vehicle " .. name .. "%s*(%b{})") or ""):gsub("/%*.-%*/", "")
     check(tb ~= "" and not tb:find("\n%s*skin%s*\n") and vb:find("template! = " .. bodyName .. ",", 1, true)
-        and vb:find("\n%s*skin%s*\n") and (T.Specs[base] ~= nil or base == L.TRAILER),
+        and vb:find("\n%s*skin%s*\n") and (T.Specs[base] ~= nil) == (L.TRAILERS[base] == nil),
         name .. ": template vehicle " .. bodyName .. " without skins, the car takes it and has the skins")
 end
 local nSpecs = 0
@@ -170,7 +170,11 @@ for key, sp in pairs(T.Specs) do
         check(L.UV[key] ~= nil, key .. " has a UV revision (a body a livery can take)")
     end
 end
-check(nUV == nSpecs + 1 and L.UV[L.TRAILER] == 1, "the UV table: every Tesla and the trailer (" .. nUV .. ")")
+local nTrailers = 0
+for key in pairs(L.TRAILERS) do nTrailers = nTrailers + (L.UV[key] == 1 and 1 or 0) end
+check(nTrailers == 2 and nUV == nSpecs + nTrailers, "the UV table: every Tesla and the Semi's trailers (" .. nUV .. ")")
+check(L.isTrailer("Base.MinidoracatTesla_SemiTrailerPup") and not L.isTrailer("Base.MinidoracatTesla_Semi")
+    and not L.isTrailer("Base.Trailer"), "isTrailer: the Semi's own trailers only")
 
 H.section("livery: a UV revision other than the car's is a warning, the livery still registers")
 local nU = #H.logLines
@@ -433,7 +437,7 @@ end
 local sp = T.Specs[PATROL]
 local nTrailer = 0 -- trailer liveries go to L.byId only, no spec (not a Tesla)
 for _, d in ipairs(type(q) == "table" and q or {}) do
-    if d.base == "MinidoracatTesla_SemiTrailer" then nTrailer = nTrailer + 1 end
+    if L.TRAILERS["Base." .. d.base] then nTrailer = nTrailer + 1 end
 end
 check(type(q) == "table" and #q >= 4 and sp and sp.livery == q[2] and sp.base == CT and sp.model == "Cybertruck"
     and T.Specs[MARK] and T.Specs[UNIT] and T.Specs[UNIT].livery == q[3] and specCount() == cntF + #q - nTrailer

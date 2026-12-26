@@ -125,6 +125,14 @@
       nonCommercial: false,
       credit: null,
     },
+    semi_trailer_pup: {
+      car: "semi_trailer_pup",
+      pascal: "SemiTrailerPup",
+      base: "MinidoracatTesla_SemiTrailerPup",
+      displayName: "Tesla Semi 28ft Trailer",
+      nonCommercial: false,
+      credit: null,
+    },
   };
 
   const ALIAS_TO_CAR = {};

@@ -320,8 +320,8 @@ T.Specs = {
             { name = "Gold", h = 0.104, s = 0.888, v = 0.869 },
         },
     },
-    -- Tesla Semi Long Range (2026; references/semi.md, temp/plan-semi-1117/specs.md). Its trailer
-    -- (Base.MinidoracatTesla_SemiTrailer) is no Tesla: not here, so the HUD, battery, sentry and keys leave it alone.
+    -- Tesla Semi Long Range (2026; references/semi.md, temp/plan-semi-1117/specs.md). Its trailers
+    -- (Livery.lua L.TRAILERS) are no Teslas: not here, so the HUD, battery, sentry and keys leave them alone.
     ["Base.MinidoracatTesla_Semi"] = {
         model = "Semi",
         appCar = "app_car_semi_",
@@ -593,6 +593,11 @@ function T.chargeMul() return math.max(0.1, math.min(10, sandbox("ChargeSpeedMul
 function T.chargeFuelMul() return math.max(0, math.min(10, sandbox("ChargeFuelMultiplier", 1))) end
 -- % of the long parking lots that get a Semi, and again a trailer at twice it (sandbox SemiSpawnChance, SemiSpawn.lua); 0 = none
 function T.semiSpawnPct() return math.max(0, math.min(100, sandbox("SemiSpawnChance", 1.5))) end
+-- the same for each of the other trailers (sandbox SemiOtherTrailersSpawnChance); 0 with the Semi's own at 0 too: a
+-- server that turned these trucks off before the other trailers existed stays without
+function T.semiOtherSpawnPct()
+    return T.semiSpawnPct() > 0 and math.max(0, math.min(100, sandbox("SemiOtherTrailersSpawnChance", 1.5))) or 0
+end
 T.Camp = T.Camp or {}
 -- Camp Mode low-battery limit (sandbox CampMinBattery, 10-20 %; Tesla's Low Power Mode setting has the same range)
 function T.Camp.minPct() return math.max(10, math.min(20, sandbox("CampMinBattery", 20))) end
