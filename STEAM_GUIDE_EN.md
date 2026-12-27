@@ -944,6 +944,7 @@ Options elsewhere that also affect Teslas:
 [*] [b]The Semi and its trailers[/b]:
 [list]
 [*] With cargo in the 53 ft trailer, braking hard from about 105 km/h now and then swings the trailer out, but it does not come loose or roll over. A full stop from 60 km/h sways it 2° at most
+[*] A loaded 53 ft trailer or 40 ft container left on a slope with its front end pointing downhill creeps down, about half a tile a minute. Leave it on level ground if it will stay a while
 [*] Hitting something like a roadblock while towing can unhitch the trailer at that moment; hitch it again
 [*] Sentry does not report anyone taking things from the towed trailer's storage
 [*] With the view under a gas station canopy, the part of the trailer under the canopy is not drawn
