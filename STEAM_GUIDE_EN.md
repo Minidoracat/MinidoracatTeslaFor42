@@ -313,7 +313,7 @@ A move that can't be used is greyed out in the radial with the reason underneath
 {{img:24-ct-bed-en.jpg}}
 [list]
 [*] [b]Bed lights[/b]: on by themselves while the tailgate or the tonneau is open, off when both are shut.
-[*] [b]Roof lights[/b]: every Cybertruck has them. As the driver, press V and choose Tesla Controls → Turn on Roof Lights. They reach 54 tiles ahead of the lights, farther than the headlights. Gunfire can dim them and cut their range until the truck next loads.
+[*] [b]Roof lights[/b]: every Cybertruck has them. As the driver, press V and choose Tesla Controls → Turn on Roof Lights. They reach 54 tiles ahead of the lights, farther than the headlights, and also light a ring of ground around the truck that moves with it: from the seat, about 5-6 tiles on each side look clearly brighter. The ring lights the ground; it will not let you see zombies farther away. Parked by a wall, the light also reaches into the building. Gunfire can dim the forward beam and cut its range until the truck next loads.
 [/list]
 [h3]Armor Glass and the stainless body[/h3]
 [list]
@@ -534,7 +534,7 @@ The Controls page differs by model:
 [list]
 [*] [b]While the grid is up[/b]: works at any distance. Generators and solar panels do not count as the grid.
 [*] [b]After the power goes out[/b]: Bluetooth only, within 50 m of the car (sandbox App Bluetooth range after power cut (tiles); 1 tile = 1 m).
-[*] [b]When it cannot reach the car[/b]: the buttons turn grey and it shows the last recorded location, charge and status. Recording starts once you have looked at the car in the app.
+[*] [b]When it cannot reach the car[/b]: the buttons turn grey and it shows the last recorded location, charge and status. The distance shown is then to that old spot, not to where the car is now, so it cannot tell you whether you are too far away. Recording starts once you have looked at the car in the app.
 [*] [b]Cars the game has not loaded[/b]: far away you only see the last record. Remote actions need the car in a loaded area (about 50 tiles around you in singleplayer).
 [*] [b]Multiplayer, unclaimed car[/b]: only someone carrying this car's phone key sees where it is and controls it.
 [*] [b]Multiplayer, car claimed in Vehicle Manager[/b]: seeing the car takes the Location permission. Remote control also takes the phone key on you and the permission for that action; see the table in With other mods.
@@ -912,7 +912,7 @@ Options elsewhere that also affect Teslas:
 [list]
 [*] [b]No grid in player-built houses[/b]: they do not count as rooms, so a Wall Connector or Mobile Connector inside needs a generator or a supported power mod (see Power mods and livery packs).
 [*] [b]Sentry only sees the vanilla tow hitch[/b]: other mods' ways of hauling a car off (lifting it onto a flatbed, for one) do not set it off.
-[*] [b]The Cybertruck's roof lights[/b]: the strip itself does not glow; what lights up is the ground ahead.
+[*] [b]The Cybertruck's roof lights[/b]: the strip itself does not glow; what lights up is the ground ahead of and around the truck. At high speed the ring trails slightly behind the truck.
 [*] [b]Model X Hitch Rack[/b]: parked with its back against a wall, the rack pokes into the wall. It is only a visual thing.
 [*] [b]Powershare's reach[/b]: it follows the vanilla generator sandbox settings and cannot be set apart for the Cybertruck.
 [*] [b]Double notices[/b]: with Vehicle Manager, one event may bring both its parking guard notice and a Sentry notice.
