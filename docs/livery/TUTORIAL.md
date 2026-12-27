@@ -197,6 +197,21 @@ Keep the zip. The tool does not keep your old liveries, so you need that zip to 
 Do not start a new pack with the same Mod ID instead: a zip without the old liveries would replace the old folder, and
 those cars would vanish from saves.
 
+## Making a trailer
+
+The same steps make a livery for the Semi's trailers: as **Car Model**, choose `Tesla Semi 53ft Dry Van Trailer`,
+`Tesla Semi 28ft Dry Van Trailer` or `Tesla Semi 40ft Container Trailer`. What is different from a car:
+
+- The 28 ft trailer and the 40 ft container need Tesla Collection `42.23.0-0.28.0` or later. Older versions do not have
+  these two bodies, so their liveries do not work there: say so where you publish the pack.
+- A trailer has one finish, **Trailer Paint**, and takes no accessories.
+- **28 ft trailer**: paint goes on the large flat panels of the sides, front, roof and rear doors. The metal edges, the
+  rails and everything below the floor stay factory, as on the 53 ft trailer.
+- **40 ft container**: the whole box takes paint, the four corner posts too; only the chassis under it stays factory.
+  The many upright lines on its side and front templates are the ribs of the walls: paint straight across them.
+- To make your trailer appear in the world by itself, add it to its own table: author guide,
+  "[Semi and trailer](README.md#semi-and-trailer)".
+
 ## Next
 
 - Make the car appear in the world by itself (a police station car park, for example): author guide,

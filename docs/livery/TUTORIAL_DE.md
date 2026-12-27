@@ -155,6 +155,16 @@ Bewahre das Zip auf. Das Tool speichert deine alten Lackierungen nicht; um an ei
 
 Beginne stattdessen kein neues Paket mit derselben Mod ID: Ein Zip ohne die alten Lackierungen würde den alten Ordner ersetzen, und diese Autos verschwänden aus den Spielständen.
 
+## Einen Auflieger gestalten
+
+Mit denselben Schritten machst du eine Lackierung für die Auflieger des Semi: Wähle als **Modell** `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` oder `Tesla Semi 40ft Container Trailer`. Das ist anders als bei einem Auto:
+
+- Der 28-Fuß-Auflieger und der 40-Fuß-Container brauchen Tesla Collection `42.23.0-0.28.0` oder neuer. Ältere Versionen haben diese beiden Karosserien nicht, dort funktionieren ihre Lackierungen nicht: Schreib das dazu, wenn du das Paket veröffentlichst.
+- Auflieger haben nur eine Oberfläche, **Anhängerlack**, und kein Zubehör.
+- **28-Fuß-Auflieger**: Farbe nehmen die großen glatten Flächen an, also Seiten, Front, Dach und Hecktüren. Metallkanten, Rahmenleisten und alles unterhalb des Bodens bleiben im Werkszustand, wie beim 53-Fuß-Auflieger.
+- **40-Fuß-Container**: Der ganze Container nimmt Farbe an, auch die vier Eckpfosten; nur das Fahrgestell darunter bleibt im Werkszustand. Die vielen senkrechten Linien auf den Vorlagen für Seite und Front sind die Wellen der Wände: Male einfach darüber hinweg.
+- Damit dein Auflieger von selbst in der Welt erscheint, trage ihn in seine eigene Tabelle ein: Autorenhandbuch, „[Semi and trailer](README.md#semi-and-trailer)“.
+
 ## Wie geht es weiter?
 
 - Das Fahrzeug von selbst in der Welt erscheinen lassen (zum Beispiel auf einem Polizeiparkplatz): Autorenhandbuch, „[4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world)“.

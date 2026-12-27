@@ -155,6 +155,16 @@ Zachowaj plik zip. Narzędzie nie przechowuje Twoich starych malowań; aby inneg
 
 Nie zaczynaj zamiast tego nowego pakietu z tym samym Mod ID: zip bez starych malowań zastąpiłby stary folder, a te auta zniknęłyby z zapisów.
 
+## Malowanie naczepy
+
+Te same kroki działają dla naczep Semi: jako **Model** wybierz `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` albo `Tesla Semi 40ft Container Trailer`. Czym naczepa różni się od auta:
+
+- Naczepa 28 ft i kontener 40 ft wymagają Tesla Collection `42.23.0-0.28.0` lub nowszego. Starsze wersje nie mają tych dwóch nadwozi, więc ich malowania tam nie działają: napisz o tym tam, gdzie publikujesz pakiet.
+- Naczepa ma tylko jedno wykończenie, **Lakier naczepy**, i nie przyjmuje akcesoriów.
+- **Naczepa 28 ft**: malować można duże gładkie panele boków, przodu, dachu i tylnych drzwi. Metalowe krawędzie, listwy i wszystko poniżej podłogi zostaje fabryczne, tak jak w naczepie 53 ft.
+- **Kontener 40 ft**: malować można cały kontener, razem z czterema słupkami narożnymi; fabryczne zostaje tylko podwozie pod nim. Gęste pionowe linie na szablonach boku i przodu to fale ścian: maluj po prostu po nich.
+- Aby naczepa sama pojawiała się w świecie, dodaj ją do jej własnej tabeli: przewodnik autora, „[Semi and trailer](README.md#semi-and-trailer)”.
+
 ## Dalej
 
 - Spraw, aby auto samo pojawiało się w świecie (np. na parkingu komisariatu): przewodnik autora, „[4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world)”.

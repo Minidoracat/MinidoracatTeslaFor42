@@ -155,6 +155,16 @@ Guarde o zip. A ferramenta não guarda suas pinturas antigas; para adicionar mai
 
 Não comece um pacote novo com o mesmo Mod ID no lugar disso: um zip sem as pinturas antigas substituiria a pasta antiga, e esses carros sumiriam dos saves.
 
+## Pintar um semirreboque
+
+Os mesmos passos valem para os semirreboques do Semi: em **Modelo**, escolha `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` ou `Tesla Semi 40ft Container Trailer`. O que muda em relação a um carro:
+
+- O semirreboque de 28 pés e o contêiner de 40 pés precisam do Tesla Collection `42.23.0-0.28.0` ou posterior. As versões anteriores não têm essas duas carrocerias e as pinturas delas não funcionam lá: avise onde você publicar o pacote.
+- Um semirreboque tem um único acabamento, **Pintura de reboque**, e não aceita acessórios.
+- **Semirreboque de 28 pés**: dá para pintar os painéis lisos grandes das laterais, da frente, do teto e das portas traseiras. As bordas metálicas, as longarinas e tudo abaixo do piso continuam de fábrica, como no de 53 pés.
+- **Contêiner de 40 pés**: dá para pintar a caixa inteira, inclusive as quatro colunas dos cantos; só o chassi embaixo continua de fábrica. As muitas linhas verticais dos gabaritos lateral e frontal são as ondulações das paredes: pinte por cima delas sem problema.
+- Para o seu semirreboque aparecer no mundo por conta própria, adicione-o à tabela dele: guia do autor, “[Semi and trailer](README.md#semi-and-trailer)”.
+
 ## Próximos passos
 
 - Fazer o carro aparecer no mundo por conta própria (no estacionamento de uma delegacia, por exemplo): guia do autor, “[4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world)”.

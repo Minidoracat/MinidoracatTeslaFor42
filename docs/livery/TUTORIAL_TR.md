@@ -155,6 +155,16 @@ Zip dosyasını saklayın. Araç eski kaplamalarınızı saklamaz; bu yüzden ba
 
 Bunun yerine aynı Mod ID ile yeni bir paket başlatmayın: eski kaplamaları içermeyen bir zip eski klasörün yerini alır ve o araçlar kayıtlardan kaybolur.
 
+## Yarı römork kaplaması yapmak
+
+Aynı adımlar Semi'nin yarı römorkları için de geçerlidir: **Model** olarak `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` veya `Tesla Semi 40ft Container Trailer` seçin. Arabadan farkları şunlardır:
+
+- 28 ft yarı römork ve 40 ft konteyner için Tesla Collection `42.23.0-0.28.0` veya üzeri gerekir. Daha eski sürümlerde bu iki gövde yoktur ve kaplamaları orada çalışmaz: paketi yayınladığınız yerde bunu belirtin.
+- Yarı römorkun tek bir yüzeyi vardır, **Römork Boyası**, ve aksesuar takılamaz.
+- **28 ft yarı römork**: yanların, önün, tavanın ve arka kapıların geniş düz panelleri boyanır. Metal kenarlar, alt ve üst çıtalar ve tabanın altındaki her şey, 53 ft olanda olduğu gibi fabrika hâlinde kalır.
+- **40 ft konteyner**: dört köşe direği dâhil konteynerin tamamı boyanır; yalnızca altındaki şasi fabrika hâlinde kalır. Yan ve ön şablonlardaki sık dikey çizgiler duvarların oluklarıdır: doğrudan üzerlerinden çizin.
+- Yarı römorkunuzun dünyada kendiliğinden çıkması için onu kendi tablosuna ekleyin: yazar kılavuzu, "[Semi and trailer](README.md#semi-and-trailer)".
+
 ## Sonraki adım
 
 - Aracın dünyada kendiliğinden çıkmasını sağlamak (örneğin bir polis karakolu otoparkında): yazar kılavuzu, "[4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world)".

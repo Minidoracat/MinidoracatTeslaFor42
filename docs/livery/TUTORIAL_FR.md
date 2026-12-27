@@ -155,6 +155,16 @@ Gardez le fichier zip. L'outil ne conserve pas vos anciennes livrées ; pour ajo
 
 Ne commencez pas à la place un nouveau pack avec le même Mod ID : un zip sans les anciennes livrées remplacerait l'ancien dossier, et ces voitures disparaîtraient des sauvegardes.
 
+## Décorer une semi-remorque
+
+Les mêmes étapes servent pour les semi-remorques du Semi : dans **Modèle**, choisissez `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` ou `Tesla Semi 40ft Container Trailer`. Ce qui change par rapport à une voiture :
+
+- La semi-remorque de 28 pieds et le conteneur de 40 pieds demandent Tesla Collection `42.23.0-0.28.0` ou plus récent. Les versions plus anciennes n'ont pas ces deux carrosseries et leurs livrées n'y fonctionnent pas : précisez-le là où vous publiez le pack.
+- Une semi-remorque n'a qu'une finition, **Peinture de remorque**, et n'accepte aucun accessoire.
+- **Semi-remorque de 28 pieds** : la peinture va sur les grands panneaux lisses des côtés, de l'avant, du toit et des portes arrière. Les bords métalliques, les longerons et tout ce qui se trouve sous le plancher restent d'origine, comme sur celle de 53 pieds.
+- **Conteneur de 40 pieds** : toute la caisse se peint, y compris les quatre montants d'angle ; seul le châssis en dessous reste d'origine. Les nombreuses lignes verticales des gabarits de côté et de face sont les ondulations des parois : peignez par-dessus sans vous en soucier.
+- Pour que votre semi-remorque apparaisse toute seule dans le monde, ajoutez-la à sa propre table : guide de l'auteur, « [Semi and trailer](README.md#semi-and-trailer) ».
+
 ## Suite
 
 - Faire apparaître le véhicule tout seul dans le monde (sur le parking d'un commissariat, par exemple) : guide de l'auteur, « [4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world) ».

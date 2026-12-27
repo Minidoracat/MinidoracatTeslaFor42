@@ -155,6 +155,16 @@ Guarda el archivo zip. La herramienta no guarda tus decoraciones antiguas; para 
 
 No empieces en su lugar un paquete nuevo con el mismo Mod ID: un zip sin las decoraciones antiguas sustituiría la carpeta antigua y esos coches desaparecerían de las partidas guardadas.
 
+## Decorar un semirremolque
+
+Los mismos pasos sirven para los semirremolques del Semi: en **Modelo**, elige `Tesla Semi 53ft Dry Van Trailer`, `Tesla Semi 28ft Dry Van Trailer` o `Tesla Semi 40ft Container Trailer`. Lo que cambia respecto a un coche:
+
+- El semirremolque de 28 pies y el contenedor de 40 pies necesitan Tesla Collection `42.23.0-0.28.0` o posterior. Las versiones anteriores no tienen estas dos carrocerías y sus decoraciones no funcionan ahí: avísalo donde publiques el paquete.
+- Un semirremolque solo tiene un acabado, **Pintura de remolque**, y no admite accesorios.
+- **Semirremolque de 28 pies**: se pintan los paneles lisos grandes de los lados, el frente, el techo y las puertas traseras. Los bordes metálicos, los largueros y todo lo que queda por debajo del piso siguen como de fábrica, igual que en el de 53 pies.
+- **Contenedor de 40 pies**: se pinta toda la caja, también los cuatro postes de las esquinas; solo el chasis de debajo sigue como de fábrica. Las muchas líneas verticales de las plantillas lateral y frontal son las ondas de las paredes: pinta por encima sin más.
+- Para que tu semirremolque aparezca en el mundo por su cuenta, añádelo a su propia tabla: guía del autor, «[Semi and trailer](README.md#semi-and-trailer)».
+
 ## Siguiente
 
 - Hacer que el coche aparezca en el mundo por su cuenta (por ejemplo en el aparcamiento de una comisaría): guía del autor, «[4. Putting the cars in the world](README.md#4-putting-the-cars-in-the-world)».
