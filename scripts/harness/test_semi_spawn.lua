@@ -531,18 +531,32 @@ do
     H.fire("EveryOneMinute")
     check(#placed == n0 + 3 and placed[#placed].script == SEMI.script and done()[S.lotKey(S.zones[15], PUP)] == S.RULES and queued() == 0,
         "the Semi takes it as before the new trailer existed; no room for the trailer")
-    -- what people put on an old lot: blocks a car added later, the released two as they were
+    -- what people put on an old lot blocks every car
     setMods({ ["1,1"] = { crop = true }, ["2,1"] = { gen = true }, ["3,1"] = { chair = true }, ["4,1"] = { paint = true },
         ["5,1"] = { trash = true }, ["6,1"] = { hedge = true } })
     ok = true
-    for x = 1, 3 do ok = ok and not S.free(square(x, 1), PUP.other) and S.free(square(x, 1), SEMI.other) end
-    check(ok, "a crop, a generator, furniture: no room for the new trailer")
-    for x = 4, 6 do ok = ok and S.free(square(x, 1), PUP.other) end
+    for x = 1, 3 do ok = ok and not S.free(square(x, 1)) end
+    check(ok, "a crop, a generator, furniture: no room")
+    for x = 4, 6 do ok = ok and S.free(square(x, 1)) end
     check(ok, "road paint, litter, wild grass: room")
     setMods({ ["505,102"] = { crop = true } }) -- under every place the trailer could take on the 10 long lot
     H.fire("LoadChunk", chunkAt(496, 96))
     settleTick()
     check(#placed == n0 + 3 and done()[S.lotKey(S.zones[5], PUP)] == S.RULES, "a crop on the lot: nothing over it")
+    local bed, rows = { x = 5000, y = 100, w = 60, h = 5 }, {}
+    for x = 5000, 5059, 5 do rows[x .. ",102"] = { crop = true } end
+    for _, car in ipairs(S.CARS) do
+        setMods({ ["5029,102"] = { crop = true } }) -- in the middle, where it looks first
+        S.recent = {}
+        local n1, res = #placed, S.place(bed, car, 0)
+        local p = placed[#placed]
+        local x0, _, x1 = S.footprint(p.x, p.y, p.dir, car)
+        ok = res == "placed" and #placed == n1 + 1 and (x1 < 5029 or x0 > 5029) and x0 >= 5000 and x1 <= 5059
+        setMods(rows)
+        S.recent = {}
+        check(ok and S.place(bed, car, 0) == "noroom" and #placed == n1 + 1,
+            car.key .. ": put down beside a crop in the middle of the lot, none between crops 5 apart")
+    end
     setMods({})
     SV.SemiSpawnChance, SV.SemiOtherTrailersSpawnChance = nil, nil
     check(T.semiOtherSpawnPct() == 1.5, "unset: 1.5%")

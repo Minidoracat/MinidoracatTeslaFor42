@@ -192,15 +192,14 @@ function S.hit(z, ci, seed, pct) return S.roll(z, ci, seed) * 100 < pct * (S.CAR
 -- (street_decoration_01_40..45), grass, litter, as measured blocking the trailer before (semiA-lots-2). Ours kept: no
 -- car (isVehicleIntersecting, IsoGridSquare.java:9853-9874), nobody but zombies (as vanilla, a car may spawn on one),
 -- no body, in no safehouse (SafeHouse.getSafeHouse: the one holding the square, whoever the player,
--- SafeHouse.java:157-159).
+-- SafeHouse.java:157-159). And, as an explored lot gets one too, nothing people set down there without collision: no
+-- crop (a car over one kills it, IsoGridSquare.java:9237-9241), generator or furniture.
 local EDGES = { "collideN", "collideW", "WallN", "WallW", "WallNW", "WallSE", "WindowN", "WindowW", "DoorWallN",
     "DoorWallW", "doorN", "doorW", "HoppableN", "HoppableW" }
 -- what the game itself strews on a lot (trash_01, d_trash_1, d_floorleaves_1, brokenglass_1); it can be picked up like
 -- furniture, so it has IsMoveAble too, as grass and bushes do (the vegitation flag)
 local LITTER = { Trash = true, Leaves = true, Glass = true }
--- settled: for a car added to a save people already live in, whose old lots roll anew: also no crop (a car over one
--- kills it, IsoGridSquare.java:9237-9241), generator or furniture without collision
-function S.free(sq, settled)
+function S.free(sq)
     if not sq or not sq:isSolidFloor() or sq:isSolid() or sq:isSolidTrans() or sq:HasTree() or sq:isWaterSquare() then
         return false
     end
@@ -209,13 +208,13 @@ function S.free(sq, settled)
     for i = 0, objs:size() - 1 do
         local o = objs:get(i)
         if instanceof(o, "IsoThumpable") then return false end
-        local spr = settled and o:getSprite()
+        local spr = o:getSprite()
         local p = spr and spr:getProperties()
         if p and p:has("IsMoveAble") and not LITTER[p:get("CustomName") or ""] and not p:has(IsoFlagType.vegitation) then
             return false
         end
     end
-    if settled and (sq:hasFarmingPlant() or sq:getGenerator() ~= nil) then return false end
+    if sq:hasFarmingPlant() or sq:getGenerator() ~= nil then return false end
     if not sq:isOutside() or sq:HasStairs() or sq:has(IsoPropertyType.GARAGE_DOOR) then return false end
     for _, flag in ipairs(EDGES) do
         if sq:has(IsoFlagType[flag]) then return false end
@@ -376,7 +375,7 @@ function S.place(z, car, now)
     local dir = alongX and (ZombRand(2) == 0 and "E" or "W") or (ZombRand(2) == 0 and "S" or "N")
     local cell, seen = getCell(), {}
     local function free(x, y)
-        if not S.free(cell:getGridSquare(x, y, 0), car.other) then return false end
+        if not S.free(cell:getGridSquare(x, y, 0)) then return false end
         for i = 1, #cars do
             if cars[i]:isIntersectingSquare(x, y, 0) then return false end -- BaseVehicle.java:5785-5797
         end
