@@ -94,8 +94,8 @@ MinidoracatTeslaLiveries[#MinidoracatTeslaLiveries + 1] = {
 | `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | 沒有 | 沒有 | 沒有 |
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | 沒有 | 沒有 | 沒有 |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | 沒有 | 沒有 | 沒有 |
-| `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup`（28 呎） | 沒有 | 沒有 | 沒有 |
-| `MinidoracatTesla_Body_SemiTrailerContainer` | `MinidoracatTesla_SemiTrailerContainer`（40 呎貨櫃） | 沒有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup`（28 呎；要 Tesla Collection `42.23.0-0.28.0` 以上） | 沒有 | 沒有 | 沒有 |
+| `MinidoracatTesla_Body_SemiTrailerContainer` | `MinidoracatTesla_SemiTrailerContainer`（40 呎貨櫃；要 Tesla Collection `42.23.0-0.28.0` 以上） | 沒有 | 沒有 | 沒有 |
 
 遊戲用車輛 ID 裡的字認某些車，所以：拖車外觀的 ID 一定要含 `Trailer`（不用寫 `colors`），其他外觀的 ID 不能含；任何 ID 都不能含
 `burnt` 或 `smashed`（不分大小寫）。每個 `id` 必須是你的外觀包裡的一台車，而且它的 `carModelName` 等於 `base`；`colors` 的筆數要和那台車的 `skin` 數相同。
@@ -382,7 +382,7 @@ if API and (API.LIVERY_API or 0) >= 1 and API.semiSpawns then
 end
 ```
 
-- 28 呎拖車和 40 呎貨櫃各有自己的表：`API.semiSpawns.pup` 放 `MinidoracatTesla_SemiTrailerPup` 的外觀，`API.semiSpawns.container` 放 `MinidoracatTesla_SemiTrailerContainer` 的外觀；舊版沒有這兩張表，寫之前先用 `if API.semiSpawns.pup then`、`if API.semiSpawns.container then` 守衛。這兩款的車身範本也是同一版才有，守衛擋不住腳本：在舊版上，用它們的外觀讀不到車身，所以外觀包要註明需要有這兩款拖車的 Tesla Collection。
+- 28 呎拖車和 40 呎貨櫃各有自己的表：`API.semiSpawns.pup` 放 `MinidoracatTesla_SemiTrailerPup` 的外觀，`API.semiSpawns.container` 放 `MinidoracatTesla_SemiTrailerContainer` 的外觀；`42.23.0-0.28.0` 之前的版本沒有這兩張表，寫之前先用 `if API.semiSpawns.pup then`、`if API.semiSpawns.container then` 守衛。這兩款的車身範本也是同一版才有，守衛擋不住腳本：在舊版上，用它們的外觀讀不到車身，所以外觀包要註明需要 Tesla Collection `42.23.0-0.28.0` 以上。
 - 原廠 Semi 與拖車預設各是 `spawnChance = 100`。伺服器在每次放車當下才讀 `API.semiSpawns.<semi|trailer|pup|container>.vehicles`（寫在檔案最外層或在 `OnInitGlobalModData` 調整權重都可以），並依 `spawnChance` 的比例抽選（支援浮點權重、上限 `1000000`；設為 `0` 以下會安靜停用該列）。
 - 只有腳本是該原廠車或其已登記的外觀才算合格；如果沒有合格列，會退回原廠車。
 - 寫之前先以 `API.semiSpawns` 與 `API.baseOf(...)` 守衛：在沒有 `semiSpawns` 的舊版 Tesla Collection 上會安全略過 Semi 與拖車列，不影響其他車款生成。

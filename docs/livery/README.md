@@ -124,8 +124,8 @@ tool's escaped form.
 | `MinidoracatTesla_Body_Roadster` | `MinidoracatTesla_Roadster` | no | no | no |
 | `MinidoracatTesla_Body_Roadster2` | `MinidoracatTesla_Roadster2` | no | no | no |
 | `MinidoracatTesla_Body_SemiTrailer` | `MinidoracatTesla_SemiTrailer` | no | no | no |
-| `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup` (28 ft) | no | no | no |
-| `MinidoracatTesla_Body_SemiTrailerContainer` | `MinidoracatTesla_SemiTrailerContainer` (40 ft container) | no | no | no |
+| `MinidoracatTesla_Body_SemiTrailerPup` | `MinidoracatTesla_SemiTrailerPup` (28 ft; needs Tesla Collection `42.23.0-0.28.0` or later) | no | no | no |
+| `MinidoracatTesla_Body_SemiTrailerContainer` | `MinidoracatTesla_SemiTrailerContainer` (40 ft container; needs Tesla Collection `42.23.0-0.28.0` or later) | no | no | no |
 
 The game tells some cars by words in the vehicle id, so: a trailer livery's id must contain `Trailer` (and needs no
 `colors`), no other id may, and no id may contain `burnt` or `smashed` in any mix of upper and lower case. Each `id`
@@ -486,9 +486,9 @@ end
 
 - The 28 ft trailer and the 40 ft container have their own tables, `API.semiSpawns.pup` for liveries of
   `MinidoracatTesla_SemiTrailerPup` and `API.semiSpawns.container` for `MinidoracatTesla_SemiTrailerContainer`; guard each
-  with `if API.semiSpawns.pup then` / `if API.semiSpawns.container then`, older versions do not have them. Their body
-  templates came in the same version, and a Lua guard does not cover a script: on an older version a livery of them has no
-  body, so say in your pack that it needs a Tesla Collection with these two trailers.
+  with `if API.semiSpawns.pup then` / `if API.semiSpawns.container then`, versions before `42.23.0-0.28.0` do not have
+  them. Their body templates came in the same version, and a Lua guard does not cover a script: on an older version a
+  livery of them has no body, so say in your pack that it needs Tesla Collection `42.23.0-0.28.0` or later.
 - The factory Semi and trailers each start at `spawnChance = 100`. The server reads
   `API.semiSpawns.<semi|trailer|pup|container>.vehicles` each time it puts a vehicle down (so adding rows at file top level
   or scaling weights in `OnInitGlobalModData` both work) and picks in proportion to `spawnChance` (floating-point weights

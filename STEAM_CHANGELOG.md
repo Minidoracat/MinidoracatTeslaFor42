@@ -1,23 +1,20 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.28.0[/h1]
-[i]2026-12-27[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.28.1[/h1]
+[i]2026-12-28[/i]
 
 [b]English summary[/b]
 [list]
-[*] Two new trailers for the Semi: a 28 ft box trailer, which makes the whole rig about a third shorter than with the 53 ft one, and a 40 ft container trailer.
-[*] They hitch, unhitch and back up like the 53 ft trailer, and only the Semi can tow them. The 53 ft trailer is unchanged.
-[*] Cargo: 500 in the 28 ft and 700 in the 40 ft; 650 and 909 for a character with the Organized trait.
-[*] Each has a 1.5% chance per long parking lot. Lots you already explored get them too, so there is no need for a new save.
-[*] New sandbox option: Other Semi trailers spawn chance, shared by both; 0 turns them off.
+[*] The Semi and the 53 ft trailer no longer appear on top of your crops, generators or furniture in a parking lot.
+[*] They take another spot if the lot has room; if the whole lot is taken, none appears. Trash, leaves and weeds do not count.
+[*] The black and white speckles at the bottom of the 53 ft trailer's rear door frame are gone, in existing saves too. Older livery packs still work as they are.
 [/list]
 
-[h3]✨ 新增[/h3]
+[h3]🔧 修正[/h3]
 [list]
-[*] [b]Semi 多了兩款拖車：28 呎廂式半拖車短很多，掛上後整組比 53 呎短約三分之一；另一款是 40 呎貨櫃半拖車[/b]。掛上、卸下、倒車掛接都和 53 呎一樣，只有 Semi 拖得動。53 呎拖車不變。
+[*] [b]Semi 和 53 呎拖車出現在停車場時，不會再壓在你種的作物、發電機或家具上[/b]。42.22.2-0.10.0 起，種在停車場的菜可能被停在上面的車壓掉。
 [list]
-[*] 28 呎廂式半拖車：貨艙 500；有「有條理」特質的角色可以放 650。
-[*] 40 呎貨櫃半拖車：貨艙 700；有「有條理」特質的角色可以放 909。貨櫃固定在骨架車上，不能單獨吊下來。
-[*] 夠長的停車場會停著它們，每個停車場兩款各有 1.5% 的機率。以前去過的停車場也會補，舊存檔不用重開。
-[*] 兩款都可以用外觀包換車身圖案。
+[*] 停車場還有空位就換一格停；整個停車場都擺滿就不放車。
+[*] 垃圾、落葉、雜草不算，照樣會停。
+[*] 已經出現過的車不會移動，也不會多生一台。
 [/list]
-[*] [b]沙盒新增「其他 Semi 拖車生成機率」[/b]，兩款新拖車共用，調成 0 就不再出現。原本的「Semi 與拖車生成機率」調成 0 時，新拖車也不會出現。
+[*] [b]53 呎拖車車尾門框下緣兩側的黑白雜點不見了[/b]。舊存檔裡的拖車也一樣；舊的外觀包照樣能用，不用重做。
 [/list]
