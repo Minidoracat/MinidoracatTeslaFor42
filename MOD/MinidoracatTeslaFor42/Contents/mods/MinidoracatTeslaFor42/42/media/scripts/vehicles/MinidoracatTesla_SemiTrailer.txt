@@ -8,8 +8,8 @@ module Base
        may sort before or after this one. Renaming it breaks every pack: it is a published id. */
     template vehicle MinidoracatTesla_Body_SemiTrailer
     {
-        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2); only the
-           Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */
+        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2), all wheels
+           braking; only the Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */
         neverSpawnKey = true,
         mechanicType = 1,
         offRoadEfficiency = 0.8,
@@ -102,14 +102,14 @@ module Base
         }
         wheel FrontLeft
         {
-            front = true,
+            front = false,
             offset = 0.4198 0.1619 -1.9937,
             radius = 0.2141,
             width = 0.2230,
         }
         wheel FrontRight
         {
-            front = true,
+            front = false,
             offset = -0.4198 0.1619 -1.9937,
             radius = 0.2141,
             width = 0.2230,
