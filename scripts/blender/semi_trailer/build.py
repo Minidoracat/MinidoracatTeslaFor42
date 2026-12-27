@@ -11,8 +11,8 @@ Units as the stage-1 prototype (branch proto/semi-1117, scripts/blender/semi_pro
 +X the trailer's right (script +x = left), 1 unit = 1 grid (K grid per metre); script = metres x K / S. The mesh stands
 on the ground at z 0 with its body centre at y 0; the model offset puts the centre of mass (physics origin) H_COM above
 the ground and COM_Z behind the body centre. Wheels as pzveh (WHEEL_LIFT, physics radius - 0.015).
-Physics fields are the prototype's MTSemiProtoTrailerT3 (impl-rulings 2026-11-18, semi.md section 2) but for the front
-wheels' brake (vehicle_script); check_physics() compares them line by line with the prototype's script.
+Physics fields are the prototype's MTSemiProtoTrailerT3 (impl-rulings 2026-11-18, semi.md section 2); check_physics()
+compares them line by line with the prototype's script when its worktree is there.
 Sizes (specs.md 5, XTRA / Premier 53 ft plates): 16.154 x 2.6 x 4.115 m, coupler 1.19 m (47 in), kingpin 0.914 m (36 in)
 behind the nose, tandem slider at the back (axles 12.47 / 13.72 m), 295/75R22.5 duals (r 0.49, w 0.27).
 Looks as the trailer in tesla.com/semi's hero photo (temp/plan-semi-1117/img/teslacom/Semi-Main-Hero-Desktop-v3.jpg):
@@ -33,7 +33,7 @@ PROTO = os.path.join(HERE, "proto_trailer.txt")  # the prototype's measured trai
 # stop: (d0, d1, h0, h1, width) one more collision box, only there to meet the Semi's jackknife stop posts where a van
 # 2.6 m wide does (semi.md 1): a narrower body would fold on past 80 degrees, where the coupling lets go
 TRAILERS = {
-    # the prototype's T3, its front wheels braking too (do not change without a new stage-1 run)
+    # the prototype's T3 (do not change without a new stage-1 run)
     "53": dict(id="SemiTrailer", what="53 ft dry van", TL=16.154, axles=(12.47, 13.72), mass=400, stiff=40.0,
                cargo=1000, uv1_cuts=3, nose_up=None),
     # Wabash / XTRA 28 ft pup plates; single axle as ArcBest's behind a Semi (its place measured on that photo). Each of
@@ -750,8 +750,8 @@ def export(ob):
 
 
 # ---------------- scripts (physics as the prototype's T3) ----------------
-def wheel_lines(name, x_m, z_m):
-    return [f"        wheel {name}", "        {", "            front = false,",
+def wheel_lines(name, front, x_m, z_m):
+    return [f"        wheel {name}", "        {", f"            front = {'true' if front else 'false'},",
             f"            offset = {f4(sc(x_m), (g(R_TIRE) - LIFT) / S, sc(z_m))},",
             f"            radius = {(g(R_TIRE) - 0.015) / S:.4f},", f"            width = {g(W_TIRE):.4f},", "        }"]
 
@@ -772,9 +772,9 @@ def area_at(name, x, y, w, h):
 
 def vehicle_script():
     zc = TL / 2
-    # the last axle's wheels are the Rear pair. Every wheel is front = false: the parking brake holds only those
-    # (CarController.java:983-987), and with the front pair free a loaded 53 set down nose downhill on a 7 degree ramp
-    # crept half a tile a minute. Towed on the road the engine brakes neither kind (CarController.java:359-396)
+    # the last axle's wheels are the Rear pair, the only ones the parking brake holds (front = false). Never all four:
+    # each braked wheel takes out the body's whole speed every physics step, so four overshoot and skid, and a loaded
+    # rig parked on a 7 degree ramp slides 1.4 tiles a minute instead of 0.1 (semi.md section 6)
     axles = list(zip(("Front", "Rear")[-len(T_AX):], (zc - a for a in T_AX)))
     aw = 0.4725
     sx = sc(TW / 2) + aw / 2
@@ -790,8 +790,8 @@ def vehicle_script():
            "       file before any vehicle loads (ScriptManager.java:1629-1655, ScriptBucket.java:298-317), so a pack's file",
            "       may sort before or after this one. Renaming it breaks every pack: it is a published id. */",
            f"    template vehicle {BODY}", "    {",
-           *(["        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2), all wheels",
-              "           braking; only the Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */"]
+           *(["        /* Tesla Semi's 53 ft dry van. Physics = stage-1 prototype MTSemiProtoTrailerT3 (semi.md 2); only the",
+              "           Semi hitches it (mtsemi_kingpin <-> mtsemi_fifthwheel, no vanilla trailer attachment) */"]
              if TRAILER == "53" else
              [f"        /* Tesla Semi's {P['what']} (semi.md); only the Semi hitches it, as the 53 ft one */"]),
            "        neverSpawnKey = true,", "        mechanicType = 1,", "        offRoadEfficiency = 0.8,",
@@ -848,7 +848,7 @@ def vehicle_script():
         out += pbox(0, zc - (a + b) / 2, w, b - a, h0, h1, cz)
     for nm, z in axles:
         for side, s in (("Left", 1), ("Right", -1)):
-            out += wheel_lines(nm + side, s * DUAL, z)
+            out += wheel_lines(nm + side, nm == "Front", s * DUAL, z)
     out += area_at("TruckBed", 0, -(sc(TL / 2) + aw / 2) - sc(cz), sc(TW), aw)
     for nm, z in axles:
         for side, s in (("Left", 1), ("Right", -1)):
@@ -872,10 +872,10 @@ def model_script():
 
 
 def check_physics(lines):
-    """The script's lines equal MTSemiProtoTrailerT3's but for names, textures, the comment, the front wheels' brake
-    (vehicle_script), the dropped vanilla `attachment trailer`, the prototype's measuring points and the cargo part
-    (the prototype's is vanilla's TrailerTrunk template; ours has its own id and the user's capacity. The cargo's weight
-    is the load's, no script field). Prints the table; fails on any other difference."""
+    """The script's lines equal MTSemiProtoTrailerT3's but for names, textures, the comment, the dropped vanilla
+    `attachment trailer`, the prototype's measuring points and the cargo part (the prototype's is vanilla's
+    TrailerTrunk template; ours has its own id and the user's capacity. The cargo's weight is the load's, no script
+    field). Prints the table; fails on any other difference."""
     t = open(PROTO, encoding="utf-8").read().split("\n")
     a = t.index("    vehicle MTSemiProtoTrailerT3")
     proto = t[a:t.index("    }", a) + 1]
@@ -884,7 +884,7 @@ def check_physics(lines):
         out, skip, depth = [], False, 0
         for s in ls:
             s = s.strip()
-            if (s.startswith(("/*", "braking; only", "vehicle ", "template vehicle ")) or s == "forcedColor = 0.0 0.0 0.9,"
+            if (s.startswith(("/*", "Semi hitches", "vehicle ", "template vehicle ")) or s == "forcedColor = 0.0 0.0 0.9,"
                     or s == "template = Trunk/part/TrailerTrunk,"):
                 continue
             if s in ("attachment trailer", "part SemiTrailerCargo", "skin") or s.startswith(("attachment mtsemi_leg", "attachment mtsemi_c_")):
@@ -901,7 +901,6 @@ def check_physics(lines):
         return out
     ours = lines[lines.index(f"    template vehicle {BODY}"):lines.index("    }", lines.index(f"    template vehicle {BODY}")) + 1]
     p, o = norm(proto), norm(ours)
-    p = ["front = false," if s == "front = true," else s for s in p]
     keys = ("mass", "engineForce", "maxSpeed", "brakingForce", "stoppingMovementForce", "rollInfluence", "steeringClamp",
             "suspensionStiffness", "suspensionCompression", "suspensionDamping", "maxSuspensionTravelCm",
             "suspensionRestLength", "wheelFriction", "extents", "physicsChassisShape", "centerOfMassOffset", "offset",

@@ -131,7 +131,11 @@ do -- the engine sets a part called TrailerTrunk to max(80, condition) on every 
         check(H.scriptValue(path, "capacity", "part SemiTrailerCargo") == cap and not txt:find("Init.SemiCargo", 1, true)
             and not txt:find("\n%s*part TrailerTrunk") and txt:find("\n%s*part SemiTrailerCargo") < txt:find("\n%s*template%s*="),
             name .. ": cargo part " .. cap .. ", part 0, no init")
+        -- four braked wheels overshoot each other and skid: the parked rig slides 1.4 tiles a minute on a ramp (semi.md 6)
+        local _, braked = txt:gsub("\n%s*front = false,", "")
+        check(braked == 2, name .. ": the parking brake holds two wheels (" .. braked .. ")")
     end
+    check(select(2, tr:gsub("\n%s*front = false,", "")) == 2, "SemiTrailer: the parking brake holds two wheels")
     -- a trailer saved at 300 keeps it in the item and loads its box from it: init raises both to 1000
     check(tr:find("\n%s*init = MinidoracatTesla.Init.SemiCargo,") ~= nil, "the trailer's cargo part runs T.Init.SemiCargo")
     local max, box = 300, 300

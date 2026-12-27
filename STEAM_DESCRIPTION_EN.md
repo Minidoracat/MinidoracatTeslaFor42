@@ -5,12 +5,12 @@ Ten cars to find, and one of them flips and flies.
 [i]The Roadster Rocket leaps up on the spot, rolls over once and lands on its thrusters.[/i] ▶ [url=https://youtu.be/MTa106W0PW8]Watch the trailer[/url] | [url=https://youtu.be/GVMXVp5H-QM]한국어[/url] | [url=https://youtu.be/kY9aUnHsrGw]Español[/url]
 
 Required: just this mod | Single player and multiplayer | Can be added mid-save
-⚠️ [b]Read the full guide before removing it[/b]: Teslas and the trailer turn into other vehicles, the mod's items vanish, and cargo can be lost too.
+⚠️ [b]Read the full guide before removing it[/b]: Teslas and their trailers turn into other vehicles, the mod's items vanish, and cargo can be lost too.
 
 [h2]✨ Highlights[/h2]
 [h3]Ten cars with doors that really open[/h3]
 [img]https://images.steamusercontent.com/ugc/13159047064302864214/64A2948E02BBAA4A14D49BB26AD8EADA84D93A3C/[/img]
-There is a convertible, a pickup and even a semi truck. The motor is quiet, so zombies only hear it from up close.
+There is a convertible, a pickup and even a semi truck, with three trailers to hitch: 28 ft, a 40 ft container and 53 ft. The motor is quiet, so zombies only hear it from up close.
 
 [h3]Runs on electricity, and powers your home in a blackout[/h3]
 [img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]
@@ -43,7 +43,7 @@ Click the car picture on the dashboard to open doors; press V for Tesla Controls
 
 [h2]📦 Optional mods and languages[/h2]
 Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Vehicle Manager[/url] (vehicle claims) | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]AutoDrive[/url] (self-driving, calling the car) | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]MiniMap[/url] (your Teslas on the minimap) | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url] (needed by the three before it) | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528]Project Viewpoint[/url] (3D view)
-Before removing it: back up your save, turn off Powershare, unplug and pick up your chargers, and empty your Teslas and the trailer.
+Before removing it: back up your save, turn off Powershare, unplug and pick up your chargers, and empty your Teslas and their trailers.
 Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
 
 🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]All Minidoracat mods[/url] | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Mod collection of the author's server[/url] (hosted in Taiwan, pure PVE)

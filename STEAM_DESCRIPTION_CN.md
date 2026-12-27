@@ -10,7 +10,7 @@
 [h2]✨ 三个重点[/h2]
 [h3]十款车，车门都打得开[/h3]
 [img]https://images.steamusercontent.com/ugc/13159047064302864214/64A2948E02BBAA4A14D49BB26AD8EADA84D93A3C/[/img]
-敞篷车、皮卡、半挂车头都有。电机安静，丧尸靠近才听得到。
+敞篷车、皮卡、半挂车头都有，半挂车头还能挂 28 英尺、40 英尺集装箱和 53 英尺三款挂车。电机安静，丧尸靠近才听得到。
 
 [h3]插电就能开，停电还能给家里供电[/h3]
 [img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]

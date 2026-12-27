@@ -10,7 +10,7 @@
 [h2]✨ 三個重點[/h2]
 [h3]十款車，車門都打得開[/h3]
 [img]https://images.steamusercontent.com/ugc/13159047064302864214/64A2948E02BBAA4A14D49BB26AD8EADA84D93A3C/[/img]
-敞篷車、皮卡、半拖車頭都有。馬達安靜，殭屍靠近才聽得到。
+敞篷車、皮卡、半拖車頭都有，半拖車頭還能掛 28 呎、40 呎貨櫃和 53 呎三款拖車。馬達安靜，殭屍靠近才聽得到。
 
 [h3]插電就能開，停電還能供電給家裡[/h3]
 [img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]
