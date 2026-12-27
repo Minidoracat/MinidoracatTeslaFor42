@@ -12,6 +12,19 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [42.23.0-0.28.0] - 2026-12-27
+
+### 新增
+
+- **Semi 多了兩款拖車：28 呎廂式半拖車短很多，掛上後整組比 53 呎短約三分之一；另一款是 40 呎貨櫃半拖車**。掛上、卸下、倒車掛接都和 53 呎一樣，只有 Semi 拖得動。53 呎拖車不變。
+  - 28 呎廂式半拖車：貨艙 500；有「有條理」特質的角色可以放 650。
+  - 40 呎貨櫃半拖車：貨艙 700；有「有條理」特質的角色可以放 909。貨櫃固定在骨架車上，不能單獨吊下來。
+  - 夠長的停車場會停著它們，每個停車場兩款各有 1.5% 的機率。以前去過的停車場也會補，舊存檔不用重開。
+  - 兩款都可以用外觀包換車身圖案。
+- **沙盒新增「其他 Semi 拖車生成機率」**，兩款新拖車共用，調成 0 就不再出現。原本的「Semi 與拖車生成機率」調成 0 時，新拖車也不會出現。
+
+> 技術要點：新車輛 `Base.MinidoracatTesla_SemiTrailerPup`、`Base.MinidoracatTesla_SemiTrailerContainer`，貨艙零件同為 `SemiTrailerCargo`。沙盒 `MinidoracatTesla.SemiOtherTrailersSpawnChance`（0～100，預設 1.5），每款各自擲骰、各自記錄完成，每遊戲分鐘最多放一台。`MinidoracatTeslaAPI.semiSpawns` 多了 `pup`、`container` 兩鍵，外觀包範本是 `MinidoracatTesla_Body_SemiTrailerPup`、`MinidoracatTesla_Body_SemiTrailerContainer`；用到它們的外觀包需要這一版以上的 Tesla Collection。移除本模組前，先把拖車貨艙搬空。
+
 ## [42.23.0-0.27.0] - 2026-12-27
 
 ### 新增

@@ -1,8 +1,8 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828 -->
 <!-- Steam 指南稿源（繁中）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Tesla Collection MOD 完整說明：車、充電、鑰匙與 App -->
-<!-- 摘要：Minidoracat Tesla Collection 的圖文說明：Model Y 與 Model 3 Performance、Model Y L（六座）、Model S 與 Model X Plaid（鷹翼門與 6 座）、初代 Roadster 2.5 Sport（敞篷軟頂篷）、Roadster Rocket（單座、尾翼、推進器：Kickflip 側翻、後空翻、推進起步與飛行）、Cybertruck Cyberbeast（車斗、Powershare 住宅備援與車斗插座）、Cybercab（兩座無人計程車：上掀門、沒有方向盤、充電口在車尾）、Tesla Semi（電動半掛卡車：中置駕駛座、1,200 kW 超充、掛接 53 呎廂式半拖車）、電池與拖車耗電、壁掛式充電座、行動充電器與加油站的 V4 超級充電座、特斯拉風格儀表、卡片鑰匙與手機鑰匙、手機 Tesla App 與召喚、哨兵與露營模式、生物武器防禦模式與舒適模式、驅動單元零件、升級件（車用冰箱、防護件與車頂架等架子），以及和 Vehicle Manager、小地圖、AutoDrive、Project Viewpoint 一起用的規則與沙盒選項。 -->
-<!-- 截圖：docs/screenshots/steam/zh/，拍法見家族庫 e2e/MinidoracatTeslaFor42 的 guide-shots-sp（1920×1080 的 04 裁 (656,477,1264,1080)、14 裁 (450,210,1450,1080)；21、22 取 guide-mods-sp 的 gm-map-3 (1078,463,1916,1050)、gm-sum-3 (370,42,1560,992)，26 取 gc-outlet (80,48,1510,1000)；05、29、49 改用 controls-sp 的 wheel-summary、wheel-hepa、wheel-rocket（49 加 --define rocket=1），05 裁 (520,271,1400,1080) 保留儀表；29 與 49 照 WHEEL 座標取圓盤加四邊各 20 px，29 放大 2 倍；三張用 guide-shots-sp/make_jpg.py 的 save 壓圖；舒適模式用 --define part=feat；Cybertruck 圖用 guide-ct-sp、Model S／X 圖用 guide-sx-sp、Model Y L 的圖（33、34）用 guide-yl-sp、Roadster 的圖（35、36）用 guide-rd-sp（只跑 CH 一輪、中英同一張；35 是四台車頭朝 S、縮放 1.0 裁 (210,622,1710,967)，36 是同一台 Radiant Red 軟頂篷蓋著與收起、縮放 0.5 各裁 (284,320,854,880) 左右拼、間隔 16）、Cybercab 的圖（37、38、39）用 guide-cc-sp（只跑 CH 一輪、中英同一張；37 是 gcc-line-075，左台朝 S、右台朝 N、縮放 0.75 裁 (330,340,1590,710)；38 是同一台朝 S、縮放 0.5，左 gcc-doors-open-050（App 車門鍵兩門全開）、右 gcc-doors-trunk-050（門關、行李廂蓋全開），各裁 (220,260,935,820) 左右拼、間隔 16；39 是 gcc-charge-050，車頭朝 W、車尾對 V4 超級充電座插著線、縮放 0.5 裁 (150,320,1110,800)）、Cybercab 坐進兩個人那張（40）用 seated2-mp 跑 --clients 3 --define cam=1（多人、兩個帳號坐同一台、兩扇門全開，第三台客戶端當鏡頭，畫面沒有名字與座位號），JPG 用它資料夾裡的 make_jpg.py 做（cam-seated2-open-SW 與 cam-seated2-open-SE 依車在畫面上的座標各裁 715×560，左右拼、間隔 16，中英同一張）、召喚圖用 phone-summon-sp、FSD 圖用 fsd-shot-sp（01b 取 1920×1080 的 (240,40,1580,1080)，01c 是 01b 裁 (350,490,1090,1040)，指南不用，給 Workshop 簡介引用：重拍 01b 要一起重裁，並照 release.md 換簡介裡的圖片網址）、「和其他 MOD 一起用」用 guide-mods-sp；Project Viewpoint 那張（31）用 vp-detail-sp 跑 --no-debug --define cars=Model3,ModelY,ModelS,ModelX,Cybertruck --define fast=1（要裝 ZombieBuddy 與 Viewpoint），vd-first-ModelS-driver 裁 (25,40,1605,1080)，中英同一張（英文檔的 JPEG 加註解 Minidoracat Tesla guide (en)，中英逐位元相同 Steam 會拒收）；V4 超級充電座那張（32）是 supercharger-sp 的 sc-CH-card／sc-EN-card 裁 (480,120,1480,990)；Semi 的圖（41、42、43）用 guide-semi-sp，JPG 用它資料夾裡的 make_jpg.py 壓（41 是 CH 那輪的 gsm-truck-side-125，Semi 掛著拖車、旁邊一台 Model Y 比大小、縮放 1.25 裁 (400,0,1540,800)，中英同一張；42 是 gsm-hitch-075，站在鞍座旁按 V 的掛接圓盤、縮放 0.75 裁 (280,70,1350,790)，CH／EN 各一輪；43 要另跑 --define only=charge：整輪拍完才充電會超過 1,200 kW 那段，gsm-charge-075 是單車頭插著 V4 超級充電座、縮放 0.75 裁 (140,100,1230,970)，CH／EN 各一輪）；升級件的圖（44、45、46）用 guide-upg-sp，CH 一輪、EN 一輪（EN 加 --define parts=a,c），兩輪都要開 hover.py，JPG 用它資料夾裡的 make_jpg.py 壓（44 是 gu-CH／EN-mech-armor，Model Y 裝好防撞桿套件與冰箱，維修視窗捲到最下面選「防護件」，只裁視窗 (550,230,1370,850)，CH／EN 各一輪；45 是 CH 那輪的 gu-CH-line3-075，Model 3、Model X、Cybertruck 朝 S 裝著防撞桿套件、縮放 0.75 裁 (150,290,1770,700)，中英同一張；46 是 gu-CH／EN-fridge-100，站在車尾、尾門開著、附近欄選冰箱，車外右鍵選單展開「車用冰箱」子選單（冷藏打勾），乘客門要上鎖，哨兵那列才是白字，縮放 1.0 裁 (586,0,1610,854)，CH／EN 各一輪；只重拍 46 時兩輪都用 --define parts=c，make_jpg.py 加 --only 46-upg-fridge）；Roadster Rocket 與推進器的圖（47～52）用 r2ui-sp，驅動 r2ui_drv.py 跑 CH、EN 各一輪（--lang CH／EN --font 1 --no-debug --define lang=ch／en --define parts=guide,radial,fly），JPG 用它資料夾裡的 make_jpg.py 做（--run <collect> --lang ch／en，CH／EN 各一輪）：47 是 g47-car-050，車停在 guide-shots-sp 院子充電座北邊 4 格、朝 E，縮放 0.5，玩家站在畫面右邊、裁 (170,330,900,880)；48 是同一處的 g48-wing-050，插著線、App 開兩扇門、尾翼自己升起，同樣裁；51 是 g51-deny，氣罐只剩一點、Kickflip 那格變灰寫原因，裁 (640,300,1280,780)；50 是 g50-fly，同一條路上飛行中、兩扇門關著、縮放 0.75 裁 (560,330,1360,1080)，下緣是儀表上的高度、空氣量與剩餘秒數；52 是 g52-flip-c，指南段最後拔線、用 App 叫空車 Kickflip（側翻會把車往前滑出充電線範圍，所以排最後），起跳約 1.7 秒車子倒過來、App 開著時拍，裁 (1080,128,1900,950)；架子的圖（53、54）也用 guide-upg-sp（--define parts=d,e，CH 一輪、EN 一輪；EN 只要 parts=e，都不用 hover.py，make_jpg.py 加 --only 53-racks 54-basket）：53 是 CH 那輪的 gu-CH-racks-mix-100，Model X 朝 N、Cybercab、Semi、Roadster、Roadster Rocket 朝 S，縮放 1.0 裁 (270,60,1740,870)，中英同一張；54 是 gu-CH／EN-basket-075，裝著防撞桿套件的 Model Y、車頂籃裝滿 40、角色站在駕駛座門旁，縮放 0.75 裁 (660,0,1610,700)，CH／EN 各一輪） -->
+<!-- 摘要：Minidoracat Tesla Collection 的圖文說明：Model Y 與 Model 3 Performance、Model Y L（六座）、Model S 與 Model X Plaid（鷹翼門與 6 座）、初代 Roadster 2.5 Sport（敞篷軟頂篷）、Roadster Rocket（單座、尾翼、推進器：Kickflip 側翻、後空翻、推進起步與飛行）、Cybertruck Cyberbeast（車斗、Powershare 住宅備援與車斗插座）、Cybercab（兩座無人計程車：上掀門、沒有方向盤、充電口在車尾）、Tesla Semi（電動半掛卡車：中置駕駛座、1,200 kW 超充、三款可以掛接的半拖車）、電池與拖車耗電、壁掛式充電座、行動充電器與加油站的 V4 超級充電座、特斯拉風格儀表、卡片鑰匙與手機鑰匙、手機 Tesla App 與召喚、哨兵與露營模式、生物武器防禦模式與舒適模式、驅動單元零件、升級件（車用冰箱、防護件與車頂架等架子），以及和 Vehicle Manager、小地圖、AutoDrive、Project Viewpoint 一起用的規則與沙盒選項。 -->
+<!-- 截圖：docs/screenshots/steam/zh/，拍法見家族庫 e2e/MinidoracatTeslaFor42 的 guide-shots-sp（1920×1080 的 04 裁 (656,477,1264,1080)、14 裁 (450,210,1450,1080)；21、22 取 guide-mods-sp 的 gm-map-3 (1078,463,1916,1050)、gm-sum-3 (370,42,1560,992)，26 取 gc-outlet (80,48,1510,1000)；05、29、49 改用 controls-sp 的 wheel-summary、wheel-hepa、wheel-rocket（49 加 --define rocket=1），05 裁 (520,271,1400,1080) 保留儀表；29 與 49 照 WHEEL 座標取圓盤加四邊各 20 px，29 放大 2 倍；三張用 guide-shots-sp/make_jpg.py 的 save 壓圖；舒適模式用 --define part=feat；Cybertruck 圖用 guide-ct-sp、Model S／X 圖用 guide-sx-sp、Model Y L 的圖（33、34）用 guide-yl-sp、Roadster 的圖（35、36）用 guide-rd-sp（只跑 CH 一輪、中英同一張；35 是四台車頭朝 S、縮放 1.0 裁 (210,622,1710,967)，36 是同一台 Radiant Red 軟頂篷蓋著與收起、縮放 0.5 各裁 (284,320,854,880) 左右拼、間隔 16）、Cybercab 的圖（37、38、39）用 guide-cc-sp（只跑 CH 一輪、中英同一張；37 是 gcc-line-075，左台朝 S、右台朝 N、縮放 0.75 裁 (330,340,1590,710)；38 是同一台朝 S、縮放 0.5，左 gcc-doors-open-050（App 車門鍵兩門全開）、右 gcc-doors-trunk-050（門關、行李廂蓋全開），各裁 (220,260,935,820) 左右拼、間隔 16；39 是 gcc-charge-050，車頭朝 W、車尾對 V4 超級充電座插著線、縮放 0.5 裁 (150,320,1110,800)）、Cybercab 坐進兩個人那張（40）用 seated2-mp 跑 --clients 3 --define cam=1（多人、兩個帳號坐同一台、兩扇門全開，第三台客戶端當鏡頭，畫面沒有名字與座位號），JPG 用它資料夾裡的 make_jpg.py 做（cam-seated2-open-SW 與 cam-seated2-open-SE 依車在畫面上的座標各裁 715×560，左右拼、間隔 16，中英同一張）、召喚圖用 phone-summon-sp、FSD 圖用 fsd-shot-sp（01b 取 1920×1080 的 (240,40,1580,1080)，01c 是 01b 裁 (350,490,1090,1040)，指南不用，給 Workshop 簡介引用：重拍 01b 要一起重裁，並照 release.md 換簡介裡的圖片網址）、「和其他 MOD 一起用」用 guide-mods-sp；Project Viewpoint 那張（31）用 vp-detail-sp 跑 --no-debug --define cars=Model3,ModelY,ModelS,ModelX,Cybertruck --define fast=1（要裝 ZombieBuddy 與 Viewpoint），vd-first-ModelS-driver 裁 (25,40,1605,1080)，中英同一張（英文檔的 JPEG 加註解 Minidoracat Tesla guide (en)，中英逐位元相同 Steam 會拒收）；V4 超級充電座那張（32）是 supercharger-sp 的 sc-CH-card／sc-EN-card 裁 (480,120,1480,990)；Semi 的圖（41、42、43）用 guide-semi-sp，JPG 用它資料夾裡的 make_jpg.py 壓（41 是 CH 那輪的 gsm-truck-side-125，Semi 掛著拖車、旁邊一台 Model Y 比大小、縮放 1.25 裁 (400,0,1540,800)，中英同一張；42 是 gsm-hitch-075，站在鞍座旁按 V 的掛接圓盤、縮放 0.75 裁 (280,70,1350,790)，CH／EN 各一輪；43 要另跑 --define only=charge：整輪拍完才充電會超過 1,200 kW 那段，gsm-charge-075 是單車頭插著 V4 超級充電座、縮放 0.75 裁 (140,100,1230,970)，CH／EN 各一輪）；升級件的圖（44、45、46）用 guide-upg-sp，CH 一輪、EN 一輪（EN 加 --define parts=a,c），兩輪都要開 hover.py，JPG 用它資料夾裡的 make_jpg.py 壓（44 是 gu-CH／EN-mech-armor，Model Y 裝好防撞桿套件與冰箱，維修視窗捲到最下面選「防護件」，只裁視窗 (550,230,1370,850)，CH／EN 各一輪；45 是 CH 那輪的 gu-CH-line3-075，Model 3、Model X、Cybertruck 朝 S 裝著防撞桿套件、縮放 0.75 裁 (150,290,1770,700)，中英同一張；46 是 gu-CH／EN-fridge-100，站在車尾、尾門開著、附近欄選冰箱，車外右鍵選單展開「車用冰箱」子選單（冷藏打勾），乘客門要上鎖，哨兵那列才是白字，縮放 1.0 裁 (586,0,1610,854)，CH／EN 各一輪；只重拍 46 時兩輪都用 --define parts=c，make_jpg.py 加 --only 46-upg-fridge）；Roadster Rocket 與推進器的圖（47～52）用 r2ui-sp，驅動 r2ui_drv.py 跑 CH、EN 各一輪（--lang CH／EN --font 1 --no-debug --define lang=ch／en --define parts=guide,radial,fly），JPG 用它資料夾裡的 make_jpg.py 做（--run <collect> --lang ch／en，CH／EN 各一輪）：47 是 g47-car-050，車停在 guide-shots-sp 院子充電座北邊 4 格、朝 E，縮放 0.5，玩家站在畫面右邊、裁 (170,330,900,880)；48 是同一處的 g48-wing-050，插著線、App 開兩扇門、尾翼自己升起，同樣裁；51 是 g51-deny，氣罐只剩一點、Kickflip 那格變灰寫原因，裁 (640,300,1280,780)；50 是 g50-fly，同一條路上飛行中、兩扇門關著、縮放 0.75 裁 (560,330,1360,1080)，下緣是儀表上的高度、空氣量與剩餘秒數；52 是 g52-flip-c，指南段最後拔線、用 App 叫空車 Kickflip（側翻會把車往前滑出充電線範圍，所以排最後），起跳約 1.7 秒車子倒過來、App 開著時拍，裁 (1080,128,1900,950)；架子的圖（53、54）也用 guide-upg-sp（--define parts=d,e，CH 一輪、EN 一輪；EN 只要 parts=e，都不用 hover.py，make_jpg.py 加 --only 53-racks 54-basket）：53 是 CH 那輪的 gu-CH-racks-mix-100，Model X 朝 N、Cybercab、Semi、Roadster、Roadster Rocket 朝 S，縮放 1.0 裁 (270,60,1740,870)，中英同一張；54 是 gu-CH／EN-basket-075，裝著防撞桿套件的 Model Y、車頂籃裝滿 40、角色站在駕駛座門旁，縮放 0.75 裁 (660,0,1610,700)，CH／EN 各一輪；三款拖車並排的 55 取 semi-look-sp 的並排圖，裁 (150,0,1110,560)，中英同一張） -->
 === 🚀 快速上手
 [b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Minidoracat Tesla Collection Mod Guide[/url]
 
@@ -23,7 +23,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][td]Cybercab[/td][td]1/3[/td][td]沒有[/td][/tr]
 [tr][td]Model S、Model X、Roadster、Cybertruck[/td][td]1/150[/td][td]1/2[/td][/tr]
 [tr][td]Roadster Rocket[/td][td]1/300[/td][td]1/4[/td][/tr]
-[tr][td]Semi、53 呎拖車[/td][td]只在夠長的停車場[/td][td]沒有[/td][/tr]
+[tr][td]Semi 與它的三款拖車[/td][td]只在夠長的停車場[/td][td]沒有[/td][/tr]
 [/table]
 [list]
 [*] [b]選裝的 MOD[/b]：
@@ -173,11 +173,16 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]兩個人一起坐[/b]：多人遊戲可以一人坐一邊，左邊的人開車。
 [/list]
-=== 🧰 Semi 與 53 呎拖車
+=== 🧰 Semi 與半拖車
 {{img:41-semi-zh.jpg}}
 [list]
 [*] [b]性能[/b]：開起來像卡車。0 到 100 km/h 單車頭約 18.5 秒、掛空拖車約 25 秒，最高約 105 km/h。多人伺服器另受 SpeedLimit 限制，見「電池與續航」。
-[*] [b]出現在哪[/b]：Semi 與 53 呎拖車各自停在夠長的停車場空地上，不會掛在一起，拖車的機率是 Semi 的兩倍。沙盒「Semi 與拖車生成機率」可以調；中途加入時已經去過的地方也會補一次。
+[*] [b]出現在哪[/b]：Semi 和三款拖車各自停在夠長的停車場空地上，不會掛在一起。
+[list]
+[*] 53 呎拖車的機率是 Semi 的兩倍，用沙盒「Semi 與拖車生成機率」調。
+[*] 28 呎和 40 呎貨櫃另外各擲一次，用「其他 Semi 拖車生成機率」調。
+[*] 中途加入、或從舊版更新時，已經去過的停車場也會補一次。
+[/list]
 [*] [b]座位[/b]：2 個：駕駛座在正中間，右後方一張折疊座。
 [*] [b]維修[/b]：和原版皮卡一樣，車門、前蓋、座椅與車窗的拆裝要讀過《Laines 車輛型錄 - 商務款》。
 [*] [b]沒有行李廂[/b]：沒有前車廂、後行李廂和手套箱；新車可能附贈的手機放在駕駛座、行動充電器放在折疊座。
@@ -188,17 +193,21 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][th]車型[/th][th]原廠車色[/th][th]置物[/th][/tr]
 [tr][td]Tesla Semi[/td][td]White（白色）[/td][td]沒有行李廂[/td][/tr]
 [tr][td]53 呎廂式半拖車[/td][td]白色[/td][td]拖車貨艙 1000[/td][/tr]
+[tr][td]40 呎貨櫃半拖車[/td][td]紅棕色[/td][td]拖車貨艙 700[/td][/tr]
+[tr][td]28 呎廂式半拖車[/td][td]白色[/td][td]拖車貨艙 500[/td][/tr]
 [/table]
+{{img:55-semi-trailers-zh.jpg}}
+[i]由左到右：53 呎、40 呎貨櫃、28 呎。[/i]
 [h3]掛接與卸下拖車[/h3]
 {{img:42-semi-hitch-zh.jpg}}
 [list]
-[*] [b]只配 Semi[/b]：53 呎拖車只能掛在 Semi 後面；Semi 拖不了原版拖車和別的車，也不能被別的車拖。
+[*] [b]只配 Semi[/b]：三款拖車都只能掛在 Semi 後面，一次掛一台；Semi 拖不了原版拖車和別的車，也不能被別的車拖。
 [*] [b]從車外掛[/b]：把 Semi 倒到拖車前，鞍座對準拖車前端；站在車頭後方的鞍座旁按 V 鍵，圓盤選「將…連結至…」，角色會走過去掛上。
 [*] [b]從駕駛座掛[/b]：車停穩時，駕駛的 V 鍵圓盤也有掛接與卸下；行駛中不會出現。
 [*] [b]卸下[/b]：同樣在鞍座旁或駕駛座，圓盤選「分離…」。
 [*] [b]伺服器關掉拖車[/b]：多人伺服器關掉拖車功能（DisableTrailerTowing）時兩邊都不出現，和原版拖車一樣。
-[*] [b]拖車貨艙[/b]：容量 1000，是原版拖車的十倍，也是遊戲裡車輛容器的上限；有「有條理」特質的角色放得下 1300。
-[*] [b]轉彎[/b]：拖車比車頭長很多，滿舵一直轉時折到約 76° 會卡住，回正就能開走。
+[*] [b]拖車貨艙[/b]：53 呎的 1000 是原版拖車的十倍，也是遊戲裡車輛容器的上限。有「有條理」特質的角色，53 呎放得下 1300、40 呎貨櫃 909、28 呎 650。都不是冷藏車，食物照常腐壞。
+[*] [b]轉彎[/b]：拖車越短越好轉、越好倒車，28 呎最靈活。滿舵一直轉時，三款都會折到約 76° 卡住，回正往前開就能開走。
 [*] [b]剛掛上卻開不動[/b]：多人遊戲偶爾會這樣，最多等遊戲一分鐘就會自己恢復。所有特斯拉拖拖車時都一樣。
 [/list]
 === 🧰 Roadster Rocket
@@ -685,7 +694,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 === 🧰 升級件：車用冰箱與防護件
 {{img:44-upg-mech-zh.jpg}}
 [list]
-[*] [b]位置[/b]：十台特斯拉的維修介面最下面都有「升級件」分類，裡面是「防護件」和「車用冰箱」兩個位置。Cybertruck、Cybercab、Semi、Model X 和兩台 Roadster 多一個裝架子的位置，見下一章。53 呎拖車沒有。
+[*] [b]位置[/b]：十台特斯拉的維修介面最下面都有「升級件」分類，裡面是「防護件」和「車用冰箱」兩個位置。Cybertruck、Cybercab、Semi、Model X 和兩台 Roadster 多一個裝架子的位置，見下一章。Semi 的拖車沒有。
 [*] [b]哪裡來[/b]：新車的位置都是空的，升級件要自己做或搜刮，見下面「取得」。
 [*] [b]安裝與拆卸[/b]：在維修介面對那個位置按右鍵選「安裝」或「拆卸」，不看技工等級，一定成功。
 [*] [b]工具[/b]：防護件與架子要扳手或棘輪扳手，車用冰箱不用工具。
@@ -889,7 +898,8 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [tr][td]充電耗油倍率[/td][td]1.0[/td][td]0～10.0[/td][td]用發電機的電時耗多少油（充電，以及插著線時車上的用電）；1.0＝原版預設「發電機油耗」下，每充 78.4 kWh（Model Y 從空到滿）約用掉一整箱油（10 公升）；0＝不耗油[/td][/tr]
 [tr][td]露營模式電量下限[/td][td]20[/td][td]10～20（%）[/td][td]低於這個電量開不了露營模式，露營中降到這以下自動關閉；接上有電的充電座時不限[/td][/tr]
 [tr][td]停電時 App 藍牙距離（格）[/td][td]50[/td][td]0～64[/td][td]停電後 App 只在車子這麼多格內連得到（1 格＝1 公尺），召喚也不超過它；有電網時不限距離；0＝停電後連不到車[/td][/tr]
-[tr][td]Semi 與拖車生成機率[/td][td]1.5[/td][td]0～100（%）[/td][td]每個夠長的停車場各擲一次，有這個機率停一台 Semi；53 呎拖車用兩倍的機率另外擲，兩台不會掛在一起；0＝不生成[/td][/tr]
+[tr][td]Semi 與拖車生成機率[/td][td]1.5[/td][td]0～100（%）[/td][td]每個夠長的停車場各擲一次，有這個機率停一台 Semi；53 呎拖車用兩倍的機率另外擲，兩台不會掛在一起；0＝Semi 和所有拖車都不生成[/td][/tr]
+[tr][td]其他 Semi 拖車生成機率[/td][td]1.5[/td][td]0～100（%）[/td][td]28 呎拖車與 40 呎貨櫃在每個夠長的停車場各自擲一次；0＝這兩款不生成[/td][/tr]
 [tr][td]Roadster 推進器[/td][td]開[/td][td]開／關[/td][td]Roadster Rocket 的 Kickflip 側翻、後空翻、推進起步、飛行與自動軟著陸；關閉後全部不能用（駕駛座與 App 都不行），車照常開[/td][/tr]
 [tr][td]推進器飛行時間（秒）[/td][td]8[/td][td]2～120[/td][td]滿的氣罐可以飛這麼多秒[/td][/tr]
 [tr][td]不限時飛行[/td][td]關[/td][td]開／關[/td][td]開著時飛行不耗空氣，飛到你降落為止；Kickflip 側翻、後空翻、推進起步與軟著陸照樣耗空氣[/td][/tr]
@@ -931,9 +941,9 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] 同一個角色改了登入名，帳號權利會暫停，重生或重連後重新判定
 [*] 請保留原登入名，不要分配給其他人：模組分不出刪帳後重建的同名帳號，也無法保證在所有重生和玩家主持的連線中認出原登入者
 [/list]
-[*] [b]Semi 與 53 呎拖車[/b]：
+[*] [b]Semi 與半拖車[/b]：
 [list]
-[*] 拖車裝了貨、從約 105 km/h 全力煞車時偶爾會甩歪，但沒有脫鉤或翻車。60 km/h 全煞只擺 2° 以內
+[*] 53 呎拖車裝了貨、從約 105 km/h 全力煞車時偶爾會甩歪，但沒有脫鉤或翻車。60 km/h 全煞只擺 2° 以內
 [*] 拖著拖車撞上路障這類東西的那一刻，拖車可能脫開，要重新掛接
 [*] 有人從被拖著的拖車貨艙拿東西，哨兵不會通知
 [*] 視角在加油站頂棚下時，頂棚下那一段拖車畫不出來
@@ -1033,7 +1043,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [list]
 [*] [b]特斯拉[/b]：只出現在加入之後第一次載入的區域，去還沒去過的地方找。
 [*] [b]手機[/b]：只出現在還沒搜過的容器。
-[*] [b]Semi 與 53 呎拖車[/b]：已經去過的停車場也會補一次。
+[*] [b]Semi 與它的拖車[/b]：已經去過的停車場也會補一次。舊存檔更新後，28 呎和 40 呎貨櫃會補進去過的停車場；已經補過的 Semi 和 53 呎不會再補。
 [*] [b]加油站的超級充電座[/b]：旁邊有足夠空地的加油站才會長，已經去過的站下次載入時也會補。有的站一根都沒有，可以換一站找，或電工 6 級自己做。
 [/list]
 [h3]移除本 MOD 前要做什麼？[/h3]
@@ -1041,7 +1051,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [olist]
 [*] 關掉 Cybertruck 的 Powershare。
 [*] 拔下充電線，撿起充電座。
-[*] 把要留的東西全部搬到車外：前後行李廂、車斗、座位、手套箱、車用冰箱、車頂架、車頂籃、車頂箱、車尾載物台、車尾行李架，還有 53 呎拖車的貨艙。
+[*] 把要留的東西全部搬到車外：前後行李廂、車斗、座位、手套箱、車用冰箱、車頂架、車頂籃、車頂箱、車尾載物台、車尾行李架，還有 Semi 拖車的貨艙。
 [/olist]
 [list]
 [*] [b]單機[/b]：備份存檔，把本 MOD 從這個存檔的 MOD 清單移除，再載入。
@@ -1058,10 +1068,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]變不回去[/b]：不帶本 MOD 載入並存檔後，下面這些改變就留在存檔裡，再把本 MOD 裝回來也一樣。
 [*] [b]物品直接消失[/b]：卡片鑰匙、手機、手機鑰匙、驅動單元零件、還沒放的充電座、還沒裝上的升級件，不管在背包、容器還是車上都會消失。離線玩家身上的，等他下次登入時消失。
 [*] [b]原版物品[/b]：本身不會被移除，但放在特斯拉或拖車裡的可能一起不見，看下面幾條。
-[*] [b]特斯拉變成別的車[/b]：車留在原地、朝向不變，車型從所有有輪子的車裡隨機挑一種，原版車、撞爛的車、其他 MOD 的車都有可能。Semi 和 53 呎拖車會各自換成別的車，不再掛在一起。
+[*] [b]特斯拉變成別的車[/b]：車留在原地、朝向不變，車型從所有有輪子的車裡隨機挑一種，原版車、撞爛的車、其他 MOD 的車都有可能。Semi 和它的拖車會各自換成別的車，不再掛在一起。
 [*] [b]換過的車沒有油箱、沒有油、沒有鑰匙[/b]：要當成弄丟鑰匙的車處理。
 [*] [b]換過的車沿用特斯拉的推力[/b]：不是新車型自己的，極速照新車型。管理員用「修好整台車」會改回新車型的數值。
-[*] [b]前行李廂和 53 呎拖車貨艙裡的東西[/b]：一定會不見。
+[*] [b]前行李廂和 Semi 拖車貨艙裡的東西[/b]：一定會不見。
 [*] [b]後行李廂、座位、手套箱裡的東西[/b]：有人打開看過、新車型又有同一個位置的會留著。沒人打開過的會清空、換成新車型的隨機物品，新車型沒有那個位置的也會不見。
 [*] [b]裝在車上的升級件[/b]：會不見，車用冰箱裡的食物和架子、車頂籃裡的東西也一起不見。
 [*] [b]放好的充電座[/b]：三種充電座（包括加油站長出來的）都變成看不見、撿不起來的空物件，留在那一格，不會擋路。插著的充電線也會不見。
