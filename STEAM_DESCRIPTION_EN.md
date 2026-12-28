@@ -49,6 +49,7 @@ Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русск
 🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]All Minidoracat mods[/url] | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Mod collection of the author's server[/url] (hosted in Taiwan, pure PVE)
 💬 [url=https://github.com/Minidoracat/MinidoracatTeslaFor42/issues]Report a problem (GitHub)[/url] | [url=https://discord.gg/Gur2V67]Discord[/url]
 ☕ If it helps, please leave a 👍 on this page. The mod is always free; you can also [url=https://ko-fi.com/minidoracat]buy me a coffee[/url].
+Vehicle body models adapted from works by BloxBloger, RBLXSupercars, adamsochi2010 (Mr3DDD), ValentunW (Lals), Abdul.Hannan and the 86 guy on Sketchfab (CC BY / CC BY-NC 4.0). [url=https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md]Full credits[/url]: CREDITS.md on GitHub.
 
 Workshop ID: 3829501237
 Mod ID: MinidoracatTeslaFor42

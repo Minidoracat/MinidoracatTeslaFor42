@@ -49,6 +49,7 @@
 🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列合集[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者的服务器 MOD 合集[/url]（台湾主机、纯 PVE）
 💬 QQ交流群：1131095572（MOD问题反馈、更新通知）｜[url=https://github.com/Minidoracat/MinidoracatTeslaFor42/issues]反馈问题（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
 ☕ 觉得有帮助，请在这页点个 👍 赞。MOD 永远免费，也可以[url=https://ko-fi.com/minidoracat]请我喝杯咖啡[/url]。
+车身模型改编自 Sketchfab 上 BloxBloger、RBLXSupercars、adamsochi2010（Mr3DDD）、ValentunW（Lals）、Abdul.Hannan、the 86 guy 的作品（CC BY／CC BY-NC 4.0）。[url=https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md]完整名单[/url]在 GitHub 的 CREDITS.md。
 
 Workshop ID: 3829501237
 Mod ID: MinidoracatTeslaFor42

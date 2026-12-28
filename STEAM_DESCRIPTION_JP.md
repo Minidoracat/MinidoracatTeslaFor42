@@ -49,6 +49,7 @@
 🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全シリーズ[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者のサーバーのMODコレクション[/url]（台湾ホスト・PVE 専用）
 💬 [url=https://github.com/Minidoracat/MinidoracatTeslaFor42/issues]不具合の報告（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
 ☕ 役に立ったら、このページで 👍 をお願いします。MODはずっと無料です。[url=https://ko-fi.com/minidoracat]コーヒーをおごる[/url]こともできます。
+車体モデルは、Sketchfab の BloxBloger、RBLXSupercars、adamsochi2010（Mr3DDD）、ValentunW（Lals）、Abdul.Hannan、the 86 guy の作品（CC BY／CC BY-NC 4.0）を改変したものです。[url=https://github.com/Minidoracat/MinidoracatTeslaFor42/blob/main/CREDITS.md]全クレジット[/url]は GitHub の CREDITS.md にあります。
 
 Workshop ID: 3829501237
 Mod ID: MinidoracatTeslaFor42
