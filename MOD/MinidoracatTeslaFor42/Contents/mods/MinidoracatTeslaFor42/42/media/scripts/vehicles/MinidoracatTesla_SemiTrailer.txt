@@ -73,7 +73,7 @@ module Base
             {
                 capacity = 1000,
                 conditionAffectsCapacity = false,
-                test = Vehicles.ContainerAccess.TruckBedOpen,
+                test = MinidoracatTesla.ContainerAccess.SemiCargo,
             }
             model Default
             {

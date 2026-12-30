@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Aus",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Kühlen",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Gefrieren",
-    "ContextMenu_MinidoracatTesla_Unpair": "Vom Telefon entfernen"
+    "ContextMenu_MinidoracatTesla_Unpair": "Vom Telefon entfernen",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Laderaum abschließen",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Laderaum aufschließen",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Laderaum aufschließen (Admin)"
 }

@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "High voltage battery damaged",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "0%% condition: cannot start, charge or power",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "High voltage battery is damaged (0%% condition)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Crafting failed: battery damaged (0%% condition). Dismantle it for parts."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Crafting failed: battery damaged (0%% condition). Dismantle it for parts.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "The cargo box is locked to a Semi: you need that Semi's key, key card or phone key",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Hitch the trailer to a Tesla Semi to lock it for the first time",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "Vehicle Manager controls the cargo box",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "This is your last key to this cargo box: it would be locked inside"
 }

@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Apagada",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Enfriar",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Congelar",
-    "ContextMenu_MinidoracatTesla_Unpair": "Quitar del teléfono"
+    "ContextMenu_MinidoracatTesla_Unpair": "Quitar del teléfono",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Bloquear la caja de carga",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Desbloquear la caja de carga",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Desbloquear la caja de carga (administrador)"
 }

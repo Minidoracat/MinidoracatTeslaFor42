@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "꺼짐",
     "ContextMenu_MinidoracatTesla_FridgeCool": "냉장",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "냉동",
-    "ContextMenu_MinidoracatTesla_Unpair": "핸드폰에서 제거"
+    "ContextMenu_MinidoracatTesla_Unpair": "핸드폰에서 제거",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "적재함 잠그기",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "적재함 잠금 해제",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "적재함 잠금 해제 (관리자)"
 }

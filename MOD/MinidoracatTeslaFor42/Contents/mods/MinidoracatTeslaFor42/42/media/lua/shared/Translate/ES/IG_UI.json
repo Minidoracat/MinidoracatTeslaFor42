@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "Batería de alta tensión dañada",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Estado 0%%: no arranca, carga ni da energía",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batería de alta tensión está dañada (estado 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Error al fabricar: batería dañada (estado 0%%). Desmóntala para recuperar piezas."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Error al fabricar: batería dañada (estado 0%%). Desmóntala para recuperar piezas.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "La caja de carga va con un Semi: necesitas la llave, la tarjeta llave o el teléfono-llave de ese Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Para bloquearla por primera vez, engancha el remolque a un Tesla Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "El Gestor de vehículos controla la caja de carga",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "Es tu última llave de esta caja de carga: se quedaría encerrada dentro"
 }

@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "Высоковольтная батарея повреждена",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Состояние 0%%: нет запуска, зарядки и питания",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Высоковольтная батарея повреждена (состояние 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Сборка не удалась: батарея повреждена (состояние 0%%). Разберите её на детали."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Сборка не удалась: батарея повреждена (состояние 0%%). Разберите её на детали.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "Замок грузового отсека привязан к тягачу Semi: нужен его ключ, ключ-карта или телефон-ключ",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Чтобы запереть его в первый раз, прицепите полуприцеп к Tesla Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "Грузовым отсеком управляет «Управление транспортом»",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "Это ваш последний ключ от этого отсека: он останется заперт внутри"
 }

@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Desligado",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Arrefecer",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Congelar",
-    "ContextMenu_MinidoracatTesla_Unpair": "Remover do telefone"
+    "ContextMenu_MinidoracatTesla_Unpair": "Remover do telefone",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Trancar o compartimento de carga",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Destrancar o compartimento de carga",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Destrancar o compartimento de carga (admin)"
 }

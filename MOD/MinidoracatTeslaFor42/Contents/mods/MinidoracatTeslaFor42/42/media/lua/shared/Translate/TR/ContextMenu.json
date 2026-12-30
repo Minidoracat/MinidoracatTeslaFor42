@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Kapalı",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Soğut",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Dondur",
-    "ContextMenu_MinidoracatTesla_Unpair": "Telefondan kaldır"
+    "ContextMenu_MinidoracatTesla_Unpair": "Telefondan kaldır",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Kargo bölmesini kilitle",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Kargo bölmesinin kilidini aç",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Kargo bölmesinin kilidini aç (yönetici)"
 }

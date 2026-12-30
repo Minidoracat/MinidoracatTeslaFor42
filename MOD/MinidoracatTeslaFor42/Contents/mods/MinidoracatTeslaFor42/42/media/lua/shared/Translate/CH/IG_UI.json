@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "高電壓電池已損壞",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久 0%%：無法發動、充電或供電",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電壓電池已損壞（耐久 0%%）",
-    "IGUI_MinidoracatTesla_PackCraftFail": "製作失敗：高電壓電池已損壞（耐久 0%%），可以拆解回收"
+    "IGUI_MinidoracatTesla_PackCraftFail": "製作失敗：高電壓電池已損壞（耐久 0%%），可以拆解回收",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "貨艙的鎖認車頭：要帶著那台 Semi 的鑰匙、卡片鑰匙或手機鑰匙",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "第一次上鎖要先把拖車掛在 Tesla Semi 上",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "貨艙由車輛管理控制",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "這是你最後一把能開這個貨艙的鑰匙，放進去就鎖在裡面了"
 }

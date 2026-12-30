@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "Bateria de alta tensão danificada",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Estado 0%%: sem arranque, carga ou energia",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "A bateria de alta tensão está danificada (estado 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Falha no fabrico: bateria danificada (estado 0%%). Desmonte-a para recuperar peças."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Falha no fabrico: bateria danificada (estado 0%%). Desmonte-a para recuperar peças.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "O compartimento de carga acompanha um Semi: você precisa da chave, do cartão-chave ou da chave de telefone desse Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Para trancar pela primeira vez, engate o reboque em um Tesla Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "O Gerenciador de veículos controla o compartimento de carga",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "Esta é a sua última chave deste compartimento: ela ficaria trancada lá dentro"
 }

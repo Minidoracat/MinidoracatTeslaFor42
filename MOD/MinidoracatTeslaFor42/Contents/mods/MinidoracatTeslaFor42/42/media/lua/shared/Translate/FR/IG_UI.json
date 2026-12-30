@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "Batterie haute tension endommagée",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "État 0%% : démarrage, charge et alimentation impossibles",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "La batterie haute tension est endommagée (état 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Fabrication échouée : batterie endommagée (état 0%%). Démontez-la pour récupérer des pièces."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Fabrication échouée : batterie endommagée (état 0%%). Démontez-la pour récupérer des pièces.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "La caisse est liée à un Semi : il faut sa clé, sa carte-clé ou sa clé sur téléphone",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Pour verrouiller la première fois, attelez la remorque à un Tesla Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "Le Gestionnaire de véhicules contrôle la caisse",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "C'est votre dernière clé pour cette caisse : elle serait enfermée dedans"
 }

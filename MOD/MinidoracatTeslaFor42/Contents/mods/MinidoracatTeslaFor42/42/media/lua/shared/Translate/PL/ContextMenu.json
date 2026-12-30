@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Wyłączona",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Chłodzenie",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Mrożenie",
-    "ContextMenu_MinidoracatTesla_Unpair": "Usuń z telefonu"
+    "ContextMenu_MinidoracatTesla_Unpair": "Usuń z telefonu",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Zamknij ładownię na klucz",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Otwórz ładownię kluczem",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Otwórz ładownię (administrator)"
 }

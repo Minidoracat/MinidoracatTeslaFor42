@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "高压电池已损坏",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久 0%%：无法发动、充电或供电",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高压电池已损坏（耐久 0%%）",
-    "IGUI_MinidoracatTesla_PackCraftFail": "制作失败：高压电池已损坏（耐久 0%%），可以拆解回收"
+    "IGUI_MinidoracatTesla_PackCraftFail": "制作失败：高压电池已损坏（耐久 0%%），可以拆解回收",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "货舱的锁认车头：要带着那辆 Semi 的钥匙、卡片钥匙或手机钥匙",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "第一次上锁要先把挂车挂在 Tesla Semi 上",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "货舱由车辆管理控制",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "这是你最后一把能开这个货舱的钥匙，放进去就锁在里面了"
 }

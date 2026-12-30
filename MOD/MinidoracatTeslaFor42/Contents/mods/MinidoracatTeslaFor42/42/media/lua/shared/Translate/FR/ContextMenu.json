@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Éteint",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Réfrigérer",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Congeler",
-    "ContextMenu_MinidoracatTesla_Unpair": "Retirer du téléphone"
+    "ContextMenu_MinidoracatTesla_Unpair": "Retirer du téléphone",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Verrouiller la caisse",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Déverrouiller la caisse",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Déverrouiller la caisse (admin)"
 }

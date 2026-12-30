@@ -938,7 +938,7 @@ def vehicle_script():
            "            mechanicRequireKey = false,", "            repairMechanic = true,", "            durability = 5,",
            "            container", "            {", f"                capacity = {P['cargo']},",
            "                conditionAffectsCapacity = false,",
-           "                test = Vehicles.ContainerAccess.TruckBedOpen,", "            }",
+           "                test = MinidoracatTesla.ContainerAccess.SemiCargo,", "            }",
            # the rear doors: shown open while someone looks into the box (TrailerDoors.lua); no door {}, the game would
            # ask it before every transfer, lock and mechanics check
            "            model Default", "            {", f"                file = {NAME}_Doors,", "            }",

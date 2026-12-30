@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "高電圧バッテリー故障",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "耐久度 0%%：始動・充電・給電不可",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "高電圧バッテリーが故障しています（耐久度 0%%）",
-    "IGUI_MinidoracatTesla_PackCraftFail": "製作に失敗しました：高電圧バッテリーが故障しています（耐久度 0%%）。分解して素材を回収できます。"
+    "IGUI_MinidoracatTesla_PackCraftFail": "製作に失敗しました：高電圧バッテリーが故障しています（耐久度 0%%）。分解して素材を回収できます。",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "荷室の鍵はSemiと共通です：そのSemiの鍵、キーカード、電話キーのいずれかが必要です",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "初めて施錠するときは、トレーラーをTesla Semiに連結してください",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "荷室は車両管理で管理されています",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "この荷室を開けられる最後の鍵です。入れると中に閉じ込められます"
 }

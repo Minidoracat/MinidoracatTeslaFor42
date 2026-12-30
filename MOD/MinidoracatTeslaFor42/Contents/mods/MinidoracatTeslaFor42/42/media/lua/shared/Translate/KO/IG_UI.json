@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "고전압 배터리 손상됨",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "내구도 0%%: 시동·충전·전력 공급 불가",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "고전압 배터리가 손상되었습니다 (내구도 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "제작 실패: 배터리가 손상되었습니다 (내구도 0%%). 분해하여 재료를 회수하세요."
+    "IGUI_MinidoracatTesla_PackCraftFail": "제작 실패: 배터리가 손상되었습니다 (내구도 0%%). 분해하여 재료를 회수하세요.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "적재함 잠금은 Semi를 따릅니다: 그 Semi의 열쇠, 키 카드 또는 핸드폰 키가 필요합니다",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "처음 잠글 때는 트레일러를 Tesla Semi에 연결해야 합니다",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "적재함은 차량 관리에서 제어합니다",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "이 적재함을 열 수 있는 마지막 열쇠입니다. 넣으면 안에 갇힙니다"
 }

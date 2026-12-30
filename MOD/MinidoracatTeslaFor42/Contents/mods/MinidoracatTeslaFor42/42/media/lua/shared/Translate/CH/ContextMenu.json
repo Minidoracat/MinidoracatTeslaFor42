@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "關閉",
     "ContextMenu_MinidoracatTesla_FridgeCool": "冷藏",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "冷凍",
-    "ContextMenu_MinidoracatTesla_Unpair": "從手機移除"
+    "ContextMenu_MinidoracatTesla_Unpair": "從手機移除",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "鎖上貨艙",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "解鎖貨艙",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "解鎖貨艙（管理員）"
 }

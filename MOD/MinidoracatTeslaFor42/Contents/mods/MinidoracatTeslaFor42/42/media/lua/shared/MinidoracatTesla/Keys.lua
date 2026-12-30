@@ -91,6 +91,12 @@ function K.phoneKeyFor(player, keyId)
     return player:getInventory():getFirstTypeEvalArgRecurse(K.PHONE_KEY, K.pairedWith, keyId)
 end
 function K.phoneKey(player, vehicle) return K.phoneKeyFor(player, vehicle:getKeyId()) end
+-- any key to car `keyId` on the player, bags too: its key, key card or a phone paired with it. The car need not be near
+-- (the trailers' lock, TrailerLock.lua). Only keys and locks carry a key id at all
+function K.fits(item, keyId)
+    return item:getKeyId() == keyId or item:getFullType() == K.PHONE_KEY and K.pairedWith(item, keyId)
+end
+function K.carries(player, keyId) return player:getInventory():containsEvalArgRecurse(K.fits, keyId) end
 
 -- How the app reaches a loaded car right now: "net", "bt", or nil (no link: the app shows the last record only).
 -- The server asks again before every command; the grid state is IsoWorld.hydroPowerOn (IsoWorld.java:3314), which

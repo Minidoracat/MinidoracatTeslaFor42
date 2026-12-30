@@ -358,7 +358,9 @@ function H.player(o)
 end
 
 -- vanilla tables the MOD calls into
-Vehicles = { Update = { Engine = function(v) v.vanillaEngine = (v.vanillaEngine or 0) + 1 end }, Use = { EngineDoor = function() end } }
+Vehicles = { ContainerAccess = { TruckBedOpen = function(v, part, chr) -- Vehicles.lua:37-41
+    return not chr:getVehicle() and v:isInArea(part:getArea(), chr)
+end }, Update = { Engine = function(v) v.vanillaEngine = (v.vanillaEngine or 0) + 1 end }, Use = { EngineDoor = function() end } }
 VehicleUtils = { createPartInventoryItem = function(part) return part:getInventoryItem() end }
 VehicleZoneDistribution = { parkingstall = { vehicles = {} }, good = { vehicles = {} }, delivery = { vehicles = {} } }
 
@@ -428,6 +430,10 @@ local function vanillaAction(name)
 end
 ISTakeGenerator, ISPlugGenerator, ISDestroyStuffAction =
     vanillaAction("ISTakeGenerator"), vanillaAction("ISPlugGenerator"), vanillaAction("ISDestroyStuffAction")
+-- vanilla corpse and heavy item actions; TrailerLock.lua refuses them on a locked trailer's box
+ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer =
+    vanillaAction("ISGrabCorpseItem"), vanillaAction("ISEquipHeavyItem"), vanillaAction("ISDropCorpseIntoContainer")
+for _, c in ipairs({ ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer }) do c.isValid = function() return true end end
 -- ISActivateGenerator.lua:40-50 (no failToStart): switches it; Charging.lua settles the chargers around it before and after
 ISActivateGenerator = { Type = "ISActivateGenerator", complete = function(self)
     self.done = true
@@ -470,7 +476,7 @@ end
 H.stub("Moveables/ISMoveableSpriteProps")
 H.stub("Moveables/ISMoveablesAction")
 for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator",
-    "ISFixAction" }) do H.stub("TimedActions/" .. m) end
+    "ISFixAction", "ISGrabCorpseItem", "ISEquipHeavyItem", "ISDropCorpseIntoContainer" }) do H.stub("TimedActions/" .. m) end
 -- the mod's own file store (42.23 ModStorage); a test sets H.modStorage to its fake
 function getModStorage() return H.modStorage end
 H.stub("Vehicles/TimedActions/ISFixVehiclePartAction")

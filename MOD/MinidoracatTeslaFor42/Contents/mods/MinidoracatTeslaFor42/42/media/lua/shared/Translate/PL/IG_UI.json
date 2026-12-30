@@ -551,5 +551,9 @@
     "IGUI_MinidoracatTesla_HUD_PackDead": "Akumulator wysokiego napięcia uszkodzony",
     "IGUI_MinidoracatTesla_HUD_PackDeadSub": "Stan 0%%: brak startu, ładowania i zasilania",
     "IGUI_MinidoracatTesla_Deny_PACK_DEAD": "Akumulator wysokiego napięcia jest uszkodzony (stan 0%%)",
-    "IGUI_MinidoracatTesla_PackCraftFail": "Wytwarzanie nieudane: akumulator uszkodzony (stan 0%%). Rozmontuj go na części."
+    "IGUI_MinidoracatTesla_PackCraftFail": "Wytwarzanie nieudane: akumulator uszkodzony (stan 0%%). Rozmontuj go na części.",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_NO_KEY": "Ładownia jest przypisana do ciągnika Semi: potrzebujesz jego kluczyka, karty klucza lub klucza telefonicznego",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_HITCH": "Aby zamknąć ją po raz pierwszy, podczep naczepę do Tesla Semi",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_VM": "Ładownią zarządza Menedżer pojazdów",
+    "IGUI_MinidoracatTesla_Deny_TRAILER_LAST_KEY": "To twój ostatni klucz do tej ładowni: zostałby zamknięty w środku"
 }

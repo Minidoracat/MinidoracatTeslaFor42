@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "オフ",
     "ContextMenu_MinidoracatTesla_FridgeCool": "冷蔵",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "冷凍",
-    "ContextMenu_MinidoracatTesla_Unpair": "電話から削除"
+    "ContextMenu_MinidoracatTesla_Unpair": "電話から削除",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "荷室を施錠する",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "荷室を解錠する",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "荷室を解錠する（管理者）"
 }

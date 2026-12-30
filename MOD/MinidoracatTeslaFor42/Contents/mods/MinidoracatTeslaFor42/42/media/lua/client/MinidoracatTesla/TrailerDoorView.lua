@@ -6,6 +6,7 @@
 require "MinidoracatTesla/Core"
 require "MinidoracatTesla/Net"
 require "MinidoracatTesla/Livery"
+require "MinidoracatTesla/TrailerLock"
 require "ISUI/ISInventoryPage"
 
 local T = MinidoracatTesla
@@ -30,13 +31,10 @@ local function loaded(v) return getVehicleById(v:getId()) == v end
 
 -- the trailer this loot window shows the box of, or nil
 function DV.trailerIn(page)
-    local c = page.inventoryPane and page.inventoryPane.inventory
-    c = c and (c:getOutermostContainer() or c)
-    local part = c and c:getVehiclePart()
-    if not part or part:getId() ~= "SemiTrailerCargo" or page.isCollapsed or not page:isReallyVisible() then return nil end
-    local v, p = part:getVehicle(), getSpecificPlayer(page.player)
+    local v, p = T.TrailerLock.trailerOf(page.inventoryPane and page.inventoryPane.inventory), getSpecificPlayer(page.player)
+    if not v or not p or page.isCollapsed or not page:isReallyVisible() then return nil end
     -- the list is not built anew while he stands still and the trailer leaves (ISInventoryPage.lua:499-507)
-    return v and p and loaded(v) and T.Livery.isTrailer(v) and v:isInArea(part:getArea(), p) and v or nil
+    return loaded(v) and T.Livery.isTrailer(v) and v:isInArea(v:getPartById("SemiTrailerCargo"):getArea(), p) and v or nil
 end
 
 local seq = 0

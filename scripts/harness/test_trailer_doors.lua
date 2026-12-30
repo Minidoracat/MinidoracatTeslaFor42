@@ -18,7 +18,7 @@ local function trailer(script)
     local v = H.vehicle({ script = script or "Base.MinidoracatTesla_SemiTrailer" })
     v.anims, v.keyId = {}, v:getId() + 5000
     v.parts.SemiTrailerCargo = { getId = function() return "SemiTrailerCargo" end, getVehicle = function() return v end,
-        getArea = function() return "TruckBed" end }
+        getArea = function() return "TruckBed" end, getModData = function() return {} end } -- unlocked (test_trailer_lock)
     function v:getAreaCenter(area)
         return area == "TruckBed" and { getX = function() return self.x end, getY = function() return self.y - 8 end } or nil
     end

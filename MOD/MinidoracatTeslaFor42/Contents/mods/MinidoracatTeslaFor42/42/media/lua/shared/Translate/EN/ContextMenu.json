@@ -19,5 +19,8 @@
     "ContextMenu_MinidoracatTesla_FridgeOff": "Off",
     "ContextMenu_MinidoracatTesla_FridgeCool": "Cool",
     "ContextMenu_MinidoracatTesla_FridgeFreeze": "Freeze",
-    "ContextMenu_MinidoracatTesla_Unpair": "Remove from Phone"
+    "ContextMenu_MinidoracatTesla_Unpair": "Remove from Phone",
+    "ContextMenu_MinidoracatTesla_TrailerLock": "Lock Cargo Box",
+    "ContextMenu_MinidoracatTesla_TrailerUnlock": "Unlock Cargo Box",
+    "ContextMenu_MinidoracatTesla_TrailerUnlockAdmin": "Unlock Cargo Box (Admin)"
 }
