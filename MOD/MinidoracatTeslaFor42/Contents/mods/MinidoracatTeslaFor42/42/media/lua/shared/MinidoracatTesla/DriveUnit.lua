@@ -17,7 +17,11 @@ function DU.skillOver(chr, vehicle)
     return chr:getPerkLevel(Perks.Mechanics) - vehicle:getScript():getEngineRepairLevel()
 end
 
-function DU.count(chr) return chr:getInventory():getNumberOfItem(DU.ITEM, false, true) end -- bags included, as vanilla
+-- bags included, as vanilla; with Pack & Throw the list complete() takes the parts from: what is counted is what is used
+function DU.count(chr)
+    if MinidoracatPackThrow then return T.ownItems(chr, DU.ITEM):size() end
+    return chr:getInventory():getNumberOfItem(DU.ITEM, false, true)
+end
 
 function DU.canTake(chr, part, wrench) -- ISVehicleMechanics.lua:325
     return part:getCondition() > 10 and DU.skillOver(chr, part:getVehicle()) >= 0 and wrench ~= nil
@@ -58,16 +62,18 @@ end
 
 -- ---- complete() checks the same conditions as the mechanics menu (ISVehicleMechanics.lua:324-333 as DU.canTake /
 -- DU.canRepair, DriveUnitMenu.lua queue): the drive unit, a wrench with some condition left in the mechanic's inventory
--- (bags in it included), a Drive Unit Part for a repair, and the mechanic on foot at the Engine area the menu walks to
--- (the menu gets out of the car first). The take's "above 10" is checked inside kept, on the condition the parts are
--- counted from. On an MP server; in SP the menu has checked them. nil, or why not.
+-- (bags in it included, a capsule's cargo not), a Drive Unit Part for a repair, and the mechanic on foot at the Engine
+-- area the menu walks to (the menu gets out of the car first). The take's "above 10" is checked inside kept, on the
+-- condition the parts are counted from. On an MP server; in SP the menu has checked them. nil, or why not.
 local REACH = 2 -- tiles past the Engine area's half diagonal: the menu's walk (pathToVehicleArea) ends at its centre
 local function refusal(a, take)
     if not isServer() then return nil end
     local part, item, chr, v = a.part, a.item, a.character, a.vehicle
     if not instanceof(part, "VehiclePart") or part:getId() ~= "Engine" then return "part" end
     local box = instanceof(item, "InventoryItem") and item:getOutermostContainer() -- through bags (InventoryItem.java:2256-2278)
-    if box ~= chr:getInventory() or not item:hasTag(ItemTag.WRENCH) or item:getCondition() <= 0 then return "wrench" end
+    if box ~= chr:getInventory() or T.isCargo(item) or not item:hasTag(ItemTag.WRENCH) or item:getCondition() <= 0 then
+        return "wrench"
+    end
     if not take and DU.count(chr) <= 0 then return "parts" end
     if chr:getVehicle() then return "seated" end
     -- the area's size has the model scale in it (VehicleScript.java:481-486); a car without one fails the menu's walk
@@ -133,8 +139,8 @@ function ISMinidoracatTeslaRepairDriveUnit:complete()
     if full then return false end
     if done > 0 then
         if giveXP then addXp(chr, Perks.Mechanics, done) end
-        local used = chr:getInventory():getSomeTypeRecurse(DU.ITEM, done)
-        for i = 0, used:size() - 1 do
+        local used = T.ownItems(chr, DU.ITEM)
+        for i = 0, math.min(done, used:size()) - 1 do
             local item = used:get(i)
             local container = item:getContainer()
             if container then

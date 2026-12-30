@@ -111,6 +111,7 @@ local function carsOf(ids)
     for i, id in ipairs(ids) do out[i] = reg[tostring(id)] end
     return out
 end
+-- A CarKey in a capsule's cargo stays as it was packed (T.ownItems: a new item there is not in Pack & Throw's record).
 -- Every Tesla CarKey in the player's inventory becomes a key card, seated too. The ignition is not the inventory: its
 -- key never changes (a swapped ignition key doubles on the client, IgnitionDup 2026-10-26, VehicleProperties.java:
 -- 27-36). Racing a start (keys.md "坐著換卡碰上發動"): the client moves its own copy of the key in when the Starting
@@ -162,7 +163,7 @@ function K.sweep(player)
     local hold = v and v:getDriver() == player and v:isEngineStarted() and not v:isKeysInIgnition()
         and not v:isHotwired() and v:getKeyId() or nil
     local reg, n, olds = registry(), 0, {}
-    local list = inv:getAllTypeRecurse("Base.CarKey")
+    local list = T.ownItems(player, "Base.CarKey")
     for i = 0, list:size() - 1 do
         local key = list:get(i)
         local kid = key:getKeyId()

@@ -58,7 +58,8 @@ function UI.checkKeys(player, ...)
     local inv = player:getInventory()
     if not inv:containsTypeRecurse("Base.CarKey") then return end
     if startSettles(player) then return UI.checkSoon(player, force) end
-    local list, fresh = inv:getAllTypeRecurse("Base.CarKey"), force
+    local list, fresh = T.ownItems(player, "Base.CarKey"), force
+    if list:size() == 0 then return end -- only in a capsule's cargo: K.sweep leaves it
     for i = 0, list:size() - 1 do
         local id = list:get(i):getID()
         if not asked[id] then asked[id], fresh = true, true end
@@ -77,7 +78,7 @@ end
 -- (KeyActions.lua ghost guard) and the CarKey swaps once it is back from the ignition.
 function UI.swapPending(player, vehicle)
     if not sentAt or getTimestampMs() - sentAt >= K.SWAP_WAIT_MS or not T.isTesla(vehicle) then return false end
-    local kid, list = vehicle:getKeyId(), player:getInventory():getAllTypeRecurse("Base.CarKey")
+    local kid, list = vehicle:getKeyId(), T.ownItems(player, "Base.CarKey")
     for i = 0, list:size() - 1 do
         if list:get(i):getKeyId() == kid then return true end
     end

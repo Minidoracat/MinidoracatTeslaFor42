@@ -989,6 +989,22 @@ function T.sameFloor(player, vehicle)
     return math.floor(player:getZ()) == math.floor(vehicle:getDebugZ() + 0.05)
 end
 
+-- ---- Pack & Throw (optional) ----
+-- A capsule with a packed car, carried on the player, holds that car's cargo as real items: the engine's recursive
+-- searches find it like the contents of a bag. It is the car's, not the player's: never counted, used up, moved or
+-- swapped (issue #28). Asked at each use, not at load: load order is not guaranteed.
+function T.isCargo(item)
+    local P = MinidoracatPackThrow
+    return P ~= nil and P.inCapsule ~= nil and P.inCapsule(item)
+end
+local function notCargo(item) return not T.isCargo(item) end
+-- Every item of this type on the player, bags included, the main inventory's first, without such cargo (Java list).
+function T.ownItems(chr, fullType)
+    local inv, P = chr:getInventory(), MinidoracatPackThrow
+    if not (P and P.inCapsule) then return inv:getAllTypeRecurse(fullType) end
+    return inv:getAllTypeEvalRecurse(fullType, notCargo)
+end
+
 -- ---- authorization ----
 -- VehicleManager present: its canUse (server authoritative, client projection; MinidoracatVehicleManager_API.lua:141).
 -- Otherwise: holds this car's key or the key is in the ignition (ISVehicleMenu.lua:96); the key card / phone key also
