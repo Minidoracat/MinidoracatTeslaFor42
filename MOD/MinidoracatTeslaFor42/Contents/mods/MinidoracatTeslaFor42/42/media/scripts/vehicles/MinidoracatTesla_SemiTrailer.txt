@@ -83,14 +83,12 @@ module Base
             {
                 anim = Doors_closing,
                 rate = 1.6,
-                sound = VehicleTrunkCloseVan,
             }
             anim Open
             {
                 anim = Doors_closing,
                 reverse = true,
                 rate = 1.6,
-                sound = VehicleTrunkOpenVan,
             }
             anim Opened
             {

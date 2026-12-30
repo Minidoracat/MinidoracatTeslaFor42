@@ -71,7 +71,7 @@ KINGPIN, FIFTH_H = 0.914, 1.19
 LEG_D, LEG_LEN, LEG_W, LEG_X, LEG_LOW = 3.2, 0.3, 0.25, 0.9, 0.15
 REAR = TL - 0.04                         # door face (the rear frame stands 4 cm proud of it)
 BODY_PART, INSIDE, DOOR_L, DOOR_R = range(4)            # Mesh.part: what a face belongs to
-DOOR_ANGLE, DOOR_SECS, CLIP_FPS = 270, 1.6, 30          # the game plays a clip at 0.8 x its rate: 2 s
+DOOR_ANGLE, DOOR_SECS, CLIP_FPS = 270, 1.6, 30          # 1.25 s in the game (rate, in the vehicle script)
 DOOR_T, PIN = 0.04, (0.03, 0.02)         # leaf thickness; hinge pin: out from the side, behind the rear frame
 TAPE = (0.18, 0.28)                      # DOT-C2 conspicuity tape: red, white segment lengths
 NOSE_R = 0.16                            # nose corner radius
@@ -944,9 +944,9 @@ def vehicle_script():
            "            model Default", "            {", f"                file = {NAME}_Doors,", "            }",
            # 1.25 s a swing: a part anim runs at 0.8 x rate of real time (BaseVehicle.java:3932-3938), the clip is 1.6 s
            "            anim Close", "            {", "                anim = Doors_closing,", "                rate = 1.6,",
-           "                sound = VehicleTrunkCloseVan,", "            }",
+           "            }",
            "            anim Open", "            {", "                anim = Doors_closing,", "                reverse = true,",
-           "                rate = 1.6,", "                sound = VehicleTrunkOpenVan,", "            }",
+           "                rate = 1.6,", "            }",
            "            anim Opened", "            {", "                anim = Doors_closing,", "                animate = false,",
            "            }",
            "            lua", "            {", "                create = Vehicles.Create.Default,",

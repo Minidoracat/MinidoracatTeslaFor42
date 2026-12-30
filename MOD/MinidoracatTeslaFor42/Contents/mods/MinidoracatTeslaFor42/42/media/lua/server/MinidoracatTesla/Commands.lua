@@ -90,8 +90,9 @@ CR.LIMITS = {
                                              -- perform and on the server's echo, BaseVehicle.java:2528-2529), one per
                                              -- seat switch or exit; each tells the clients near, again 1 s after a
                                              -- player's last (HatHide.lua)
-    trailerDoors = { max = 20, ms = 10000 }, -- legit ~8: a look into a trailer's box 0.4 s after it starts, its end
-                                             -- 2.5 s after it stops (TrailerDoorView.lua); each tells the players near
+    trailerDoors = { max = 40, ms = 10000 }, -- legit 21: two trailers side by side, their boxes picked in turn, one a
+                                             -- click; a look that lasts is told again every 5 s at most
+                                             -- (TrailerDoorView.lua); each tells the players near
     startEngine = { max = 30, ms = 10000 },  -- vanilla's own command, for our search through the bags only (Guard.lua).
                                              -- legit 20: one per press of W on a motor at rest
     towAsk = { max = 120, ms = 10000 },      -- legit 80: one per Tesla or trailer the client builds, and one check per
