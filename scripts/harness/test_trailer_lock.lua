@@ -7,7 +7,7 @@ local T = MinidoracatTesla
 local K = T.Keys
 local saved = { getOnlinePlayers, getSpecificPlayer, getNumActivePlayers, ISInventoryPage, ISVehicleMenu, corpseStorageCheck,
     ISInventoryTransferAction, ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability,
-    LuaTableUtil, getPlayerLoot }
+    LuaTableUtil, getPlayerLoot, getTextManager }
 
 H.side(false, true)
 H.require("MinidoracatTesla/TrailerDoors")
@@ -15,7 +15,7 @@ local TL, TD = T.TrailerLock, T.TrailerDoors
 Capability = { ManipulateVehicle = "ManipulateVehicle" }
 
 -- inventories: a list of items, an item with a list of its own is a bag
-local scans = 0
+local scans, asks = 0, 0 -- every fitting key listed; one looked for
 local function container(items, inItem, part)
     local c = { items = {}, inItem = inItem, part = part }
     function c:add(it) self.items[#self.items + 1] = it; it.at = self; return it end
@@ -26,7 +26,10 @@ local function container(items, inItem, part)
         end
         return out
     end
-    function c:containsEvalArgRecurse(fn, arg) return #walk(self, fn, arg, {}) > 0 end
+    function c:containsEvalArgRecurse(fn, arg)
+        asks = asks + 1
+        return #walk(self, fn, arg, {}) > 0
+    end
     function c:getAllEvalArgRecurse(fn, arg)
         scans = scans + 1
         local out = walk(self, fn, arg, {})
@@ -266,7 +269,8 @@ HaloTextHelper = { addBadText = function(p, s) halo[#halo + 1] = p.name .. " " .
 getSpecificPlayer = function(n) return n == 0 and alice or n == 1 and bob or nil end
 getNumActivePlayers = function() return 2 end
 getTexture = function(p) return p end
-UIFont = UIFont or {}
+UIFont = { Medium = "Medium" }
+getTextManager = function() return { MeasureStringX = function(_, _, s) return #s * 10 end } end
 H.require("MinidoracatTesla/TrailerLockUI")
 local UI = T.TrailerLockUI
 
@@ -289,6 +293,8 @@ check(transfer(bob, his, bob.inv, floor) and transfer(alice, inBox, part.box, al
     "...any other boxes, and she with the key: vanilla's answer")
 check(takes(bob, part.box, bob.inv, inBox) == 0 and takes(bob, bob.inv, part.box, his) == 0 and takes(bob, bob.inv, floor, his, his) == 2
     and takes(alice, part.box, alice.inv, inBox, inBox) == 2, "...nor does a running one take more along; she and other boxes: vanilla's")
+asks = 0
+check(takes(alice, part.box, alice.inv, inBox, inBox, inBox, inBox) == 4 and asks == 1, "...her key looked for once, however many go along")
 halo = {}
 check(not transfer(alice, key, nil, part.box) and not transfer(alice, key, alice.inv, nil) and not transfer(alice, nil, alice.inv, part.box) and #halo == 0,
     "the item or a container gone: vanilla's no, no error and no word")
@@ -296,8 +302,8 @@ halo = {}
 check(not transfer(alice, key, alice.inv, part.box) and #halo == 1 and halo[1]:find("TRAILER_LAST_KEY", 1, true), "her only key into the box: refused, and why")
 check(transfer(alice, key, alice.inv, floor), "...onto the floor: fine")
 local apple = alice.inv:add(item("Base.Apple"))
-scans = 0
-check(transfer(alice, apple, alice.inv, part.box) and scans == 0, "...anything else into the box: fine, without going through all she has each tick")
+scans, asks = 0, 0
+check(transfer(alice, apple, alice.inv, part.box) and scans == 0 and asks == 1, "...anything else into the box: fine, one look for her key, her others not listed")
 check(transfer(alice, bag(item("Base.Nails")), alice.inv, part.box) and scans == 1, "...a bag without a key: that bag only")
 local card = alice.inv:add(item(K.CARD, 501))
 check(transfer(alice, key, alice.inv, part.box), "she has the card as well: the key may go in")
@@ -460,5 +466,5 @@ check(reached == 60 and (CR.dropped.trailerLock or 0) == dropped and H.busiest(t
 for _, v in ipairs({ semi, semi2, tr }) do H.removeVehicle(v) end
 getOnlinePlayers, getSpecificPlayer, getNumActivePlayers, ISInventoryPage, ISVehicleMenu, corpseStorageCheck, ISInventoryTransferAction,
     ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability,
-    LuaTableUtil, getPlayerLoot = table.unpack(saved, 1, 15)
+    LuaTableUtil, getPlayerLoot, getTextManager = table.unpack(saved, 1, 16)
 H.side(false, true)
