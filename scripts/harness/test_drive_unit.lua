@@ -568,7 +568,6 @@ local pm = mechanic(6, 1)
 function pm:getVehicle() return tv end
 function pm:getPlayerNum() return 0 end
 function pm:isDead() return self.dead == true end
-function pm.inv:getFirstTypeRecurse() return {} end
 local pm2 = mechanic(6, 0)
 function pm2:getVehicle() return nil end
 function pm2:getPlayerNum() return 1 end
