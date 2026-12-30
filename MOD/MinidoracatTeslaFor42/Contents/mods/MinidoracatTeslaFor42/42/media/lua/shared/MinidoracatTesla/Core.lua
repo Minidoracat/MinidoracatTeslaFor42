@@ -998,11 +998,17 @@ function T.isCargo(item)
     return P ~= nil and P.inCapsule ~= nil and P.inCapsule(item)
 end
 local function notCargo(item) return not T.isCargo(item) end
--- Every item of this type on the player, bags included, the main inventory's first, without such cargo (Java list).
-function T.ownItems(chr, fullType)
+-- The items of this type on the player, bags included, the main inventory's first, without such cargo (Java list): all,
+-- or the first `count` (the engine stops looking there).
+function T.ownItems(chr, fullType, ...)
+    local count = ...
     local inv, P = chr:getInventory(), MinidoracatPackThrow
-    if not (P and P.inCapsule) then return inv:getAllTypeRecurse(fullType) end
-    return inv:getAllTypeEvalRecurse(fullType, notCargo)
+    if P and P.inCapsule then
+        if count then return inv:getSomeTypeEvalRecurse(fullType, notCargo, count) end
+        return inv:getAllTypeEvalRecurse(fullType, notCargo)
+    end
+    if count then return inv:getSomeTypeRecurse(fullType, count) end
+    return inv:getAllTypeRecurse(fullType)
 end
 
 -- ---- authorization ----

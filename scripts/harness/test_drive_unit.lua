@@ -87,9 +87,9 @@ local wrench = tool() -- each new mechanic() holds it
 local function mechanic(level, parts)
     local inv = { n = parts, removed = 0, added = 0 }
     function inv:getNumberOfItem(t) return t == DU.ITEM and self.n or 0 end
-    function inv:getAllTypeRecurse()
+    function inv:getSomeTypeRecurse(t, k)
         local list = {}
-        for i = 1, self.n do list[i] = { getContainer = function() return inv end } end
+        for i = 1, math.min(k, self.n) do list[i] = { getContainer = function() return inv end } end
         return { size = function() return #list end, get = function(_, i) return list[i + 1] end }
     end
     function inv:DoRemoveItem() self.n = self.n - 1; self.removed = self.removed + 1 end

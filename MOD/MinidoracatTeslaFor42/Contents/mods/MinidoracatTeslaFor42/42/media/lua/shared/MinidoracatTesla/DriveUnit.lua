@@ -17,10 +17,16 @@ function DU.skillOver(chr, vehicle)
     return chr:getPerkLevel(Perks.Mechanics) - vehicle:getScript():getEngineRepairLevel()
 end
 
--- bags included, as vanilla; with Pack & Throw the list complete() takes the parts from: what is counted is what is used
+-- loose and one bag deep, as vanilla (ItemContainer.java:492-510); with Pack & Throw the same without its capsules' cargo
 function DU.count(chr)
-    if MinidoracatPackThrow then return T.ownItems(chr, DU.ITEM):size() end
-    return chr:getInventory():getNumberOfItem(DU.ITEM, false, true)
+    local inv = chr:getInventory()
+    if not MinidoracatPackThrow then return inv:getNumberOfItem(DU.ITEM, false, true) end
+    local n, list = 0, T.ownItems(chr, DU.ITEM)
+    for i = 0, list:size() - 1 do
+        local bag = list:get(i):getContainer():getContainingItem()
+        if not bag or bag:getContainer() == inv then n = n + 1 end
+    end
+    return n
 end
 
 function DU.canTake(chr, part, wrench) -- ISVehicleMechanics.lua:325
@@ -139,8 +145,8 @@ function ISMinidoracatTeslaRepairDriveUnit:complete()
     if full then return false end
     if done > 0 then
         if giveXP then addXp(chr, Perks.Mechanics, done) end
-        local used = T.ownItems(chr, DU.ITEM)
-        for i = 0, math.min(done, used:size()) - 1 do
+        local used = T.ownItems(chr, DU.ITEM, done)
+        for i = 0, used:size() - 1 do
             local item = used:get(i)
             local container = item:getContainer()
             if container then

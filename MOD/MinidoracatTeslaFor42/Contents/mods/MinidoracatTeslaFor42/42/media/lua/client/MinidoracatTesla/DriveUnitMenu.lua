@@ -15,7 +15,7 @@ local function findWrench(pn)
     for i = 1, #list do
         local it = list[i]
         if it and (not it.isBroken or not it:isBroken()) and (not it.getCondition or it:getCondition() > 0)
-            and not T.isCargo(it) then -- Pack & Throw before 0.5.27 lists its capsules' cargo here too
+            and not T.isCargo(it) then -- Pack & Throw before 0.5.26 lists its capsules' cargo here too
             return it
         end
     end
@@ -51,7 +51,7 @@ local function queue(playerObj, part, cls, withParts, code)
     if not wrench then return end
     if playerObj:getVehicle() then ISVehicleMenu.onExit(playerObj) end
     ISVehiclePartMenu.toPlayerInventory(playerObj, wrench)
-    local parts = withParts and T.ownItems(playerObj, DU.ITEM)
+    local parts = withParts and T.ownItems(playerObj, DU.ITEM, 1)
     if parts and parts:size() > 0 then ISVehiclePartMenu.toPlayerInventory(playerObj, parts:get(0)) end
     local vehicle = part:getVehicle()
     ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, part:getArea()))
@@ -116,6 +116,7 @@ function ISVehicleMechanics:doPartContextMenu(part, x, y)
     local take, repair = getText("IGUI_TakeEngineParts"), getText("IGUI_RepairEngine")
     local playerObj = getSpecificPlayer(self.playerNum)
     local wrench = ISVehicleMechanics:getWrench(self.chr)
+    if T.isCargo(wrench) then wrench = findWrench(self.playerNum) end -- the one the click takes, or none
     for _, opt in ipairs(self.context.options) do
         local isRepair = opt.name == repair
         if isRepair or opt.name == take then

@@ -12,11 +12,19 @@ local nextId, calls = 90000, {}
 local function container(holder)
     local c = { items = {}, holder = holder }
     local function list(t) return { size = function() return #t end, get = function(_, i) return assert(t[i + 1]) end } end
-    local function all(from, fn, out)
-        for _, it in ipairs(from.items) do if fn(it) then out[#out + 1] = it end end
-        for _, it in ipairs(from.items) do if it.inv then all(it.inv, fn, out) end end
+    local function all(from, fn, out, limit) -- with a limit: getSomeRecurse (:1315-1348), done at the last one
+        for _, it in ipairs(from.items) do
+            calls.looked = (calls.looked or 0) + 1
+            if fn(it) then out[#out + 1] = it end
+            if limit and #out >= limit then return out end
+        end
+        for _, it in ipairs(from.items) do
+            if it.inv then all(it.inv, fn, out, limit) end
+            if limit and #out >= limit then return out end
+        end
         return out
     end
+    local function first(fn) return all(c, fn, {}, 1)[1] end
     local function calledFor(name) calls[name] = (calls[name] or 0) + 1 end
     function c:getContainingItem() return self.holder end
     function c:getItems() return list(self.items) end
@@ -42,7 +50,19 @@ local function container(holder)
         calledFor("getAllTypeEvalRecurse")
         return list(all(self, function(it) return it.ft == t and fn(it) == true end, {}))
     end
-    function c:containsTypeRecurse(t) return #all(self, function(it) return it.ft == t end, {}) > 0 end
+    function c:getSomeTypeRecurse(t, n)
+        calledFor("getSomeTypeRecurse")
+        return list(all(self, function(it) return it.ft == t end, {}, n))
+    end
+    function c:getSomeTypeEvalRecurse(t, fn, n)
+        calledFor("getSomeTypeEvalRecurse")
+        return list(all(self, function(it) return it.ft == t and fn(it) == true end, {}, n))
+    end
+    function c:getFirstTypeEvalArgRecurse(t, fn, arg)
+        return first(function(it) return it.ft == t and fn(it, arg) == true end)
+    end
+    function c:getItemWithIDRecursiv(id) return first(function(it) return it.id == id end) end
+    function c:containsTypeRecurse(t) return first(function(it) return it.ft == t end) ~= nil end
     function c:haveThisKeyId() return nil end
     return c
 end
@@ -90,7 +110,9 @@ end
 local GLOBALS = { "MinidoracatPackThrow", "ItemTag", "sendRemoveItemFromContainer", "sendAddItemToContainer", "instanceItem",
     "VehicleUtils", "ISVehiclePartMenu", "ISTimedActionQueue", "ISPathFindAction", "ISVehicleMenu", "HaloTextHelper",
     "MinidoracatVehicleManagerAPI", "ISStartVehicleEngine", "ISExitVehicle", "ISSwitchVehicleSeat", "ISGrabItemAction",
-    "ISInventoryTransferAction", "ISInventoryPane", "ISBaseTimedAction", "getSpecificPlayer", "Events" }
+    "ISInventoryTransferAction", "ISInventoryPane", "ISBaseTimedAction", "getSpecificPlayer", "Events",
+    "ISInventoryPaneContextMenu", "ISContextMenu", "ISToolTip", "getItemDisplayName", "ISVehicleMechanics",
+    "ISMinidoracatTeslaKeyTap", "ISMinidoracatTeslaPairPhone" }
 local before = {}
 for _, g in ipairs(GLOBALS) do before[g] = rawget(_G, g) end
 MinidoracatPackThrow, MinidoracatVehicleManagerAPI = nil, nil
@@ -104,23 +126,27 @@ getGameTime().getCalender = getGameTime().getCalender or function() return { get
 ISPathFindAction = { pathToVehicleArea = function() return { Type = "path" } end }
 ISVehicleMenu = { onExit = function() end }
 -- the client's key checks, loaded into a sink: its events and wraps stay out of later tests
-local keysUI = T.KeysUI
+local keysUI, handlers = T.KeysUI, T.ClientCommands
+T.ClientCommands = {}
 Events = setmetatable({}, { __index = function() return { Add = function() end, Remove = function() end } end })
 local function timed(cls) cls.isValid = function() return true end; cls.waitToStart = function() return false end; return cls end
-ISBaseTimedAction = { derive = function() return {} end }
+ISBaseTimedAction = { derive = function() return {} end, new = function(cls) return setmetatable({}, { __index = cls }) end }
 ISStartVehicleEngine, ISExitVehicle, ISSwitchVehicleSeat = timed({}), timed({ perform = function() end }), timed({})
 ISInventoryTransferAction, ISGrabItemAction = { perform = function() end }, { perform = function() end }
 ISInventoryPane = { refreshContainer = function() end }
 dofile(MEDIA .. "client/MinidoracatTesla/KeysUI.lua")
 local UI = T.KeysUI
-T.KeysUI = keysUI
+T.KeysUI, T.ClientCommands = keysUI, handlers
 
 local car = H.vehicle({ x = 100.5, y = 100.5 })
 local engine, area = car.parts.Engine, { getW = function() return 1.6 end, getH = function() return 0.86 end }
 engine._class = "VehiclePart"
 function engine:getArea() return "Engine" end
 function car:getMechanicalID() return "M" end
-function car:getScript() return { getEngineRepairLevel = function() return 6 end, getAreaById = function() return area end } end
+function car:getScript()
+    return { getEngineRepairLevel = function() return 6 end, getAreaById = function() return area end,
+        getCarModelName = function() return "Tesla Model Y" end }
+end
 function car:getAreaCenter() return { getX = function() return 100.5 end, getY = function() return 98.5 end } end
 car.keyId = 990077
 local KEY = "Base.CarKey"
@@ -141,7 +167,7 @@ local function repair(p, tool)
     engine.cond = 50
     return ISMinidoracatTeslaRepairDriveUnit:new(p, engine, tool, 300):complete()
 end
--- the mechanics window's option clicked: vanilla lists every wrench it finds, the capsule's too before Pack & Throw 0.5.27
+-- the mechanics window's option clicked: vanilla lists every wrench it finds, the capsule's too before Pack & Throw 0.5.26
 local function click(p, ...)
     local wrenches = { ... }
     VehicleUtils = { getItems = function() return nil, { WRENCH = wrenches } end }
@@ -151,6 +177,35 @@ local function click(p, ...)
     H.side(false, true)
     local last = queued[#queued]
     return last and last.item
+end
+-- the menu itself on `found`, the wrench vanilla's getWrench returns: take and repair offered or not, the repair's tooltip
+local function menu(p, found, ...)
+    local wrenches = { ... }
+    VehicleUtils = { getItems = function() return nil, { WRENCH = wrenches } end }
+    p.wrench = found
+    local win = { chr = p, playerNum = 0 }
+    ISVehicleMechanics.doPartContextMenu(win, engine, 0, 0)
+    local o = win.context.options
+    return not o[2].notAvailable, not o[3].notAvailable, o[3].toolTip.description
+end
+ISToolTip = { new = function() return { initialise = function() end, setVisible = function() end } end }
+getItemDisplayName = function(t) return t end
+-- a phone's menu entry (UI.phoneOption, UI.unpairOption)
+ISInventoryPaneContextMenu = { addToolTip = function() return {} end,
+    transferIfNeeded = function(_, it) queued[#queued + 1] = { Type = "transfer", item = it } end }
+local function menuList()
+    return { options = {}, addSubMenu = function() end, addOption = function(self, name, target, fn, a, b)
+        local o = { name = name, click = fn and function() return fn(target, a, b) end }
+        self.options[#self.options + 1] = o
+        return o
+    end }
+end
+ISContextMenu = { getNew = menuList }
+local function denied(cmd, p, args)
+    local from = #H.sent
+    T.ServerCommands[cmd](p, args)
+    local m = H.sent[from + 1]
+    return m and m.command == "deny" and m.args.reason or nil
 end
 local function sweepsAsked(p, force)
     local from, n = #H.clientSent, 0
@@ -175,7 +230,16 @@ local ok, err = pcall(function()
             "count: vanilla's own getNumberOfItem(type, false, true), 2 + 5")
         check(repair(p, tool) == true and engine.cond == 57 and count(p.inv, DU.ITEM) == 0 and count(box.inv, DU.ITEM) == 0,
             "repair: 50 -> 57 with all seven")
-        check(not calls.getAllTypeEvalRecurse, "no Lua filter over the items")
+        check(calls.getSomeTypeRecurse == 1 and not calls.getAllTypeRecurse and not calls.getAllTypeEvalRecurse
+            and not calls.getSomeTypeEvalRecurse, "... taken with vanilla's own getSomeTypeRecurse(type, 7), no Lua filter over the items")
+        p = mechanic(parts(1))
+        for _ = 1, 20 do p.inv:AddItem(bag("Base.Bag_Schoolbag", parts(3))) end
+        calls = {}
+        check(click(p, tool) == tool and #moved == 2 and calls.looked == 1 and calls.getSomeTypeRecurse == 1,
+            "the click stops at the first part, the 20 bags behind it not searched")
+        p = mechanic(bag("Base.Bag_Schoolbag", bag("Base.Bag_Schoolbag", parts(1))), tool)
+        check(DU.count(p) == 0, "a part in a bag in a bag: not counted, as vanilla")
+        check(select(2, menu(mechanic(tool, parts(1)), tool)) == true, "the menu takes the wrench vanilla found")
         local mine, theirs = item(KEY, { keyId = car.keyId }), item(KEY, { keyId = car.keyId })
         p = mechanic(bag("Base.Bag_Schoolbag", theirs), mine)
         check(sweepsAsked(p) == 1 and UI.swapPending(p, car) == true and K.sweep(p) == 2 and mine.cont == nil and theirs.cont == nil
@@ -209,9 +273,30 @@ local ok, err = pcall(function()
         check(click(p, tool) == tool and #moved == 2 and moved[2] == own, "two in a bag behind the capsule: the click carries one's own part")
         check(repair(p, tool) == true and engine.cond == 52 and count(pouch.inv, DU.ITEM) == 0 and left(box) == 5,
             "... 50 -> 52, both used, cargo 5 of 5")
+        p = mechanic(cargo(), tool, bag("Base.Bag_Schoolbag", bag("Base.Bag_Schoolbag", parts(1))))
+        check(DU.count(p) == 0, "one's own part in a bag in a bag: not counted, as without Pack & Throw")
+        box = cargo()
+        p = mechanic(box, tool, parts(3))
+        engine.cond = 99
+        check(ISMinidoracatTeslaRepairDriveUnit:new(p, engine, tool, 300):complete() == true and engine.cond == 100
+            and count(p.inv, DU.ITEM) == 2 and left(box) == 5, "99 -> 100 with one of three: two left, cargo 5 of 5")
+        H.side(false, false) -- single player: no server check, the menu's numbers only
+        p = mechanic(box, tool)
+        repair(p, tool)
+        check(engine.cond == 50 and left(box) == 5, "single player, only the capsule has parts: 50 stays 50, cargo 5 of 5")
+        H.side(false, true)
         local theirs = wrench()
         box = bag(CAPSULE, theirs)
+        p = mechanic(box, parts(1))
+        local take, fix, text = menu(p, theirs, theirs)
+        check(not take and not fix and text:find("Base.Wrench 0/1", 1, true) ~= nil,
+            "only the capsule has a wrench: take and repair greyed, the tooltip says 0/1")
         p = mechanic(box, tool, parts(1))
+        take, fix, text = menu(p, theirs, theirs, tool)
+        check(take and fix and text:find("Base.Wrench 1/1", 1, true) ~= nil, "... one's own behind it: both offered, 1/1")
+        engine.cond = 90
+        check(ISMinidoracatTeslaTakeDriveUnitParts:new(p, engine, theirs, 300):complete() == false and engine.cond == 90
+            and H.logLines[#H.logLines]:find("why=wrench", 1, true), "the server refuses a take with the capsule's wrench")
         check(click(p, theirs, tool) == tool and moved[1] == tool, "the capsule's wrench listed first: one's own is taken")
         check(click(p, theirs) == nil and #moved == 0, "only the capsule has a wrench: nothing queued")
         check(repair(p, theirs) == false and engine.cond == 50 and count(p.inv, DU.ITEM) == 1
