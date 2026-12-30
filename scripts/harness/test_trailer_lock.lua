@@ -341,6 +341,13 @@ local deepest = card
 for _ = 1, 20 do deepest = bag(deepest) end
 alice.inv = container({ deepest })
 check(not transfer(alice, deepest, alice.inv, part.box), "...20 bags deep too")
+local lone, capsule = item(K.CARD, 501), bag(item("Base.CarKey", 501))
+alice.inv = container({ lone, capsule })
+MinidoracatPackThrow = { inCapsule = function(it) return it.at == capsule.bag end }
+check(not transfer(alice, lone, alice.inv, part.box), "...Pack & Throw, a key in a capsule's cargo is no spare: her only card refused")
+capsule.bag:add(table.remove(alice.inv.items, 1))
+check(not transfer(alice, capsule, alice.inv, part.box), "...that card in the cargo: the capsule refused")
+MinidoracatPackThrow = realPT
 alice.inv = container({ pack })
 check(transfer(alice, bag(item("Base.CarKey", 501)), floor, part.box), "...a bag with another of its keys off the floor: fine")
 check(transfer(alice, item("Base.Nails"), floor, part.box), "something off the floor: fine")
