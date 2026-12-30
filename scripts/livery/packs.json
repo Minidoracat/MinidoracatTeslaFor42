@@ -115,7 +115,8 @@
     "uv": 1,
     "uvhash": "a3ed9ec04b8f83a4",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "dd888a6e5dd6ad404b915f4fa5171667f5a12ef75217a51649665c92650aac92",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer.fbx": "ba383f6f85623d3e9872cc0732493aefe307064f7f3781f6d3b9a096738a8c63",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailer_Doors.fbx": "1631f085d686601d73e2e0bc9251991bde14166f2e6312bb4d7f38c6f1ab0acb",
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailer.png": "27c674dad2c6645dc7422d55dc8ca583d502ab1303bc165a9bae26b377bb77c7"
     }
   },
@@ -125,7 +126,8 @@
     "uv": 1,
     "uvhash": "18185a4d25c628ee",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerContainer.fbx": "7c06e23fb2d6306d5e777b4d75763201f0c6f666491d5673a037d014f8f0813a",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerContainer.fbx": "261c090b51ceadb06d5fffbee60a8e0cb65a7a1b2f79991c2a5dbe90e61fb84a",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerContainer_Doors.fbx": "bfee6a5a60e5ebe9663e8db7124acb0b67ae41ff16952cb2b9834951ed6af74e",
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailerContainer.png": "33b8c4d1a6dffeaf1f29bc8f268e895fa3ea5aa1388beeaa8be6173ad9de186c"
     }
   },
@@ -135,7 +137,8 @@
     "uv": 1,
     "uvhash": "f2359225a7b098e7",
     "sources": {
-      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerPup.fbx": "f994661dfe3840d5d6df0ae65c0838a09d23c1508740b66fc6d62f7d2374f19d",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerPup.fbx": "675b3f9277b8bc05f5b237376afe719d97927b736243fa2772cae445518bdbbc",
+      "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/models_X/vehicles/MinidoracatTesla_SemiTrailerPup_Doors.fbx": "7b7e52c7732e9e15ad859845d32b2407448f902ea0b8920bb5b1d0dec057caea",
       "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/textures/Vehicles/MinidoracatTesla_SemiTrailerPup.png": "5a6d5f7a1b3738f6c678aa6e9b93df3509bf5370dd16eb6261fc8170a8d4ec07"
     }
   }

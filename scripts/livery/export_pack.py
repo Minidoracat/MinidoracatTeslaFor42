@@ -1035,14 +1035,19 @@ def _export_semi_trailer(car_id, out_dir, args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob = st.trailer_body()
     # the templates are drawn from this mesh, the game and the 3D view take the FBX: stop when it is another trailer's or
-    # another shape (a changed UV alone does not show here: run build.py after any change to it)
+    # another shape (a changed UV alone does not show here: run build.py after any change to it). The doors are a file
+    # of their own there and shut in the mesh here
     ob.data.calc_loop_triangles()
-    bpy.ops.import_scene.fbx(filepath=os.path.join(st.VEH_DIR, f"{st.NAME}.fbx"))
-    game = [o for o in bpy.context.selected_objects if o.type == "MESH"]
+    game = []
+    for name in (st.NAME, f"{st.NAME}_Doors"):
+        bpy.ops.import_scene.fbx(filepath=os.path.join(st.VEH_DIR, f"{name}.fbx"))
+        game += bpy.context.selected_objects
     for o in game:
-        o.data.calc_loop_triangles()
-    mine, theirs = len(ob.data.loop_triangles), sum(len(o.data.loop_triangles) for o in game)
-    assert mine == theirs, f"{st.NAME}: {mine} triangles here, {theirs} in the game's FBX (run build.py again)"
+        if o.type == "MESH":
+            o.data.calc_loop_triangles()
+    mine = len(ob.data.loop_triangles)
+    theirs = sum(len(o.data.loop_triangles) for o in game if o.type == "MESH")
+    assert mine == theirs, f"{st.NAME}: {mine} triangles here, {theirs} in the game's FBX files (run build.py again)"
     for o in game:
         bpy.data.objects.remove(o)
 

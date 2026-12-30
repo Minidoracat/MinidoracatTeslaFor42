@@ -1,11 +1,11 @@
-"""Tesla Semi's trailers: body FBX, skin, the vehicle script and its model script, one trailer a run. Stand-alone (no
-pzveh.py). TRAILERS below: 53 = the 53 ft dry van (Base.MinidoracatTesla_SemiTrailer; it alone writes the dual-tyre FBX
-and the mask / lights / wheel textures, the others' scripts name those), pup = the 28 ft one, container = a 40 ft high
-cube sea container on its skeleton chassis (box_body). No markings.
+"""Tesla Semi's trailers: body FBX, rear doors FBX, skin, the vehicle script and its model script, one trailer a run.
+Stand-alone (no pzveh.py). TRAILERS below: 53 = the 53 ft dry van (Base.MinidoracatTesla_SemiTrailer; it alone writes
+the dual-tyre FBX and the mask / lights / wheel textures, the others' scripts name those), pup = the 28 ft one,
+container = a 40 ft high cube sea container on its skeleton chassis (box_body). No markings.
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python scripts/blender/semi_trailer/build.py [-- [53|pup|container] [render <dir>]]
 
-A rebuild of 53 only changes its FBX's time stamp: put those files back (packs.json holds their hash).
+A rebuild also changes the FBXs' time stamps: put back the ones whose shape did not change (packs.json holds their hash).
 
 Units as the stage-1 prototype (branch proto/semi-1117, scripts/blender/semi_proto/build.py): Blender +Y front, +Z up,
 +X the trailer's right (script +x = left), 1 unit = 1 grid (K grid per metre); script = metres x K / S. The mesh stands
@@ -17,9 +17,12 @@ Sizes (specs.md 5, XTRA / Premier 53 ft plates): 16.154 x 2.6 x 4.115 m, coupler
 behind the nose, tandem slider at the back (axles 12.47 / 13.72 m), 295/75R22.5 duals (r 0.49, w 0.27).
 Looks as the trailer in tesla.com/semi's hero photo (temp/plan-semi-1117/img/teslacom/Semi-Main-Hero-Desktop-v3.jpg):
 sheet-and-post sides, tall polished lower rail with spaced tape, radiused polished nose corners, nose vent, aero side
-skirts, white steel wheels. No maker's badge. The rear is a generic swing-door dry van (no official photo shows it)."""
+skirts, white steel wheels. No maker's badge. The rear is a generic swing-door dry van (no official photo shows it).
+The rear doors are a skinned FBX of their own on the cargo part, painted from the same rear UV island; they swing
+DOOR_ANGLE round pins behind the corner posts and end flat along the sides. The box behind them has a plain inside."""
 import bpy, bmesh, math, os, sys
 import numpy as np
+from mathutils import Matrix, Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -67,6 +70,9 @@ T_AX = P["axles"]
 KINGPIN, FIFTH_H = 0.914, 1.19
 LEG_D, LEG_LEN, LEG_W, LEG_X, LEG_LOW = 3.2, 0.3, 0.25, 0.9, 0.15
 REAR = TL - 0.04                         # door face (the rear frame stands 4 cm proud of it)
+BODY_PART, INSIDE, DOOR_L, DOOR_R = range(4)            # Mesh.part: what a face belongs to
+DOOR_ANGLE, DOOR_SECS, CLIP_FPS = 270, 1.6, 30          # the game plays a clip at 0.8 x its rate: 2 s
+DOOR_T, PIN = 0.04, (0.03, 0.02)         # leaf thickness; hinge pin: out from the side, behind the rear frame
 TAPE = (0.18, 0.28)                      # DOT-C2 conspicuity tape: red, white segment lengths
 NOSE_R = 0.16                            # nose corner radius
 RAIL_H = 0.36                            # lower side rail above the floor line
@@ -155,6 +161,8 @@ class Mesh:
         self.bm = bmesh.new()
         self.uv0 = self.bm.loops.layers.uv.new("UV0")
         self.uv1 = self.bm.loops.layers.uv.new("UV1")
+        self.tag = self.bm.faces.layers.int.new("part")
+        self.part = BODY_PART
 
     def quad(self, pts, out, kind, smooth=False):
         """pts: 4 (x, d, z) metres; out: wanted outward normal (mesh axes); kind: UV0 island or swatch."""
@@ -164,6 +172,7 @@ class Mesh:
         if f.normal.dot(out) < 0:
             f.normal_flip()
         f.smooth = smooth
+        f[self.tag] = self.part
         ax = max(range(3), key=lambda i: abs(out[i]))
         cd = sum(p[1] for p in pts) / len(pts)
         k = min(int(cd // THIRD), CUTS - 1)
@@ -221,13 +230,47 @@ class Mesh:
         for x, d, o in ((xa, da, 1), (xb, db, -1)):
             self.quad([(x, d, z0), (x + ix, d + id_, z0), (x + ix, d + id_, z1), (x, d, z1)], (0, o, 0), kind)
 
-    def finish(self, name):
+    def finish(self, name, parts):
+        """The faces of these parts as one object (their part in the face attribute "part")."""
         me = bpy.data.meshes.new(name)
-        self.bm.to_mesh(me)
-        self.bm.free()
+        bm = self.bm.copy()
+        tag = bm.faces.layers.int["part"]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[tag] not in parts], context="FACES")
+        bm.to_mesh(me)
+        bm.free()
         ob = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(ob)
         return ob
+
+
+def leaves(m, face, xi, z0, z1, wall):
+    """The two door leaves' panels: outside from the rear island, edges and inside in `wall`."""
+    for m.part, s in ((DOOR_L, -1), (DOOR_R, 1)):
+        a, b = sorted((s * 0.006, s * xi))
+        m.box(a, b, face - DOOR_T, face, z0, z1, wall, side_kind={"y": "rear"})
+    m.part = BODY_PART
+
+
+def arm(m, s, x, d0, d1, zc, kind, **kw):
+    """A leaf's hinge arm from its edge over the corner post to the pin: what still holds the leaf once it is open.
+    It stops at the side, within the mesh's old width: the livery templates' scale comes from that."""
+    a, b = sorted((s * x, s * (TW / 2 + 0.005)))
+    m.box(a, b, d0, d1, zc - 0.03, zc + 0.03, kind, **kw)
+
+
+def inside(m, face, z0, z1, floor, bands):
+    """The box seen through the open doors. bands: (swatch, how far in from the doors it ends), darker further in."""
+    m.part = INSIDE
+    w, end, b = TW / 2 - 0.06, 0.10, face
+    for kind, deep in bands:
+        a = max(face - deep, end)
+        m.quad([(-w, a, z0), (w, a, z0), (w, b, z0), (-w, b, z0)], (0, 0, 1), floor)
+        m.quad([(-w, a, z1), (w, a, z1), (w, b, z1), (-w, b, z1)], (0, 0, -1), kind)
+        for s in (-1, 1):
+            m.quad([(s * w, a, z0), (s * w, b, z0), (s * w, b, z1), (s * w, a, z1)], (-s, 0, 0), kind)
+        b = a
+    m.quad([(-w, end, z0), (w, end, z0), (w, end, z1), (-w, end, z1)], (0, -1, 0), kind)
+    m.part = BODY_PART
 
 
 def body():
@@ -239,7 +282,7 @@ def body():
     def arc(s, r, n=4):                   # (x, d) from the nose face round to the side
         return [(s * (hw - R + r * math.sin(t)), R - r * math.cos(t)) for t in np.linspace(0, math.pi / 2, n + 1)]
 
-    # box: sides and roof in thirds (UV1 thirds); the rear face is the doors, the bottom the floor's underside; the
+    # box: sides and roof in thirds (UV1 thirds); the rear is open, the bottom the floor's underside; the
     # first third's roof and floor follow the radiused nose corners
     for k in range(CUTS):
         a, b = k * THIRD, min((k + 1) * THIRD, REAR)
@@ -256,7 +299,7 @@ def body():
                 for i in range(len(p) - 1):
                     m.quad([(s * (hw - R), R, z), (*p[i], z), (*p[i + 1], z)], (0, 0, up), kind)
     m.quad([(-hw + R, 0, T_FLOOR), (hw - R, 0, T_FLOOR), (hw - R, 0, TH), (-hw + R, 0, TH)], (0, 1, 0), "front")
-    m.quad([(-hw, REAR, T_FLOOR), (hw, REAR, T_FLOOR), (hw, REAR, TH), (-hw, REAR, TH)], (0, -1, 0), "rear")
+    inside(m, REAR, T_FLOOR + 0.06, TH - 0.06, "steel", (("alu", 1.5), ("galv", 4.0), ("steel", 99)))
     # rails: top and bottom along both sides and across the nose; spaced tape on the tall bottom rails
     for s in (-1, 1):
         xo, xi = s * (hw + 0.015), s * hw
@@ -312,16 +355,20 @@ def body():
         for xc in (0.86, 1.06):
             m.box(s * xc - 0.07, s * xc + 0.07, TL, TL + 0.025, 1.06, 1.19, lens, faces="xXyzZ")
     # doors: four lock rods with cam keepers and handles, hinges on the outer edges
+    leaves(m, REAR, hw - 0.14, T_FLOOR + 0.06, TH - 0.18, "frame")
     for xc in (-1.0, -0.32, 0.32, 1.0):
+        m.part = DOOR_L if xc < 0 else DOOR_R
         m.box(xc - 0.018, xc + 0.018, REAR, REAR + 0.035, 1.33, TH - 0.2, "galv", faces="xXyzZ")
         for zc in (1.36, TH - 0.23):
             m.box(xc - 0.05, xc + 0.05, REAR, REAR + 0.025, zc - 0.035, zc + 0.035, "steel", faces="xXyzZ")
         hx = xc + (0.22 if xc < 0 else -0.22)          # handle lever towards the door's middle
         m.box(min(xc, hx), max(xc, hx), REAR + 0.035, REAR + 0.06, 1.62, 1.67, "galv", faces="xXyzZ")
-    for s in (-1, 1):
+    for m.part, s in ((DOOR_L, -1), (DOOR_R, 1)):
         for zc in (1.55, 2.15, 2.75, 3.35, 3.85):
             a, b = sorted((s * (hw - 0.30), s * (hw - 0.14)))
             m.box(a, b, REAR, REAR + 0.02, zc - 0.05, zc + 0.05, "steel", faces="xXyzZ")
+            arm(m, s, hw - 0.16, REAR, TL + PIN[1], zc, "frame")
+    m.part = BODY_PART
     # underframe: coupler plate with the kingpin, main beams
     m.box(-hw + 0.08, hw - 0.08, 0.02, 1.7, FIFTH_H, T_FLOOR, "plate", faces="xXyYz")
     m.box(-0.045, 0.045, KINGPIN - 0.045, KINGPIN + 0.045, FIFTH_H - 0.07, FIFTH_H, "steel", faces="xXyYz")
@@ -339,7 +386,7 @@ def body():
             m.slab(a, b, kz, kz + 0.06, s, "rubber")
             m.slab(a, b, kz + 0.06, T_FLOOR - 0.08, s, "frame")
     gear(m)
-    return m.finish(NAME)
+    return m
 
 
 def gear(m):
@@ -469,10 +516,12 @@ def box_body():
         m.quad([(-hw, a, T_FLOOR), (hw, a, T_FLOOR), (hw, b, T_FLOOR), (-hw, b, T_FLOOR)], (0, 0, -1), "under")
     # doors 3 cm in from the frame, sill and header; two lock rods a leaf with cams and a handle, hinges on the posts
     door = BOX1 - 0.03
-    m.quad([(-xi, door, T_FLOOR), (xi, door, T_FLOOR), (xi, door, TH - 0.012), (-xi, door, TH - 0.012)], (0, -1, 0), "rear")
+    inside(m, door, T_FLOOR + 0.12, TH - 0.06, "steel", (("box", 2.5), ("under", 99)))
+    leaves(m, door, xi, T_FLOOR + 0.12, TH - 0.13, "box")
     m.box(-xi, xi, door, BOX1, T_FLOOR, T_FLOOR + 0.12, "box", faces="yZ", side_kind=painted("rear"))
     m.box(-xi, xi, door, BOX1, TH - 0.13, TH - 0.012, "box", faces="yzZ", side_kind=painted("rear", Z="roof"))
     for xc in (-0.82, -0.27, 0.27, 0.82):
+        m.part = DOOR_L if xc < 0 else DOOR_R
         m.box(xc - 0.018, xc + 0.018, door, door + 0.055, T_FLOOR + 0.05, TH - 0.06, "galv", faces="xXyzZ")
         for zc in (T_FLOOR + 0.07, TH - 0.08):
             m.box(xc - 0.055, xc + 0.055, door, door + 0.05, zc - 0.035, zc + 0.035, "steel", faces="xXyzZ")
@@ -481,10 +530,12 @@ def box_body():
                   side_kind=painted("rear"))
         hx = xc + (0.24 if abs(xc) > 0.5 else -0.24) * (1 if xc < 0 else -1)
         m.box(min(xc, hx), max(xc, hx), door + 0.05, door + 0.075, 2.02, 2.06, "galv", faces="xXyzZ")
-    for s in (-1, 1):
+    for m.part, s in ((DOOR_L, -1), (DOOR_R, 1)):
         for zc in (1.62, 2.30, 3.00, 3.70):
             a, b = sorted((s * (xi - 0.13), s * (xi + 0.02)))
             m.box(a, b, door, BOX1 + 0.012, zc - 0.05, zc + 0.05, "box", faces="xXyzZ", side_kind=painted("rear"))
+            arm(m, s, xi - 0.02, door, BOX1 + PIN[1], zc, "box", side_kind=painted("rear"))
+    m.part = BODY_PART
     # chassis: the coupler plate with the kingpin and the front bolster, the shallow gooseneck beams, stepping down to
     # the main beams behind the Semi's frame; crossmembers and outriggers; the rear bolster with the lamps
     m.box(-0.62, 0.62, 0.22, 1.9, FIFTH_H, T_FLOOR, "plate", faces="xXyYz")
@@ -521,7 +572,67 @@ def box_body():
         for dc in (0.11, REAR - 0.17):   # twist locks under the corner castings
             m.box(s * (hw - 0.09) - 0.05, s * (hw - 0.09) + 0.05, dc - 0.05, dc + 0.05, T_FLOOR - 0.02, T_FLOOR + 0.02, "steel")
     gear(m)
-    return m.finish(NAME)
+    return m
+
+
+# ---------------- rear doors ----------------
+# As the cars' doors (pzveh.py "Vanilla layout"): the armature VehicleSkeleton, bones at the origin, one clip running
+# open -> shut that the vehicle script reverses to open. One mesh and one clip for both leaves: the engine keeps one
+# running clip a part. The mesh and its poses are turned to y up here, not by the exporter.
+UP = Matrix.Rotation(-math.pi / 2, 3, "X")
+
+
+def door_pose(s, o):
+    """Leaf s (-1 left, 1 right) open by o (0..1): (location, rotation) of its bone."""
+    tail = BOX1 if TRAILER == "container" else TL
+    q = Quaternion(UP @ Vector((0, 0, 1)), s * math.radians(DOOR_ANGLE) * o)
+    h = UP @ Vector((s * g(TW / 2 + PIN[0]), g(TL / 2 - tail - PIN[1]), 0))
+    return h - q @ h, q
+
+
+def export_doors(ob):
+    ob.data.transform(UP.to_4x4())
+    arm = bpy.data.objects.new("VehicleSkeleton", bpy.data.armatures.new("VehicleSkeleton"))
+    scene = bpy.context.scene
+    scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    sides = {"DoorLeft_bone": (DOOR_L, -1), "DoorRight_bone": (DOOR_R, 1)}
+    for name in sides:
+        eb = arm.data.edit_bones.new(name)
+        eb.head, eb.tail = (0, 0, 0), (0, 0.3, 0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    tag = ob.data.attributes["part"].data
+    for name, (part, _) in sides.items():
+        ob.vertex_groups.new(name=name).add([v for p in ob.data.polygons if tag[p.index].value == part for v in p.vertices],
+                                            1.0, "REPLACE")
+    ob.parent = arm
+    ob.modifiers.new("arm", "ARMATURE").object = arm
+    act = bpy.data.actions.new("Doors_closing")
+    arm.animation_data_create().action = act
+    last = 1 + round(DOOR_SECS * CLIP_FPS)
+    for fr in range(1, last + 1):
+        u = (fr - 1) / (last - 1)
+        for name, (_, s) in sides.items():
+            pb = arm.pose.bones[name]
+            pb.rotation_mode = "QUATERNION"
+            pb.location, pb.rotation_quaternion = door_pose(s, 1 - u * u * (3 - 2 * u))
+            pb.keyframe_insert("location", frame=fr)
+            pb.keyframe_insert("rotation_quaternion", frame=fr)
+    act.frame_range = (1, last)
+    scene.render.fps, scene.frame_start, scene.frame_end = CLIP_FPS, 1, last
+    scene.frame_set(last)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in (arm, ob):
+        o.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(VEH_DIR, NAME + "_Doors.fbx"), use_selection=True,
+                             object_types={"ARMATURE", "MESH"}, apply_scale_options="FBX_SCALE_UNITS",
+                             bake_space_transform=False, axis_forward="Y", axis_up="Z", mesh_smooth_type="OFF",
+                             add_leaf_bones=False, primary_bone_axis="Y", secondary_bone_axis="X",
+                             armature_nodetype="NULL", bake_anim=True, bake_anim_use_all_bones=True,
+                             bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True,
+                             bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
+                             path_mode="STRIP")
 
 
 # ---------------- dual tyres ----------------
@@ -828,6 +939,16 @@ def vehicle_script():
            "            container", "            {", f"                capacity = {P['cargo']},",
            "                conditionAffectsCapacity = false,",
            "                test = Vehicles.ContainerAccess.TruckBedOpen,", "            }",
+           # the rear doors: shown open while someone looks into the box (TrailerDoors.lua); no door {}, the game would
+           # ask it before every transfer, lock and mechanics check
+           "            model Default", "            {", f"                file = {NAME}_Doors,", "            }",
+           # 1.25 s a swing: a part anim runs at 0.8 x rate of real time (BaseVehicle.java:3932-3938), the clip is 1.6 s
+           "            anim Close", "            {", "                anim = Doors_closing,", "                rate = 1.6,",
+           "                sound = VehicleTrunkCloseVan,", "            }",
+           "            anim Open", "            {", "                anim = Doors_closing,", "                reverse = true,",
+           "                rate = 1.6,", "                sound = VehicleTrunkOpenVan,", "            }",
+           "            anim Opened", "            {", "                anim = Doors_closing,", "                animate = false,",
+           "            }",
            "            lua", "            {", "                create = Vehicles.Create.Default,",
            *(["                init = MinidoracatTesla.Init.SemiCargo,"] if TRAILER == "53" else []),
            "            }", "        }",
@@ -866,6 +987,8 @@ def model_script():
     return ["/* GENERATED by scripts/blender/semi_trailer/build.py. Meshes in grid units: model scale 1 / vehicle scale 1.82 */",
             "module Base", "{", f"    model {NAME}", "    {", f"        mesh = vehicles/{NAME},", "        shader = vehicle,",
             "        static = true,", "        invertX = false,", f"        scale = {1 / S:.4f},", "    }",
+            "", f"    model {NAME}_Doors", "    {", f"        mesh = vehicles/{NAME}_Doors|Doors,",
+            "        shader = vehicle,", "        static = false,", f"        scale = {1 / S:.4f},", "    }",
             *(["", f"    model {NAME}_Wheel", "    {", f"        mesh = vehicles/{NAME}_Wheel,",
                f"        texture = Vehicles/{NAME}_wheel,", "        shader = vehiclewheel,", f"        scale = {1 / S:.4f},",
                "    }"] if NAME == SHARED else []), "}", ""]
@@ -1000,9 +1123,13 @@ def faces(ob):
     return len(ob.data.polygons), tris
 
 
-def trailer_body():
-    """This trailer's body (also export_pack.py's templates)."""
+def trailer_mesh():
     return box_body() if TRAILER == "container" else body()
+
+
+def trailer_body():
+    """Body and shut doors in one mesh: export_pack.py's templates and the offline renders."""
+    return trailer_mesh().finish(NAME, (BODY_PART, INSIDE, DOOR_L, DOOR_R))
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1013,11 +1140,16 @@ if NAME == SHARED:
     save_png(NAME + "_mask", mask)
     save_png(NAME + "_lights", lit)
     save_png(NAME + "_wheel", wheel_tex())
-body_ob, wheel_ob = trailer_body(), wheel()
+mesh = trailer_mesh()
+body_ob, doors_ob, wheel_ob = mesh.finish(NAME, (BODY_PART, INSIDE)), mesh.finish("Doors", (DOOR_L, DOOR_R)), wheel()
 for o in (body_ob, wheel_ob) if NAME == SHARED else (body_ob,):
     export(o)
+for o in (body_ob, doors_ob, wheel_ob):
     print("FACES", o.name, "polygons %d triangles %d" % faces(o))
+export_doors(doors_ob)
 write_scripts()
 if argv[:1] == ["render"]:
-    render(argv[1], body_ob, wheel_ob)
+    for o in (body_ob, doors_ob):
+        bpy.data.objects.remove(o)
+    render(argv[1], trailer_body(), wheel_ob)
 print("SEMITRAILER built")

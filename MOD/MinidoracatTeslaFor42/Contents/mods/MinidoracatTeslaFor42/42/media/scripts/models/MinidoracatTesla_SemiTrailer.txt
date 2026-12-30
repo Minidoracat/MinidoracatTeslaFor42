@@ -10,6 +10,14 @@ module Base
         scale = 0.5495,
     }
 
+    model MinidoracatTesla_SemiTrailer_Doors
+    {
+        mesh = vehicles/MinidoracatTesla_SemiTrailer_Doors|Doors,
+        shader = vehicle,
+        static = false,
+        scale = 0.5495,
+    }
+
     model MinidoracatTesla_SemiTrailer_Wheel
     {
         mesh = vehicles/MinidoracatTesla_SemiTrailer_Wheel,

@@ -68,6 +68,28 @@ module Base
                 conditionAffectsCapacity = false,
                 test = Vehicles.ContainerAccess.TruckBedOpen,
             }
+            model Default
+            {
+                file = MinidoracatTesla_SemiTrailerPup_Doors,
+            }
+            anim Close
+            {
+                anim = Doors_closing,
+                rate = 1.6,
+                sound = VehicleTrunkCloseVan,
+            }
+            anim Open
+            {
+                anim = Doors_closing,
+                reverse = true,
+                rate = 1.6,
+                sound = VehicleTrunkOpenVan,
+            }
+            anim Opened
+            {
+                anim = Doors_closing,
+                animate = false,
+            }
             lua
             {
                 create = Vehicles.Create.Default,

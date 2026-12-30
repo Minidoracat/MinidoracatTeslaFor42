@@ -9,4 +9,12 @@ module Base
         invertX = false,
         scale = 0.5495,
     }
+
+    model MinidoracatTesla_SemiTrailerContainer_Doors
+    {
+        mesh = vehicles/MinidoracatTesla_SemiTrailerContainer_Doors|Doors,
+        shader = vehicle,
+        static = false,
+        scale = 0.5495,
+    }
 }
