@@ -92,9 +92,12 @@ function K.phoneKeyFor(player, keyId)
 end
 function K.phoneKey(player, vehicle) return K.phoneKeyFor(player, vehicle:getKeyId()) end
 -- any key to car `keyId` on the player, bags too: its key, key card or a phone paired with it. The car need not be near
--- (the trailers' lock, TrailerLock.lua). Only keys and locks carry a key id at all
+-- (the trailers' lock, TrailerLock.lua). Only keys and locks carry a key id at all. In a capsule's cargo (T.isCargo) a
+-- key card and a phone count, as they do for a car, a key does not
 function K.fits(item, keyId)
-    return item:getKeyId() == keyId or item:getFullType() == K.PHONE_KEY and K.pairedWith(item, keyId)
+    local ft = item:getFullType()
+    if ft == K.PHONE_KEY then return K.pairedWith(item, keyId) end
+    return item:getKeyId() == keyId and (ft == K.CARD or not T.isCargo(item))
 end
 function K.carries(player, keyId) return player:getInventory():containsEvalArgRecurse(K.fits, keyId) end
 

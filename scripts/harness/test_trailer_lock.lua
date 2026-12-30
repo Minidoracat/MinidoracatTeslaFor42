@@ -138,6 +138,16 @@ bob.inv = container({ phone })
 T.Store.get("phones")[tostring(phone:getID())] = { 501, 777 }
 check(access(bob), "...a phone paired with it, and with another car after: open to him too")
 T.Store.get("phones")[tostring(phone:getID())] = nil
+local realPT = MinidoracatPackThrow
+for _, c in ipairs({ { "key", item("Base.CarKey", 501), true }, { "key card", item(K.CARD, 501) }, { "paired phone", item(K.PHONE_KEY, 501) } }) do
+    local capsule = bag(c[2])
+    bob.inv = container({ capsule })
+    MinidoracatPackThrow = { inCapsule = function(it) return it.at == capsule.bag end }
+    check(access(bob) == not c[3], "...Pack & Throw, that Semi's " .. c[1] .. " in a capsule's cargo: " .. (c[3] and "not his" or "counts, as for a car"))
+    bob.inv:add(item("Base.CarKey", 501))
+    check(access(bob), "...and a key of his own beside it: open to him")
+    MinidoracatPackThrow = realPT
+end
 bob.inv = container()
 check(ask(alice, true) == "locked 501" and tr.transmits == sentTx + 1, "locked again: nothing changes, her clients hear the state")
 check(md.lockSeq == n and H.sent[#H.sent].args.lockSeq == n, "...by the same number")
