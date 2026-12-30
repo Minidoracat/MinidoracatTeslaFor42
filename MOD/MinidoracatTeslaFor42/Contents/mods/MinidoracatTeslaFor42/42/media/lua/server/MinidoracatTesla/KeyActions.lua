@@ -111,6 +111,7 @@ local function carsOf(ids)
     for i, id in ipairs(ids) do out[i] = reg[tostring(id)] end
     return out
 end
+-- A CarKey in a capsule's cargo stays as it was packed (T.ownItems: a new item there is not in Pack & Throw's record).
 -- Every Tesla CarKey in the player's inventory becomes a key card, seated too. The ignition is not the inventory: its
 -- key never changes (a swapped ignition key doubles on the client, IgnitionDup 2026-10-26, VehicleProperties.java:
 -- 27-36). Racing a start (keys.md "坐著換卡碰上發動"): the client moves its own copy of the key in when the Starting
@@ -162,7 +163,7 @@ function K.sweep(player)
     local hold = v and v:getDriver() == player and v:isEngineStarted() and not v:isKeysInIgnition()
         and not v:isHotwired() and v:getKeyId() or nil
     local reg, n, olds = registry(), 0, {}
-    local list = inv:getAllTypeRecurse("Base.CarKey")
+    local list = T.ownItems(player, "Base.CarKey")
     for i = 0, list:size() - 1 do
         local key = list:get(i)
         local kid = key:getKeyId()
@@ -327,11 +328,17 @@ local function canEditPhone(phone)
     return count > 0
 end
 
+-- The phone a request names, on the player; not one in a capsule's cargo (T.isCargo): replace() would put a new item
+-- there, not in Pack & Throw's record. Only this: a phone key in a capsule still opens its car (K.phoneKeyFor).
+local function carriedPhone(player, id)
+    local phone = id and player:getInventory():getItemWithIDRecursiv(id) or nil
+    return not T.isCargo(phone) and phone or nil
+end
+
 T.ServerCommands.phonePair = function(player, args)
     local v = T.commandVehicle(player, args)
     if not v then return end
-    local id = tonumber(args.id)
-    local phone = id and player:getInventory():getItemWithIDRecursiv(id) or nil
+    local phone = carriedPhone(player, tonumber(args.id))
     if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE", v:getId()) end
     local ok, why = K.canPair(player, v, phone)
     if not ok then return T.deny(player, why, v:getId()) end
@@ -354,7 +361,7 @@ T.ServerCommands.phoneUnpair = function(player, args)
     local id, key = args.id, args.key
     if not player or type(id) ~= "number" or type(key) ~= "number" then return end
     if player:getVehicle() then return T.deny(player, "NOT_OUTSIDE") end
-    local phone = player:getInventory():getItemWithIDRecursiv(id)
+    local phone = carriedPhone(player, id)
     if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE") end
     if not phone or phone:getFullType() ~= K.PHONE_KEY or not K.pairedWith(phone, key) then
         return T.deny(player, "NO_PHONE_KEY")
