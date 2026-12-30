@@ -40,10 +40,12 @@ function TD.viewers(v)
     return out
 end
 
--- on foot behind the trailer while it stands, and VehicleManager lets him at the goods. The part's own test asks for
--- the area itself (Vehicles.lua:37-41); looser here, the server's position of a player trails his own
+-- on foot behind the trailer (this one, not another with its id by now) while it stands, and VehicleManager lets him at
+-- the goods. The part's own test asks for the area itself (Vehicles.lua:37-41); looser here, the server's position of a
+-- player trails his own
 local function mayLook(player, v)
-    if player:isDead() or player:getVehicle() or not T.stopped(v) or not T.sameFloor(player, v) then return false end
+    if getVehicleById(v:getId()) ~= v or player:isDead() or player:getVehicle() or not T.stopped(v)
+        or not T.sameFloor(player, v) then return false end
     local part = v:getPartById("SemiTrailerCargo")
     local c = part and v:getAreaCenter(part:getArea())
     return c ~= nil and math.abs(player:getX() - c:getX()) <= TD.REACH and math.abs(player:getY() - c:getY()) <= TD.REACH
@@ -56,8 +58,9 @@ local function shutIfLeft(vid, v)
     tell(vid, v, false, nil)
 end
 
--- { vid, seq }: the trailer the player looks into now, vid nil = none. No reply to a refusal: a player without
--- VehicleManager's CARGO right never sees the box in his window, so his client does not ask
+-- { vid, key, seq }: the trailer the player looks into now, vid nil = none; key: its key id, vid may be another one's by
+-- now. No reply to a refusal: a player without VehicleManager's CARGO right never sees the box in his window, so his
+-- client does not ask
 T.ServerCommands.trailerDoors = function(player, a)
     if not player or type(a.seq) ~= "number" then return end
     local key = keyOf(player)
@@ -68,7 +71,7 @@ T.ServerCommands.trailerDoors = function(player, a)
     end
     if a.seq <= w.seq then return end
     local old, v = w.v, T.vehicleById(a.vid)
-    if v and not (T.Livery.isTrailer(v) and mayLook(player, v)) then v = nil end
+    if v and not (a.key == v:getKeyId() and T.Livery.isTrailer(v) and mayLook(player, v)) then v = nil end
     w.seq, w.v = a.seq, v
     if old and old ~= v then shutIfLeft(old:getId(), old) end
     if not v or old == v and open[a.vid] == v then return end

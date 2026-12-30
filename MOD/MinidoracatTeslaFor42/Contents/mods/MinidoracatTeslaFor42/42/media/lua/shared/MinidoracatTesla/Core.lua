@@ -799,11 +799,12 @@ end
 
 -- "Stopped" for Park-only actions (plug in, power off, liftgate, camp): |speed| <= 1 km/h; the HUD shows N below
 -- 1 km/h too. A remote driver's speed on the server is the client-reported jniSpeed (BaseVehicle.java:4312-4316); a car
--- with no driver has none there, nor on the clients that do not simulate it (:4366-4374), so a towed one asks its tractor.
+-- with no driver has none there, nor on the clients that do not simulate it (:4366-4374), so a towed one asks the car in front as well.
 T.STOP_KMH = 1
 function T.stopped(vehicle)
-    vehicle = vehicle:getVehicleTowedBy() or vehicle
+    local front = vehicle:getVehicleTowedBy()
     return math.abs(vehicle:getCurrentSpeedKmHour()) <= T.STOP_KMH
+        and (front == nil or math.abs(front:getCurrentSpeedKmHour()) <= T.STOP_KMH)
 end
 
 -- GasTank checkEngine (shared: isEngineWorking runs on clients too, VehicleParts.java:167-177, e.g. the radial

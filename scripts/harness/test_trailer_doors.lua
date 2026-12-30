@@ -51,12 +51,13 @@ local function told(from)
     return table.concat(out, ", ")
 end
 local seq = 0
--- p looks into trailer `vid` now, nil = into none; n: the command's number, default the next
-local function send(p, vid, n)
+-- p looks into trailer `vid` now, nil = into none; n: the command's number, default the next; key: default that car's
+local function send(p, vid, n, key)
     local from = #H.sent
     H.advanceMs(1000)
     seq = seq + 1
-    H.fire("OnClientCommand", T.MODULE, "trailerDoors", p, { vid = vid, seq = n or seq })
+    local v = type(vid) == "number" and getVehicleById(vid)
+    H.fire("OnClientCommand", T.MODULE, "trailerDoors", p, { vid = vid, key = key or v and v.keyId, seq = n or seq })
     return told(from)
 end
 local function minute()
@@ -91,10 +92,13 @@ check(send(alice, two:getId()) == "alice open, alice shut, bob open, bob shut" a
 send(alice, nil)
 H.removeVehicle(two)
 local tractor = H.vehicle({ x = tr.x, y = tr.y + 8, speed = 30 })
+local parked = H.vehicle({ x = tr.x, y = tr.y + 8 })
 
 for _, c in ipairs({
     { "towed off (a trailer has no driver, so no speed of its own on a server)", function() tr.towedBy = tractor end,
         function() tr.towedBy = nil end },
+    { "still rolling behind a tractor that stands", function() tr.towedBy, tr.speed = parked, 3 end,
+        function() tr.towedBy, tr.speed = nil, 0 end },
     { "the player far from the back", function() alice.y = alice.y - 4 end, function() alice.y = alice.y + 4 end },
     { "the player in a car", function() alice.vehicle = H.vehicle() end, function() alice.vehicle = nil end },
     { "the player on another floor", function() alice.z = 1 end, function() alice.z = 0 end },
@@ -134,7 +138,7 @@ check(minute() == "alice shut, bob shut", "the trailer stands away from its view
 tr.y = tr.y - 20
 send(alice, id)
 H.removeVehicle(tr)
-check(minute() == "" and TD.open[id] == nil, "the trailer unloaded: forgotten, nothing sent")
+check(minute() == "" and TD.open[id] == nil and #TD.viewers(tr) == 0, "the trailer unloaded: forgotten, nothing sent")
 H.addVehicle(tr)
 send(alice, id)
 H.removeVehicle(tr)
@@ -142,6 +146,7 @@ local other = trailer("Base.MinidoracatTesla_SemiTrailerContainer")
 H.removeVehicle(other)
 other.id, other.x, other.y = id, tr.x, tr.y
 H.addVehicle(other)
+check(send(bob, id, nil, tr.keyId) == "" and TD.open[id] ~= other, "a look into the old one arriving now: the new one stays shut")
 check(send(bob, id) == "alice open, bob open", "the id is another trailer's now: its doors open, not taken for open")
 send(bob, nil)
 H.removeVehicle(other)
@@ -157,13 +162,19 @@ local DV = T.TrailerDoorView
 online = {} -- the other files' game minute asks them for more than they have
 function alice:isLocalPlayer() return true end
 function alice:getPlayerNum() return 0 end
-getSpecificPlayer = function(n) return n == 0 and alice or nil end
+local bobHere -- bob plays on this machine too (split screen)
+function bob:getPlayerNum() return 1 end
+getSpecificPlayer = function(n) return n == 0 and alice or n == 1 and bobHere and bob or nil end
 local sounds = {} -- "<name> <y>": what this client played, and where
 getWorld = function()
     return { getFreeEmitter = function(_, _, y)
-        return { playSoundImpl = function(_, name) sounds[#sounds + 1] = name .. " " .. y end }
+        -- two arguments with a nil: the engine may take the IsoGridSquare form and fail (FMODSoundEmitter.java:435-448)
+        return { playSoundImpl = function(_, name, ...)
+            sounds[#sounds + 1] = name .. " " .. y .. (select("#", ...) == 2 and "" or " ambiguous")
+        end }
     end }
 end
+H.setMultiplier(3) -- wait()'s 20 frames a second
 local ticks = H.count("OnTick")
 local function box(v)
     local c = {}
@@ -173,8 +184,8 @@ local function box(v)
 end
 local cargo, floor, bag = box(tr), box(nil), box(nil)
 bag.outer = cargo
-local function window(container, own)
-    local p = setmetatable({ player = 0, isCollapsed = false, shown = true, onCharacter = own,
+local function window(container, own, pn)
+    local p = setmetatable({ player = pn or 0, isCollapsed = false, shown = true, onCharacter = own,
         inventoryPane = { inventory = container } }, { __index = ISInventoryPage })
     function p:isReallyVisible() return self.shown end
     return p
@@ -189,6 +200,7 @@ local function wait(ms)
         local m = H.clientSent[i]
         if m.command == "trailerDoors" then
             out[#out + 1] = m.args.vid and "look " .. m.args.vid or "none"
+            if m.args.vid and m.args.key ~= getVehicleById(m.args.vid).keyId then out[#out + 1] = "wrong key" end
             if last and m.args.seq <= last then out[#out + 1] = "old number" end
             last = m.args.seq
         end
@@ -258,18 +270,61 @@ local tr2 = trailer("Base.MinidoracatTesla_SemiTrailerPup")
 local cargo2 = box(tr2)
 page:setNewContainer(cargo2)
 check(wait(500) == "look " .. tr2:getId(), "another trailer's box: one command for both")
--- the busiest client: the two boxes picked in turn, two clicks a second
-local from = #H.clientSent
-for i = 1, 40 do page:setNewContainer(i % 2 == 0 and cargo2 or cargo); wait(500) end
-local served = H.serve(from)
-check(served.trailerDoors == 40 and T.CommandRate.LIMITS.trailerDoors.max >= 1.5 * 21, "two clicks a second between them for 20 s: "
-    .. "every command within the budget")
+-- the busiest client: the two boxes picked in turn, two clicks a second for a minute, each request through the server's
+-- dispatch: none dropped, the busiest 10 s keeps half its budget again to spare
+local CR = T.CommandRate
+local dropped, from, reached, times = CR.dropped.trailerDoors or 0, #H.clientSent, 0, {}
+for i = 1, 120 do
+    page:setNewContainer(i % 2 == 0 and cargo2 or cargo)
+    wait(500)
+    for _ = from + 1, #H.clientSent do times[#times + 1] = i * 500 end
+    local got
+    got, from = H.serve(from)
+    reached = reached + (got.trailerDoors or 0)
+end
+local busiest = H.busiest(times, CR.LIMITS.trailerDoors.ms)
+check(reached == 120 and #times == 120 and (CR.dropped.trailerDoors or 0) == dropped and busiest * 1.5 <= CR.LIMITS.trailerDoors.max,
+    "two clicks a second between them for a minute (" .. busiest .. " in the busiest 10 s): all " .. reached .. " reach the handler")
+page:setNewContainer(cargo)
+wait(DV.RENEW_MS)
+-- the trailer gone, another one with its id in the same place, the window as it was
+H.removeVehicle(tr)
+local new = trailer()
+H.removeVehicle(new)
+new.id = id
+H.addVehicle(new)
+check(minuteAsks() == 0 and wait(3000) == SHUT, "another trailer has its id now: not told that he looks into that one")
+H.removeVehicle(new)
+H.addVehicle(tr)
+page:setNewContainer(cargo)
+wait(500)
+-- split screen: bob looks as well
+bobHere, bob.x = true, tr.x
+local page2 = window(cargo, nil, 1)
+page2:setNewContainer(cargo)
+wait(100)
+H.fire("OnServerCommand", T.MODULE, "trailerDoors", { vid = id, key = tr.keyId, seq = 1, open = true })
+H.fire("OnServerCommand", T.MODULE, "trailerDoors", { vid = id, key = tr.keyId, seq = 2, open = false })
+check(wait(400) == OPEN and H.clientSent[#H.clientSent].player == bob, "split screen, the second one looks: his own command, shut or not")
+H.fire("OnServerCommand", T.MODULE, "trailerDoors", { vid = id, key = tr.keyId, seq = 3, open = false }) -- alice's, late
+page2:setNewContainer(floor)
+check(wait(3000) == SHUT and H.clientSent[#H.clientSent].player == bob, "he stops: told for him alone")
+page2:setNewContainer(cargo)
+wait(500)
+bobHere = false
+local before = #H.clientSent
+H.fire("EveryOneMinute")
+wait(3000)
+H.fire("EveryOneMinute")
+local his = 0
+for i = before + 1, #H.clientSent do if H.clientSent[i].player ~= alice then his = his + 1 end end
+check(his == 0 and H.count("OnTick") == ticks, "he left the split screen while looking: nothing told, no tick left behind")
 H.fire("OnPlayerDeath", alice)
 wait(DV.RENEW_MS)
 check(minuteAsks() == 0, "he died: nothing told for him any more")
 page:setNewContainer(floor)
 
-local n = 0
+local n = 10
 -- what this client plays for one message; its number: the next, or `at`
 local function got(args, at)
     tr.anims, sounds = {}, {}
@@ -291,9 +346,20 @@ check(got({ open = true }) == OPENS, "told open: the swing and its sound, at the
 check(got({ open = true, again = true }) == "|" and later(3000) == "|", "told again during the swing: it plays on")
 check(got({ open = true, again = true }) == "SemiTrailerCargo:Opened|", "told again later: the open pose, no sound")
 check(got({ open = false }) == SHUTS and got({ open = false }) == "|", "told shut: the swing back, once")
-check(got({ open = true }) == "|" and later(1000) == "|" and later(1000) == OPENS and H.count("OnTick") == ticks,
+check(got({ open = true }) == "|" and later(1000) == "|" and later(1000) == OPENS and later(1000) == "|" and H.count("OnTick") == ticks,
     "told open while they swing shut: they swing open after it, and the tick is gone again")
+got({ open = false })
+later(3000)
+got({ open = true })
 check(got({ open = false }) == "|" and got({ open = true }) == "|" and later(3000) == "|", "shut and open again during one swing: it plays on")
+got({ open = false })
+later(3000)
+got({ open = true })
+later(3000)
+got({ open = false })
+check(got({ open = true }) == "|", "told open as they start to swing shut")
+H.advanceMs(5000) -- the game paused: no tick, the clip stands still
+check(later(1000) == "|" and later(1000) == OPENS, "paused meanwhile: the swing is waited out in game time")
 got({ open = false })
 later(3000)
 check(got({ open = true, again = true }, n - 1) == "|", "an older \"still open\" arriving after the shut: dropped")
@@ -337,6 +403,7 @@ check(table.concat(tr.anims, ",") == "SemiTrailerCargo:Open,SemiTrailerCargo:Clo
 
 H.fire("OnPlayerDeath", alice)
 sendClientCommand = realSend
+H.setMultiplier(1)
 getOnlinePlayers, getSpecificPlayer, getWorld, ISInventoryPage = realOnline, realSpecific, realWorld, realPage
 H.removeVehicle(tr)
 H.removeVehicle(tr2)
