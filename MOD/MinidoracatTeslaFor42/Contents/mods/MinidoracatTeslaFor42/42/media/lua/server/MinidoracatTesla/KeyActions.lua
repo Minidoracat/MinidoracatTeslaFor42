@@ -328,11 +328,17 @@ local function canEditPhone(phone)
     return count > 0
 end
 
+-- The phone a request names, on the player; not one in a capsule's cargo (T.isCargo): replace() would put a new item
+-- there, not in Pack & Throw's record. Only this: a phone key in a capsule still opens its car (K.phoneKeyFor).
+local function carriedPhone(player, id)
+    local phone = id and player:getInventory():getItemWithIDRecursiv(id) or nil
+    return not T.isCargo(phone) and phone or nil
+end
+
 T.ServerCommands.phonePair = function(player, args)
     local v = T.commandVehicle(player, args)
     if not v then return end
-    local id = tonumber(args.id)
-    local phone = id and player:getInventory():getItemWithIDRecursiv(id) or nil
+    local phone = carriedPhone(player, tonumber(args.id))
     if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE", v:getId()) end
     local ok, why = K.canPair(player, v, phone)
     if not ok then return T.deny(player, why, v:getId()) end
@@ -355,7 +361,7 @@ T.ServerCommands.phoneUnpair = function(player, args)
     local id, key = args.id, args.key
     if not player or type(id) ~= "number" or type(key) ~= "number" then return end
     if player:getVehicle() then return T.deny(player, "NOT_OUTSIDE") end
-    local phone = player:getInventory():getItemWithIDRecursiv(id)
+    local phone = carriedPhone(player, id)
     if phone and not canEditPhone(phone) then return T.deny(player, "PAIRING_UNAVAILABLE") end
     if not phone or phone:getFullType() ~= K.PHONE_KEY or not K.pairedWith(phone, key) then
         return T.deny(player, "NO_PHONE_KEY")

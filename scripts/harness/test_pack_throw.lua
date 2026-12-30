@@ -319,6 +319,43 @@ local ok, err = pcall(function()
         check(sweepsAsked(p) == 1 and K.sweep(p) == 1 and count(p.inv, K.CARD) == 2 and theirs.cont == nil,
             "the car unpacked, its key taken: asked about and swapped as any other")
     end
+    do -- pairing and unpairing put a new item in the old one's place
+        local card, theirs = item(K.CARD, { keyId = car.keyId }), item(K.PHONE)
+        local box = bag(CAPSULE, theirs)
+        local p = mechanic(card, box)
+        local function pair(phone)
+            local ctx = menuList()
+            queued = {}
+            local from = #H.clientSent
+            H.side(true, false)
+            UI.phoneOption(p, ctx, phone).click()
+            H.side(false, true)
+            local m = H.clientSent[from + 1]
+            return m and m.command, queued[1]
+        end
+        p.vehicle = car
+        local sent, first = pair(theirs)
+        check(sent == nil and first and first.Type == "transfer" and first.item == theirs,
+            "a phone in the cargo: pairing takes it out first (Pack & Throw refuses that, or lets it)")
+        check(denied("phonePair", p, { vid = car:getId(), id = theirs.id }) == "NO_PHONE" and box.inv.items[1] == theirs,
+            "... asked anyway: the server refuses it (NO_PHONE), the same item")
+        local mine = p.inv:AddItem(item(K.PHONE))
+        sent, first = pair(mine)
+        check(sent == "phonePair" and first == nil and denied("phonePair", p, { vid = car:getId(), id = mine.id }) == nil
+            and mine.cont == nil and count(p.inv, K.PHONE_KEY) == 1, "one's own phone: paired as before")
+        p.vehicle = nil
+        local key = item(K.PHONE_KEY, { keyId = car.keyId })
+        box.inv:Remove(theirs)
+        box.inv:AddItem(key)
+        check(UI.unpairOption(p, menuList(), key).notAvailable == true
+            and denied("phoneUnpair", p, { id = key.id, key = car.keyId }) == "NO_PHONE_KEY" and box.inv.items[1] == key,
+            "a phone key in the cargo: Remove from phone greyed, the server refuses it, the same item")
+        check(K.phoneKeyFor(p, car.keyId) ~= nil and T.isCargo(key), "... and it still counts as carried (unchanged)")
+        local own = p.inv.items[#p.inv.items]
+        check(own.ft == K.PHONE_KEY and not UI.unpairOption(p, menuList(), own).notAvailable
+            and denied("phoneUnpair", p, { id = own.id, key = car.keyId }) == nil and count(p.inv, K.PHONE) == 1,
+            "one's own phone key: removed as before")
+    end
 end)
 T.Armor = armor
 T.Store.get("keyIds")[tostring(car.keyId)] = regBefore

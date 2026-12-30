@@ -411,7 +411,8 @@ function ISMinidoracatTeslaPairPhone:new(character, vehicle, phone)
 end
 
 local function onPair(player, vehicle, phone)
-    if player:getInventory():getItemWithIDRecursiv(phone:getID()) then -- on the player, bags too: as before
+    -- on the player, bags too: as before; a capsule's cargo has to come out first (Pack & Throw refuses that, or lets it)
+    if player:getInventory():getItemWithIDRecursiv(phone:getID()) and not T.isCargo(phone) then
         return T.request(player, "phonePair", { vid = vehicle:getId(), id = phone:getID() })
     end
     ISInventoryPaneContextMenu.transferIfNeeded(player, phone)
@@ -492,12 +493,13 @@ local function onPlayer(player, phone)
 end
 -- "Remove from phone >": one entry per car, in pairing order with #1, #2, ... so same-model same-paint cars stay
 -- distinct without exposing keyId (the car names come from the item's mirror; the paint from PhoneApp.carLabel).
--- Greyed in a car and off the player: the server refuses there (KeyActions phoneUnpair).
+-- Greyed in a car, off the player and in a capsule's cargo: the server refuses there (KeyActions phoneUnpair).
 function UI.unpairOption(player, context, phone)
     local ids = K.pairedIds(phone)
     local cars = phone:hasModData() and phone:getModData()[K.PAIRED_CARS] or nil
     local opt = context:addOption(getText("ContextMenu_MinidoracatTesla_Unpair"))
-    local why = player:getVehicle() and "NOT_OUTSIDE" or not onPlayer(player, phone) and "NO_PHONE" or nil
+    local why = player:getVehicle() and "NOT_OUTSIDE"
+        or (not onPlayer(player, phone) or T.isCargo(phone)) and "NO_PHONE" or nil
     if why then
         tip(opt, denyText(why), true)
         return opt
