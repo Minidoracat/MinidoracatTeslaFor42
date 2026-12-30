@@ -24,14 +24,14 @@ function TL.applies()
     return (isClient() or isServer()) and not (SandboxVars and SandboxVars.VehicleEasyUse)
 end
 
--- clients: the server's last word by trailer (its key id), client TrailerLockUI.lua. It comes before the part's data or
--- after newer data, neither is ordered: the higher lockSeq counts
+-- clients: the server's last word by trailer (its id; key: another car may have that id by now), client
+-- TrailerLockUI.lua. It comes before the part's data or after newer data, neither is ordered: the higher lockSeq counts
 TL.told = {}
 function TL.data(v)
     local part = v:getPartById(TL.BOX)
     if not part then return {} end
-    local md, told = part:getModData(), TL.told[v:getKeyId()]
-    return told and told.lockSeq > (md.lockSeq or 0) and told or md
+    local md, told = part:getModData(), TL.told[v:getId()]
+    return told and told.key == v:getKeyId() and told.lockSeq > (md.lockSeq or 0) and told or md
 end
 
 -- the key id trailer `v` asks for now; nil: open to all
@@ -81,12 +81,14 @@ function TL.shut(container, chr)
     return v ~= nil and not TL.mayOpen(v, chr)
 end
 
--- why `chr` may not have what is in there, or put anything in: the lock, or VehicleManager; nil: he may
-function TL.refusal(container, chr)
+-- why `chr` may not have what is in there, or put anything in: the lock, or VehicleManager; nil: he may. doing: the deed
+-- itself, VehicleManager writes a refusal or an admin's bypass down then
+function TL.refusal(container, chr, ...)
+    local doing = ...
     local v = TL.trailerOf(container)
     if not v then return nil end
     if not TL.mayOpen(v, chr) then return "TRAILER_NO_KEY" end
-    return T.vmRefusal(chr, v, { "CARGO" }, true) and "TRAILER_VM" or nil
+    return T.vmRefusal(chr, v, { "CARGO" }, not doing) and "TRAILER_VM" or nil
 end
 
 -- Corpses, heavy things and what a crafting station's slot takes straight from the box move in the server's complete(),
@@ -96,7 +98,7 @@ local function guard(cls, container)
     for _, name in ipairs({ "isValid", "complete" }) do
         local orig = cls[name]
         cls[name] = function(self)
-            return not TL.refusal(container(self), self.character) and orig(self)
+            return not TL.refusal(container(self), self.character, name == "complete") and orig(self)
         end
     end
 end

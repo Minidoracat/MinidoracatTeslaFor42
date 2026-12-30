@@ -78,7 +78,7 @@ local function locksKeyIn(chr, item, dest)
     local id = v and TL.keyId(v)
     if not id then return false end
     local inside = item:IsInventoryContainer() and item:getInventory():getAllEvalArgRecurse(K.fits, id)
-    if not inside and not K.fits(item, id) then return false end
+    if inside and inside:size() == 0 or not inside and not K.fits(item, id) then return false end
     local keys = chr:getInventory():getAllEvalArgRecurse(K.fits, id)
     for i = 0, keys:size() - 1 do
         local key = keys:get(i)
@@ -98,17 +98,20 @@ function ISInventoryTransferAction:isValid()
     HaloTextHelper.addBadText(self.character, T.denyText("TRAILER_LAST_KEY"))
     return false
 end
--- What one transfer takes over from the queue goes to the server without isValid (start and perform, :306-317, 508-530).
--- A key or a bag stays a transfer of its own, so the above looks at it before it goes
-local canMerge = ISInventoryTransferAction.canMergeAction
+-- What one transfer takes over from the queue goes to the server without isValid (start and perform, :306-317, 508-530):
+-- nothing for whom the box is shut. A key or a bag stays a transfer of its own, so the above looks at it before it goes;
+-- into an unlocked box too, somebody may lock it before its turn
+local merge, canMerge = ISInventoryTransferAction.checkQueueList, ISInventoryTransferAction.canMergeAction
+function ISInventoryTransferAction:checkQueueList()
+    if not TL.shut(self.srcContainer, self.character) and not TL.shut(self.destContainer, self.character) then merge(self) end
+end
 function ISInventoryTransferAction:canMergeAction(action)
     if not canMerge(self, action) then return false end
-    local v = TL.trailerOf(self.destContainer) or TL.trailerOf(self.srcContainer)
-    local id = v and TL.keyId(v)
-    return not id or K.carries(self.character, id) and not action.item:IsInventoryContainer() and not K.fits(action.item, id)
+    local item = action.item
+    return not (item:IsInventoryContainer() or item:getKeyId() ~= -1) or not TL.applies() or not TL.trailerOf(self.destContainer)
 end
 
--- The corpse menus find boxes by their squares, not by canAccessContainer (corpseStorageCheck.lua:60-65, 161-168). To put
+-- The corpse menus find boxes by their squares, not by canAccessContainer (corpseStorageCheck.lua:60-64, 154-162). To put
 -- one in: grey, and why. To take one out: a box not his is left out, the line alone would tell him what is in there
 local access, toolTip = corpseStorageCheck.canPlayerAccessContainer, corpseStorageCheck.getContainerToolTip
 local function refusal(playerNum, container)
@@ -137,11 +140,14 @@ function corpseStorageCheck.doContextGrabCorpsesFromContainers(playerNum, menu, 
 end
 
 -- vanilla lists the containers anew only when he walks or turns (ISInventoryPage.lua:499-507): his last key gone while
--- he stands there (dropped, his phone unpaired), the window would show the goods on
+-- he stands there (dropped, his phone unpaired), the window would show the goods on, and crafting list them from its
+-- other tabs
 function UI.check()
     for i = 0, getNumActivePlayers() - 1 do
         local p, page = getSpecificPlayer(i), getPlayerLoot(i)
-        if p and page and TL.shut(page.inventoryPane.inventory, p) then return ISInventoryPage.dirtyUI() end
+        for _, tab in ipairs(p and page and page.backpacks or {}) do
+            if TL.shut(tab.inventory, p) then return ISInventoryPage.dirtyUI() end
+        end
     end
 end
 Events.EveryOneMinute.Add(UI.check)
@@ -151,7 +157,7 @@ Events.EveryOneMinute.Add(UI.check)
 T.ClientCommands.trailerLock = function(a)
     local v = getVehicleById(a.vid)
     if not v or v:getKeyId() ~= a.key or a.lockSeq < (TL.data(v).lockSeq or 0) then return end
-    TL.told[a.key] = a
+    TL.told[a.vid] = a
     ISInventoryPage.dirtyUI()
     for i = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(i)
