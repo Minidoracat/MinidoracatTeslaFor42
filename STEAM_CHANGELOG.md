@@ -1,20 +1,21 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.28.1[/h1]
-[i]2026-12-28[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.28.2[/h1]
+[i]2026-12-31[/i]
 
 [b]English summary[/b]
 [list]
-[*] The Semi and the 53 ft trailer no longer appear on top of your crops, generators or furniture in a parking lot.
-[*] They take another spot if the lot has room; if the whole lot is taken, none appears. Trash, leaves and weeds do not count.
-[*] The black and white speckles at the bottom of the 53 ft trailer's rear door frame are gone, in existing saves too. Older livery packs still work as they are.
+[*] Repairing the Drive Unit while you carry a Pack & Throw capsule with a packed car no longer uses up the parts in that car. Only your own Drive Unit Parts and wrench count, bags included.
+[*] A Tesla car key in a packed car's cargo stays a car key. Unpack the car and take the key out, and it turns into a key card as usual. Until then it cannot unlock or start the Tesla.
+[*] A phone in a packed car's cargo can no longer be paired or unpaired. Take it out first.
+[*] In multiplayer the server has to update and restart first. Without Pack & Throw nothing changes.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]Semi 和 53 呎拖車出現在停車場時，不會再壓在你種的作物、發電機或家具上[/b]。42.22.2-0.10.0 起，種在停車場的菜可能被停在上面的車壓掉。
+[*] [b]身上帶著 Pack & Throw（丟出收納）裝了車的膠囊時，修理驅動單元不會再用掉那台車載著的零件[/b]。現在只算、只用你自己身上和袋子裡的驅動單元零件與扳手，膠囊裡的貨物不會動到。
 [list]
-[*] 停車場還有空位就換一格停；整個停車場都擺滿就不放車。
-[*] 垃圾、落葉、雜草不算，照樣會停。
-[*] 已經出現過的車不會移動，也不會多生一台。
+[*] 膠囊裡的車載著特斯拉車鑰匙時，鑰匙也不會再被換成鑰匙卡；把車展開、拿出鑰匙後，照常換成鑰匙卡。
+[*] 膠囊裡還沒換成鑰匙卡的特斯拉車鑰匙，因此不能直接拿來感應或發動，要先拿到自己身上（預設要先把車展開）。已經是鑰匙卡或手機鑰匙的沒有改變。
+[*] 膠囊裡的手機不能再直接配對車輛或移除配對，要先拿到自己身上；以前會把貨物裡那支手機換成另一支。
+[*] 多人遊戲要伺服器更新並重新啟動才生效，單人更新後生效。沒裝 Pack & Throw 的話，一切照舊。
 [/list]
-[*] [b]53 呎拖車車尾門框下緣兩側的黑白雜點不見了[/b]。舊存檔裡的拖車也一樣；舊的外觀包照樣能用，不用重做。
 [/list]
