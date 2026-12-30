@@ -1111,6 +1111,7 @@ def radial_icons():
                            ("radial_outlet", ic_outlet, "#F3F5F7"), ("radial_outlet_off", ic_outlet, "#6B737C"),
                            ("radial_bdm", ic_biohazard, "#F3F5F7"), ("radial_chill", ic_chill, "#F3F5F7"),
                            ("radial_fridge", ic_fridge, "#F3F5F7"), ("radial_fridge_off", ic_fridge, "#6B737C"),
+                           ("radial_lock", ic_lock, "#F3F5F7"), ("radial_lock_off", ic_lock, "#6B737C"),
                            ("radial_thrust", ic_thruster, "#F3F5F7"), ("radial_thrust_land", ic_land, "#F3F5F7"),
                            ("radial_thrust_kickflip", ic_kickflip, "#F3F5F7"), ("radial_thrust_kickflip_off", ic_kickflip, "#6B737C"),
                            ("radial_thrust_backflip", ic_backflip, "#F3F5F7"), ("radial_thrust_backflip_off", ic_backflip, "#6B737C"),

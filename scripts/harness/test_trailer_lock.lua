@@ -6,7 +6,8 @@ local check = H.check
 local T = MinidoracatTesla
 local K = T.Keys
 local saved = { getOnlinePlayers, getSpecificPlayer, getNumActivePlayers, ISInventoryPage, ISVehicleMenu, corpseStorageCheck,
-    ISInventoryTransferAction, ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability }
+    ISInventoryTransferAction, ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability,
+    LuaTableUtil, getPlayerLoot }
 
 H.side(false, true)
 H.require("MinidoracatTesla/TrailerDoors")
@@ -27,15 +28,10 @@ local function container(items, inItem, part)
     function c:containsEvalArgRecurse(fn, arg) return #walk(self, fn, arg, {}) > 0 end
     function c:getAllEvalArgRecurse(fn, arg)
         local out = walk(self, fn, arg, {})
-        return { size = function() return #out end, get = function(_, i) return out[i + 1] end }
-    end
-    function c:isInside(it)
-        local k = self
-        while k and k.inItem do
-            if k.inItem == it then return true end
-            k = k.inItem.at
-        end
-        return false
+        return { size = function() return #out end, get = function(_, i) return out[i + 1] end, contains = function(_, it)
+            for _, o in ipairs(out) do if o == it then return true end end
+            return false
+        end }
     end
     function c:getOutermostContainer()
         local k = self
@@ -54,6 +50,8 @@ local function item(ft, keyId)
     function it:getFullType() return ft end
     function it:getID() return n end
     function it:getContainer() return self.at end
+    function it:IsInventoryContainer() return self.bag ~= nil end
+    function it:getInventory() return self.bag end
     return it
 end
 local function bag(...)
@@ -121,6 +119,8 @@ local sentTx = tr.transmits
 check(ask(alice, true) == "locked 501" and md.locked == true and md.lockKey == 501 and tr.transmits == sentTx + 1,
     "hitched, she has that Semi's key: locked to it, sent and saved with the box")
 check(access(alice) and not access(bob), "locked: open to her, not there for him")
+local n = md.lockSeq
+check(n and H.sent[#H.sent].args.lockSeq == n, "...numbered, the clients hear the number the box keeps")
 tr.towedBy = nil
 check(access(alice) and not access(bob) and ask(bob, false) == "deny TRAILER_NO_KEY" and md.locked, "unhitched: the same key counts")
 for _, c in ipairs({ { "the key in a bag", bag(item("Base.CarKey", 501)) }, { "that Semi's key card", item(K.CARD, 501) },
@@ -135,7 +135,12 @@ check(access(bob), "...a phone paired with it, and with another car after: open 
 T.Store.get("phones")[tostring(phone:getID())] = nil
 bob.inv = container()
 check(ask(alice, true) == "locked 501" and tr.transmits == sentTx + 1, "locked again: nothing changes, her clients hear the state")
+check(md.lockSeq == n and H.sent[#H.sent].args.lockSeq == n, "...by the same number")
 check(ask(alice, false) == "unlocked 501" and md.locked == nil and access(bob), "unlocked: open to all again")
+md.lockSeq = 9e15
+ask(alice, true)
+check(md.lockSeq == 9e15 + 1 and ask(alice, false) == "unlocked 501" and md.lockSeq == 9e15 + 2, "...each change numbered higher, the server's clock set back or not")
+md.lockSeq = nil
 check(ask(bob, true) == "deny TRAILER_NO_KEY" and ask(alice, true) == "locked 501", "not hitched: only the old key locks it again")
 tr.towedBy = semi2
 alice.inv:add(item("Base.CarKey", 502))
@@ -201,7 +206,8 @@ look(alice, nil)
 local inBox = item("Base.CorpseMale")
 part.box:add(inBox)
 local elsewhere = container({ item("Base.Generator") })
-for _, c in ipairs({ { ISGrabCorpseItem, "a corpse out" }, { ISEquipHeavyItem, "a generator out" }, { ISDropCorpseIntoContainer, "a corpse in" } }) do
+for _, c in ipairs({ { ISGrabCorpseItem, "a corpse out" }, { ISEquipHeavyItem, "a generator out" }, { ISDropCorpseIntoContainer, "a corpse in" },
+    { ISItemSlotAddAction, "into a crafting station's slot" } }) do
     local function run(p, it)
         local a = { character = p, item = it, targetContainer = it.at }
         return c[1].complete(a) == true and a.done == true
@@ -209,6 +215,10 @@ for _, c in ipairs({ { ISGrabCorpseItem, "a corpse out" }, { ISEquipHeavyItem, "
     check(not run(bob, inBox) and run(alice, inBox) and run(bob, elsewhere.items[1]),
         c[2] .. ": refused before anything moves; with the key, or another box, vanilla's")
     check(c[1].isValid({ character = bob, item = inBox, targetContainer = part.box }) == false, "...on his client too")
+    MinidoracatVehicleManagerAPI = { canUse = function(p) return p == alice, p == alice and "OWNER" or "NOT_AUTHORIZED" end }
+    bob.inv = container({ item("Base.CarKey", 501) })
+    check(not run(bob, inBox) and run(alice, inBox), "...claimed since: the key without VehicleManager's CARGO is not enough")
+    MinidoracatVehicleManagerAPI, bob.inv = realVM, container()
 end
 SandboxVars.VehicleEasyUse = true
 check(access(bob) and ask(alice, false) == "" and md.locked, "the sandbox's easy vehicle use: no lock, and none to work")
@@ -224,9 +234,19 @@ for _, m in ipairs({ "TimedActions/ISInventoryTransferAction", "BodyDragging/cor
     "ISUI/ISInventoryPage", "ISUI/ISWorldObjectContextMenu" }) do H.stub(m) end
 local refreshed, halo, asked = 0, {}, 0
 ISInventoryPage = { dirtyUI = function() refreshed = refreshed + 1 end }
-ISInventoryTransferAction = { isValid = function() asked = asked + 1; return true end }
+-- vanilla's own refusals: no container (a menu whose item is gone), other boxes than the first's
+ISInventoryTransferAction = { isValid = function(self) asked = asked + 1; return self.srcContainer ~= nil and self.destContainer ~= nil end,
+    canMergeAction = function(self, action) return action.srcContainer == self.srcContainer and action.destContainer == self.destContainer end }
 ISVehicleMenu = { FillMenuOutsideVehicle = function() end, doTowingMenu = function(_, _, menu) menu:addSlice("vanilla") end }
-corpseStorageCheck = { canPlayerAccessContainer = function() return true end, getContainerToolTip = function() return "vanilla" end }
+LuaTableUtil = { insertUnique = function(_, list, c) list[#list + 1] = c; return list end }
+local insertUnique = LuaTableUtil.insertUnique
+corpseStorageCheck = { canPlayerAccessContainer = function() return true end, getContainerToolTip = function() return "vanilla" end,
+    doContextGrabCorpsesFromContainers = function(_, menu, boxes)
+        for _, c in ipairs(boxes) do LuaTableUtil:insertUnique(menu, c) end
+        if boxes.fail then error("vanilla's") end
+    end }
+local pages = {}
+getPlayerLoot = function(n) return pages[n] end
 ISInventoryPaneContextMenu = { addToolTip = function() return {} end }
 ISWorldObjectContextMenu = { addToolTip = function() return {} end }
 HaloTextHelper = { addBadText = function(p, s) halo[#halo + 1] = p.name .. " " .. s end, addGoodText = function(p, s) halo[#halo + 1] = p.name .. " " .. s end }
@@ -239,17 +259,22 @@ local UI = T.TrailerLockUI
 
 local floor, deep = container(), bag(item("Base.Nails"))
 part.box:add(bag(deep))
-local function transfer(p, it, src, dest, more)
-    return ISInventoryTransferAction.isValid({ character = p, item = it, srcContainer = src, destContainer = dest,
-        queueList = more or { { items = { it } } } })
+local function transfer(p, it, src, dest)
+    return ISInventoryTransferAction.isValid({ character = p, item = it, srcContainer = src, destContainer = dest })
+end
+-- whether a running transfer takes the queue's next one along, to the server without isValid
+local function merges(p, it, src, dest)
+    return ISInventoryTransferAction.canMergeAction({ character = p, srcContainer = src, destContainer = dest },
+        { character = p, item = it, srcContainer = src, destContainer = dest })
 end
 local nails, his = deep.bag.items[1], bob.inv:add(item("Base.Apple"))
 check(not transfer(bob, inBox, part.box, bob.inv) and not transfer(bob, his, bob.inv, part.box), "locked: he moves nothing out of the box or into it")
 check(not transfer(bob, nails, deep.bag, bob.inv) and not transfer(bob, his, bob.inv, deep.bag), "...nor with a bag in a bag in it")
 check(transfer(bob, his, bob.inv, floor) and transfer(alice, inBox, part.box, alice.inv) and transfer(alice, nails, deep.bag, alice.inv),
     "...any other boxes, and she with the key: vanilla's answer")
-part.box.items, asked = {}, 0
-check(not transfer(bob, inBox, part.box, bob.inv) and asked == 0, "...the item through already: the rest of his queue ends too")
+check(not merges(bob, inBox, part.box, bob.inv) and not merges(bob, his, bob.inv, part.box) and merges(bob, his, bob.inv, floor)
+    and merges(alice, inBox, part.box, alice.inv), "...nor does a running one take more along; she and other boxes: vanilla's")
+check(not transfer(alice, key, nil, part.box) and not transfer(alice, key, alice.inv, nil), "a container gone: vanilla's no, no error")
 halo = {}
 check(not transfer(alice, key, alice.inv, part.box) and #halo == 1 and halo[1]:find("TRAILER_LAST_KEY", 1, true), "her only key into the box: refused, and why")
 check(transfer(alice, key, alice.inv, floor), "...onto the floor: fine")
@@ -257,10 +282,23 @@ local apple = alice.inv:add(item("Base.Apple"))
 check(transfer(alice, apple, alice.inv, part.box), "...anything else into the box: fine")
 local card = alice.inv:add(item(K.CARD, 501))
 check(transfer(alice, key, alice.inv, part.box), "she has the card as well: the key may go in")
-check(not transfer(alice, key, alice.inv, part.box, { { items = { apple } }, { items = { key, card } } }), "...both in one queue: refused")
+check(merges(alice, apple, alice.inv, part.box) and not merges(alice, key, alice.inv, part.box) and not merges(alice, card, alice.inv, part.box)
+    and merges(alice, key, alice.inv, floor), "...both in one queue: each by itself, so the last is asked about")
+table.remove(alice.inv.items, 1)
+part.box:add(key)
+halo = {}
+check(transfer(alice, key, alice.inv, part.box) and #halo == 0 and not transfer(alice, card, alice.inv, part.box) and #halo == 1,
+    "...the key through: no word on it, the card refused")
+table.remove(part.box.items)
 alice.inv = container()
 local pack = alice.inv:add(bag(key, bag(card)))
-check(not transfer(alice, pack, alice.inv, part.box), "...both in the bag she puts in: refused")
+check(not transfer(alice, pack, alice.inv, part.box) and not merges(alice, pack, alice.inv, part.box), "...both in the bag she puts in: refused, by itself too")
+local deepest = card
+for _ = 1, 20 do deepest = bag(deepest) end
+alice.inv = container({ deepest })
+check(not transfer(alice, deepest, alice.inv, part.box), "...20 bags deep too")
+alice.inv = container({ pack })
+check(transfer(alice, bag(item("Base.CarKey", 501)), floor, part.box), "...a bag with another of its keys off the floor: fine")
 check(transfer(alice, item("Base.Nails"), floor, part.box), "something off the floor: fine")
 md.locked = nil
 check(transfer(alice, pack, alice.inv, part.box) and transfer(bob, his, bob.inv, part.box), "unlocked: anything goes")
@@ -271,9 +309,9 @@ local function menus(p, num)
         out.opt = { text = text, fn = fn, run = function() fn(a, v, lock) end }
         return out.opt
     end }, tr, false)
-    ISVehicleMenu.doTowingMenu(p, tr, { addSlice = function(_, text, _, fn, a, v, lock)
+    ISVehicleMenu.doTowingMenu(p, tr, { addSlice = function(_, text, icon, fn, a, v, lock)
         out.n = (out.n or 0) + 1
-        out.slice = { text = text, fn = fn, run = function() fn(a, v, lock) end }
+        out.slice = { text = (text:gsub("\n", "")), icon = icon, fn = fn, run = function() fn(a, v, lock) end }
     end })
     return out
 end
@@ -283,7 +321,7 @@ local function shows(p, num, text, why, lock)
     if not text then return m.opt == nil and m.n == 1 end
     local grey = lock == nil or why ~= nil
     local ok = m.opt and m.opt.text:find(text, 1, true) and m.slice.text:find(text, 1, true) and (m.opt.notAvailable == true) == grey
-        and (m.slice.fn == nil) == grey
+        and (m.slice.fn == nil) == grey and (m.slice.icon:find("_off", 1, true) ~= nil) == grey
     if why then ok = ok and m.opt.toolTip.description:find(why, 1, true) and m.slice.text:find(why, 1, true) end
     if ok and not grey then
         m.opt.run(); m.slice.run()
@@ -301,35 +339,67 @@ check(shows(alice, 0, "TrailerLock", "TRAILER_HITCH", true), "never locked, not 
 md.lockKey, md.locked = 501, true
 check(shows(alice, 0, "TrailerUnlock", nil, false), "locked, with the key: Unlock")
 check(shows(bob, 1, "TrailerUnlock", "TRAILER_NO_KEY", false), "...without: grey, so he sees that it is locked")
-bob._admin = true
+bob._admin, bob.num = true, 0
 check(shows(bob, 1, "TrailerUnlockAdmin", nil, false), "...an admin: his own Unlock")
+bob.num = 1
+check(shows(bob, 1, "TrailerUnlock", "TRAILER_NO_KEY", false), "...a second player on the admin's screen: the server refuses him, so grey")
 bob._admin = false
 MinidoracatVehicleManagerAPI = { canUse = function() return true, "OWNER" end }
 check(shows(alice, 0, "TrailerUnlock", nil, false), "locked and claimed since: Unlock")
 md.locked = nil
 check(shows(alice, 0, "TRAILER_VM", nil, nil), "claimed, not locked: one grey line, VehicleManager's")
+check(menus(alice, 0).slice.icon:find("radial_lock_off", 1, true), "...grey on the radial too")
 MinidoracatVehicleManagerAPI = realVM
 alice.x = alice.x + 3
 check(shows(alice, 0, nil), "not at the back: nothing")
-alice.x = alice.x - 3
+alice.x, alice.z = alice.x - 3, 1
+check(shows(alice, 0, nil), "a floor above it: nothing")
+alice.z = 0
 SandboxVars.VehicleEasyUse = true
 check(shows(alice, 0, nil), "easy vehicle use: nothing")
 SandboxVars.VehicleEasyUse = false
 
 halo = {}
 local function told(a) H.fire("OnServerCommand", T.MODULE, "trailerLock", a) end
-told({ vid = id, key = 900, locked = true, lockKey = 501, by = alice.oid })
-check(md.locked and md.lockKey == 501 and refreshed == 1 and #halo == 1 and halo[1]:find("alice", 1, true) and halo[1]:find("App_Locked", 1, true),
-    "locked by her: the box says so here before its own data comes, every window lists anew, she alone is told")
+md.lockKey, md.lockSeq = nil, nil
+told({ vid = id, key = 900, locked = true, lockKey = 501, lockSeq = 10, by = alice.oid })
+check(TL.keyId(tr) == 501 and refreshed == 1 and #halo == 1 and halo[1]:find("alice", 1, true) and halo[1]:find("App_Locked", 1, true),
+    "locked by her: so here before the box's own data comes, every window lists anew, she alone is told")
 check(corpseStorageCheck.canPlayerAccessContainer(1, part.box) == false and corpseStorageCheck.canPlayerAccessContainer(0, part.box)
     and corpseStorageCheck.canPlayerAccessContainer(1, floor), "the corpse menus: grey for him on this box alone")
 check(corpseStorageCheck.getContainerToolTip(1, part.box).description:find("TRAILER_NO_KEY", 1, true)
     and corpseStorageCheck.getContainerToolTip(0, part.box) == "vanilla", "...and why")
-told({ vid = id, key = 900, lockKey = 501, by = 12345 })
-check(not md.locked and refreshed == 2 and #halo == 1, "unlocked by someone else: windows only")
-told({ vid = id, key = 5, locked = true, lockKey = 1, by = 1 })
-told({ vid = 98765, key = 5, locked = true, lockKey = 1, by = 1 })
-check(not md.locked and refreshed == 2, "another car's by now, or not loaded here: nothing")
+local function corpsesFor(n, fail)
+    local menu = {}
+    local ok = pcall(corpseStorageCheck.doContextGrabCorpsesFromContainers, n, menu, { part.box, floor, fail = fail })
+    return #menu, ok
+end
+check(corpsesFor(1) == 1 and corpsesFor(0) == 2, "...a corpse to take out: this box is not listed for him, it is for her")
+check(select(2, corpsesFor(1, true)) == false and LuaTableUtil.insertUnique == insertUnique, "...vanilla's error goes on, its list function put back")
+local function minute(n, inventory)
+    pages, refreshed = { [n] = { inventoryPane = { inventory = inventory } } }, 0
+    UI.check()
+    return refreshed
+end
+check(minute(1, part.box) == 1 and minute(1, deep.bag) == 1 and minute(1, floor) == 0 and minute(0, part.box) == 0,
+    "his window still on the locked box, his last key gone: listed anew within the minute; hers and other boxes are left")
+refreshed = 1
+told({ vid = id, key = 900, lockKey = 501, lockSeq = 12, by = 12345 })
+check(TL.keyId(tr) == nil and refreshed == 2 and #halo == 1, "unlocked by someone else: windows only")
+told({ vid = id, key = 900, locked = true, lockKey = 501, lockSeq = 11, by = 12345 })
+check(TL.keyId(tr) == nil and refreshed == 2, "a word from before that one comes after it: dropped")
+md.locked, md.lockKey, md.lockSeq = true, 501, 11
+check(TL.keyId(tr) == nil, "...the box's data from before it: does not count")
+md.lockKey, md.lockSeq = 502, 13
+check(TL.keyId(tr) == 502, "...newer data counts")
+told({ vid = id, key = 900, lockKey = 501, lockSeq = 12, by = 12345 })
+check(TL.keyId(tr) == 502 and refreshed == 2, "...and an older word after that does not")
+told({ vid = id, key = 900, locked = true, lockKey = 502, lockSeq = 13, by = alice.oid })
+check(refreshed == 3 and #halo == 2, "asked for what is so already: she is told")
+told({ vid = id, key = 5, locked = nil, lockKey = 1, lockSeq = 99, by = 1 })
+told({ vid = 98765, key = 5, locked = nil, lockKey = 1, lockSeq = 99, by = 1 })
+check(TL.keyId(tr) == 502 and refreshed == 3, "another car's by now, or not loaded here: nothing")
+md.locked, md.lockSeq, TL.told[900] = nil, nil, nil
 
 -- one click a second for a minute through the server's dispatch: none dropped, twice as many to spare
 local CR = T.CommandRate
@@ -347,5 +417,6 @@ check(reached == 60 and (CR.dropped.trailerLock or 0) == dropped and H.busiest(t
 
 for _, v in ipairs({ semi, semi2, tr }) do H.removeVehicle(v) end
 getOnlinePlayers, getSpecificPlayer, getNumActivePlayers, ISInventoryPage, ISVehicleMenu, corpseStorageCheck, ISInventoryTransferAction,
-    ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability = table.unpack(saved, 1, 13)
+    ISInventoryPaneContextMenu, ISWorldObjectContextMenu, HaloTextHelper, UIFont, getTexture, Capability,
+    LuaTableUtil, getPlayerLoot = table.unpack(saved, 1, 15)
 H.side(false, true)

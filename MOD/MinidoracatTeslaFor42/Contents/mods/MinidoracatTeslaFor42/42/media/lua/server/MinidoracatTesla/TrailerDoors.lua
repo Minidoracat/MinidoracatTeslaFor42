@@ -27,9 +27,12 @@ end
 
 -- Numbered, commands are not ordered (TrailerDoorView.lua); from the clock, so a restarted server's are higher too
 local seq = 0
-local function message(vid, v, isOpen, again)
+local function nextSeq()
     seq = math.max(seq + 1, getTimestampMs())
-    return { vid = vid, key = v:getKeyId(), seq = seq, open = isOpen, again = again }
+    return seq
+end
+local function message(vid, v, isOpen, again)
+    return { vid = vid, key = v:getKeyId(), seq = nextSeq(), open = isOpen, again = again }
 end
 -- SP: sendServerCommand does nothing there, so the handler runs here (as T.send)
 local function tell(vid, v, isOpen, again)
@@ -105,7 +108,7 @@ T.ServerCommands.trailerLock = function(player, a)
             id, why = TL.keyToLock(player, v)
         end
         if why then return T.deny(player, why) end
-        md.lockKey, md.locked = id or md.lockKey, lock or nil
+        md.lockKey, md.locked, md.lockSeq = id or md.lockKey, lock or nil, math.max(nextSeq(), (md.lockSeq or 0) + 1)
         v:transmitPartModData(part)
         T.log("trailer lock: " .. tostring(player:getUsername()) .. (lock and " locked " or " unlocked ") .. v:getScriptName()
             .. " key=" .. tostring(md.lockKey))
@@ -115,7 +118,7 @@ T.ServerCommands.trailerLock = function(player, a)
     -- the part's data goes with the car's next update and no event tells a client it came; also when it was so already:
     -- the one who asked may show it otherwise
     T.Liftgate.sendNear(v, "trailerLock", { vid = a.vid, key = a.key, locked = md.locked, lockKey = md.lockKey,
-        by = player:getOnlineID() })
+        lockSeq = md.lockSeq or 0, by = player:getOnlineID() })
 end
 
 -- Each game minute, the open ones only: whoever left without his client saying so (disconnected, died, driven off) is

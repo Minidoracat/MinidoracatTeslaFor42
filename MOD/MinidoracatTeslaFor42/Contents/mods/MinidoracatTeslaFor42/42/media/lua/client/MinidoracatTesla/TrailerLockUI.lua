@@ -15,10 +15,10 @@ local UI = {}
 T.TrailerLockUI = UI
 
 -- ---- menus ----
--- the server's T.isAdmin asks the connection too; a client's checkPermissions is always true (LuaManager.java:3075-3084)
+-- the server's T.isAdmin asks the connection too; a client's checkPermissions is always true (LuaManager.java:3182-3191)
 local function isAdmin(player)
     local role = player:getRole()
-    return role ~= nil and role:hasCapability(Capability.ManipulateVehicle)
+    return role ~= nil and role:hasCapability(Capability.ManipulateVehicle) and T.primaryLogin(player) ~= nil
 end
 
 -- What the menus at the back of `v` show: the text, the state it asks for (nil: nothing to ask), and the code of the
@@ -26,8 +26,9 @@ end
 function UI.offer(player, v)
     if not TL.applies() or player:getVehicle() or not T.Livery.isTrailer(v) then return nil end
     local part = v:getPartById(TL.BOX)
-    if not part or not v:isInArea(part:getArea(), player) then return nil end
-    if part:getModData().locked then
+    -- isInArea leaves his height out (BaseVehicle.java:8335-8348)
+    if not part or not v:isInArea(part:getArea(), player) or not T.sameFloor(player, v) then return nil end
+    if TL.data(v).locked then
         if TL.mayOpen(v, player) then return getText("ContextMenu_MinidoracatTesla_TrailerUnlock"), false end
         if isAdmin(player) then return getText("ContextMenu_MinidoracatTesla_TrailerUnlockAdmin"), false end
         return getText("ContextMenu_MinidoracatTesla_TrailerUnlock"), false, "TRAILER_NO_KEY"
@@ -57,75 +58,100 @@ function ISVehicleMenu.FillMenuOutsideVehicle(playerNum, context, vehicle, test)
     end
 end
 
--- only the outside radial asks for the towing slices (ISVehicleMenu.lua:356); vanilla's icon for both ways, as its doors
+-- only the outside radial asks for the towing slices (ISVehicleMenu.lua:356)
 local towing = ISVehicleMenu.doTowingMenu
 function ISVehicleMenu.doTowingMenu(player, vehicle, menu)
     towing(player, vehicle, menu)
     local text, lock, why = UI.offer(player, vehicle)
     if not text then return end
-    if why then text = text .. "\n" .. T.wrapText(T.denyText(why), 220, UIFont.Medium) end -- HUDRadial.lua LINE_W
-    menu:addSlice(text, getTexture("media/ui/vehicles/vehicle_lockdoors.png"),
-        lock ~= nil and not why and onLock or nil, player, vehicle, lock)
+    text = T.wrapText(text, 220, UIFont.Medium) -- HUDRadial.lua LINE_W
+    if why then text = text .. "\n" .. T.wrapText(T.denyText(why), 220, UIFont.Medium) end
+    local live = lock ~= nil and not why
+    menu:addSlice(text, getTexture("media/textures/MinidoracatTesla/HUD/radial_lock" .. (live and "" or "_off") .. ".png"),
+        live and onLock or nil, player, vehicle, lock)
 end
 
 -- ---- goods ----
--- Everything this transfer takes along: small things of one kind go together, the rest of its queue follows
--- (ISInventoryTransferAction.lua checkQueueList)
-local function takes(action, key)
-    local function with(item) return item == key or key:getContainer():isInside(item) end
-    if with(action.item) then return true end
-    for _, q in ipairs(action.queueList) do
-        for _, item in ipairs(q.items) do if with(item) then return true end end
-    end
-    return false
-end
--- his last key would be locked in with the goods
-local function locksKeyIn(action)
-    local v = TL.trailerOf(action.destContainer)
+-- his last key would be locked in with the goods: every key he has is `item` itself or in the bag it is
+local function locksKeyIn(chr, item, dest)
+    local v = TL.trailerOf(dest)
     local id = v and TL.keyId(v)
     if not id then return false end
-    local keys = action.character:getInventory():getAllEvalArgRecurse(K.fits, id)
-    for i = 0, keys:size() - 1 do if not takes(action, keys:get(i)) then return false end end
+    local inside = item:IsInventoryContainer() and item:getInventory():getAllEvalArgRecurse(K.fits, id)
+    if not inside and not K.fits(item, id) then return false end
+    local keys = chr:getInventory():getAllEvalArgRecurse(K.fits, id)
+    for i = 0, keys:size() - 1 do
+        local key = keys:get(i)
+        if key ~= item and not (inside and inside:contains(key)) then return false end
+    end
     return keys:size() > 0
 end
 
 -- MP: vanilla asks the box once, before the first item, and never again (ISInventoryTransferAction.lua:44-78); a menu
--- or a queue from before the lock gets here too. Asked every tick and before each next item
+-- or a queue from before the lock gets here too. Asked every tick and after each item
 local isValid = ISInventoryTransferAction.isValid
 function ISInventoryTransferAction:isValid()
-    if TL.shut(self.srcContainer, self.character) or TL.shut(self.destContainer, self.character) then return false end
-    if self.item and locksKeyIn(self) then
-        HaloTextHelper.addBadText(self.character, T.denyText("TRAILER_LAST_KEY"))
+    if not isValid(self) or TL.shut(self.srcContainer, self.character) or TL.shut(self.destContainer, self.character) then
         return false
     end
-    return isValid(self)
+    if not locksKeyIn(self.character, self.item, self.destContainer) then return true end
+    HaloTextHelper.addBadText(self.character, T.denyText("TRAILER_LAST_KEY"))
+    return false
+end
+-- What one transfer takes over from the queue goes to the server without isValid (start and perform, :306-317, 508-530).
+-- A key or a bag stays a transfer of its own, so the above looks at it before it goes
+local canMerge = ISInventoryTransferAction.canMergeAction
+function ISInventoryTransferAction:canMergeAction(action)
+    if not canMerge(self, action) then return false end
+    local v = TL.trailerOf(self.destContainer) or TL.trailerOf(self.srcContainer)
+    local id = v and TL.keyId(v)
+    return not id or K.carries(self.character, id) and not action.item:IsInventoryContainer() and not K.fits(action.item, id)
 end
 
--- the corpse menus find boxes by their squares, not by canAccessContainer (corpseStorageCheck.lua:73-88, 171-186)
+-- The corpse menus find boxes by their squares, not by canAccessContainer (corpseStorageCheck.lua:60-65, 161-168). To put
+-- one in: grey, and why. To take one out: a box not his is left out, the line alone would tell him what is in there
 local access, toolTip = corpseStorageCheck.canPlayerAccessContainer, corpseStorageCheck.getContainerToolTip
-local function shutFor(playerNum, container)
+local function refusal(playerNum, container)
     local player = getSpecificPlayer(playerNum)
-    return player ~= nil and TL.shut(container, player)
+    return player and TL.refusal(container, player)
 end
 function corpseStorageCheck.canPlayerAccessContainer(playerNum, container)
-    return not shutFor(playerNum, container) and access(playerNum, container)
+    return not refusal(playerNum, container) and access(playerNum, container)
 end
 function corpseStorageCheck.getContainerToolTip(playerNum, container)
-    if not shutFor(playerNum, container) then return toolTip(playerNum, container) end
+    local why = refusal(playerNum, container)
+    if not why then return toolTip(playerNum, container) end
     local tt = ISInventoryPaneContextMenu.addToolTip()
-    tt.description = T.denyText("TRAILER_NO_KEY")
+    tt.description = T.denyText(why)
     return tt
 end
+local grab = corpseStorageCheck.doContextGrabCorpsesFromContainers
+function corpseStorageCheck.doContextGrabCorpsesFromContainers(playerNum, menu, objects)
+    local insert = LuaTableUtil.insertUnique
+    LuaTableUtil.insertUnique = function(self, list, c)
+        return refusal(playerNum, c) and list or insert(self, list, c)
+    end
+    local ok, err = pcall(grab, playerNum, menu, objects)
+    LuaTableUtil.insertUnique = insert
+    if not ok then error(err) end
+end
+
+-- vanilla lists the containers anew only when he walks or turns (ISInventoryPage.lua:499-507): his last key gone while
+-- he stands there (dropped, his phone unpaired), the window would show the goods on
+function UI.check()
+    for i = 0, getNumActivePlayers() - 1 do
+        local p, page = getSpecificPlayer(i), getPlayerLoot(i)
+        if p and page and TL.shut(page.inventoryPane.inventory, p) then return ISInventoryPage.dirtyUI() end
+    end
+end
+Events.EveryOneMinute.Add(UI.check)
 
 -- ---- server -> client ----
--- { vid, key, locked, lockKey, by }: the part's own data comes later, with the car's next update. Vanilla lists the
--- containers anew only when he walks or turns (ISInventoryPage.lua:499-507)
+-- { vid, key, locked, lockKey, lockSeq, by }
 T.ClientCommands.trailerLock = function(a)
     local v = getVehicleById(a.vid)
-    local part = v and v:getKeyId() == a.key and v:getPartById(TL.BOX)
-    if not part then return end
-    local md = part:getModData()
-    md.locked, md.lockKey = a.locked, a.lockKey
+    if not v or v:getKeyId() ~= a.key or a.lockSeq < (TL.data(v).lockSeq or 0) then return end
+    TL.told[a.key] = a
     ISInventoryPage.dirtyUI()
     for i = 0, getNumActivePlayers() - 1 do
         local p = getSpecificPlayer(i)

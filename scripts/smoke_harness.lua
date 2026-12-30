@@ -135,6 +135,7 @@ function sendServerCommand(player, module, command, args)
     end
     H.sent[#H.sent + 1] = { player = player, module = module, command = command, args = args }
 end
+function getNumActivePlayers() return 0 end
 function sendClientCommand(player, module, command, args)
     H.clientSent[#H.clientSent + 1] = { player = player, module = module, command = command, args = args }
 end
@@ -431,9 +432,11 @@ end
 ISTakeGenerator, ISPlugGenerator, ISDestroyStuffAction =
     vanillaAction("ISTakeGenerator"), vanillaAction("ISPlugGenerator"), vanillaAction("ISDestroyStuffAction")
 -- vanilla corpse and heavy item actions; TrailerLock.lua refuses them on a locked trailer's box
-ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer =
-    vanillaAction("ISGrabCorpseItem"), vanillaAction("ISEquipHeavyItem"), vanillaAction("ISDropCorpseIntoContainer")
-for _, c in ipairs({ ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer }) do c.isValid = function() return true end end
+ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer, ISItemSlotAddAction = vanillaAction("ISGrabCorpseItem"),
+    vanillaAction("ISEquipHeavyItem"), vanillaAction("ISDropCorpseIntoContainer"), vanillaAction("ISItemSlotAddAction")
+for _, c in ipairs({ ISGrabCorpseItem, ISEquipHeavyItem, ISDropCorpseIntoContainer, ISItemSlotAddAction }) do
+    c.isValid = function() return true end
+end
 -- ISActivateGenerator.lua:40-50 (no failToStart): switches it; Charging.lua settles the chargers around it before and after
 ISActivateGenerator = { Type = "ISActivateGenerator", complete = function(self)
     self.done = true
@@ -475,6 +478,7 @@ for _, m in ipairs({ "ISOpenVehicleDoor", "ISCloseVehicleDoor", "ISLockDoors", "
 end
 H.stub("Moveables/ISMoveableSpriteProps")
 H.stub("Moveables/ISMoveablesAction")
+H.stub("Entity/TimedActions/ISItemSlotAddAction")
 for _, m in ipairs({ "ISTakeGenerator", "ISPlugGenerator", "ISDestroyStuffAction", "ISActivateGenerator",
     "ISFixAction", "ISGrabCorpseItem", "ISEquipHeavyItem", "ISDropCorpseIntoContainer" }) do H.stub("TimedActions/" .. m) end
 -- the mod's own file store (42.23 ModStorage); a test sets H.modStorage to its fake
