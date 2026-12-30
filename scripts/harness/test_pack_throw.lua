@@ -350,8 +350,10 @@ local ok, err = pcall(function()
         check(UI.unpairOption(p, menuList(), key).notAvailable == true
             and denied("phoneUnpair", p, { id = key.id, key = car.keyId }) == "NO_PHONE_KEY" and box.inv.items[1] == key,
             "a phone key in the cargo: Remove from phone greyed, the server refuses it, the same item")
-        check(K.phoneKeyFor(p, car.keyId) ~= nil and T.isCargo(key), "... and it still counts as carried (unchanged)")
         local own = p.inv.items[#p.inv.items]
+        p.inv:Remove(own)
+        check(K.phoneKeyFor(p, car.keyId) == key, "... and it still counts as carried (unchanged)")
+        p.inv:AddItem(own)
         check(own.ft == K.PHONE_KEY and not UI.unpairOption(p, menuList(), own).notAvailable
             and denied("phoneUnpair", p, { id = own.id, key = car.keyId }) == nil and count(p.inv, K.PHONE) == 1,
             "one's own phone key: removed as before")
