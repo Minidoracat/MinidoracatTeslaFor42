@@ -738,6 +738,7 @@ The Protection slot takes one of these two. To change, take the fitted one off f
 [*] [b]Broken windows and lights[/b]: put back as the kit last left them, only if the kit can pay for the whole pane.
 [*] [b]Not put back[/b]: a window you break with the Smash action, or parts you take off yourself. One broken with a weapon is put back.
 [*] [b]Zombies[/b]: the kit takes the damage zombies do too. With Sentry on, knocking notices keep coming until the kit runs out.
+[*] [b]The infected from Project Crossed[/b]: in single-player their hits on a window use up the kit first; see With other mods.
 [*] [b]Running short[/b]: the last part is only partly restored. At 0% it stops protecting but stays on the car.
 [*] [b]Repairing it[/b]: its condition in the mechanics window is what it has left. Take it off and right-click it in the inventory. Each repair gives back less than the last.
 [*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a Roof Basket you can load (see the next chapter); the other cars get no basket. The Semi only has the bar at the front.
@@ -844,6 +845,12 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]Nothing changes without it[/b]: players without Project Viewpoint get the same picture and performance.
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one game minute.
 [*] [b]No charge cable[/b]: the 3D view does not draw the charge cable. Switch back to the vanilla view to see it.
+[/list]
+[h3]Project Crossed[/h3]
+[list]
+[*] [b]The kit takes the hits first[/b]: when the infected smash a car window, the kit's condition goes first and the glass breaks once it is used up. Single-player only; multiplayer is as before.
+[*] [b]How much longer you last[/b]: with three armed infected around a locked Model Y, you are dragged out after about 6.5 seconds with no kit, about 18 with the Reinforcement Kit and about 27 with the Bull Bar Kit.
+[*] [b]Lock the doors when you get in[/b]: they simply open an unlocked door, and no kit stops that. The padlock at the top right of the dashboard locks them all.
 [/list]
 === 🧰 Power mods and livery packs
 [h3]Plysken Solar Revolution (solar)[/h3]
