@@ -15,6 +15,7 @@
 -- a player smashing a window, an Armor Glass hit): settle first without refitting, then a new snapshot (A.around),
 -- so what was owed is given back and the change itself is kept. After an admin's vanilla vehicle commands
 -- setPartCondition / repair / repairPart: tracked again from a new snapshot (a spent kit set back counts again).
+-- One exception pays first: Project Crossed's hits on a window (A.soak, at the end).
 -- Also the server's half of mechanicRequireKey for the upgrade parts in A.GUARDED (A.mayRemove) and of the install checks.
 if isClient() then return end
 require "MinidoracatTesla/Core"
@@ -390,4 +391,40 @@ ISSmashWindow.complete = function(self)
     if not instanceof(w, "VehicleWindow") then return smashWindow(self) end -- a house window
     smashed = w:getPart()
     return A.around(smashed:getVehicle(), function() smashed = nil; return smashWindow(self) end)
+end
+
+-- Project Crossed (Workshop 3850167515, single player only) breaks a seated player's window within seconds and can pull
+-- them out before the minute that would pay it back. So its hits come off the kit first, point for point; the window
+-- gets only what the kit cannot pay. Its functions are local and hit from Lua, so the window class's method table is
+-- wrapped (as HitchRack.lua's): vanilla zombies, weapons and a player's smash stay inside Java. Other Lua callers
+-- (Truck.lua's Armor Glass, another MOD) are told apart by the calling file: only these three of Crossed's hit windows.
+local CROSSED = { ["Crossed_VehicleAssault.lua"] = true, ["Crossed_VehicleLatch.lua"] = true, ["Crossed_Firearm_Vehicle.lua"] = true }
+local function fromCrossed()
+    local co = getCurrentCoroutine()
+    for i = getCallframeTop(co) - 1, 0, -1 do
+        local file = getFilenameOfCallframe(getCoroutineCallframeStack(co, i)) -- nil for a Java frame
+        if file and CROSSED[file:match("[^/\\]*$")] then return true end
+    end
+    return false
+end
+
+-- what is left of a hit for the window
+function A.soak(window, amount)
+    local v = window:getPart():getVehicle()
+    local pool, kit, cap = A.pool(v)
+    if not (pool and window:isHittable() and fromCrossed()) then return amount end
+    local paid = math.min(amount, pool)
+    bill(v, kit, cap, paid)
+    return amount - paid
+end
+
+if CrossedCore and not isServer() then
+    local methods, mark = __classmetatables[VehicleWindow.class].__index, "MinidoracatTesla_Soak"
+    if not rawget(methods, mark) then -- wrapped once; a reload of this file changes the function under the mark only
+        local damage = methods.damage
+        methods.damage = function(self, amount) -- 0: Java does nothing (VehicleWindow.java:77)
+            return damage(self, methods[mark](self, amount))
+        end
+    end
+    rawset(methods, mark, A.soak)
 end
