@@ -463,6 +463,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 {{img:05-radial-en.jpg}}
 [list]
 [*] [b]Power button[/b]: top left; click to start, click again to power off; powering off needs the car stopped.
+[*] [b]Padlock[/b]: top right, left of the charge. Click it to lock every door, click again to unlock them all; if any door is unlocked, one click locks them all. Clicking the charge still opens the charge card.
 [*] [b]Click the car to open doors[/b]: click the top view of the car on the dashboard to open or close that door, the liftgate or the hood; a locked door unlocks first, and nothing opens while driving.
 [*] [b]What to click on each car[/b]: on the Cybertruck the bed is the tonneau cover, on the Model X the rear half is the falcon wing doors, on the Roadster the roof is the soft top, on the Roadster Rocket the tail is the rear wing and the part behind the seat the trunk lid, and on the Semi only the two doors can be clicked.
 [*] [b]Quick keys[/b]: along the bottom are headlights, climate controls, radio and Camp Mode. Hover over any button and it says what it does.

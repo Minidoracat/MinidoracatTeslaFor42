@@ -937,6 +937,59 @@ local nOff = h.n
 tesla.running = true
 h:update()
 check(h.n == nOff + 12, "motor on: the power key gets its blue underline (one more quad)")
+-- ---------------------------------------------------------------- padlock (user 2026-12-31)
+H.section("padlock")
+do
+    local seat = { [0] = false, false, false, false } -- the four cabin locks
+    local realDoor, realCC, realMenu, asked, cards, speed = tesla.getPassengerDoor, T.ChargeCard, ISVehiclePartMenu, {}, 0, 1
+    getGameSpeed, setGameSpeed = function() return speed end, function(n) speed = n end
+    tesla.getPassengerDoor = function(_, i)
+        local d = { isLocked = function() return seat[i] end, isLockBroken = function() return false end, isOpen = function() return false end }
+        return { getDoor = function() return d end, getInventoryItem = function() return {} end, getId = function() return "Door" .. i end }
+    end
+    T.ChargeCard = { open = function() cards = cards + 1 end }
+    ISVehiclePartMenu = { onLockDoors = function(pl, v, lock) asked[#asked + 1] = { pl == drv and v == tesla, lock } end }
+    local function click(x, y) return h:onMouseDown(x, y) and h:onMouseUp(x, y) end
+    -- the n-th request was for this driver and car and says `lock`; then vanilla's action finishes: the doors are set
+    local function done(n, lock)
+        local a = asked[n]
+        if #asked ~= n or not a[1] or a[2] ~= lock then return false end
+        for i = 0, 3 do seat[i] = lock end
+        return true
+    end
+    local function tip(x, y) h:update(); h:update(); h:update(); mx, my = x, y; h:render(); return lastText end
+    local function drawn(name) -- centre of the padlock as drawn, not as the click zone has it
+        local e = h.A[name]
+        for i = 1, h.n, 12 do
+            if h.L[i] == e[1] and h.L[i + 1] == e[2] then return h.L[i + 4] + h.L[i + 6] / 2, h.L[i + 5] + h.L[i + 7] / 2 end
+        end
+    end
+    h:update(); h:update(); h:update()
+    local lx, ly = drawn("i_unlock")
+    check(tip(lx, ly) == "ContextMenu_Lock_Doors" and click(lx, ly) and done(1, true), "all unlocked: tip 'lock', a click locks the car")
+    check(tip(lx, ly) == "ContextMenu_Unlock_Doors" and drawn("i_lock") ~= nil and click(lx, ly) and done(2, false),
+        "all locked: tip 'unlock', a click unlocks it")
+    for i = 0, 3 do seat[i] = i ~= 2 end -- one door unlocked by hand; the dashboard has not re-read the doors yet
+    check(click(lx, ly) and done(3, true), "one door unlocked: one click locks all (vanilla's button unlocks first)")
+    for i = 0, 3 do seat[i] = i == 0 end
+    check(tip(lx, ly) == "ContextMenu_Lock_Doors" and click(lx, ly) and done(4, true), "only one door locked: still one click to lock all")
+    speed = 0
+    check(click(lx, ly) and #asked == 4, "paused: the click does nothing (as vanilla's button)")
+    speed = 3
+    check(click(lx, ly) and speed == 1 and done(5, false), "fast forward: back to normal speed, then the action (as vanilla's button)")
+    check(h:onMouseUp(lx, ly) and #asked == 5, "pressed off the dashboard, let go on the padlock right after a padlock click: nothing")
+    check(cards == 0, "the padlock never opens the charge card")
+    local px2 = h.lockX + h.lockW + 1
+    check(tip(px2, ly) == "IGUI_MinidoracatTesla_Tip_ChargeStatus" and click(px2, ly) and click(h.batX + h.batW - 1, ly)
+        and cards == 2 and #asked == 5, "right of the padlock (percent, battery): the charge card as before")
+    -- the percent gets shorter while the button is held on it: the padlock is under the mouse at the release
+    check(h:onMouseDown(px2, ly) and h:onMouseUp(lx, ly) and #asked == 5 and cards == 2, "pressed on the charge, let go on the padlock: nothing")
+    h:onMouseDown(lx, ly); h:onMouseUpOutside(4, -50)
+    check(h:onMouseUp(lx, ly) and #asked == 5, "pressed on the padlock, let go off the dashboard: that press is over")
+    check(h:onMouseDown(h.lockX - 2, ly) == false, "just left of the padlock: the click passes through")
+    tesla.getPassengerDoor, T.ChargeCard, ISVehiclePartMenu, mx, getGameSpeed, setGameSpeed = realDoor, realCC, realMenu, nil, nil, nil
+    h:update()
+end
 -- The air readout shows how much is left and
 -- when it is full again; full: no "full in"; a car without thrusters: no such tip
 local realAir, realWatch = T.Thruster.air, T.Thruster.watch
@@ -1055,6 +1108,15 @@ check(h.st.kmh == 24 and h.st.gear == 1 and not drawsSpr(h.A.smb_P) and drawsSpr
     and h.flyBarWIdx ~= nil and h.flyCapN == 5 and h.flyCaps[1].text == "Space"
     and h.flyCaps[2].text == "C" and h.flyCaps[4].text == "E",
     "F4 / hud/c: true 24 km/h, P not bold, blue flight tag, 3.0 m altitude, air label, countdown bar, Space/C/E keycaps")
+do -- the padlock keeps its click in flight; the charge card does not
+    local e, x, y = h.A[h.st.locked and "i_lock" or "i_unlock"], nil, nil
+    for i = 1, h.n, 12 do
+        if h.L[i] == e[1] and h.L[i + 1] == e[2] then x, y = h.L[i + 4] + h.L[i + 6] / 2, h.L[i + 5] + h.L[i + 7] / 2 end
+    end
+    check(x ~= nil and h:lockAt(x, y) and h:onMouseDown(x, y) and h.batX == nil and not h:batAt(h.lockX + h.lockW + 5, y),
+        "flying: the padlock still takes the click, the charge does not")
+    h:onMouseUpOutside()
+end
 -- hud/c single-line height = 224 at S=1 (144 main + 32 pill + 8 gap + 40 dock)
 do
     local gtSave = getText
