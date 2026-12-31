@@ -339,17 +339,26 @@ local function later(ms)
     wait(ms)
     return table.concat(tr.anims, ",") .. "|" .. table.concat(sounds, ",")
 end
+-- whether this client still holds the trailer for its doors
+local function held()
+    for i = 1, math.huge do
+        local name, value = debug.getupvalue(T.ClientCommands.trailerDoors, i)
+        if name == "shown" then return value[id] ~= nil end
+        assert(name, "TrailerDoorView.lua has no table named shown")
+    end
+end
 local doorsY = " " .. tr.y - 8
 local OPENS, SHUTS = "SemiTrailerCargo:Open|VehicleTrunkOpenVan" .. doorsY, "SemiTrailerCargo:Close|VehicleTrunkCloseVan" .. doorsY
-check(got({ open = false }) == "|", "told shut, never shown open here: no swing")
+check(got({ open = false }) == "|" and not held(), "told shut, never shown open here: no swing, not kept")
 check(got({ open = true }) == OPENS, "told open: the swing and its sound, at the doors")
 check(got({ open = true, again = true }) == "|" and later(3000) == "|", "told again during the swing: it plays on")
 check(got({ open = true, again = true }) == "SemiTrailerCargo:Opened|", "told again later: the open pose, no sound")
-check(got({ open = false }) == SHUTS and got({ open = false }) == "|", "told shut: the swing back, once")
+check(got({ open = false }) == SHUTS and got({ open = false }) == "|" and held(), "told shut: the swing back, once")
 check(got({ open = true }) == "|" and later(1000) == "|" and later(1000) == OPENS and later(1000) == "|" and H.count("OnTick") == ticks,
     "told open while they swing shut: they swing open after it, and the tick is gone again")
 got({ open = false })
 later(3000)
+check(not held(), "swung shut: not kept")
 got({ open = true })
 check(got({ open = false }) == "|" and got({ open = true }) == "|" and later(3000) == "|", "shut and open again during one swing: it plays on")
 got({ open = false })
@@ -377,12 +386,15 @@ tr3.id = id
 H.addVehicle(tr3)
 check(got({ open = false, key = tr3:getKeyId() }) == "|" and #tr3.anims == 0, "loaded anew since it was open here: shut already, no swing")
 H.removeVehicle(tr3)
+check(held(), "unloaded with the doors open: kept until the next minute")
+H.fire("EveryOneMinute")
+check(not held(), "... and no longer")
 H.addVehicle(tr)
-got({ open = false })
 got({ open = true })
-got({ open = false })
+later(3000)
+check(got({ open = false }) == SHUTS and got({ open = true }) == "|", "told open as they swing shut, and then")
 H.removeVehicle(tr)
-check(later(3000) == "|" and H.count("OnTick") == ticks, "unloaded while a swing waits: dropped, no error")
+check(later(3000) == "|" and H.count("OnTick") == ticks, "unloaded while that swing waits: dropped, no error")
 H.addVehicle(tr)
 got({ open = false })
 later(3000)
@@ -400,6 +412,27 @@ wait(500)
 page:setNewContainer(floor)
 wait(3000)
 check(table.concat(tr.anims, ",") == "SemiTrailerCargo:Open,SemiTrailerCargo:Close", "looked in and away: open, shut")
+
+-- split screen, each looks into another trailer
+bobHere = true
+local theirs = trailer()
+theirs.x, theirs.y, tr.anims = tr.x, tr.y, {}
+local function swings() return #tr.anims .. " " .. #theirs.anims end -- 1 = open, 2 = shut again
+page:setNewContainer(cargo)
+page2:setNewContainer(box(theirs))
+wait(1000) -- hers is still swinging shut from the look before
+check(swings() == "1 1", "two players, two trailers: both open")
+page2:setNewContainer(cargo)
+wait(3000)
+check(swings() == "1 2", "the second one turns to the first one's trailer: his own shuts, hers stays open")
+page:setNewContainer(floor)
+wait(3000)
+check(swings() == "1 2", "she stops: still open for him")
+page2:setNewContainer(floor)
+wait(3000)
+check(swings() == "2 2", "he stops too: shut")
+bobHere = false
+H.removeVehicle(theirs)
 
 H.fire("OnPlayerDeath", alice)
 sendClientCommand = realSend
