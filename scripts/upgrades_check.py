@@ -26,7 +26,7 @@ scripts/verify_local.py 會呼叫；單獨跑
   craftRecipe 都列在 Recipes.lua 的 RECIPES（漏列的話專用伺服器上進度條跑完卻做不出東西）；Armor.lua 的 A.GUARDED
   含每個升級件（伺服器拆卸時查鑰匙）
 - 車身件三型都能裝（卡 #145）：itemType 是原版車身件（座椅、引擎蓋、尾門、門、擋風玻璃、車窗）的零件，都要
-  specificItem = false、itemType 列 1／2／3 號，且三個物品原版都有
+  specificItem = false、itemType 列 1／2／3 號，且三個物品原版都有；同一台車每張座椅的 install、uninstall 表相同（卡 #153）
 - Cybertruck 是商用型（mechanicType = 2），它和 Semi 的車身件拆裝要 Intermediate Mechanics；驅動電池（GasTank）
   仍是 Advanced Mechanics、Mechanics:7（卡 #146）
 - MOD/ 沒有試做殘留（S0 的 ArmorTrial／FridgeTrial 等名稱與 TRIAL 註解）
@@ -300,6 +300,11 @@ else:
                 if lua.get("init") != "MinidoracatTesla.Init.TruckCap" or lua.get("create") != "Vehicles.Create.Default":
                     bad.append(f"{car}: {pid} 要 lua create = Vehicles.Create.Default、init = MinidoracatTesla.Init.TruckCap（{lua}）")
         body = 0
+        seats = {pid: {t: p.get("tables", {}).get(t) for t in ("install", "uninstall")}
+                 for pid, p in parts.items() if body_family(pid) == BODY_PART["Seat"]}
+        odd = [pid for pid, t in seats.items() if t != seats.get("SeatFrontLeft")]
+        if odd:
+            bad.append(f"{car}: {'、'.join(odd)} 的拆裝規則和 SeatFrontLeft 不同")
         for pid, p in parts.items():
             v, tabs = p["values"], p.get("tables", {})
             types = [x.strip() for x in v.get("itemType", "").split(";") if x.strip()]

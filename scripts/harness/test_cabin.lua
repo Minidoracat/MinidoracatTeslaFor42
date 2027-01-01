@@ -363,6 +363,16 @@ for _, pair in ipairs({ { "ModelX", mx }, { "ModelYL", yl } }) do
             "3rd row " .. s .. ": its own way in, at the 2nd row's spot (" .. tostring(rear:match("offset = ([^,]+),")) .. ")")
         check(gx:find("area SeatMiddle" .. s, 1, true) ~= nil and gx:find("area SeatRear" .. s, 1, true) ~= nil,
             "areas SeatMiddle" .. s .. " / SeatRear" .. s)
+        -- card #153: the seat comes from vanilla after the template's Seat* has run, so the car's own SeatMiddle* has to
+        -- say what that one says, behind the line that adds the seat (upgrades_check.py resolves the whole chain)
+        local _, added = text:find("template = Seat/part/SeatMiddle" .. s .. ",", 1, true)
+        local own = text:sub(added or 1):match("part SeatMiddle%*%s*(%b{})") or ""
+        for _, op in ipairs({ "install", "uninstall" }) do
+            local want = (tpl:match("part Seat%*%s*(%b{})") or ""):match("table " .. op .. "%s*(%b{})")
+            check(want ~= nil and want:find("recipes = Advanced Mechanics,", 1, true) ~= nil
+                and own:match("table " .. op .. "%s*(%b{})") == want,
+                "SeatMiddle" .. s .. " " .. op .. ": the same rules as the car's other seats")
+        end
     end
 end
 -- falcon wing doors whine like vanilla's power window (sounds on the car script's anims, the anims in the geometry)

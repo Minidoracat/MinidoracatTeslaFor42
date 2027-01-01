@@ -15,12 +15,20 @@ module Base
         seats = 6,
         template = Seat/part/SeatMiddleLeft,
         template = Seat/part/SeatMiddleRight,
-        /* the middle row's seats: all three mechanic types' (card #145), as the template's Seat* that runs before */
-        /* these two template lines */
+        /* the middle row's seats as the template's Seat*, which runs before these two template lines: all three */
+        /* mechanic types' (card #145), and its tables (card #153); time, skills and tools are vanilla's Seat* for all */
         part SeatMiddle*
         {
             specificItem = false,
             itemType = Base.NormalCarSeat1;Base.NormalCarSeat2;Base.NormalCarSeat3,
+            table install
+            {
+                recipes = Advanced Mechanics,
+            }
+            table uninstall
+            {
+                recipes = Advanced Mechanics,
+            }
         }
         part GasTank
         {
