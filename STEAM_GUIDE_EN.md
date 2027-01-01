@@ -210,6 +210,17 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3829501237
 [*] [b]Turning[/b]: the shorter the trailer, the easier it is to turn and to back up, and the 28 ft is the nimblest. Keep full lock on and any of them folds to about 76° and stops there. Straighten up and drive forward to get going again.
 [*] [b]Just hitched and it will not move[/b]: this happens now and then in multiplayer; it recovers by itself within a game minute. The same goes for any Tesla towing a trailer.
 [/list]
+[h3]Rear doors and cargo lock[/h3]
+[list]
+[*] [b]The doors work by themselves[/b]: open the cargo box and both rear doors fold all the way round to the sides; they close once the last person looking inside leaves. All three trailers do it. The doors are only for show and do not change how you take things.
+[*] [b]Locking (multiplayer only)[/b]: at the back of the trailer, right-click it or press V for the vehicle radial, and pick Lock Cargo Box; Unlock Cargo Box undoes it. Trailers start out unlocked.
+[*] [b]Locking it the first time[/b]: hitch the trailer to a Semi and carry that Semi's key. Once unhitched, the trailer still goes by the same key.
+[*] [b]What counts as a key[/b]: the car key, the Key Card or a paired phone, in a bag you carry too.
+[*] [b]While it is locked[/b]: with the key on you, take and store things as usual, no need to unlock it. Anyone without one does not see the cargo box, so teammates need a key too. Your last key will not go in, so you cannot lock it inside.
+[*] [b]Lost the key[/b]: ask an admin to unlock it. Without a key, admins can unlock it but not lock it.
+[*] [b]Trailer claimed in Vehicle Manager[/b]: the Trunk permission decides, and this lock cannot be added. If it was locked before the claim you need both, until someone unlocks it once.
+[*] [b]Who it stops[/b]: like the vanilla car lock, it does not stop cheaters. With the vanilla sandbox option Easy Use on, there is no lock.
+[/list]
 === 🧰 Roadster Rocket
 {{img:47-roadster2-en.jpg}}
 [list]
@@ -815,7 +826,7 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [tr][th]Action[/th][th]Vehicle Manager permission[/th][/tr]
 [tr][td]Key card tap, app lock / unlock / Lock Sound, flash, honk, Sentry on / off, app falcon wing doors, the Cybercab's doors and the soft top, the Roadster Rocket's app Wing, dashboard doors other than your own / soft top / rear wing, Camp Mode, Bioweapon Defense Mode[/td][td]Ride[/td][/tr]
 [tr][td]App or dashboard liftgate / trunk / tonneau cover, and unlocking them together from inside or via phone key[/td][td]Trunk[/td][/tr]
-[tr][td]Switching the Car Fridge (right-click outside the car, or V → Tesla Controls); taking things from or putting things in a Roof Rack, Roof Basket, Roof Box, Hitch Rack or Luggage Rack[/td][td]Trunk[/td][/tr]
+[tr][td]Switching the Car Fridge (right-click outside the car, or V → Tesla Controls); taking things from or putting things in a Roof Rack, Roof Basket, Roof Box, Hitch Rack or Luggage Rack, or the cargo box of a Semi trailer[/td][td]Trunk[/td][/tr]
 [tr][td]App or dashboard frunk / hood, and unlocking the hood together from inside or via phone key[/td][td]Repair or Salvage[/td][/tr]
 [tr][td]Taking off Protection, the Car Fridge or a rack[/td][td]Salvage[/td][/tr]
 [tr][td]Plugging in or unplugging, the charge card, picking up or rotating a charger with the car plugged in; charging, Powershare, bed outlets and the discharge limit in the app[/td][td]Fuel (charger owners have exceptions; see the FAQ Someone else's car is plugged into my charger. What now?)[/td][/tr]

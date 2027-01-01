@@ -179,6 +179,7 @@
     "IGUI_VehiclePartSoftTop": "軟頂篷",
     "IGUI_VehiclePartTeslaWing": "尾翼",
     "IGUI_VehiclePartSemiTrailerCargo": "拖車",
+    "IGUI_ContainerTitle_SemiTrailerCargo": "拖車",
     "IGUI_Vehicle_ContainerCapacity_Electricity": "電量（kWh）：%1",
     "IGUI_MinidoracatTesla_Deny_NO_VEHICLE": "找不到這台車",
     "IGUI_MinidoracatTesla_Deny_NO_CHARGER": "這裡沒有充電座",

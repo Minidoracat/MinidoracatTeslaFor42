@@ -1,31 +1,35 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.29.0[/h1]
-[i]2027-01-01[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.30.0[/h1]
+[i]2027-01-02[/i]
 
 [b]English summary[/b]
 [list]
-[*] The padlock at the top right of the dashboard can now be clicked: one click locks every door, another unlocks them all, liftgate and hood included. Clicking the charge still opens the charge card.
-[*] In single-player with Project Crossed, the infected now wear down the Reinforcement or Bull Bar Kit before a window breaks.
-[*] With three armed infected around a locked Model Y, you are dragged out after about 6.5 seconds with no kit, 18 with the Reinforcement Kit and 27 with the Bull Bar Kit.
-[*] They still open unlocked doors, so lock up when you get in.
-[*] In multiplayer the padlock works after the server updates and restarts.
+[*] Open a Semi trailer's cargo box and its two rear doors fold round to the sides; they close when you are done. All three trailers, existing saves included. The doors are only for show.
+[*] In multiplayer you can lock the cargo box: right-click at the back of the trailer or press V. Players without the key no longer see it.
+[*] To lock it the first time, hitch the trailer to a Semi and carry that Semi's key, Key Card or paired phone. The same key keeps working after you unhitch.
+[*] Like the vanilla car lock, it does not stop cheaters. Admins can unlock it if the key is lost.
+[*] Fixed: with a corpse in the cargo box, the right-click line for picking it up showed a code name instead of "Trailer".
+[*] In multiplayer this works after the server updates and restarts.
 [/list]
 
 [h3]✨ 新增[/h3]
 [list]
-[*] [b]儀表右上角的鎖頭可以點了：點一下鎖上全部的門，再點一下全部解鎖[/b]。只要有一扇門沒鎖，點一下就是全部鎖上，不用先解鎖再鎖一次。
+[*] [b]打開 Semi 拖車的貨艙時，車尾兩扇門會真的打開，往兩側折到底；看完離開就自己關上[/b]。53 呎、28 呎、40 呎貨櫃都有，舊存檔的拖車也直接有門。
 [list]
-[*] 尾門和前蓋會跟著一起上鎖、解鎖。
-[*] 點旁邊的電量，照舊打開充電卡。
+[*] 門打不打開只是外觀，拿貨的步驟和以前一樣。
+[*] 多人時附近的人都看得到門開著；好幾個人一起拿，最後一個離開才關。
 [*] 多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效；單人更新後生效。
+[/list]
+[*] [b]多人遊戲可以鎖 Semi 拖車的貨艙了，鎖認車頭的鑰匙[/b]。站到車尾按右鍵或開車輛圓盤，選「鎖上貨艙」；沒有鑰匙的人就看不到貨艙。
+[list]
+[*] 第一次上鎖要先把拖車掛在 Semi 上，身上帶著那台 Semi 的鑰匙、卡片鑰匙或配對過的手機。卸下拖車後還是認同一把。
+[*] 帶著鑰匙拿貨不用先解鎖；隊友也要有鑰匙才拿得到。最後一把鑰匙不能放進鎖著的貨艙。
+[*] 拖車一開始都沒鎖。鑰匙弄丟時，管理員可以解鎖。
+[*] 已經在車輛管理 MOD 綁定的拖車照它的權限，不能再加這道鎖。
+[*] 和原版車鎖一樣，擋不住開外掛的人。單人遊戲、或開著原版沙盒「簡單使用」時，沒有這道鎖。
 [/list]
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]單人遊戲裝了 Project Crossed（血十字）時，感染者砸特斯拉的車窗會先扣防護件，扣完窗戶才破[/b]。以前防護件要等事後才補，窗戶幾秒就破，人先被拖下車。
-[list]
-[*] 三隻拿武器的感染者圍著鎖好門的 Model Y：沒裝防護件約 6.5 秒被拖下車，車身補強套件約 18 秒，防撞桿套件約 27 秒。
-[*] 沒鎖的門他們直接拉開，防護件擋不住，上車後先鎖門。
-[*] 多人遊戲、沒裝防護件、原版殭屍、你自己砸窗，都和以前一樣。
-[/list]
+[*] [b]Semi 拖車的貨艙裡有屍體時，右鍵選單「拾取屍體」那行會寫「拖車」了[/b]。0.10.0 以後的版本在那裡顯示一串程式代號；搬屍體本身不受影響。
 [/list]

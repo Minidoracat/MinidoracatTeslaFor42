@@ -39,7 +39,7 @@ Calling the car and self-driving need three optional mods: AutoDrive, MiniMap an
 [b]Does a wrecked battery catch fire?[/b] No, it only loses condition; at 0% you need a new one.
 
 [h2]➕ Also included[/h2]
-Click the car picture on the dashboard to open doors; press V for Tesla Controls; Camp Mode keeps the climate on; a Car Fridge keeps food fresh longer; range and charging speed are sandbox options.
+Click the car picture on the dashboard to open doors; press V for Tesla Controls; Camp Mode keeps the climate on; a Car Fridge keeps food fresh longer; the semi trailers' rear doors open by themselves, and you can lock the cargo box in multiplayer; range and charging speed are sandbox options.
 📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Full guide: the cars, charging, the app, sandbox options, removal steps[/url]
 
 [h2]📦 Optional mods and languages[/h2]

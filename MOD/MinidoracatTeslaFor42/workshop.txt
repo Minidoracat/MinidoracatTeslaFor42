@@ -42,7 +42,7 @@ description=[b]Do the kits help against Project Crossed?[/b] In single-player, y
 description=[b]Does a wrecked battery catch fire?[/b] No, it only loses condition; at 0% you need a new one.
 description=
 description=[h2]➕ Also included[/h2]
-description=Click the car picture on the dashboard to open doors; press V for Tesla Controls; Camp Mode keeps the climate on; a Car Fridge keeps food fresh longer; range and charging speed are sandbox options.
+description=Click the car picture on the dashboard to open doors; press V for Tesla Controls; Camp Mode keeps the climate on; a Car Fridge keeps food fresh longer; the semi trailers' rear doors open by themselves, and you can lock the cargo box in multiplayer; range and charging speed are sandbox options.
 description=📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449879]Full guide: the cars, charging, the app, sandbox options, removal steps[/url]
 description=
 description=[h2]📦 Optional mods and languages[/h2]

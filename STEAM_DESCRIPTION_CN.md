@@ -10,11 +10,11 @@
 [h2]✨ 三个重点[/h2]
 [h3]十款车，车门都打得开[/h3]
 [img]https://images.steamusercontent.com/ugc/13159047064302864214/64A2948E02BBAA4A14D49BB26AD8EADA84D93A3C/[/img]
-敞篷车、皮卡、半挂车头都有，半挂车头还能挂 28 英尺、40 英尺集装箱和 53 英尺三款挂车。电机安静，丧尸靠近才听得到。
+敞篷车、皮卡、半挂车头都有，能挂 28、53 英尺挂车和 40 英尺集装箱。电机安静，丧尸靠近才听到。
 
 [h3]插电就能开，停电还能给家里供电[/h3]
 [img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]
-在家可装家庭充电桩（电工 3 级自制）。停电时插上 Cybertruck、开 Powershare，家里就有电。
+可自制家庭充电桩（电工 3 级）。停电时插上 Cybertruck、开 Powershare，家里就有电。
 
 [h3]手机就是车钥匙，还能叫车过来[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
@@ -39,13 +39,13 @@
 [b]电池撞坏会起火吗？[/b]不会，只掉耐久；0% 就要换一块。
 
 [h2]➕ 还有这些[/h2]
-点仪表的车身图开关车门；按 V 开「Tesla 控制」；露营模式让空调开着；车载冰箱；沙盒可调续航与充电速度。
+点仪表的车身图开关车门；按 V 开「Tesla 控制」；露营模式让空调开着；车载冰箱；挂车货舱门自动开，多人可锁；沙盒可调续航与充电速度。
 📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]完整说明：车款、充电、App、沙盒、移除步骤[/url]（繁体中文）
 
 [h2]📦 选装与语言[/h2]
 选装：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Vehicle Manager[/url]（绑车保护）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]AutoDrive[/url]（自动驾驶、叫车）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]MiniMap[/url]（小地图）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]UI Library[/url]（前三个都需要）｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528]Project Viewpoint[/url]（3D 视角）
 移除前：备份存档、关掉 Powershare、拔线并捡起充电桩、搬空特斯拉和挂车。
-界面语言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有问题请反馈）
+界面语言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有误请反馈）
 
 🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列合集[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者的服务器 MOD 合集[/url]（台湾主机、纯 PVE）
 💬 QQ交流群：1131095572（MOD问题反馈、更新通知）｜[url=https://github.com/Minidoracat/MinidoracatTeslaFor42/issues]反馈问题（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]

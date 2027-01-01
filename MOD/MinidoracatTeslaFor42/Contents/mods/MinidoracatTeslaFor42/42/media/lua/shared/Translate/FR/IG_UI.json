@@ -179,6 +179,7 @@
     "IGUI_VehiclePartSoftTop": "Capote souple",
     "IGUI_VehiclePartTeslaWing": "Aileron arrière",
     "IGUI_VehiclePartSemiTrailerCargo": "Remorque",
+    "IGUI_ContainerTitle_SemiTrailerCargo": "Remorque",
     "IGUI_Vehicle_ContainerCapacity_Electricity": "Charge (kWh) : %1",
     "IGUI_MinidoracatTesla_Deny_NO_VEHICLE": "Voiture introuvable",
     "IGUI_MinidoracatTesla_Deny_NO_CHARGER": "Aucun chargeur ici",

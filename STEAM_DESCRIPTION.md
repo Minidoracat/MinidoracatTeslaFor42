@@ -14,7 +14,7 @@
 
 [h3]插電就能開，停電還能供電給家裡[/h3]
 [img]https://images.steamusercontent.com/ugc/17794266782316318992/72EF96E6DB875919E9AA72C5149C260CE70727B2/[/img]
-在家可裝壁掛式充電座（電工 3 級自製）。停電時插上 Cybertruck、開 Powershare，家裡就有電。
+可自製壁掛式充電座（電工 3 級）。停電時插上 Cybertruck、開 Powershare，家裡就有電。
 
 [h3]手機就是車鑰匙，還能叫車過來[/h3]
 [img]https://images.steamusercontent.com/ugc/9878302670674082767/14DBBF9C5E1FD6D19D13CE1C5477139C7E331393/[/img]
@@ -39,7 +39,7 @@
 [b]電池撞壞會起火嗎？[/b]不會，只掉耐久；0% 就要換一顆。
 
 [h2]➕ 還有這些[/h2]
-點儀表的車身圖開關車門；按 V 開「Tesla 控制」；露營模式讓空調開著；車用冰箱；沙盒可調續航與充電速度。
+點儀表的車身圖開關車門；按 V 開「Tesla 控制」；露營模式讓空調開著；車用冰箱；半拖車貨艙門自動開，多人可上鎖；沙盒可調續航與充電速度。
 📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3829449828]完整說明：車款、充電、App、沙盒、移除步驟[/url]
 
 [h2]📦 選裝與語言[/h2]
