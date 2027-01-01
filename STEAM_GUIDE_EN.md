@@ -463,6 +463,7 @@ A charger that works on the floor, no wall needed; slower than the Wall Connecto
 {{img:05-radial-en.jpg}}
 [list]
 [*] [b]Power button[/b]: top left; click to start, click again to power off; powering off needs the car stopped.
+[*] [b]Padlock[/b]: top right, left of the charge. Click it to lock every door, click again to unlock them all; if any door is unlocked, one click locks them all. Clicking the charge still opens the charge card.
 [*] [b]Click the car to open doors[/b]: click the top view of the car on the dashboard to open or close that door, the liftgate or the hood; a locked door unlocks first, and nothing opens while driving.
 [*] [b]What to click on each car[/b]: on the Cybertruck the bed is the tonneau cover, on the Model X the rear half is the falcon wing doors, on the Roadster the roof is the soft top, on the Roadster Rocket the tail is the rear wing and the part behind the seat the trunk lid, and on the Semi only the two doors can be clicked.
 [*] [b]Quick keys[/b]: along the bottom are headlights, climate controls, radio and Camp Mode. Hover over any button and it says what it does.
@@ -737,6 +738,7 @@ The Protection slot takes one of these two. To change, take the fitted one off f
 [*] [b]Broken windows and lights[/b]: put back as the kit last left them, only if the kit can pay for the whole pane.
 [*] [b]Not put back[/b]: a window you break with the Smash action, or parts you take off yourself. One broken with a weapon is put back.
 [*] [b]Zombies[/b]: the kit takes the damage zombies do too. With Sentry on, knocking notices keep coming until the kit runs out.
+[*] [b]The infected from Project Crossed[/b]: in single-player their hits on a window use up the kit first; see With other mods.
 [*] [b]Running short[/b]: the last part is only partly restored. At 0% it stops protecting but stays on the car.
 [*] [b]Repairing it[/b]: its condition in the mechanics window is what it has left. Take it off and right-click it in the inventory. Each repair gives back less than the last.
 [*] [b]Looks by car[/b]: on the Model Y, Model Y L, Model 3 and Model S the Bull Bar Kit includes a Roof Basket you can load (see the next chapter); the other cars get no basket. The Semi only has the bar at the front.
@@ -843,6 +845,12 @@ You learn each recipe automatically at its level; craft next to a work surface s
 [*] [b]Nothing changes without it[/b]: players without Project Viewpoint get the same picture and performance.
 [*] [b]Can vanish for a moment in multiplayer[/b]: when a part on the car you sit in is installed, removed or repaired, the details disappear and come back within one game minute.
 [*] [b]No charge cable[/b]: the 3D view does not draw the charge cable. Switch back to the vanilla view to see it.
+[/list]
+[h3]Project Crossed[/h3]
+[list]
+[*] [b]The kit takes the hits first[/b]: when the infected smash a car window, the kit's condition goes first and the glass breaks once it is used up. Single-player only; multiplayer is as before.
+[*] [b]How much longer you last[/b]: with three armed infected around a locked Model Y, you are dragged out after about 6.5 seconds with no kit, about 18 with the Reinforcement Kit and about 27 with the Bull Bar Kit.
+[*] [b]Lock the doors when you get in[/b]: they simply open an unlocked door, and no kit stops that. The padlock at the top right of the dashboard locks them all.
 [/list]
 === 🧰 Power mods and livery packs
 [h3]Plysken Solar Revolution (solar)[/h3]

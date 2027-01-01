@@ -7,7 +7,8 @@
 -- kit has some left; the crash event only; settle before and a new snapshot after part actions (A.around); tracked
 -- again after an admin's vanilla vehicle commands only; the sentry scan registered first; the server's key / empty /
 -- VehicleManager check on taking TeslaArmor, TeslaFridge or the Cybertruck's TeslaRoofRack off and its slot / item
--- check on fitting them; a taken slot and Model X's hitch in use (TeslaHitchRack) refused in SP too.
+-- check on fitting them; a taken slot and Model X's hitch in use (TeslaHitchRack) refused in SP too; Project Crossed's
+-- hits on a window paid before they land, nobody else's.
 local check = H.check
 local T = MinidoracatTesla
 local MEDIA = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua"
@@ -754,6 +755,135 @@ check(tryHitch(nil, nil, nil), "...nothing hitched: fitted")
 mx.waiting = true
 check(not tryHitch(nil, nil, "trailer") and lastDeny() == "TOWED", "...its saved trailer not loaded yet: refused")
 mx.waiting = nil
+
+H.section("Armor: Project Crossed's hits on a window (issue #29)")
+-- the window class's method table; damage as Java's (VehicleWindow.java:76-102), called with the stack `at` names
+local at -- the files on the Lua call stack, the outermost first; false: a Java frame
+local glass = {}
+function glass:getPart() return self.p end
+function glass:isHittable() return self.p.cond > 0 and self.p.item ~= nil and not self.open end
+function glass:damage(n)
+    if n <= 0 or not self:isHittable() then return end
+    self.p.cond = math.max(0, self.p.cond - n)
+    if self.p.cond == 0 then self.p.item = nil end
+end
+local javaDamage = glass.damage
+local cw = { CrossedCore, VehicleWindow, __classmetatables, getCurrentCoroutine, getCallframeTop, getCoroutineCallframeStack,
+    getFilenameOfCallframe }
+VehicleWindow = { class = "zombie.vehicles.VehicleWindow" }
+__classmetatables = { [VehicleWindow.class] = { __index = glass } }
+function getCurrentCoroutine() return at end
+function getCallframeTop(co) return #co end
+function getCoroutineCallframeStack(co, i) return { file = co[i + 1] or nil } end
+function getFilenameOfCallframe(frame) return frame.file end
+local function reload() -- a second load of Armor.lua; its event handlers are there already
+    local adds = {}
+    for _, name in ipairs({ "EveryOneMinute", "OnSpawnVehicleEnd", "OnPlayerGetDamage" }) do
+        adds[name], Events[name].Add = Events[name].Add, function() end
+    end
+    require = function() return true end
+    dofile(MEDIA .. "/server/MinidoracatTesla/Armor.lua")
+    require = saved.require
+    for name, add in pairs(adds) do Events[name].Add = add end
+end
+H.side(false, false)
+reload()
+check(glass.damage == javaDamage, "no Crossed: the window's method is left alone (and nothing of Crossed's is asked for)")
+CrossedCore = {}
+H.side(false, true)
+reload()
+check(glass.damage == javaDamage, "Crossed on a server (it never breaks a window there): left alone")
+H.side(false, false)
+reload()
+local once = glass.damage
+reload()
+check(once ~= javaDamage and glass.damage == once, "Crossed in SP: wrapped, once")
+
+local ASSAULT = { "D:/Zomboid/mods/Crossed/42/media/lua/client/Crossed_VehicleAssault.lua", false,
+    "C:\\Workshop\\Tesla\\media\\lua\\server\\MinidoracatTesla\\Armor.lua" }
+local GUN = { "C:\\Workshop\\Crossed\\42\\media\\lua\\client\\Crossed_Firearm_Vehicle.lua" }
+local LATCH = { "D:/Zomboid/mods/Crossed/42/media/lua/client/Crossed_VehicleLatch.lua" }
+local TRUCK = { "D:/Crossed_test/mods/Tesla/42/media/lua/shared/MinidoracatTesla/Truck.lua" }
+local OTHER = { "D:/mods/Crossed/42/media/lua/shared/Crossed_Core.lua", false, "D:/mods/X/media/lua/client/NotCrossed_VehicleLatch.lua" }
+local function under(kit, kitCond)
+    local c = car(kit)
+    if kitCond then c.parts.TeslaArmor.cond = kitCond end
+    A.track(c)
+    return c, setmetatable({ p = c.parts.WindowFrontLeft }, { __index = glass })
+end
+local function beat(w, files, n) at = files; w:damage(n) end
+-- hits of `n` until the window is out
+local function hits(w, files, n)
+    local k = 0
+    while w.p.item and k < 1000 do k = k + 1; beat(w, files, n) end
+    return k
+end
+local w
+v, w = under(nil)
+check(hits(w, ASSAULT, 50) == 2, "no kit: as before (50 a hit: out on the 2nd)")
+v, w = under("Inner")
+beat(w, ASSAULT, 30)
+check(w.p.cond == 100 and kitc(v) == 95, "Inner, a hit of 30: the window keeps its 100, the kit pays (30 of 600: 100 -> 95)")
+H.fire("EveryOneMinute")
+check(w.p.cond == 100 and kitc(v) == 95, "...once: the minute finds nothing to pay back")
+for _ = 1, 4 do beat(w, ASSAULT, 60) end
+A.track(v) -- driven off and loaded again
+check(w.p.cond == 100 and kitc(v) == 55, "...part used, the car loaded again: the kit keeps what is left (270 of 600 paid: 55)")
+for _ = 1, 5 do beat(w, ASSAULT, 60) end
+check(w.p.cond == 100 and kitc(v) == 5, "...and goes on from there (5)")
+v, w = under("Inner")
+for _ = 1, 10 do beat(w, ASSAULT, 60) end
+check(w.p.item ~= nil and w.p.cond == 100 and kitc(v) == 0, "Inner: 10 hits of 60 use up the 600 points, the window is still whole")
+beat(w, ASSAULT, 60)
+H.fire("EveryOneMinute")
+check(w.p.cond == 40 and A.cars[v.id] == nil, "...the next one lands on the window (40), and no minute gives it back")
+beat(w, ASSAULT, 60)
+check(w.p.item == nil, "...and one more breaks it")
+v, w = under("Outer")
+check(hits(w, ASSAULT, 60) == 22, "Outer: 1200 points hold 20 hits of 60, the window 2 more")
+v, w = under("Inner", 5) -- 30 points left
+beat(w, ASSAULT, 55)
+check(kitc(v) == 0 and w.p.cond == 75, "a hit bigger than what the kit has left: the kit pays 30, the window takes the other 25")
+v, w = under("Inner", 1); w.p.cond = 10
+beat(w, ASSAULT, 55)
+check(w.p.item == nil and kitc(v) == 0, "...a worn window (10) breaks on the rest of it (49)")
+v, w = under("Inner"); w.p.cond = 1
+beat(w, ASSAULT, 54)
+check(w.p.cond == 1 and kitc(v) == 91, "a worn window (1): the kit pays the hit's 54, not the window's 1")
+v, w = under("Inner")
+H.setRand(0.9)
+beat(w, LATCH, 10)
+check(w.p.cond == 100 and kitc(v) == 99, "a hanging one's hit (10 of 600: 1.7, roll 0.9 -> 1)")
+beat(w, GUN, 62); beat(w, GUN, 101)
+check(w.p.cond == 100 and kitc(v) == 73, "...stray shots, the first (62: 10.3 -> 10) and a later one (101: 16.8 -> 16), a \\ path: the same")
+v, w = under("Outer", 1) -- 12 points left
+beat(w, LATCH, 10)
+check(w.p.cond == 100 and kitc(v) == 1, "Outer at 1 %, a hit of 10 (0.83, roll 0.9): held, the kit still at 1")
+H.setRand(0.1)
+beat(w, LATCH, 10)
+check(w.p.cond == 100 and kitc(v) == 0, "...the next (roll 0.1): held, the kit spent")
+H.setRand(0.5)
+v, w = under("Inner")
+beat(w, OTHER, 30)
+check(w.p.cond == 70 and kitc(v) == 100, "another MOD's hit, run by Crossed's shared core or from a file with a like name: lands, nothing paid")
+v, w = under("Inner"); w.open = true
+beat(w, ASSAULT, 50)
+check(kitc(v) == 100, "a window rolled down: no hit, nothing paid")
+v, w = under("Inner")
+w.p.cond = 85 -- a vanilla zombie's, in Java
+beat(w, ASSAULT, 30)
+H.fire("EveryOneMinute")
+check(w.p.cond == 100 and kitc(v) == 93, "a vanilla zombie's hit (15) waits for the minute as before, the 30 paid at once (45 of 600: 100 -> 93)")
+v, w = under("Inner")
+A.around(v, function() beat(w, TRUCK, 34) end)
+check(w.p.cond == 66 and kitc(v) == 100, "the player's own hit on Armor Glass (Truck.lua, under a folder named Crossed_): lands, nothing paid")
+A.around(v, function() beat(w, TRUCK, 34) end)
+A.around(v, function() beat(w, TRUCK, 34) end)
+H.fire("EveryOneMinute")
+check(w.p.item == nil and kitc(v) == 100, "...three break it, with a full kit")
+CrossedCore, VehicleWindow, __classmetatables, getCurrentCoroutine, getCallframeTop, getCoroutineCallframeStack,
+    getFilenameOfCallframe = cw[1], cw[2], cw[3], cw[4], cw[5], cw[6], cw[7]
+H.side(false, true)
 
 -- leave the shared world as it was
 A.cars = {}

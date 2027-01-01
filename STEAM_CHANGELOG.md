@@ -1,21 +1,31 @@
-[h1]Minidoracat Tesla Collection for B42 42.23.0-0.28.2[/h1]
-[i]2026-12-31[/i]
+[h1]Minidoracat Tesla Collection for B42 42.23.0-0.29.0[/h1]
+[i]2027-01-01[/i]
 
 [b]English summary[/b]
 [list]
-[*] Repairing the Drive Unit while you carry a Pack & Throw capsule with a packed car no longer uses up the parts in that car. Only your own Drive Unit Parts and wrench count, bags included.
-[*] A Tesla car key in a packed car's cargo stays a car key. Unpack the car and take the key out, and it turns into a key card as usual. Until then it cannot unlock or start the Tesla.
-[*] A phone in a packed car's cargo can no longer be paired or unpaired. Take it out first.
-[*] In multiplayer the server has to update and restart first. Without Pack & Throw nothing changes.
+[*] The padlock at the top right of the dashboard can now be clicked: one click locks every door, another unlocks them all, liftgate and hood included. Clicking the charge still opens the charge card.
+[*] In single-player with Project Crossed, the infected now wear down the Reinforcement or Bull Bar Kit before a window breaks.
+[*] With three armed infected around a locked Model Y, you are dragged out after about 6.5 seconds with no kit, 18 with the Reinforcement Kit and 27 with the Bull Bar Kit.
+[*] They still open unlocked doors, so lock up when you get in.
+[*] In multiplayer the padlock works after the server updates and restarts.
+[/list]
+
+[h3]✨ 新增[/h3]
+[list]
+[*] [b]儀表右上角的鎖頭可以點了：點一下鎖上全部的門，再點一下全部解鎖[/b]。只要有一扇門沒鎖，點一下就是全部鎖上，不用先解鎖再鎖一次。
+[list]
+[*] 尾門和前蓋會跟著一起上鎖、解鎖。
+[*] 點旁邊的電量，照舊打開充電卡。
+[*] 多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效；單人更新後生效。
+[/list]
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]身上帶著 Pack & Throw（丟出收納）裝了車的膠囊時，修理驅動單元不會再用掉那台車載著的零件[/b]。現在只算、只用你自己身上和袋子裡的驅動單元零件與扳手，膠囊裡的貨物不會動到。
+[*] [b]單人遊戲裝了 Project Crossed（血十字）時，感染者砸特斯拉的車窗會先扣防護件，扣完窗戶才破[/b]。以前防護件要等事後才補，窗戶幾秒就破，人先被拖下車。
 [list]
-[*] 膠囊裡的車載著特斯拉車鑰匙時，鑰匙也不會再被換成鑰匙卡；把車展開、拿出鑰匙後，照常換成鑰匙卡。
-[*] 膠囊裡還沒換成鑰匙卡的特斯拉車鑰匙，因此不能直接拿來感應或發動，要先拿到自己身上（預設要先把車展開）。已經是鑰匙卡或手機鑰匙的沒有改變。
-[*] 膠囊裡的手機不能再直接配對車輛或移除配對，要先拿到自己身上；以前會把貨物裡那支手機換成另一支。
-[*] 多人遊戲要伺服器更新並重新啟動才生效，單人更新後生效。沒裝 Pack & Throw 的話，一切照舊。
+[*] 三隻拿武器的感染者圍著鎖好門的 Model Y：沒裝防護件約 6.5 秒被拖下車，車身補強套件約 18 秒，防撞桿套件約 27 秒。
+[*] 沒鎖的門他們直接拉開，防護件擋不住，上車後先鎖門。
+[*] 多人遊戲、沒裝防護件、原版殭屍、你自己砸窗，都和以前一樣。
 [/list]
 [/list]
