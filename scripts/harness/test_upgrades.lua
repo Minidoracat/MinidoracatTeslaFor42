@@ -244,7 +244,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     vanilla = false
     check(valid({ item = {} }) == false, "vanilla refuses (no destination): refused")
 
-    -- a thing off an armed car's rack (card #154): the taker's client tells the server before which things it asks for and
+    -- a thing off a rack (card #154): the taker's client tells the server before which things it asks for and
     -- after that it is over, whatever became of it; the server looks for itself (test_sentry.lua)
     local holdWas, checkWas = T.Sentry.rackHold, T.Sentry.rackCheck
     local calls, nextId = {}, 0
@@ -267,18 +267,15 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     end
     local function thing(id) return { getID = function() return id end } end
     local nextCar = 700
-    local function armed(id)
-        local tank = part("GasTank")
-        function tank:getContainerContentType() return "Electricity" end
-        tank.md.sentry = { by = "owner" }
+    local function carrying(id)
         local pt = part(id)
         pt.slot, pt.box = true, boxOf(pt)
         pt.box.accept = A.ACCEPT
-        local c = car({ tank, pt })
+        local c = car({ pt })
         nextCar = nextCar + 1
         local vid = nextCar
         function c:getId() return vid end
-        return c, pt.box, tank
+        return c, pt.box
     end
     local robber = H.player({ name = "robber", num = 1 })
     local pocket, floor = boxOf(), boxOf()
@@ -289,7 +286,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     fresh()
     n = #H.clientSent
     for _, id in ipairs({ "TeslaRoofRack", "TeslaArmor", "TeslaHitchRack", "TeslaNextYearsRack" }) do
-        local c, rack = armed(id)
+        local c, rack = carrying(id)
         for _, cancelled in ipairs({ false, true }) do
             nextId = -7 -- ids are signed bytes (Transaction.java:34,110-114)
             local items = { thing(31), thing(32) }
@@ -307,7 +304,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
             check(sent() == 0, "...once")
         end
     end
-    local _, rack, tank = armed("TeslaRoofRack")
+    local _, rack = carrying("TeslaRoofRack")
     local bag, trunk = boxOf(nil, rack), boxOf(part("TruckBed"))
     local function go(src, dest, items)
         createItemTransaction(robber, items or { thing(1) }, src, dest)
@@ -319,7 +316,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
         check(go(q[1], q[2]) == 0, q[3] .. ": no word")
     end
     for _, q in ipairs({ { rack, floor, "onto the ground" }, { rack, trunk, "into the same car's trunk" }, { bag, pocket, "out of a bag on it" },
-        { rack, select(2, armed("TeslaRoofRack")), "onto another car's rack" } }) do
+        { rack, select(2, carrying("TeslaRoofRack")), "onto another car's rack" } }) do
         check(go(q[1], q[2]) == 2, "off the rack " .. q[3] .. ": told")
     end
     nextId = 0
@@ -327,16 +324,13 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     removeItemTransaction(0, true)
     check(sent() == 0, "...is never over")
     nextId = 5
-    tank.md.sentry = nil
-    check(go(rack, pocket) == 0, "sentry off: no word")
-    tank.md.sentry = { by = "owner" }
     local broken, was = A.rackOf, #calls
     A.rackOf = function() error("boom") end
     check(createItemTransaction(robber, { thing(1) }, rack, pocket) == 5 and #calls == was + 1, "an error in here never stops vanilla's transfer")
     removeItemTransaction(5, false)
     A.rackOf = broken
     sent()
-    -- the busiest the real client gets: an armed car's rack emptied, every thing another kind, a batch every 100 ms
+    -- the busiest the real client gets: a rack emptied, every thing another kind, a batch every 100 ms
     for _, k in ipairs({ "rackTake", "rackTaken" }) do
         local from, times, got = #H.clientSent, {}, 0
         for i = 1, 300 do

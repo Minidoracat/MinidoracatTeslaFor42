@@ -1,8 +1,8 @@
 -- MP: putting something into a rack or a roof basket ends when it is taken off meanwhile (Upgrades.lua A.box). Once
 -- started, vanilla's client no longer asks the box (ISInventoryTransferAction.lua:62,87), and the server drops the
 -- transfer without a word: the bar would stay full for 10 seconds. SP asks the box every tick itself (:119-121).
--- And sentry: a thing taken off an armed car's rack is told to the server, which has no event for it (Sentry.lua
--- rackTake; it decides who may, and looks for itself what left).
+-- And sentry: a thing taken off a rack is told to the server, which has no event for it (Sentry.lua rackTake; it knows
+-- whether the car is armed and who may, and looks for itself what left).
 require "TimedActions/ISInventoryTransferAction"
 require "MinidoracatTesla/Upgrades"
 
@@ -36,12 +36,9 @@ local function tell(player, items, src, dest)
     if not part or not items then return end
     local _, to = A.rackOf(dest)
     if to == rack then return end -- from a bag to the rack it lies on, or back
-    local v = part:getVehicle()
-    local pack = T.Battery.part(v)
-    if not (pack and pack:getModData().sentry) then return end
     local ids = {}
     for i, it in ipairs(items) do ids[i] = it:getID() end
-    T.request(player, "rackTake", { vid = v:getId(), part = part:getId(), ids = ids })
+    T.request(player, "rackTake", { vid = part:getVehicle():getId(), part = part:getId(), ids = ids })
     return player
 end
 local create, remove = createItemTransaction, removeItemTransaction

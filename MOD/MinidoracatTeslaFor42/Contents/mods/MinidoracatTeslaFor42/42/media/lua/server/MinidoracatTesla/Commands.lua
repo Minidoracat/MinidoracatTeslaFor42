@@ -94,7 +94,7 @@ CR.LIMITS = {
                                              -- click; a look that lasts is told again every 5 s at most
                                              -- (TrailerDoorView.lua); each tells the players near
     trailerLock = { max = 20, ms = 10000 },  -- legit 10: one a click in a menu that shuts itself; tells the players near
-    rackTake = { max = 120, ms = 10000 },    -- legit 100: one a batch off an armed car's rack (RackTransfer.lua), and a
+    rackTake = { max = 120, ms = 10000 },    -- legit 100: one a batch off a car's rack (RackTransfer.lua), armed or not, and a
     rackTaken = { max = 120, ms = 10000 },   -- batch of light things takes a round trip, 100 ms here; apart from the
                                              -- default, so a haul never costs a click
     startEngine = { max = 30, ms = 10000 },  -- vanilla's own command, for our search through the bags only (Guard.lua).
