@@ -220,7 +220,7 @@ local function vmSharedTouch(actor, vehicle, what, partId)
     elseif (what == "door" or what == "unlock") and partId and T.LIDS[partId] and T.Liftgate and T.Liftgate.vmCodes then
         codes = T.Liftgate.vmCodes(partId)
     elseif what == "rack" then
-        codes = T.Liftgate.vmCodes("TrunkDoor") -- a rack is cargo space like the trunk: VehicleManager asks CARGO for both
+        codes = { "CARGO" } -- cargo space like the trunk: VehicleManager asks the same for both
     else
         return false
     end
@@ -376,7 +376,7 @@ S.lastHit = {} -- vehicle id -> { account = T.account, at = world hour }: the la
 S.HIT_HOURS = 2 / 60 -- the server's own PlayerHitVehicle pass may take more glass later with no event: same player
 S.tow = {}     -- vehicle id -> world hour of the last tow report (attachTrailer below)
 S.unhook = {}  -- vehicle id -> world hour of the last unhitch report (onUnhook below)
-S.rack = {}    -- vehicle id -> world hour of the last report of a thing off a rack (S.onRack below)
+S.rack = {}    -- vehicle id -> world hour of the last report of a thing off a rack (onRack below)
 
 -- per-car memory keyed by id (ids are reused, VehicleIDMap.java:49-62): cleared on arm, disarm, load, leaving the list
 function S.forget(id) S.lastHit[id], S.tow[id], S.unhook[id], S.rack[id] = nil, nil, nil, nil end
@@ -561,52 +561,78 @@ end
 -- VehicleManager's CARGO, take and put as they like: sentry stays on (no disarm: they opened nothing, like onUnhook).
 -- Once per car per S.towHours() like the tow, or emptying a rack would push everything else out of the owner's inbox
 -- (Inbox.lua keeps 20). Never touches the window baseline: a broken window not scanned yet still rings.
-function S.onRack(vehicle, actor, partId)
-    local s = armedState(vehicle)
-    if not s then return end
+local function mayRack(vehicle, actor, s)
+    return T.legit(actor, vehicle, s.by, true) or vmSharedTouch(actor, vehicle, "rack", nil)
+end
+local function onRack(vehicle, actor, partId)
     local id, t = vehicle:getId(), now()
     if S.rack[id] and t - S.rack[id] < S.towHours() then return end
-    if T.legit(actor, vehicle, s.by, true) or vmSharedTouch(actor, vehicle, "rack", nil) then return end
     S.settle(vehicle)
-    s = armedState(vehicle)
+    local s = armedState(vehicle)
     if not s then return end
     S.rack[id] = t
     ring(vehicle, s, actor, "rack", partId)
 end
 
+-- `items` are about to leave `box`. Who may is asked now: the car's spare key may be one of them, and would be his leave
+-- once he has it. nil: no rack, sentry off, or he may. rackCheck, after: did one leave the rack (a thing used in part
+-- or refused still lies there), and not with somebody else who was quicker
+function S.rackHold(actor, box, items)
+    local part, rack = T.Armor.rackOf(box)
+    local v = part and part:getVehicle()
+    local s = v and armedState(v)
+    if not s or mayRack(v, actor, s) then return nil end
+    return { actor = actor, vehicle = v, part = part:getId(), rack = rack, items = items }
+end
+function S.rackCheck(h)
+    for _, it in ipairs(h.items) do
+        local box = it:getContainer()
+        local _, rack = T.Armor.rackOf(box)
+        local who = box and box:getCharacter() -- through bags (ItemContainer.java:3339-3358)
+        if rack ~= h.rack and (not who or who == h.actor) then return onRack(h.vehicle, h.actor, h.part) end
+    end
+end
+
 -- MP moves things between boxes in Java alone, no Lua event (Transaction.java, TransactionManager.java:52-89): the
--- taker's own client says so once the server has done it (client RackTransfer.lua). Who he is and what he may is looked
--- up here. shortcut: a modified client can keep quiet, as it can with a vanilla car lock; upgrade when the engine gets
--- a server event for it.
+-- taker's own client says before which things it asks for and after that it is over (client RackTransfer.lua). Who he
+-- is, whether they lay there and whether they left is looked up here. shortcut: a modified client can keep quiet, as
+-- it can with a vanilla car lock; upgrade when the engine gets a server event for it.
+local BATCH = 20 -- vanilla's most in one transfer (ISInventoryTransferAction.lua:719)
+local taking = {} -- online id -> what S.rackHold gave; a client moves one batch at a time
 T.ServerCommands.rackTake = function(player, args)
+    local id = player:getOnlineID()
+    taking[id] = nil
     local v = T.commandVehicle(player, args, nil, true)
     local part = v and type(args.part) == "string" and v:getPartById(args.part)
-    if part and T.Armor.rackOf(part:getItemContainer()) == part then S.onRack(v, player, args.part) end
+    local box = part and part:getItemContainer()
+    local h = box and type(args.ids) == "table" and S.rackHold(player, box, {})
+    if not h then return end
+    for i = 1, BATCH do
+        local it = type(args.ids[i]) == "number" and box:getItemWithIDRecursiv(args.ids[i]) -- ItemContainer.java:3137
+        if it then h.items[#h.items + 1] = it end
+    end
+    taking[id] = h
+end
+T.ServerCommands.rackTaken = function(player)
+    local id = player:getOnlineID()
+    local h = taking[id]
+    taking[id] = nil
+    if h and h.actor == player then S.rackCheck(h) end -- the id may be a new player's by now
 end
 
 -- What takes things straight out of a rack on the server itself: generators and corpses (into the hands), a crafting
--- station's slot, crafting and building (they use up what lies in the boxes around). Note what lies there before, see
--- what is gone after: their result does not tell (ISItemSlotAddAction.lua:70-81 returns true for a full slot). A thing
+-- station's slot, crafting and building (they use up what lies in the boxes around). Count what lies in each rack
+-- before and after: their result does not tell (ISItemSlotAddAction.lua:70-81 returns true for a full slot). A thing
 -- used in part stays where it is: nothing taken.
-local function note(held, box, ...)
-    local one = ...
-    local part, rack = T.Armor.rackOf(box)
-    if not part or not armedState(part:getVehicle()) then return end
-    if one then held[1] = { one, part, rack } return end
-    local items = box:getItems()
-    for i = 0, items:size() - 1 do held[#held + 1] = { items:get(i), part, rack } end
+local function note(held, box)
+    local part = T.Armor.rackOf(box)
+    if part and armedState(part:getVehicle()) then held[#held + 1] = { part = part, box = box, n = box:getItems():size() } end
 end
 local function gone(actor, held)
-    local told = {}
     for _, h in ipairs(held) do
-        local part = h[2]
-        if not told[part] then
-            local _, rack = T.Armor.rackOf(h[1]:getContainer())
-            if rack ~= h[3] then
-                told[part] = true
-                S.onRack(part:getVehicle(), actor, part:getId())
-            end
-        end
+        local v = h.part:getVehicle()
+        local s = h.box:getItems():size() < h.n and armedState(v)
+        if s and not mayRack(v, actor, s) then onRack(v, actor, h.part:getId()) end
     end
 end
 local function watch(cls, name, before)
@@ -627,9 +653,10 @@ local function watch(cls, name, before)
         return r
     end
 end
-local function itsItem(a, held) if a.item then note(held, a.item:getContainer(), a.item) end end
+local function itsItem(a, held) if a.item then note(held, a.item:getContainer()) end end
 local function itsBoxes(a, held)
-    local boxes = a.buildPanelLogic and a.buildPanelLogic:getContainers() or a.containers
+    local logic = a.buildPanelLogic or a.logic -- what it takes from; a.containers may be the open window's own list
+    local boxes = logic and logic:getContainers() or a.containers
     for i = 0, boxes and boxes:size() - 1 or -1 do note(held, boxes:get(i)) end
 end
 watch(ISEquipHeavyItem, "complete", itsItem)

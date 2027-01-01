@@ -887,29 +887,40 @@ F.fire("EveryOneMinute")
 check(wc.alarmTriggered == i0 + 1, "...and the unseen loss still rings on the next scan")
 wc.parts.Windshield.item = nil
 
-do -- ---- a thing off a rack (card #154): the client's word (rackTake) and what the server's own actions take ----
+do -- ---- things off a rack (card #154): the client's two words (rackTake, rackTaken) and what the server's own actions take ----
     local A = T.Armor
     local armed0 = F.online
     local own, shared, robber = F.player("rown"), F.player("rshared"), F.player("robber")
     F.online = { own, shared, robber }
-    local boxes, things = {}, 0
+    local things = 0
+    local function put(it, box) -- out of its box, into `box` (nil: nowhere, used up)
+        if it.box then for i, o in ipairs(it.box.list) do if o == it then table.remove(it.box.list, i) break end end end
+        it.box = box
+        if box then box.list[#box.list + 1] = it end
+    end
     local function thing(box)
         things = things + 1
-        local it = { id = things, box = box }
+        local it = { id = things }
         function it:getContainer() return self.box end
-        if box then box.list[#box.list + 1] = it end
+        put(it, box)
         return it
     end
-    local function drop(it) -- ItemContainer.Remove: out of the list, no container left
-        for i, o in ipairs(it.box.list) do if o == it then table.remove(it.box.list, i) break end end
-        it.box = nil
-    end
-    local function box(part, outer) -- outer: the box this bag lies in
+    local function drop(it) put(it, nil) end
+    local function box(part, outer, who) -- outer: the box this bag lies in
         local b = { list = {} }
         function b:getOutermostContainer() return outer or self end
         function b:getVehiclePart() return part end
         function b:getAcceptItemFunction() return self.accept end
         function b:getItems() return F.list(self.list) end
+        function b:getCharacter() if outer then return outer:getCharacter() end return who end
+        function b:getItemWithIDRecursiv(id)
+            assert(type(id) == "number", "Java takes an int")
+            for _, o in ipairs(self.list) do
+                if o.id == id then return o end
+                local it = o.inner and o.inner:getItemWithIDRecursiv(id)
+                if it then return it end
+            end
+        end
         return b
     end
     -- a car with a rack in `id`, armed by own; a plain trunk next to it
@@ -934,43 +945,116 @@ do -- ---- a thing off a rack (card #154): the client's word (rackTake) and what
         return c, c.parts[id].box
     end
     local function alerts() local n = 0 for _, m in ipairs(F.sent) do if m.cmd == "alert" then n = n + 1 end end return n end
+    local pocket = { [own] = box(nil, nil, own), [shared] = box(nil, nil, shared), [robber] = box(nil, nil, robber) }
+    -- one transfer as MP does it: the client's word, Java moves `got` of the things (default: all) to `to`, the client's second
+    local function take(who, c, id, list, got, to)
+        local ids = {}
+        for i, it in ipairs(list) do ids[i] = it.id end
+        cmds.rackTake(who, { vid = c:getId(), part = id, ids = ids })
+        for i, it in ipairs(list) do if i <= (got or #list) then put(it, to or pocket[who]) end end
+        cmds.rackTaken(who, {})
+    end
 
     for _, id in ipairs({ "TeslaRoofRack", "TeslaArmor", "TeslaHitchRack", "TeslaNextYearsRack" }) do
-        local c = racked(id)
+        local c, rack = racked(id)
         F.sent = {}
-        cmds.rackTake(own, { vid = c:getId(), part = id })
+        take(own, c, id, { thing(rack) })
         check(c.alarmTriggered == 0 and #F.sent == 0 and md(c).sentry ~= nil and S.rack[c:getId()] == nil,
             id .. ": the owner takes: quiet, sentry stays on, the stranger's turn not used up")
-        cmds.rackTake(robber, { vid = c:getId(), part = id })
+        take(robber, c, id, { thing(rack) })
         local a = F.lastSent("alert")
         check(c.alarmTriggered == 1 and a and a.to == "rown" and a.args.kind == "break" and a.args.what == "rack"
             and a.args.part == id and a.args.by == T.account(robber) and md(c).sentry ~= nil,
-            id .. ": a stranger takes: the alarm, the owner told who and from where, sentry stays on")
-        for _ = 1, 30 do cmds.rackTake(robber, { vid = c:getId(), part = id }) end
+            id .. ": a stranger takes the last thing: the alarm, the owner told who and from where, sentry stays on")
+        for _ = 1, 30 do take(robber, c, id, { thing(rack) }) end
         check(c.alarmTriggered == 1 and alerts() == 1, id .. ": 30 more things while it rings: the same one alert")
-        F.hours = F.hours + S.towHours() + 0.01
-        cmds.rackTake(robber, { vid = c:getId(), part = id })
-        check(c.alarmTriggered == 2 and alerts() == 2, id .. ": quiet again: the next one rings again")
+        F.hours = F.hours + S.towHours() - 0.001
+        take(robber, c, id, { thing(rack) })
+        F.hours = F.hours + 0.002
+        take(robber, c, id, { thing(rack) })
+        check(c.alarmTriggered == 2 and alerts() == 2, id .. ": quiet again: the next one rings again, one just before it or not")
         F.vehicles[c.id] = nil
     end
 
     local c, rack = racked("TeslaRoofRack")
     local vid = c:getId()
+    local trunk = c.parts.TruckBed.box
+    local id = "TeslaRoofRack"
+    local function reset() S.forget(vid); c.alarmTriggered, F.sent = 0, {} end
     local function quiet(label) check(c.alarmTriggered == 0 and alerts() == 0 and md(c).sentry ~= nil, label) end
-    F.sent = {}
-    cmds.rackTake(robber, { vid = vid, part = "TruckBed" })
-    cmds.rackTake(robber, { vid = vid, part = "NoSuchPart" })
-    cmds.rackTake(robber, { vid = vid, part = 7 })
-    cmds.rackTake(robber, { vid = vid })
-    cmds.rackTake(robber, { part = "TeslaRoofRack" })
-    quiet("rackTake: the trunk, a part it has not, no part, no car: nothing")
-    robber.dist = 11
-    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
-    robber.dist, robber.z = 2, 1
-    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
-    robber.z = nil
-    quiet("rackTake: 11 tiles off, or a floor up: nothing")
+    local function rang(label)
+        check(c.alarmTriggered == 1 and alerts() == 1 and F.lastSent("alert").args.part == id, label)
+        reset()
+    end
+    reset()
+    take(robber, c, id, { thing(rack), thing(rack) }, 0)
+    quiet("refused, or stopped in time: everything still lies there: nothing")
+    take(robber, c, id, { thing(rack), thing(rack) }, 1)
+    rang("a batch refused halfway: the first is gone: rings")
+    take(robber, c, id, { thing(rack) }, 1, trunk)
+    rang("into the same car's trunk: rings")
+    take(robber, c, id, { thing(rack) }, 1, box())
+    rang("onto the ground: rings")
+    take(robber, c, id, { thing(rack) }, 1, box(nil, pocket[robber]))
+    rang("into a bag he carries: rings")
+    take(robber, c, id, { thing(rack) }, 1, box(nil, rack))
+    quiet("into a bag on the same rack: nothing")
+    take(robber, c, id, { thing(rack) }, 1, pocket[own])
+    take(robber, c, id, { thing(rack) }, 1, box(nil, pocket[own]))
+    quiet("the owner was quicker, it is in his pocket or his bag: nothing")
+    local bagIt = thing(rack)
+    bagIt.inner = box(nil, rack)
+    take(robber, c, id, { thing(bagIt.inner) })
+    rang("out of a bag on the rack: rings")
+    local second = racked("TeslaArmor")
+    take(robber, c, id, { thing(rack) }, 1, second.parts.TeslaArmor.box)
+    rang("onto another car's rack: rings for the one it left")
+    check(second.alarmTriggered == 0, "...and not for the one it came to")
+    F.vehicles[second:getId()] = nil
+    -- the car's own spare key off its rack: not his leave to take it
+    local key = thing(rack)
+    cmds.rackTake(robber, { vid = vid, part = id, ids = { key.id } })
+    put(key, pocket[robber])
+    robber.keys[c:getKeyId()] = {}
+    cmds.rackTaken(robber, {})
+    rang("a stranger takes the spare key off the rack: rings")
+    take(robber, c, id, { thing(rack) })
+    quiet("...with that key he is one of the car's own from then on")
+    robber.keys[c:getKeyId()] = nil
+    -- words with nothing behind them
+    local lies = thing(rack)
+    cmds.rackTaken(robber, {})
+    cmds.rackTake(robber, { vid = vid, part = id })
+    cmds.rackTake(robber, { vid = vid, part = id, ids = 7 })
+    cmds.rackTaken(robber, {})
+    cmds.rackTake(robber, { vid = vid, part = id, ids = { 999, "x", {}, thing(trunk).id } })
+    cmds.rackTaken(robber, {})
+    for _, a in ipairs({ { vid = vid, part = "TruckBed" }, { vid = vid, part = "NoSuchPart" }, { vid = vid, part = 7 }, { vid = vid }, { part = id } }) do
+        a.ids = { lies.id }
+        cmds.rackTake(robber, a)
+        drop(lies); lies = thing(rack)
+        cmds.rackTaken(robber, {})
+    end
+    quiet("no things named, things that do not lie there, no rack, no car: nothing")
+    for _, o in ipairs({ { 11, nil }, { 2, 1 } }) do
+        robber.dist, robber.z = o[1], o[2]
+        take(robber, c, id, { thing(rack) })
+    end
+    robber.dist, robber.z = 2, nil
+    quiet("11 tiles off, or a floor up: nothing")
     check(#F.sent == 0, "...and no answer to a request the client sends by itself")
+    lies = thing(rack)
+    cmds.rackTake(robber, { vid = vid, part = id, ids = { lies.id } })
+    drop(lies)
+    local heir = F.player("heir")
+    function heir:getOnlineID() return robber:getOnlineID() end
+    cmds.rackTaken(heir, {})
+    cmds.rackTaken(robber, {})
+    quiet("another player's second word (he has the id now): nothing, and the first is used up")
+    local many = {}
+    for i = 1, 21 do many[i] = thing(rack) end
+    take(robber, c, id, many)
+    rang("21 named at once: rings once")
 
     -- VehicleManager: whoever may use the trunk may use the rack (CARGO); an unclaimed car's "yes" is nobody's leave
     local grant = { CARGO = true }
@@ -978,28 +1062,26 @@ do -- ---- a thing off a rack (card #154): the client's word (rackTake) and what
         if p == own then return true, "OWNER" end
         return p == shared and grant[code] == true, "MEMBER"
     end }
-    cmds.rackTake(shared, { vid = vid, part = "TeslaRoofRack" })
+    take(shared, c, id, { thing(rack) })
     quiet("shared CARGO: quiet")
     grant = { TOW = true, REPAIR = true, SALVAGE = true }
-    cmds.rackTake(shared, { vid = vid, part = "TeslaRoofRack" })
-    check(c.alarmTriggered == 1 and F.lastSent("alert").args.by == T.account(shared), "shared TOW, REPAIR, SALVAGE only: rings")
-    S.forget(vid)
+    take(shared, c, id, { thing(rack) })
+    check(F.lastSent("alert") and F.lastSent("alert").args.by == T.account(shared), "shared TOW, REPAIR, SALVAGE only...")
+    rang("...rings")
     MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
-    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
-    check(c.alarmTriggered == 2, "VehicleManager, unclaimed car: a stranger rings")
+    take(robber, c, id, { thing(rack) })
+    rang("VehicleManager, unclaimed car: a stranger rings")
     MinidoracatVehicleManagerAPI = nil
 
     -- a window broken with no event, not scanned yet: neither the owner's nor the stranger's haul swallows it
-    S.forget(vid)
     c.parts.Windshield:setCondition(40)
-    cmds.rackTake(own, { vid = vid, part = "TeslaRoofRack" })
-    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
-    check(c.alarmTriggered == 3, "windshield hit, not scanned: the haul rings for itself")
+    take(own, c, id, { thing(rack) })
+    take(robber, c, id, { thing(rack) })
+    check(c.alarmTriggered == 1, "windshield hit, not scanned: the haul rings for itself")
     F.fire("EveryOneMinute")
-    check(c.alarmTriggered == 4 and F.lastSent("alert").args.part == "Windshield", "...and the next scan still finds the windshield")
+    check(c.alarmTriggered == 2 and F.lastSent("alert").args.part == "Windshield", "...and the next scan still finds the windshield")
 
     -- the server's own actions (ISEquipHeavyItem.lua:59-64 and the like)
-    local function reset() S.forget(vid); c.alarmTriggered, F.sent = 0, {} end
     local function run(cls, name, a) return cls[name](setmetatable(a, { __index = cls })) end
     local bag = box(nil, rack) -- a bag on the rack
     for _, k in ipairs({ { ISEquipHeavyItem, "a generator into the hands" }, { ISGrabCorpseItem, "a corpse into the hands" },
@@ -1007,40 +1089,46 @@ do -- ---- a thing off a rack (card #154): the client's word (rackTake) and what
         reset()
         run(k[1], "complete", { character = robber, item = thing(rack) })
         quiet(k[2] .. ": refused, it still lies there: nothing")
-        run(k[1], "complete", { character = robber, item = thing(c.parts.TruckBed.box), taken = drop })
+        run(k[1], "complete", { character = robber, item = thing(trunk), taken = drop })
         quiet(k[2] .. " out of the trunk: nothing")
         run(k[1], "complete", { character = own, item = thing(rack), taken = drop })
         quiet(k[2] .. " by the owner: nothing")
-        local r = run(k[1], "complete", { character = robber, item = thing(bag), taken = drop })
-        check(r == true and c.alarmTriggered == 1 and F.lastSent("alert").args.part == "TeslaRoofRack",
-            k[2] .. " out of a bag on the rack, by a stranger: rings, vanilla's answer passed on")
+        check(run(k[1], "complete", { character = robber, item = thing(bag), taken = drop }) == true, k[2] .. ": vanilla's answer passed on")
+        rang(k[2] .. " out of a bag on the rack, by a stranger: rings")
     end
-    local trunk = c.parts.TruckBed.box
     for _, k in ipairs({ { ISHandcraftAction, "performRecipe", "crafting" }, { ISCraftAction, "complete", "an old-style recipe" },
         { ISBuildIsoEntity, "create", "building" } }) do
         reset()
         local lists = F.list({ trunk, rack, bag })
+        local logic = { getContainers = function() return lists end }
         local function act(who, used)
             local a = { character = who, containers = lists, used = used, taken = drop }
-            if k[1] == ISBuildIsoEntity then
-                a.containers, a.buildPanelLogic = nil, { getContainers = function() return lists end }
-            end
+            if k[1] == ISBuildIsoEntity then a.containers, a.buildPanelLogic = nil, logic end
+            if k[1] == ISHandcraftAction then a.containers, a.logic = F.list({}), logic end -- SP: the window's list, emptied since
             return run(k[1], k[2], a)
         end
-        thing(rack)
+        for _ = 1, 200 do thing(rack) end
         act(robber, { thing(trunk) })
         quiet(k[3] .. " beside an open rack, with things from the trunk: nothing")
+        act(robber, {})
+        quiet(k[3] .. " with a thing on the rack used in part, it still lies there: nothing")
         act(own, { thing(rack) })
         quiet(k[3] .. " with the rack's things, by the owner: nothing")
-        act(robber, { thing(rack), thing(rack) })
-        check(c.alarmTriggered == 1 and alerts() == 1, k[3] .. " with two of the rack's things, by a stranger: rings once")
+        act(robber, { thing(rack), thing(bag) })
+        rang(k[3] .. " with two of the rack's things, by a stranger: rings once")
     end
-    reset()
     run(ISHandcraftAction, "performRecipe", { character = robber })
     quiet("crafting with no boxes: nothing")
+    run(ISHandcraftAction, "performRecipe", { character = robber, containers = F.list({ rack }), used = { thing(rack) }, taken = drop })
+    rang("crafting without a logic (a mod's own call): its boxes: rings")
+    local other, rack2 = racked("TeslaArmor")
+    run(ISHandcraftAction, "performRecipe", { character = robber, containers = F.list({ rack, rack2 }), used = { thing(rack), thing(rack2) }, taken = drop })
+    check(c.alarmTriggered == 1 and other.alarmTriggered == 1 and alerts() == 2, "one recipe with things off two cars: each rings once")
+    F.vehicles[other:getId()] = nil
+    reset()
     md(c).sentry = nil
     run(ISEquipHeavyItem, "complete", { character = robber, item = thing(rack), taken = drop })
-    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    take(robber, c, id, { thing(rack) })
     check(c.alarmTriggered == 0 and #F.sent == 0, "sentry off: a stranger takes: nothing")
     F.vehicles[vid] = nil
     F.online = armed0
