@@ -21,6 +21,7 @@
     "IGUI_MinidoracatTesla_Sentry_BreakPart": "Часовой: снята деталь, сработала сигнализация",
     "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart": "Часовой: с прицепа снята деталь, сработала сигнализация",
     "IGUI_MinidoracatTesla_Sentry_BreakTow": "Часовой: машину взяли на буксир, сработала сигнализация",
+    "IGUI_MinidoracatTesla_Sentry_BreakRack": "Часовой: с внешнего багажника взяли вещь, сработала сигнализация",
     "IGUI_MinidoracatTesla_Sentry_BreakDoor": "Часовой: дверь открыта, сработала сигнализация",
     "IGUI_MinidoracatTesla_Sentry_LowBattery": "Режим часового выключен: заряд ниже 20%%",
     "IGUI_MinidoracatTesla_Camp_LowBattery": "Режим кемпинга выключен: заряд ниже %1%%",

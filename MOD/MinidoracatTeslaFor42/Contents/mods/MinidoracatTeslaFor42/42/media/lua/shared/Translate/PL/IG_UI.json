@@ -21,6 +21,7 @@
     "IGUI_MinidoracatTesla_Sentry_BreakPart": "Sentry: zdjęto część, włączony alarm",
     "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart": "Sentry: zdjęto część przyczepy, włączony alarm",
     "IGUI_MinidoracatTesla_Sentry_BreakTow": "Sentry: auto podpięte do holowania, włączony alarm",
+    "IGUI_MinidoracatTesla_Sentry_BreakRack": "Sentry: zabrano rzecz z zewnętrznego bagażnika, włączony alarm",
     "IGUI_MinidoracatTesla_Sentry_BreakDoor": "Sentry: otwarto drzwi, włączony alarm",
     "IGUI_MinidoracatTesla_Sentry_LowBattery": "Tryb Sentry wyłączony: akumulator poniżej 20%%",
     "IGUI_MinidoracatTesla_Camp_LowBattery": "Tryb kempingowy wyłączony: akumulator poniżej %1%%",

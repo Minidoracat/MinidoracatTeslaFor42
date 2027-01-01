@@ -243,6 +243,124 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     check(valid({ destContainer = bag, item = {} }) == true, "any other box: vanilla's answer")
     vanilla = false
     check(valid({ item = {} }) == false, "vanilla refuses (no destination): refused")
+
+    -- a thing off an armed car's rack: the taker's client tells the server (Sentry.lua rackTake), card #154
+    local states, ran = {}, {}
+    local doneWas, rejectedWas = isItemTransactionDone, isItemTransactionRejected
+    function isItemTransactionDone(id) return states[id] == nil or states[id] == "Done" end -- an id gone: both true
+    function isItemTransactionRejected(id) return states[id] == nil or states[id] == "Reject" end
+    local function fresh()
+        ISInventoryTransferAction = {
+            isValid = function() return true end,
+            perform = function(self) ran[#ran + 1] = "perform"; self.transactionId = 0; return "vanilla" end,
+            stop = function(self) ran[#ran + 1] = "stop" end,
+            transferItem = function(self, it)
+                ran[#ran + 1] = "transferItem"
+                if self.refuse then return end
+                for i, o in ipairs(self.srcContainer.things) do if o == it then table.remove(self.srcContainer.things, i) end end
+            end }
+        require = function() return true end
+        dofile(file)
+        require = real
+    end
+    local function boxOf(pt, outer)
+        local b = container(1, "box")
+        b.part = pt
+        function b:getOutermostContainer() return outer or self end
+        function b:contains(it) for _, o in ipairs(self.things) do if o == it then return true end end return false end
+        return b
+    end
+    local nextCar = 700
+    local function armed(id)
+        local tank = part("GasTank")
+        function tank:getContainerContentType() return "Electricity" end
+        tank.md.sentry = { by = "owner" }
+        local pt = part(id)
+        pt.slot, pt.box = true, boxOf(pt)
+        pt.box.accept = A.ACCEPT
+        local c = car({ tank, pt })
+        nextCar = nextCar + 1
+        local vid = nextCar
+        function c:getId() return vid end
+        return c, pt.box, tank
+    end
+    local robber = H.player({ name = "robber", num = 1 })
+    local pocket, floor = boxOf(), boxOf()
+    local n = #H.clientSent
+    local function sent() local m = #H.clientSent - n; n = #H.clientSent; return m end
+    local function go(src, dest, state, method)
+        states[-7] = state -- ids are signed bytes (Transaction.java:34,110-114)
+        return ISInventoryTransferAction[method or "perform"]({ character = robber, srcContainer = src, destContainer = dest,
+            transactionId = state == "none" and 0 or -7 })
+    end
+
+    H.side(true, false)
+    fresh()
+    for _, id in ipairs({ "TeslaRoofRack", "TeslaArmor", "TeslaHitchRack", "TeslaNextYearsRack" }) do
+        local c, rack = armed(id)
+        check(go(rack, pocket, "Done") == "vanilla" and sent() == 1, id .. ": taken, the server did it: one word, vanilla's own goes on")
+        local m = H.clientSent[#H.clientSent]
+        check(m.command == "rackTake" and m.player == robber and m.args.vid == c:getId() and m.args.part == id,
+            "...rackTake with the car and the rack, by the player who took it (split-screen)")
+    end
+    local c, rack, tank = armed("TeslaRoofRack")
+    local bag, trunk = boxOf(nil, rack), boxOf(part("TruckBed"))
+    local quiet = { { rack, pocket, "Reject", "refused by the server" }, { rack, pocket, nil, "an id the client has forgotten" },
+        { rack, pocket, "Accept", "not through yet" }, { rack, pocket, "none", "nothing to move (no id)" },
+        { pocket, rack, "Done", "put in" }, { rack, bag, "Done", "into a bag on the same rack" },
+        { bag, rack, "Done", "out of that bag onto the rack" }, { trunk, pocket, "Done", "out of the trunk" },
+        { floor, pocket, "Done", "off the ground" } }
+    for _, q in ipairs(quiet) do
+        for _, method in ipairs({ "perform", "stop" }) do
+            go(q[1], q[2], q[3], method)
+            check(sent() == 0, method .. ", " .. q[4] .. ": no word")
+        end
+    end
+    for _, q in ipairs({ { rack, floor, "onto the ground" }, { rack, trunk, "into the same car's trunk" }, { bag, pocket, "out of a bag on it" },
+        { rack, select(2, armed("TeslaRoofRack")), "onto another car's rack" } }) do
+        H.advanceMs(1000)
+        go(q[1], q[2], "Done")
+        check(sent() == 1, "off the rack " .. q[3] .. ": told")
+    end
+    H.advanceMs(1000)
+    go(rack, pocket, "Done", "stop")
+    check(sent() == 1, "stopped just after the server did it: told")
+    tank.md.sentry = nil
+    H.advanceMs(1000)
+    go(rack, pocket, "Done")
+    check(sent() == 0, "sentry off: no word")
+    tank.md.sentry = { by = "owner" }
+    local broken = A.rackOf
+    A.rackOf = function() error("boom") end
+    check(go(rack, pocket, "Done") == "vanilla", "an error in here never stops vanilla's transfer")
+    A.rackOf = broken
+    -- the busiest the real client gets: two armed cars' racks emptied in turn, a transfer every 100 ms for a minute
+    local _, rack2 = armed("TeslaArmor")
+    H.advanceMs(20000)
+    local from, times, got = #H.clientSent, {}, 0
+    for i = 1, 600 do
+        go(i % 2 == 0 and rack or rack2, pocket, "Done")
+        for _ = 1, sent() do times[#times + 1] = i * 100 end
+        got = got + (H.serve(from).rackTake or 0)
+        from = #H.clientSent
+        H.advanceMs(100)
+    end
+    local lim = T.CommandRate.LIMITS.rackTake
+    local most = H.busiest(times, lim.ms)
+    check(most <= 22 and most * 1.5 <= lim.max and got == #times, "two racks emptied at once: one word a second per car (busiest "
+        .. lim.ms / 1000 .. " s: " .. most .. "), none cut by the budget (" .. lim.max .. ")")
+
+    H.side(false, false)
+    fresh()
+    local _, srack = armed("TeslaRoofRack")
+    local it = {}
+    srack.things = { it }
+    n = #H.clientSent
+    ISInventoryTransferAction.transferItem({ character = robber, srcContainer = srack, destContainer = pocket, refuse = true }, it)
+    check(sent() == 0, "SP: vanilla did not move it: no word")
+    ISInventoryTransferAction.transferItem({ character = robber, srcContainer = srack, destContainer = pocket }, it)
+    check(sent() == 1 and #srack.things == 0, "SP: taken: told")
+    isItemTransactionDone, isItemTransactionRejected = doneWas, rejectedWas
     ISInventoryTransferAction = saved
     H.side(false, true)
 end

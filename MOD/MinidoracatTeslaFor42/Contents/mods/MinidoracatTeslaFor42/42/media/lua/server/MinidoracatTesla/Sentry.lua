@@ -1,8 +1,8 @@
 -- Sentry Mode (server). Two tiers (user decision 2026-10-23):
 --   touch (open door, unlock, unhitch a trailer): stranger -> headlights flash 3 times + owner notified; legit user ->
 --   disarm (an unhitch by a legit user changes nothing).
---   break (smash window, hotwire, uninstall part, tow; any window losing condition): stranger -> vanilla alarm;
---   sentry stays armed.
+--   break (smash window, hotwire, uninstall part, tow, a thing taken off a rack; any window losing condition):
+--   stranger -> vanilla alarm; sentry stays armed.
 -- No polling: standby drain is settled on events (arm/disarm, touch, break, plug-in, vehicle load). Windows hit with no
 -- event (weapons in SP, zombies, crashes) are found by one look a game minute at the armed, loaded cars (S.scan).
 -- The only OnTick is the flash, added for its 2.4 s and removed when the last flash ends.
@@ -219,6 +219,8 @@ local function vmSharedTouch(actor, vehicle, what, partId)
         codes = { "SALVAGE" }
     elseif (what == "door" or what == "unlock") and partId and T.LIDS[partId] and T.Liftgate and T.Liftgate.vmCodes then
         codes = T.Liftgate.vmCodes(partId)
+    elseif what == "rack" then
+        codes = T.Liftgate.vmCodes("TrunkDoor") -- a rack is cargo space like the trunk: VehicleManager asks CARGO for both
     else
         return false
     end
@@ -247,15 +249,8 @@ function S.onTouch(vehicle, actor, what, ...)
     T.Inbox.notify(s.by, T.Inbox.entry(vehicle, "touch", what, actor, partId))
 end
 
--- actor nil: a window found broken by the scan with nobody to blame (a crash, a zombie, a weapon in SP); the alert
--- names nobody (Inbox.entry). A legit actor (the owner fixing or smashing their own glass) only moves the baseline.
-function S.onBreak(vehicle, actor, what, ...)
-    local partId = ...
-    if not armedState(vehicle) then return end
-    S.settle(vehicle)
-    local s = armedState(vehicle)
-    if not s then return end
-    if actor and T.legit(actor, vehicle, s.by, true) then return S.markWindows(vehicle) end
+-- the vanilla alarm and the owner's alert
+local function ring(vehicle, s, actor, what, partId)
     -- triggerAlarm only rings when alarmed and not previouslyEntered; setAlarmed(true) clears the latter
     -- (BaseVehicle.java:9379-9384, 9406-9413). Sentry itself stays in modData, i.e. re-armed.
     vehicle:setAlarmed(true)
@@ -265,6 +260,18 @@ function S.onBreak(vehicle, actor, what, ...)
     T.log("sentry alarm vid=" .. vehicle:getId() .. " " .. what .. " by " .. (actor and actor:getUsername() or "-")
         .. " account=" .. tostring(actor and (T.account(actor) or "unverified") or "-"))
     T.Inbox.notify(s.by, T.Inbox.entry(vehicle, "break", what, actor, partId))
+end
+
+-- actor nil: a window found broken by the scan with nobody to blame (a crash, a zombie, a weapon in SP); the alert
+-- names nobody (Inbox.entry). A legit actor (the owner fixing or smashing their own glass) only moves the baseline.
+function S.onBreak(vehicle, actor, what, ...)
+    local partId = ...
+    if not armedState(vehicle) then return end
+    S.settle(vehicle)
+    local s = armedState(vehicle)
+    if not s then return end
+    if actor and T.legit(actor, vehicle, s.by, true) then return S.markWindows(vehicle) end
+    ring(vehicle, s, actor, what, partId)
     S.markWindows(vehicle) -- this hit is the new baseline: the next scan does not count it again
 end
 
@@ -369,9 +376,10 @@ S.lastHit = {} -- vehicle id -> { account = T.account, at = world hour }: the la
 S.HIT_HOURS = 2 / 60 -- the server's own PlayerHitVehicle pass may take more glass later with no event: same player
 S.tow = {}     -- vehicle id -> world hour of the last tow report (attachTrailer below)
 S.unhook = {}  -- vehicle id -> world hour of the last unhitch report (onUnhook below)
+S.rack = {}    -- vehicle id -> world hour of the last report of a thing off a rack (S.onRack below)
 
 -- per-car memory keyed by id (ids are reused, VehicleIDMap.java:49-62): cleared on arm, disarm, load, leaving the list
-function S.forget(id) S.lastHit[id], S.tow[id], S.unhook[id] = nil, nil, nil end
+function S.forget(id) S.lastHit[id], S.tow[id], S.unhook[id], S.rack[id] = nil, nil, nil, nil end
 
 -- SP: vanilla's smash breaks the glass mid-swing in Java (SmashWindowState.java:120-125) and complete (our hook, with
 -- the name) runs after the animation. A scan in between would ring once more naming nobody: skip the car until then.
@@ -547,6 +555,89 @@ local function unhooked(player)
         end
     end
 end
+
+-- A thing off a rack or roof basket (A.rackOf) by a stranger: the break tier (user 2027-01-02). They have no lid, so
+-- putting in and looking stay quiet: the trunk too reports its lid, never what goes through it. A legit user, and
+-- VehicleManager's CARGO, take and put as they like: sentry stays on (no disarm: they opened nothing, like onUnhook).
+-- Once per car per S.towHours() like the tow, or emptying a rack would push everything else out of the owner's inbox
+-- (Inbox.lua keeps 20). Never touches the window baseline: a broken window not scanned yet still rings.
+function S.onRack(vehicle, actor, partId)
+    local s = armedState(vehicle)
+    if not s then return end
+    local id, t = vehicle:getId(), now()
+    if S.rack[id] and t - S.rack[id] < S.towHours() then return end
+    if T.legit(actor, vehicle, s.by, true) or vmSharedTouch(actor, vehicle, "rack", nil) then return end
+    S.settle(vehicle)
+    s = armedState(vehicle)
+    if not s then return end
+    S.rack[id] = t
+    ring(vehicle, s, actor, "rack", partId)
+end
+
+-- MP moves things between boxes in Java alone, no Lua event (Transaction.java, TransactionManager.java:52-89): the
+-- taker's own client says so once the server has done it (client RackTransfer.lua). Who he is and what he may is looked
+-- up here. shortcut: a modified client can keep quiet, as it can with a vanilla car lock; upgrade when the engine gets
+-- a server event for it.
+T.ServerCommands.rackTake = function(player, args)
+    local v = T.commandVehicle(player, args, nil, true)
+    local part = v and type(args.part) == "string" and v:getPartById(args.part)
+    if part and T.Armor.rackOf(part:getItemContainer()) == part then S.onRack(v, player, args.part) end
+end
+
+-- What takes things straight out of a rack on the server itself: generators and corpses (into the hands), a crafting
+-- station's slot, crafting and building (they use up what lies in the boxes around). Note what lies there before, see
+-- what is gone after: their result does not tell (ISItemSlotAddAction.lua:70-81 returns true for a full slot). A thing
+-- used in part stays where it is: nothing taken.
+local function note(held, box, ...)
+    local one = ...
+    local part, rack = T.Armor.rackOf(box)
+    if not part or not armedState(part:getVehicle()) then return end
+    if one then held[1] = { one, part, rack } return end
+    local items = box:getItems()
+    for i = 0, items:size() - 1 do held[#held + 1] = { items:get(i), part, rack } end
+end
+local function gone(actor, held)
+    local told = {}
+    for _, h in ipairs(held) do
+        local part = h[2]
+        if not told[part] then
+            local _, rack = T.Armor.rackOf(h[1]:getContainer())
+            if rack ~= h[3] then
+                told[part] = true
+                S.onRack(part:getVehicle(), actor, part:getId())
+            end
+        end
+    end
+end
+local function watch(cls, name, before)
+    local orig = cls and cls[name]
+    if not orig then
+        T.log("sentry rack hook missing " .. name)
+        return
+    end
+    cls[name] = function(self, ...)
+        local held = {}
+        local ok, err = pcall(before, self, held)
+        if not ok then T.log("sentry rack hook " .. name .. " before error " .. tostring(err)) end
+        local r = orig(self, ...)
+        if #held > 0 then
+            ok, err = pcall(gone, self.character, held)
+            if not ok then T.log("sentry rack hook " .. name .. " error " .. tostring(err)) end
+        end
+        return r
+    end
+end
+local function itsItem(a, held) if a.item then note(held, a.item:getContainer(), a.item) end end
+local function itsBoxes(a, held)
+    local boxes = a.buildPanelLogic and a.buildPanelLogic:getContainers() or a.containers
+    for i = 0, boxes and boxes:size() - 1 or -1 do note(held, boxes:get(i)) end
+end
+watch(ISEquipHeavyItem, "complete", itsItem)
+watch(ISGrabCorpseItem, "complete", itsItem)
+watch(ISItemSlotAddAction, "complete", itsItem)
+watch(ISHandcraftAction, "performRecipe", itsBoxes) -- from complete in MP, perform in SP (ISHandcraftAction.lua:177-215)
+watch(ISCraftAction, "complete", itsBoxes) -- old-style recipes of other mods
+watch(ISBuildIsoEntity, "create", itsBoxes)
 
 -- Vanilla "vehicle" commands, after vanilla handled them (server/Vehicles/VehicleCommands.lua loads before this file);
 -- read only, never refused. VehicleManager's gate (shared, first) empties args and sets vehicle / vehicleA / vehicleB

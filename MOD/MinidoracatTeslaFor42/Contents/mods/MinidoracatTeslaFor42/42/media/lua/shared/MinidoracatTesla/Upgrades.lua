@@ -132,6 +132,12 @@ function A.box(part)
     if box then box:setAcceptItemFunction(A.ACCEPT) end
     part:setContainerCapacity(open and part:getInventoryItem():getMaxCapacity() or 0)
 end
+-- the rack or roof basket a container is, or lies in (a bag in a bag too), and its outer box; nil: some other box.
+-- Known by the accept test A.box gives each of them, so a new rack counts with no list to add it to
+function A.rackOf(container)
+    local box = container and (container:getOutermostContainer() or container) -- ItemContainer.java:3633-3651
+    if box and box:getAcceptItemFunction() == A.ACCEPT then return box:getVehiclePart(), box end
+end
 
 -- Model 3 / Y / Y L / S: the bar's roof basket holds things. Their scripts give TeslaArmor a container of 0: an empty
 -- slot stays shut and sizes to 0 on both sides (BaseVehicle.java:8439-8453, VehiclePart.java:208-213). The Outer kit

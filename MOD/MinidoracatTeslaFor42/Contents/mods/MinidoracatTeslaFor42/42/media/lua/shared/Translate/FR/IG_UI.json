@@ -21,6 +21,7 @@
     "IGUI_MinidoracatTesla_Sentry_BreakPart": "Sentinelle : pièce retirée, alarme déclenchée",
     "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart": "Sentinelle : pièce de la remorque retirée, alarme déclenchée",
     "IGUI_MinidoracatTesla_Sentry_BreakTow": "Sentinelle : véhicule attelé pour remorquage, alarme déclenchée",
+    "IGUI_MinidoracatTesla_Sentry_BreakRack": "Sentinelle : objet pris sur le porte-bagages, alarme déclenchée",
     "IGUI_MinidoracatTesla_Sentry_BreakDoor": "Sentinelle : une portière a été ouverte, alarme déclenchée",
     "IGUI_MinidoracatTesla_Sentry_LowBattery": "Mode Sentinelle désactivé : batterie sous 20 %%",
     "IGUI_MinidoracatTesla_Camp_LowBattery": "Mode Camping désactivé : batterie sous %1 %%",

@@ -94,6 +94,21 @@ end
 for _, n in ipairs({ "ISOpenVehicleDoor", "ISUnlockVehicleDoor", "ISSmashWindow", "ISHotwireVehicle",
     "ISUninstallVehiclePart", "ISInstallVehiclePart" }) do action(n) end
 
+-- The ones that take things out of boxes on the server (Sentry.lua watch): `taken` takes `item`, or each of `used`.
+-- The crafting and building ones answer nothing, as vanilla's.
+for n, m in pairs({ ISEquipHeavyItem = "complete", ISGrabCorpseItem = "complete", ISItemSlotAddAction = "complete",
+    ISHandcraftAction = "performRecipe", ISCraftAction = "complete", ISBuildIsoEntity = "create" }) do
+    local cls = _G[n] or {}
+    if not cls.takes then -- once: this file runs again for each test, Sentry.lua's wrap stays outside
+        local before = cls[m]
+        cls.takes, cls[m] = true, function(self)
+            for _, it in ipairs(self.taken and (self.used or { self.item }) or {}) do self.taken(it) end
+            if before then return before(self) end
+        end
+        _G[n] = cls
+    end
+end
+
 -- the world around a car: F.zombies["x,y"] = true puts a zombie on that square (Sentry.trusted); no other squares
 F.zombies = {}
 set("getCell", function()

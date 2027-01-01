@@ -21,6 +21,7 @@
     "IGUI_MinidoracatTesla_Sentry_BreakPart": "Wächter: Teil entfernt, Alarm ausgelöst",
     "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart": "Wächter: Anhängerteil entfernt, Alarm ausgelöst",
     "IGUI_MinidoracatTesla_Sentry_BreakTow": "Wächter: Auto an Abschleppfahrzeug gehängt, Alarm ausgelöst",
+    "IGUI_MinidoracatTesla_Sentry_BreakRack": "Wächter: Gegenstand vom Gepäckträger genommen, Alarm ausgelöst",
     "IGUI_MinidoracatTesla_Sentry_BreakDoor": "Wächter: Tür aufgezogen, Alarm ausgelöst",
     "IGUI_MinidoracatTesla_Sentry_LowBattery": "Wächter-Modus aus: Batterie unter 20 %%",
     "IGUI_MinidoracatTesla_Camp_LowBattery": "Camp-Modus aus: Batterie unter %1 %%",

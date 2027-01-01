@@ -887,6 +887,165 @@ F.fire("EveryOneMinute")
 check(wc.alarmTriggered == i0 + 1, "...and the unseen loss still rings on the next scan")
 wc.parts.Windshield.item = nil
 
+do -- ---- a thing off a rack (card #154): the client's word (rackTake) and what the server's own actions take ----
+    local A = T.Armor
+    local armed0 = F.online
+    local own, shared, robber = F.player("rown"), F.player("rshared"), F.player("robber")
+    F.online = { own, shared, robber }
+    local boxes, things = {}, 0
+    local function thing(box)
+        things = things + 1
+        local it = { id = things, box = box }
+        function it:getContainer() return self.box end
+        if box then box.list[#box.list + 1] = it end
+        return it
+    end
+    local function drop(it) -- ItemContainer.Remove: out of the list, no container left
+        for i, o in ipairs(it.box.list) do if o == it then table.remove(it.box.list, i) break end end
+        it.box = nil
+    end
+    local function box(part, outer) -- outer: the box this bag lies in
+        local b = { list = {} }
+        function b:getOutermostContainer() return outer or self end
+        function b:getVehiclePart() return part end
+        function b:getAcceptItemFunction() return self.accept end
+        function b:getItems() return F.list(self.list) end
+        return b
+    end
+    -- a car with a rack in `id`, armed by own; a plain trunk next to it
+    local function racked(id)
+        local c = F.track(F.vehicle({ pct = 80 }))
+        for _, n in ipairs({ id, "TruckBed" }) do
+            local p = { md = {} }
+            function p:getId() return n end
+            function p:getVehicle() return c end
+            function p:getWindow() return nil end
+            function p:getCondition() return 100 end
+            function p:getModData() return self.md end
+            function p:getItemContainer() return self.box end
+            p.box = box(p)
+            c.parts[n] = p
+            c.order[#c.order + 1] = p
+        end
+        c.parts[id].box.accept = A.ACCEPT
+        own.keys[c:getKeyId()] = {}
+        cmds.sentryArm(own, { vid = c:getId() })
+        check(md(c).sentry ~= nil, "rack " .. id .. ": armed")
+        return c, c.parts[id].box
+    end
+    local function alerts() local n = 0 for _, m in ipairs(F.sent) do if m.cmd == "alert" then n = n + 1 end end return n end
+
+    for _, id in ipairs({ "TeslaRoofRack", "TeslaArmor", "TeslaHitchRack", "TeslaNextYearsRack" }) do
+        local c = racked(id)
+        F.sent = {}
+        cmds.rackTake(own, { vid = c:getId(), part = id })
+        check(c.alarmTriggered == 0 and #F.sent == 0 and md(c).sentry ~= nil and S.rack[c:getId()] == nil,
+            id .. ": the owner takes: quiet, sentry stays on, the stranger's turn not used up")
+        cmds.rackTake(robber, { vid = c:getId(), part = id })
+        local a = F.lastSent("alert")
+        check(c.alarmTriggered == 1 and a and a.to == "rown" and a.args.kind == "break" and a.args.what == "rack"
+            and a.args.part == id and a.args.by == T.account(robber) and md(c).sentry ~= nil,
+            id .. ": a stranger takes: the alarm, the owner told who and from where, sentry stays on")
+        for _ = 1, 30 do cmds.rackTake(robber, { vid = c:getId(), part = id }) end
+        check(c.alarmTriggered == 1 and alerts() == 1, id .. ": 30 more things while it rings: the same one alert")
+        F.hours = F.hours + S.towHours() + 0.01
+        cmds.rackTake(robber, { vid = c:getId(), part = id })
+        check(c.alarmTriggered == 2 and alerts() == 2, id .. ": quiet again: the next one rings again")
+        F.vehicles[c.id] = nil
+    end
+
+    local c, rack = racked("TeslaRoofRack")
+    local vid = c:getId()
+    local function quiet(label) check(c.alarmTriggered == 0 and alerts() == 0 and md(c).sentry ~= nil, label) end
+    F.sent = {}
+    cmds.rackTake(robber, { vid = vid, part = "TruckBed" })
+    cmds.rackTake(robber, { vid = vid, part = "NoSuchPart" })
+    cmds.rackTake(robber, { vid = vid, part = 7 })
+    cmds.rackTake(robber, { vid = vid })
+    cmds.rackTake(robber, { part = "TeslaRoofRack" })
+    quiet("rackTake: the trunk, a part it has not, no part, no car: nothing")
+    robber.dist = 11
+    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    robber.dist, robber.z = 2, 1
+    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    robber.z = nil
+    quiet("rackTake: 11 tiles off, or a floor up: nothing")
+    check(#F.sent == 0, "...and no answer to a request the client sends by itself")
+
+    -- VehicleManager: whoever may use the trunk may use the rack (CARGO); an unclaimed car's "yes" is nobody's leave
+    local grant = { CARGO = true }
+    MinidoracatVehicleManagerAPI = { canUse = function(p, _, code)
+        if p == own then return true, "OWNER" end
+        return p == shared and grant[code] == true, "MEMBER"
+    end }
+    cmds.rackTake(shared, { vid = vid, part = "TeslaRoofRack" })
+    quiet("shared CARGO: quiet")
+    grant = { TOW = true, REPAIR = true, SALVAGE = true }
+    cmds.rackTake(shared, { vid = vid, part = "TeslaRoofRack" })
+    check(c.alarmTriggered == 1 and F.lastSent("alert").args.by == T.account(shared), "shared TOW, REPAIR, SALVAGE only: rings")
+    S.forget(vid)
+    MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    check(c.alarmTriggered == 2, "VehicleManager, unclaimed car: a stranger rings")
+    MinidoracatVehicleManagerAPI = nil
+
+    -- a window broken with no event, not scanned yet: neither the owner's nor the stranger's haul swallows it
+    S.forget(vid)
+    c.parts.Windshield:setCondition(40)
+    cmds.rackTake(own, { vid = vid, part = "TeslaRoofRack" })
+    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    check(c.alarmTriggered == 3, "windshield hit, not scanned: the haul rings for itself")
+    F.fire("EveryOneMinute")
+    check(c.alarmTriggered == 4 and F.lastSent("alert").args.part == "Windshield", "...and the next scan still finds the windshield")
+
+    -- the server's own actions (ISEquipHeavyItem.lua:59-64 and the like)
+    local function reset() S.forget(vid); c.alarmTriggered, F.sent = 0, {} end
+    local function run(cls, name, a) return cls[name](setmetatable(a, { __index = cls })) end
+    local bag = box(nil, rack) -- a bag on the rack
+    for _, k in ipairs({ { ISEquipHeavyItem, "a generator into the hands" }, { ISGrabCorpseItem, "a corpse into the hands" },
+        { ISItemSlotAddAction, "into a crafting station's slot" } }) do
+        reset()
+        run(k[1], "complete", { character = robber, item = thing(rack) })
+        quiet(k[2] .. ": refused, it still lies there: nothing")
+        run(k[1], "complete", { character = robber, item = thing(c.parts.TruckBed.box), taken = drop })
+        quiet(k[2] .. " out of the trunk: nothing")
+        run(k[1], "complete", { character = own, item = thing(rack), taken = drop })
+        quiet(k[2] .. " by the owner: nothing")
+        local r = run(k[1], "complete", { character = robber, item = thing(bag), taken = drop })
+        check(r == true and c.alarmTriggered == 1 and F.lastSent("alert").args.part == "TeslaRoofRack",
+            k[2] .. " out of a bag on the rack, by a stranger: rings, vanilla's answer passed on")
+    end
+    local trunk = c.parts.TruckBed.box
+    for _, k in ipairs({ { ISHandcraftAction, "performRecipe", "crafting" }, { ISCraftAction, "complete", "an old-style recipe" },
+        { ISBuildIsoEntity, "create", "building" } }) do
+        reset()
+        local lists = F.list({ trunk, rack, bag })
+        local function act(who, used)
+            local a = { character = who, containers = lists, used = used, taken = drop }
+            if k[1] == ISBuildIsoEntity then
+                a.containers, a.buildPanelLogic = nil, { getContainers = function() return lists end }
+            end
+            return run(k[1], k[2], a)
+        end
+        thing(rack)
+        act(robber, { thing(trunk) })
+        quiet(k[3] .. " beside an open rack, with things from the trunk: nothing")
+        act(own, { thing(rack) })
+        quiet(k[3] .. " with the rack's things, by the owner: nothing")
+        act(robber, { thing(rack), thing(rack) })
+        check(c.alarmTriggered == 1 and alerts() == 1, k[3] .. " with two of the rack's things, by a stranger: rings once")
+    end
+    reset()
+    run(ISHandcraftAction, "performRecipe", { character = robber })
+    quiet("crafting with no boxes: nothing")
+    md(c).sentry = nil
+    run(ISEquipHeavyItem, "complete", { character = robber, item = thing(rack), taken = drop })
+    cmds.rackTake(robber, { vid = vid, part = "TeslaRoofRack" })
+    check(c.alarmTriggered == 0 and #F.sent == 0, "sentry off: a stranger takes: nothing")
+    F.vehicles[vid] = nil
+    F.online = armed0
+end
+
 -- ---- client: inbox pull goes out on the first OnTick, not inside OnGameStart (family pitfalls.md
 -- "MP client 不可在 OnGameStart 直接送 sendClientCommand"; tesla-sentry-1023b lost the pull this way) ----
 if H and H.stub and H.clientSent then
@@ -933,6 +1092,13 @@ if H and H.stub and H.clientSent then
         car = "MinidoracatTesla_ModelY" })
     check(bcard and bcard.title:find("Sentry_BreakDoor", 1, true),
         "client card: broken cabin door pulled open has Sentry_BreakDoor title")
+    local rk = T.ParkUI.card({ kind = "break", what = "rack", part = "TeslaRoofRack", by = "thief", car = "MinidoracatTesla_Cybercab" })
+    local bk = T.ParkUI.card({ kind = "break", what = "rack", part = "TeslaArmor", by = "thief", car = "MinidoracatTesla_ModelY" })
+    local kit = T.ParkUI.card({ kind = "break", what = "part", part = "TeslaArmor", car = "MinidoracatTesla_ModelY" })
+    check(rk and rk.title:find("Sentry_BreakRack", 1, true) and rk.detail:find("IGUI_VehiclePartTeslaRoofRack", 1, true)
+        and rk.detail:find("Sentry_ByPlayer", 1, true) and bk.detail:find("Part_RoofBasket", 1, true)
+        and kit.detail:find("IGUI_VehiclePartTeslaArmor", 1, true),
+        "client card: off a rack has its title, the rack and the taker; the bull bar kit's box is the roof basket there only")
     getTextManager, getTexture = oldTM, oldTex
     getSpecificPlayer = oldGSP
 end

@@ -21,6 +21,7 @@
     "IGUI_MinidoracatTesla_Sentry_BreakPart": "哨兵：零件被拆，警报响起",
     "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart": "哨兵：拖车的零件被拆，警报响起",
     "IGUI_MinidoracatTesla_Sentry_BreakTow": "哨兵：车子被挂上拖车，警报响起",
+    "IGUI_MinidoracatTesla_Sentry_BreakRack": "哨兵：架上的东西被拿走，警报响起",
     "IGUI_MinidoracatTesla_Sentry_BreakDoor": "哨兵：车门被拉开，警报响起",
     "IGUI_MinidoracatTesla_Sentry_LowBattery": "哨兵模式已关闭：电量低于 20%%",
     "IGUI_MinidoracatTesla_Camp_LowBattery": "露营模式已关闭：电量低于 %1%%",

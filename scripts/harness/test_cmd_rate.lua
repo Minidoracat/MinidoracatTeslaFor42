@@ -3,7 +3,7 @@
 -- back starts over; SP and unknown commands are left alone. The real client's busiest minute through it (H.serve) is
 -- in test_sound_remote (motor), test_phone_app (the app), test_liftgate (car picture), test_hud (charge card),
 -- test_seat_pose (seat), test_keys (walk-away lock, key sweep, key card taps, pairing), test_tow_link (towAsk),
--- test_trailer_doors (trailerDoors) and test_trailer_lock (trailerLock);
+-- test_trailer_doors (trailerDoors), test_trailer_lock (trailerLock) and test_upgrades (rackTake);
 -- the fridge's fridgeFoodPull (no row, `default`) is played here.
 local check = H.check
 local T = MinidoracatTesla

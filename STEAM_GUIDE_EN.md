@@ -628,23 +628,25 @@ Whoever armed Sentry (not always the vehicle's owner) is told about everything b
 [tr][td]A smashed window, hotwiring, removed parts, or a stranger opening a cabin door whose lock is broken[/td][td]Sounds the vanilla alarm[/td][/tr]
 [tr][td]Hitting a Cybertruck window (3 hits to break)[/td][td]Sounds the alarm on every hit; the first two notices say the window was struck[/td][/tr]
 [tr][td]A window broken by zombies, a crash or a weapon[/td][td]Sounds the alarm within about a game minute; at once for a weapon hit in multiplayer[/td][/tr]
+[tr][td]A stranger takes something off a roof rack, the Roof Basket or a rack at the back[/td][td]Sounds the alarm; the notice says which rack and who took it[/td][/tr]
 [tr][td]Someone uses the vanilla tow hitch to hook the car to a trailer or behind another car[/td][td]Sounds the alarm; the notice says "car hooked up to a tow"[/td][/tr]
 [tr][td]Someone unhitches or takes away the trailer the Tesla is towing[/td][td]Flashes the lights, no alarm; the notice names who did it[/td][/tr]
 [tr][td]Someone takes a part off the trailer the Tesla is towing[/td][td]The truck sounds the alarm[/td][/tr]
 [/table]
 [list]
-[*] [b]It does not repeat forever[/b]: while the alarm sounds (about 13 game minutes by default), hooking up and unhitching set the same car off only once.
+[*] [b]It does not repeat forever[/b]: while the alarm sounds (about 13 game minutes by default), hooking up, unhitching and taking things off a rack each set the same car off only once.
 [*] [b]Smashing a window from the V radial menu, or touching your trailer[/b]: the notice gives the name if the game can verify it, otherwise it says "unverified player".
 [*] [b]Weapon hits on a window[/b]: in multiplayer the player is named only when they are the only one at the car (same floor, no other player or zombie within about 4 tiles, not split screen, an identifiable login).
 [*] [b]Zombies, crashes and anything else[/b]: no name is given, so nobody is blamed by mistake.
+[*] [b]Racks[/b]: crafting or building straight from what lies on the rack counts as taking it. Putting things in or just looking does not set it off.
 [*] [b]What does not set it off[/b]: a trailer that comes loose by itself, fitting a new window in worse condition, and another car hitting your parked one in multiplayer (a parked car takes no damage).
 [/list]
 [h3]Who counts as the owner[/h3]
 [list]
 [*] [b]Owners[/b]: whoever turned it on, and anyone carrying this car's key, key card or phone key.
 [*] [b]An owner hooks it up[/b]: Sentry simply turns off, no alarm.
-[*] [b]An owner unhitches the trailer[/b]: nothing goes off and Sentry stays on.
-[*] [b]Cars claimed in Vehicle Manager[/b]: only the Ride permission counts as an owner. Players with only Trunk, Repair, Salvage or Tow can use what is shared with them without turning Sentry off, flashing the lights or sending a notice.
+[*] [b]An owner unhitches the trailer or uses a rack[/b]: nothing goes off and Sentry stays on.
+[*] [b]Cars claimed in Vehicle Manager[/b]: only the Ride permission counts as an owner. Players with only Trunk (racks included), Repair, Salvage or Tow can use what is shared with them without turning Sentry off, flashing the lights, sounding the alarm or sending a notice.
 [/list]
 === 🧰 Camp Mode
 {{img:app-camp.gif}}
@@ -783,7 +785,7 @@ Each rack fits its own car only, and new cars come without one. Tools, theft and
 [list]
 [*] [b]Roof Basket[/b]: it comes with the Bull Bar Kit, and a car that already wore the kit before the update has it without refitting. The Reinforcement Kit has no basket.
 [*] [b]From inside the car[/b]: you cannot reach a rack or the Roof Basket; get out first.
-[*] [b]No lock[/b]: anyone can take things from them, even on a locked car, and Sentry Mode does not react.
+[*] [b]No lock[/b]: anyone can take things from them, even on a locked car. With Sentry Mode on, a stranger who does sets off the alarm, and whoever armed it is told.
 [*] [b]Cars claimed in Vehicle Manager[/b]: taking things out or putting them in follows the Trunk permission, but do not count on it as theft protection. Removing one needs Salvage.
 [*] [b]Fitting and removing a rack[/b]: stand at the back of a Model X or Roadster, and at the front left door of the others.
 [*] [b]Model X Hitch Rack[/b]: while it is fitted, the rear hitch takes no trailer and the car cannot be towed by its rear. It cannot be fitted while something is on the rear hitch. Being towed by the front still works.

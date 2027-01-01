@@ -157,7 +157,8 @@ local TITLE = {
         hitch = "IGUI_MinidoracatTesla_Sentry_TouchHitch" },
     ["break"] = { door = "IGUI_MinidoracatTesla_Sentry_BreakDoor", window = "IGUI_MinidoracatTesla_Sentry_BreakWindow", windowHit = "IGUI_MinidoracatTesla_Sentry_BreakWindowHit",
         hotwire = "IGUI_MinidoracatTesla_Sentry_BreakHotwire", part = "IGUI_MinidoracatTesla_Sentry_BreakPart",
-        trailerPart = "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart", tow = "IGUI_MinidoracatTesla_Sentry_BreakTow" },
+        trailerPart = "IGUI_MinidoracatTesla_Sentry_BreakTrailerPart", tow = "IGUI_MinidoracatTesla_Sentry_BreakTow",
+        rack = "IGUI_MinidoracatTesla_Sentry_BreakRack" },
     lowBattery = { sentry = "IGUI_MinidoracatTesla_Sentry_LowBattery", camp = "IGUI_MinidoracatTesla_Camp_LowBattery",
         fridge = "IGUI_MinidoracatTesla_Fridge_LowBattery",
         powershare = "IGUI_MinidoracatTesla_Powershare_LowBattery", -- powershare: %1 = its discharge limit
@@ -173,7 +174,8 @@ function UI.card(e)
     local bits = {}
     if e.car and e.car ~= "" then bits[#bits + 1] = getText("IGUI_VehicleName" .. e.car) end
     if e.part then
-        local pk = "IGUI_VehiclePart" .. e.part
+        local pk = e.what == "rack" and e.part == "TeslaArmor" and "IGUI_MinidoracatTesla_Part_RoofBasket" -- PartNames.lua
+            or "IGUI_VehiclePart" .. e.part
         -- events are always a Tesla's (Core.lua T.partNameKey; e.car = the script name without "Base."); a trailerPart
         -- is a part of what that Tesla tows, which the record does not name: vanilla's part name, right for the Semi's
         -- trailer and vanilla cars (a towed Tesla's battery and motor read as vanilla's too, sentry-camp.md)
