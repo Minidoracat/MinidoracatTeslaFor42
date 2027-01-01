@@ -35,6 +35,7 @@ Calling the car and self-driving need three optional mods: AutoDrive, MiniMap an
 [b]Added the mod mid-save and can't find a Tesla?[/b] Apart from the Semi, they only appear in places you have not visited yet, so try another parking lot.
 [b]Does it work with a 3D view mod?[/b] Yes, with Project Viewpoint: you see the cabin when you sit in the car. The charge cable does not show in the 3D view.
 [b]Can I fit the Bull Bar Kit and the Reinforcement Kit together?[/b] No, pick one. The bull bar takes more damage but weighs more.
+[b]Do the kits help against Project Crossed?[/b] In single-player, yes: the infected wear the kit down before a window breaks, which buys you about 10 to 20 seconds. Keep the doors locked. Multiplayer is unchanged.
 [b]Does a wrecked battery catch fire?[/b] No, it only loses condition; at 0% you need a new one.
 
 [h2]➕ Also included[/h2]

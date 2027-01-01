@@ -151,6 +151,7 @@ local TIP_OPEN, TIP_CLOSE = "IGUI_MinidoracatTesla_Tip_DoorOpen", "IGUI_Minidora
 local TIP_WING_UP, TIP_WING_DOWN = "IGUI_MinidoracatTesla_Tip_WingUp", "IGUI_MinidoracatTesla_Tip_WingDown" -- raised, not opened
 local TIP_ON, TIP_OFF = "IGUI_MinidoracatTesla_Tip_PowerOn", "IGUI_MinidoracatTesla_Tip_PowerOff"
 local TIP_CHARGE = "IGUI_MinidoracatTesla_Tip_ChargeStatus"
+local TIP_LOCK, TIP_UNLOCK = "ContextMenu_Lock_Doors", "ContextMenu_Unlock_Doors" -- vanilla's words for the same action (V menu)
 
 -- ---------------------------------------------------------------- quad list helpers
 local function quad(self, sx, sy, sw, sh, x, y, w, h, c, a)
@@ -1020,6 +1021,7 @@ function HUD:buildRight()
     end
     self.batX = not fly and boxX or nil
     self.batY, self.batW, self.batH = boxY, R - boxX, boxH
+    self.lockX, self.lockW = boxX, pctX - 3 * S - boxX -- the padlock end of that box, asked before batAt
 
     local chgNow = st.chg == 1
     spr(self, cell, cellX, ry + 4 * S, chgNow and C.ok or C.text2, 1)
@@ -1246,7 +1248,7 @@ function HUD:prerender()
     end
 end
 
--- hover help over dock keys, power key, battery/air readout, charge pill or car picture door zones (zero allocation)
+-- hover help over dock keys, power key, padlock, battery/air readout, charge pill or car picture door zones (zero allocation)
 function HUD:render()
     if not self.keyX or not self:isMouseOver() then return end
     local mx, my = self:getMouseX(), self:getMouseY()
@@ -1277,6 +1279,9 @@ function HUD:render()
     local ax = self.airX
     if ax and mx >= ax and mx < ax + self.airW and my >= self.airY and my < self.airY + self.airH then
         return HUD.drawTip(self, nil, ax, self.airY, self.airW, self.airH, self.airTip)
+    end
+    if self:lockAt(mx, my) then
+        return HUD.drawTip(self, self.st.locked and TIP_UNLOCK or TIP_LOCK, self.lockX, self.batY, self.lockW, self.batH)
     end
     if self:batAt(mx, my) then
         return HUD.drawTip(self, TIP_CHARGE, self.batX, self.batY, self.batW, self.batH)
@@ -1337,6 +1342,10 @@ function HUD:powerAt(x, y)
     return self.pwrX ~= nil and x >= self.pwrX and x <= self.pwrX + self.pwrS and y >= self.pwrY and y <= self.pwrY + self.pwrS
 end
 
+function HUD:lockAt(x, y)
+    return self.lockX ~= nil and x >= self.lockX and x < self.lockX + self.lockW and y >= self.batY and y <= self.batY + self.batH
+end
+
 function HUD:batAt(x, y)
     return self.batX ~= nil and x >= self.batX and x <= self.batX + self.batW and y >= self.batY and y <= self.batY + self.batH
 end
@@ -1348,16 +1357,31 @@ function HUD:msgCardAt(x, y)
 end
 
 function HUD:onMouseDown(x, y)
-    return self:keyAt(x, y) ~= nil or self:powerAt(x, y) or self:batAt(x, y) or self:msgCardAt(x, y) or self:zoneAt(x, y) ~= nil
+    -- pressed on the padlock too: it moves as the percent gets shorter (100 -> 99), under a press meant for the charge
+    self.lockDown = self:lockAt(x, y)
+    return self:keyAt(x, y) ~= nil or self:powerAt(x, y) or self.lockDown or self:batAt(x, y) or self:msgCardAt(x, y)
+        or self:zoneAt(x, y) ~= nil
 end
 
+function HUD:onMouseUpOutside() self.lockDown = nil end
+
 function HUD:onMouseUp(x, y)
-    local p, v = self.character, self.vehicle
+    local p, v, lockDown = self.character, self.vehicle, self.lockDown
+    self.lockDown = nil
     if not p or not v then return false end
     local i = self:keyAt(x, y)
     if not i then
         if self:powerAt(x, y) then
             HUD.togglePower(p, v)
+            return true
+        end
+        if self:lockAt(x, y) then
+            -- as vanilla's button (ISVehicleDashboard.lua:519-523; its action runs on the server in MP, Liftgate.lua adds
+            -- the lids), but by the padlock's state: vanilla's unlocks first whenever any passenger door is locked
+            if lockDown and getGameSpeed() ~= 0 then
+                if getGameSpeed() > 1 then setGameSpeed(1) end
+                ISVehiclePartMenu.onLockDoors(p, v, not T.lockState(v))
+            end
             return true
         end
         if self:batAt(x, y) or self:msgCardAt(x, y) then
