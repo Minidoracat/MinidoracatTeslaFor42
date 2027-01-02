@@ -218,9 +218,24 @@ function L.glassLast(vehicle)
     p:setModelVisible("Glass", true)
 end
 
+-- { Open, Close } sounds of the parts in L.PARTS. Lua cannot read the anim's sound (VehicleScript.Anim is not exposed),
+-- so these repeat the vehicle scripts: change both together (test_liftgate.lua compares the ones the mod's scripts set).
+local DOOR_SOUND = { "VehicleDoorOpenStandard", "VehicleDoorCloseStandard" }
+local HOOD_SOUND = { "VehicleHoodOpen", "VehicleHoodClose" }
+local TRUNK_SOUND = { "VehicleTrunkOpenStandard", "VehicleTrunkCloseStandard" }
+local FALCON_SOUND = { "MinidoracatTesla_FalconOpen", "MinidoracatTesla_FalconClose" }
+function L.sound(vehicle, id, open)
+    local spec, s = T.spec(vehicle), TRUNK_SOUND -- TrunkDoor, TrunkTonneau, SoftTop, TeslaWing
+    if id == "EngineDoor" then s = HOOD_SOUND
+    elseif id:find("^DoorRear") and spec and spec.falcon then s = FALCON_SOUND
+    elseif id:find("^Door") then s = DOOR_SOUND end
+    return s[open and 1 or 2]
+end
+
 -- every client that has the car loaded: part anim (no-op until the part has a model anim,
--- BaseVehicle.java:2012-2048) and, with `sound`, the anim's sound from the vehicle script (template TrunkDoor:
--- VehicleTrunkOpenStandard / VehicleTrunkCloseStandard; BaseVehicle.java:2090-2097)
+-- BaseVehicle.java:2012-2048) and, with `sound`, the anim's sound on the car. Not playPartSound: on an MP client it
+-- also sends the sound to everyone near (FMODSoundEmitter.java:404-416), and each of them already plays its own, so
+-- the door sounded once per player near it (issue #31)
 if not isServer() then
     T.ClientCommands = T.ClientCommands or {}
     T.ClientCommands.partAnim = function(args)
@@ -230,7 +245,7 @@ if not isServer() then
         local anim = args.open and "Open" or "Close"
         v:playPartAnim(part, anim)
         L.localSwing(v, part, args.open == true)
-        if args.sound then v:playPartSound(part, getPlayer(), anim) end
+        if args.sound then v:playSoundImpl(L.sound(v, args.part, args.open), nil) end
     end
     -- L.syncShell's hue from the server. A swing this client still plays keeps its bit (shellTick too): the server
     -- times its clear on its own OnTick clock, which runs ahead of the clients' (E2E tesla-glass-1102-mp-y-e: cleared on

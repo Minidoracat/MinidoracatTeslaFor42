@@ -65,7 +65,7 @@ local function truck(o)
     function v:areAllDoorsLocked() return self.cabinLocked == true end
     function v:toggleLockedDoor(part) if not part.door.broken then part.door.locked = false end end
     function v:playPartAnim() end
-    function v:playPartSound() end
+    function v:playSoundImpl() end
     v.gate, v.cover = door(v, "TrunkDoor"), door(v, "TrunkTonneau")
     door(v, "EngineDoor")
     v.bed = { getArea = function() return "TruckBed" end, getId = function() return "TruckBed" end }

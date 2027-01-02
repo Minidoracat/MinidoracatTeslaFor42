@@ -42,7 +42,7 @@ end
 
 local function car(o)
     local v = H.vehicle(o)
-    v.anims, v.doorTx, v.order = {}, 0, {}
+    v.anims, v.sounds, v.doorTx, v.order = {}, {}, 0, {}
     local models = { getModelCount = function() return 1 end }
     for _, id in ipairs({ "TrunkDoor", "DoorFrontLeft", "DoorRearLeft", "EngineDoor" }) do
         local door = { open = false, locked = id == "TrunkDoor", broken = false }
@@ -87,7 +87,7 @@ local function car(o)
     end
     function v:areAllDoorsLocked() return self.cabinLocked end
     function v:playPartAnim(part, anim) self.anims[#self.anims + 1] = part.id .. ":" .. anim end
-    function v:playPartSound(part, p, anim) self.sound = anim end
+    function v:playSoundImpl(name) self.sounds[#self.sounds + 1] = name end -- no playPartSound: it relays (issue #31)
     return v
 end
 
@@ -112,12 +112,37 @@ check(L.FLIP.open == 0 and L.FLIP.close == 1, "a bit flips as the opening swing 
 cmd(driver, { vid = v:getId(), part = "TrunkDoor" })
 local d = v.parts.TrunkDoor.door
 check(d.open and not d.locked and v.doorTx == 1, "driver, parked, locked: unlocked, opened, door synced")
-check(v.anims[1] == "TrunkDoor:Open" and v.sound == "Open", "SP: client handler played the Open anim and its sound")
+check(v.anims[1] == "TrunkDoor:Open" and #v.sounds == 1 and v.sounds[1] == "VehicleTrunkOpenStandard",
+    "SP: client handler played the Open anim and its sound once")
 check(math.floor(v:getColorHue()) == 16 and H.near(v:getColorHue() - 16, 0.69, 1e-6) and not v.colorTx
     and H.count("OnTick") == ticks,
     "opened: tailgate bit 16 at once (its window from the tailgate as it swings), paint hue kept, no transmitColorHSV, no OnTick")
 cmd(driver, { vid = v:getId(), part = "TrunkDoor" })
-check(not d.open and v.anims[2] == "TrunkDoor:Close", "second press closes")
+check(not d.open and v.anims[2] == "TrunkDoor:Close" and v.sounds[2] == "VehicleTrunkCloseStandard", "second press closes")
+do -- L.sound repeats what the mod's vehicle scripts give an Open / Close anim
+    local dir, seen = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/scripts/vehicles/", 0
+    for name in pairs(T.Specs) do
+        local f = assert(io.open(dir .. name:gsub("^Base%.", "") .. ".txt", "r"))
+        local part, anim
+        for line in f:lines() do
+            part, anim = line:match("^%s*part (%S+)") or part, line:match("^%s*anim (%S+)") or anim
+            local sound = line:match("^%s*sound = ([%w_]+),")
+            if sound and (anim == "Open" or anim == "Close") then
+                for id in pairs(L.PARTS) do
+                    if id:find("^" .. part:gsub("%*", ".*") .. "$") then
+                        seen = seen + 1
+                        local got = L.sound({ getScriptName = function() return name end }, id, anim == "Open")
+                        check(got == sound, name .. " " .. id .. " " .. anim .. ": " .. sound .. " (got " .. got .. ")")
+                    end
+                end
+            end
+        end
+        f:close()
+    end
+    check(L.sound({ getScriptName = function() return "Base.CarNormal" end }, "DoorRearLeft", true) == "VehicleDoorOpenStandard",
+        "a late partAnim whose vehicle id now is a vanilla car: no error")
+    check(seen == 10, "the scripts' own door sounds: falcon doors, tonneau, soft top, wing (" .. seen .. ")")
+end
 -- Model Y TrunkDoor: T.doorSwing = 3.6 / 2.5 = 1.44 reference clip s -> 108 ticks at 1x
 local trunkN = swingTicks(v, "TrunkDoor")
 check(trunkN == 108, "Model Y TrunkDoor swing = 108 ticks at 1x (got " .. trunkN .. ")")
