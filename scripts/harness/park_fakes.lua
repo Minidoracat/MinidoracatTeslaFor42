@@ -66,8 +66,18 @@ ModData.getOrCreate = ModData.getOrCreate or function(k) moddata[k] = moddata[k]
 
 -- Java ArrayList stand-in
 function F.list(t)
-    return { size = function() return #t end, get = function(_, i) return t[i + 1] end }
+    local list = { size = function() return #t end, get = function(_, i) return t[i + 1] end }
+    function list:equals(o)
+        for i = 1, math.max(#t, o:size()) do if t[i] ~= o:get(i - 1) then return false end end
+        return true
+    end
+    return list
 end
+set("ArrayList", { new = function(from) -- of a list: a copy
+    local t = {}
+    for i = 1, from:size() do t[i] = from:get(i - 1) end
+    return F.list(t)
+end })
 F.online = {}
 set("getOnlinePlayers", function() return F.list(F.online) end)
 

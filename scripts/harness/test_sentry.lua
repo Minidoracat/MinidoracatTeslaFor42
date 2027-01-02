@@ -1055,6 +1055,70 @@ do -- ---- things off a rack (card #154): the client's two words (rackTake, rack
     for i = 1, 21 do many[i] = thing(rack) end
     take(robber, c, id, many)
     rang("21 named at once: rings once")
+    -- two batches: each second word speaks for its own first
+    local function first(who, n, it) cmds.rackTake(who, { vid = vid, part = id, ids = { it.id }, n = n }) return it end
+    local a, b = first(robber, 1, thing(rack)), nil
+    put(a, pocket[robber])
+    b = first(robber, 2, thing(rack))
+    cmds.rackTaken(robber, { n = 1 })
+    quiet("the second word of the batch before comes in late: nothing yet")
+    put(b, pocket[robber])
+    cmds.rackTaken(robber, { n = 2 })
+    rang("...and its own word still finds the batch under way")
+    first(robber, 3, thing(rack))
+    put(b, rack); put(b, trunk) -- as the owner's transfer does
+    cmds.rackTaken(robber, { n = 4 })
+    quiet("a second word whose first was dropped: not the batch before's business")
+    a = first(robber, 5, thing(rack))
+    put(a, trunk) -- refused: the owner was quicker, into the trunk; the client sends no second word (test_upgrades.lua)
+    first(robber, 6, thing(rack))
+    cmds.rackTaken(robber, { n = 6 })
+    quiet("a refused batch is forgotten with the next one")
+    -- sentry switched while a heavy thing is on its way
+    for _, q in ipairs({ { robber, "a stranger", 1 }, { own, "the owner", 0 } }) do
+        cmds.sentryDisarm(own, { vid = vid })
+        check(md(c).sentry == nil, "disarmed")
+        a = first(q[1], 7, thing(rack))
+        cmds.sentryArm(own, { vid = vid })
+        put(a, pocket[q[1]])
+        cmds.rackTaken(q[1], { n = 7 })
+        check(c.alarmTriggered == q[3] and alerts() == q[3], "sentry on before the thing left the rack, " .. q[2] .. ": " .. (q[3] == 1 and "rings" or "nothing"))
+        reset()
+    end
+    a = first(robber, 8, thing(rack))
+    put(a, pocket[robber])
+    cmds.sentryDisarm(own, { vid = vid })
+    cmds.rackTaken(robber, { n = 8 })
+    a = first(robber, 9, thing(rack))
+    check(c.alarmTriggered == 0 and #F.sent == 0, "sentry off by the second word: nothing")
+    cmds.sentryArm(own, { vid = vid })
+    a = first(robber, 10, thing(rack))
+    put(a, pocket[robber])
+    cmds.sentryDisarm(own, { vid = vid })
+    cmds.sentryArm(own, { vid = vid })
+    cmds.rackTaken(robber, { n = 10 })
+    quiet("off and on again since: not the new arming's business")
+
+    -- SP (client/RackTransfer.lua): the same two functions around vanilla's move
+    local real, saved = require, ISInventoryTransferAction
+    ISInventoryTransferAction = { transferItem = function(self, it)
+        if it.box == self.srcContainer then put(it, self.destContainer) end
+        return "vanilla"
+    end }
+    require = function() return true end
+    dofile("MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/RackTransfer.lua")
+    require = real
+    local onIt = box(nil, rack)
+    for _, q in ipairs({ { robber, rack, pocket[robber], true, "a stranger takes" }, { own, rack, pocket[own], false, "the owner takes" },
+        { robber, pocket[robber], rack, false, "a stranger puts in" }, { robber, rack, onIt, false, "into a bag on the same rack" },
+        { robber, onIt, rack, false, "out of that bag onto the rack" }, { robber, onIt, pocket[robber], true, "out of that bag into the pocket" } }) do
+        local it = thing(q[2])
+        check(ISInventoryTransferAction.transferItem({ character = q[1], srcContainer = q[2], destContainer = q[3] }, it) == "vanilla" and it.box == q[3], "SP, " .. q[5] .. ": moved")
+        if q[4] then rang("...rings") else quiet("...nothing") end
+    end
+    ISInventoryTransferAction.transferItem({ character = robber, srcContainer = rack, destContainer = pocket[robber] }, thing(trunk))
+    quiet("SP: gone from the rack before his turn came (the other player of a split screen): nothing")
+    ISInventoryTransferAction = saved
 
     -- VehicleManager: whoever may use the trunk may use the rack (CARGO); an unclaimed car's "yes" is nobody's leave
     local grant = { CARGO = true }
@@ -1110,8 +1174,22 @@ do -- ---- things off a rack (card #154): the client's two words (rackTake, rack
         for _ = 1, 200 do thing(rack) end
         act(robber, { thing(trunk) })
         quiet(k[3] .. " beside an open rack, with things from the trunk: nothing")
-        act(robber, {})
+        local sand = thing(rack)
+        sand.uses = 2
+        local function use(it) -- ItemUser.java:49-116: the last use leaves an empty one in its place
+            it.uses = it.uses - 1
+            if it.uses == 0 then thing(it.box); put(it, nil) end
+        end
+        local function act2(who) run(k[1], k[2], { character = who, containers = lists, buildPanelLogic = logic, used = { sand }, taken = use }) end
+        act2(robber)
+        check(sand.uses == 1 and sand.box == rack, "a sandbag used in part")
         quiet(k[3] .. " with a thing on the rack used in part, it still lies there: nothing")
+        local many0 = #rack.list
+        act2(robber)
+        check(sand.box == nil and #rack.list == many0, "its last use: an empty one lies there instead")
+        rang(k[3] .. " with the last of it: rings")
+        run(k[1], k[2], { character = robber, containers = lists, buildPanelLogic = logic, used = { 1 }, taken = function() thing(rack) end })
+        quiet(k[3] .. " that leaves a thing more on the rack: nothing")
         act(own, { thing(rack) })
         quiet(k[3] .. " with the rack's things, by the owner: nothing")
         act(robber, { thing(rack), thing(bag) })

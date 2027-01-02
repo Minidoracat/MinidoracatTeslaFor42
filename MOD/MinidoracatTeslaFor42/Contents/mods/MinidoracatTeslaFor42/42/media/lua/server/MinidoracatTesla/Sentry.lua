@@ -575,21 +575,28 @@ local function onRack(vehicle, actor, partId)
 end
 
 -- `items` are about to leave `box`. Who may is asked now: the car's spare key may be one of them, and would be his leave
--- once he has it. nil: no rack, sentry off, or he may. rackCheck, after: did one leave the rack (a thing used in part
--- or refused still lies there), and not with somebody else who was quicker
+-- once he has it. nil: no rack, or he may. rackCheck, after: did one leave the rack, and not with somebody else who was
+-- quicker. A heavy thing takes seconds: sentry switched on meanwhile counts (who may is asked then), another arming
+-- since does not
 function S.rackHold(actor, box, items)
     local part, rack = T.Armor.rackOf(box)
-    local v = part and part:getVehicle()
-    local s = v and armedState(v)
-    if not s or mayRack(v, actor, s) then return nil end
-    return { actor = actor, vehicle = v, part = part:getId(), rack = rack, items = items }
+    if not part then return nil end
+    local v = part:getVehicle()
+    local s = armedState(v)
+    if s and mayRack(v, actor, s) then return nil end
+    return { actor = actor, vehicle = v, part = part:getId(), rack = rack, items = items, s = s }
 end
 function S.rackCheck(h)
+    local s = armedState(h.vehicle)
+    if not s or h.s and h.s ~= s then return end
     for _, it in ipairs(h.items) do
         local box = it:getContainer()
         local _, rack = T.Armor.rackOf(box)
         local who = box and box:getCharacter() -- through bags (ItemContainer.java:3339-3358)
-        if rack ~= h.rack and (not who or who == h.actor) then return onRack(h.vehicle, h.actor, h.part) end
+        if rack ~= h.rack and (not who or who == h.actor) then
+            if h.s or not mayRack(h.vehicle, h.actor, s) then onRack(h.vehicle, h.actor, h.part) end
+            return
+        end
     end
 end
 
@@ -607,31 +614,43 @@ T.ServerCommands.rackTake = function(player, args)
     local box = part and part:getItemContainer()
     local h = box and type(args.ids) == "table" and S.rackHold(player, box, {})
     if not h then return end
+    h.n = args.n
     for i = 1, BATCH do
         local it = type(args.ids[i]) == "number" and box:getItemWithIDRecursiv(args.ids[i]) -- ItemContainer.java:3137
         if it then h.items[#h.items + 1] = it end
     end
     taking[id] = h
 end
-T.ServerCommands.rackTaken = function(player)
+T.ServerCommands.rackTaken = function(player, args)
     local id = player:getOnlineID()
     local h = taking[id]
+    if not h or h.n ~= args.n then return end -- late, or its first word never came: not about this batch
     taking[id] = nil
-    if h and h.actor == player then S.rackCheck(h) end -- the id may be a new player's by now
+    if h.actor == player then S.rackCheck(h) end -- the id may be a new player's by now
 end
 
 -- What takes things straight out of a rack on the server itself: generators and corpses (into the hands), a crafting
--- station's slot, crafting and building (they use up what lies in the boxes around). Count what lies in each rack
--- before and after: their result does not tell (ISItemSlotAddAction.lua:70-81 returns true for a full slot). A thing
--- used in part stays where it is: nothing taken.
+-- station's slot, crafting and building (they use up what lies in the boxes around). Compare each rack's list before
+-- and after: their result does not tell (ISItemSlotAddAction.lua:70-81 returns true for a full slot), nor does a count
+-- (the last of a sandbag leaves an empty bag in its place, ItemUser.java:49-116). A thing used in part stays where it
+-- is: nothing taken. Copied and compared in Java: a rack can hold hundreds.
 local function note(held, box)
     local part = T.Armor.rackOf(box)
-    if part and armedState(part:getVehicle()) then held[#held + 1] = { part = part, box = box, n = box:getItems():size() } end
+    if part and armedState(part:getVehicle()) then
+        held[#held + 1] = { part = part, box = box, was = ArrayList.new(box:getItems()) }
+    end
+end
+local function left(h)
+    if h.was:equals(h.box:getItems()) then return false end
+    for i = 0, h.was:size() - 1 do
+        if h.was:get(i):getContainer() ~= h.box then return true end
+    end
+    return false
 end
 local function gone(actor, held)
     for _, h in ipairs(held) do
         local v = h.part:getVehicle()
-        local s = h.box:getItems():size() < h.n and armedState(v)
+        local s = left(h) and armedState(v)
         if s and not mayRack(v, actor, s) then onRack(v, actor, h.part:getId()) end
     end
 end

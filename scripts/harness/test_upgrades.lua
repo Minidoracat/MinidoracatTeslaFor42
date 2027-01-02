@@ -248,12 +248,17 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     -- after that it is over, whatever became of it; the server looks for itself (test_sentry.lua)
     local holdWas, checkWas = T.Sentry.rackHold, T.Sentry.rackCheck
     local calls, nextId = {}, 0
+    local state, fits = {}, true -- transaction id -> as the client last heard; none, or let go of: yes to both (TransactionManager.java:362-368)
+    isItemTransactionConsistent = function(it, src, dest, extra, p) assert(it and src and dest and p and extra == nil); return fits end
+    isItemTransactionRejected = function(id) return state[id] == nil or state[id] == "reject" end
+    isItemTransactionDone = function(id) return state[id] == nil or state[id] == "done" end
     local function fresh()
         createItemTransaction = function(p, items, src, dest)
             calls[#calls + 1] = { "create", p, items, src, dest, sent = #H.clientSent }
+            if nextId ~= 0 then state[nextId] = "done" end
             return nextId
         end
-        removeItemTransaction = function(id, cancelled) calls[#calls + 1] = { "remove", id, cancelled, sent = #H.clientSent } end
+        removeItemTransaction = function(id, cancelled) state[id] = nil; calls[#calls + 1] = { "remove", id, cancelled, sent = #H.clientSent } end
         ISInventoryTransferAction = { isValid = function() return true end, transferItem = function(self, it) calls[#calls + 1] = { "move", self, it } return "vanilla" end }
         require = function() return true end
         dofile(file)
@@ -265,7 +270,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
         function b:getOutermostContainer() return outer or self end
         return b
     end
-    local function thing(id) return { getID = function() return id end } end
+    local function thing(id, box) return { getID = function() return id end, getContainer = function() return box end } end
     local nextCar = 700
     local function carrying(id)
         local pt = part(id)
@@ -285,6 +290,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     H.side(true, false)
     fresh()
     n = #H.clientSent
+    local last
     for _, id in ipairs({ "TeslaRoofRack", "TeslaArmor", "TeslaHitchRack", "TeslaNextYearsRack" }) do
         local c, rack = carrying(id)
         for _, cancelled in ipairs({ false, true }) do
@@ -295,10 +301,13 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
             local m, v = H.clientSent[#H.clientSent], calls[#calls]
             check(m.command == "rackTake" and m.player == robber and m.args.vid == c:getId() and m.args.part == id and #m.args.ids == 2
                 and m.args.ids[1] == 31 and m.args.ids[2] == 32, "...rackTake: the car, the rack, the things, by the player who takes (split-screen)")
+            local batch = m.args.n
             check(v[2] == robber and v[3] == items and v[4] == rack and v[5] == pocket and v.sent == from + 1, "...before vanilla's own request, which goes out as it was")
             removeItemTransaction(-7, cancelled)
             m, v = H.clientSent[#H.clientSent], calls[#calls]
-            check(sent() == 1 and m.command == "rackTaken" and m.player == robber and v[2] == -7 and v[3] == cancelled and v.sent == from + 1,
+            check(type(batch) == "number" and batch ~= last, "...a number of its own")
+            last = batch
+            check(sent() == 1 and m.command == "rackTaken" and m.args.n == batch and m.player == robber and v[2] == -7 and v[3] == cancelled and v.sent == from + 1,
                 "..." .. (cancelled and "stopped" or "over") .. ": rackTaken, after vanilla's own word to the server")
             removeItemTransaction(-7, true)
             check(sent() == 0, "...once")
@@ -319,11 +328,17 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
         { rack, select(2, carrying("TeslaRoofRack")), "onto another car's rack" } }) do
         check(go(q[1], q[2]) == 2, "off the rack " .. q[3] .. ": told")
     end
-    nextId = 0
-    check(createItemTransaction(robber, { thing(1) }, rack, pocket) == 0 and sent() == 1, "refused by vanilla's client at once (id 0)...")
-    removeItemTransaction(0, true)
-    check(sent() == 0, "...is never over")
-    nextId = 5
+    nextId, fits = 0, false
+    for _ = 1, 200 do createItemTransaction(robber, { thing(1) }, rack, pocket); removeItemTransaction(0, false) end
+    check(calls[#calls - 1][1] == "create" and sent() == 0, "no room: vanilla's client tries the next thing each frame (id 0): no word")
+    nextId, fits = 5, true
+    for s, q in pairs({ reject = { 1, "the server says no (somebody was quicker): no second word" }, request = { 2, "stopped before any answer: told" },
+        accept = { 2, "stopped halfway: told" }, done = { 2, "done: told" }, gone = { 2, "timed out, off the client's list: told" } }) do
+        createItemTransaction(robber, { thing(1) }, rack, pocket)
+        state[5] = s ~= "gone" and s or nil
+        removeItemTransaction(5, s ~= "done")
+        check(sent() == q[1], q[2])
+    end
     local broken, was = A.rackOf, #calls
     A.rackOf = function() error("boom") end
     check(createItemTransaction(robber, { thing(1) }, rack, pocket) == 5 and #calls == was + 1, "an error in here never stops vanilla's transfer")
@@ -353,7 +368,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     local held, seen = {}, nil
     T.Sentry.rackHold = function(who, box, items) calls[#calls + 1] = { "hold", who, box, items } return seen end
     T.Sentry.rackCheck = function(h) calls[#calls + 1] = { "check", h } end
-    local it = thing(9)
+    local it = thing(9, rack)
     for _, h in ipairs({ false, held }) do
         calls, seen = {}, h or nil
         check(ISInventoryTransferAction.transferItem({ character = robber, srcContainer = rack, destContainer = pocket }, it) == "vanilla", "SP: vanilla's answer passed on")

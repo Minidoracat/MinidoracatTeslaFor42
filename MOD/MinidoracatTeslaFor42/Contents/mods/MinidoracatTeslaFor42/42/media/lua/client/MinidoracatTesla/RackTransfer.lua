@@ -18,7 +18,10 @@ end
 if not isClient() then -- SP: the server's files are loaded here too
     local transferItem = ISInventoryTransferAction.transferItem
     function ISInventoryTransferAction:transferItem(item)
-        local held = quietly(T.Sentry.rackHold, self.character, self.srcContainer, { item })
+        -- not in its box any more (the other player of a split screen was quicker): vanilla plays the action out and
+        -- moves nothing (ISInventoryTransferAction.lua:38-41,632-641)
+        local held = item:getContainer() == self.srcContainer
+            and quietly(T.Sentry.rackHold, self.character, self.srcContainer, { item })
         local r = transferItem(self, item)
         if held then quietly(T.Sentry.rackCheck, held) end
         return r
@@ -28,33 +31,44 @@ end
 
 -- MP: every transfer between boxes goes through these two globals, a batch at a time (ISInventoryTransferAction.lua:313,
 -- 456,509,526). The first word goes before the transfer, while the things still lie there; the second after the client
--- let go of it, done, refused, stopped or timed out: whether anything left is for the server to see. A client may have
--- stopped one the server had just done, and a batch refused halfway has moved its first half (Transaction.java:122-129).
-local told = {} -- transaction id -> who is taking
+-- let go of it, done, stopped or timed out: whether anything left is for the server to see. A client may have stopped
+-- one the server had just done, and a batch that failed halfway has moved its first half (Transaction.java:122-129; the
+-- client is not told, it times out). `n` pairs the two: words can come in out of turn (PacketTypes.java: ClientCommand
+-- is reliable, not ordered).
+local told, batches = {}, 0 -- transaction id -> { who = the taker, n = which batch of this client's }
 local function tell(player, items, src, dest)
     local part, rack = A.rackOf(src)
     if not part or not items then return end
     local _, to = A.rackOf(dest)
     if to == rack then return end -- from a bag to the rack it lies on, or back
     local ids = {}
-    for i, it in ipairs(items) do ids[i] = it:getID() end
-    T.request(player, "rackTake", { vid = part:getVehicle():getId(), part = part:getId(), ids = ids })
-    return player
+    for i, it in ipairs(items) do
+        -- vanilla's own look just before it asks (TransactionManager.java:388-394). No: nothing goes out, and with a full
+        -- box it tries the next thing each frame (ISInventoryTransferAction.lua:163,526)
+        if not isItemTransactionConsistent(it, src, dest, nil, player) then return end
+        ids[i] = it:getID()
+    end
+    batches = batches + 1
+    T.request(player, "rackTake", { vid = part:getVehicle():getId(), part = part:getId(), ids = ids, n = batches })
+    return { who = player, n = batches }
 end
 local create, remove = createItemTransaction, removeItemTransaction
 function createItemTransaction(character, items, src, dest)
-    local who = quietly(tell, character, items, src, dest)
+    local batch = quietly(tell, character, items, src, dest)
     local id = create(character, items, src, dest)
-    if id ~= 0 then told[id] = who end -- 0: refused here, nothing was asked for
+    if id ~= 0 then told[id] = batch end -- 0: refused here, nothing was asked for
     return id
 end
 function removeItemTransaction(id, cancelled)
-    remove(id, cancelled)
-    local who = id and told[id]
-    if who then
+    local batch = id and told[id]
+    if batch then
         told[id] = nil
-        quietly(T.request, who, "rackTaken", {})
+        -- the server said no: nothing of it moved (ItemTransactionPacket.java:157-173), and what is off the rack by now
+        -- somebody else took. One that timed out is off the list, which answers yes to both (TransactionManager.java:362-368)
+        if isItemTransactionRejected(id) and not isItemTransactionDone(id) then batch = nil end
     end
+    remove(id, cancelled)
+    if batch then quietly(T.request, batch.who, "rackTaken", { n = batch.n }) end
 end
 
 local isValid = ISInventoryTransferAction.isValid
