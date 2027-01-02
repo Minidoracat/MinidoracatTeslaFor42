@@ -635,10 +635,10 @@ Whoever armed Sentry (not always the vehicle's owner) is told about everything b
 [/table]
 [list]
 [*] [b]It does not repeat forever[/b]: while the alarm sounds (about 13 game minutes by default), hooking up, unhitching and taking things off a rack each set the same car off only once.
-[*] [b]Smashing a window from the V radial menu, or touching your trailer[/b]: the notice gives the name if the game can verify it, otherwise it says "unverified player".
+[*] [b]Smashing a window from the V radial menu, touching your trailer, or taking things off a rack[/b]: the notice gives the name if the game can verify it, otherwise it says "unverified player".
 [*] [b]Weapon hits on a window[/b]: in multiplayer the player is named only when they are the only one at the car (same floor, no other player or zombie within about 4 tiles, not split screen, an identifiable login).
 [*] [b]Zombies, crashes and anything else[/b]: no name is given, so nobody is blamed by mistake.
-[*] [b]Racks[/b]: crafting or building straight from what lies on the rack counts as taking it. Putting things in or just looking does not set it off.
+[*] [b]Racks[/b]: crafting or building that uses up a whole item lying on the rack counts as taking it. Using only part of one, putting things in or just looking does not set it off.
 [*] [b]What does not set it off[/b]: a trailer that comes loose by itself, fitting a new window in worse condition, and another car hitting your parked one in multiplayer (a parked car takes no damage).
 [/list]
 [h3]Who counts as the owner[/h3]

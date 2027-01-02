@@ -105,5 +105,20 @@ H.side(true, false)
 check(not T.account(guest) and T.account(respawn) == "login", "MP client: primary menu hint only")
 H.side(false, false)
 check(T.account(guest) == "Login" and T.account(H.player({ name = "Bob Smith", num = 2 })) == "Bob Smith", "SP keeps the local username")
+-- SP, split screen: whoever armed the sentry is told at once, sitting at any pad; one who is not there gets mail
+do
+    local real, clientCmds, shown = getSpecificPlayer, T.ClientCommands, {}
+    local seats = { [0] = H.player({ name = "AnnLee" }), [1] = H.player({ name = "BoRay", num = 1 }), [3] = H.player({ name = "CyOh", num = 3 }) }
+    online = {}
+    function getSpecificPlayer(pn) return seats[pn] end
+    T.ClientCommands = { alert = function(e) shown[#shown + 1] = e.n end, inbox = function(a) shown[#shown + 1] = #a.list end }
+    for n, who in ipairs({ "AnnLee", "BoRay", "CyOh", "DiFoe" }) do T.Inbox.notify(who, { kind = "break", what = "rack", n = n }) end
+    check(table.concat(shown, " ") == "1 2 3" and not inbox.BoRay and not inbox.CyOh and #inbox.DiFoe == 1,
+        "SP: players 1, 2 and 4 of a split screen are told, the absent one has mail (" .. table.concat(shown, " ") .. ")")
+    seats[2] = H.player({ name = "DiFoe", num = 2 })
+    T.ServerCommands.inboxPull(seats[2], {})
+    check(shown[4] == 1 and not inbox.DiFoe, "...and reads it once back")
+    getSpecificPlayer, T.ClientCommands = real, clientCmds
+end
 H.side(false, true)
 md.ids, md.inbox, getOnlinePlayers = oldIds, oldBox, savedOnline

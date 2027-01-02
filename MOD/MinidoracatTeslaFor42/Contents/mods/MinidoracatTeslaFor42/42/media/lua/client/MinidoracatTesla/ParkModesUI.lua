@@ -244,3 +244,7 @@ local function pullInbox()
     if p then T.request(p, "inboxPull") end
 end
 Events.OnGameStart.Add(function() Events.OnTick.Add(pullInbox) end)
+-- SP: a split-screen player who joins later has an inbox of its own (AddCoopPlayer.java:162); on a server it has no account
+Events.OnCreatePlayer.Add(function(pn, player)
+    if pn > 0 and not isClient() then T.request(player, "inboxPull") end
+end)

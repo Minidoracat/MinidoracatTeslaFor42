@@ -1226,6 +1226,16 @@ if H and H.stub and H.clientSent then
     check(#H.clientSent == n0 + 1 and H.clientSent[#H.clientSent].command == "inboxPull", "client: first OnTick sends inboxPull")
     H.fire("OnTick")
     check(#H.clientSent == n0 + 1, "client: pull hook removed itself after one send")
+    local mate = F.player("mate", { num = 1 })
+    for _, s in ipairs({ { false, 0, me, 0, "the first player (OnGameStart asks for him)" }, { true, 1, mate, 0, "in MP (no account of his own)" }, { false, 1, mate, 1, "in SP" } }) do
+        local n = #H.clientSent
+        local was = isClient
+        isClient = function() return s[1] end
+        H.fire("OnCreatePlayer", s[2], s[3])
+        isClient = was
+        check(#H.clientSent == n + s[4] and (s[4] == 0 or H.clientSent[n + 1].command == "inboxPull" and H.clientSent[n + 1].player == mate),
+            "split screen, joining: " .. s[5] .. ": " .. s[4] .. " inboxPull")
+    end
     -- the intruder line of a card: the account the server named (Inbox.entry `by`), or "unverified" for false
     local oldTM, oldTex = getTextManager, getTexture
     getTextManager = function() return { getFontHeight = function() return 18 end, MeasureStringX = function(_, _, s) return #s end } end

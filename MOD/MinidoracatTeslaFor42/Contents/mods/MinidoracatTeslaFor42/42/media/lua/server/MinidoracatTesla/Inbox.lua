@@ -12,7 +12,8 @@ local I = T.Inbox
 
 I.MAX = 20
 
--- Online player by account name. getOnlinePlayers is empty in SP (LuaManager.java:4457-4463).
+-- Online player by account name. getOnlinePlayers is empty in SP (LuaManager.java:4457-4463), where every player of a
+-- split screen has a name of its own (T.account; IsoPlayer.java:6465-6468).
 function I.online(username)
     if not username then return nil end
     local list, owner = getOnlinePlayers(), nil
@@ -25,8 +26,10 @@ function I.online(username)
     end
     if owner then return owner end
     if not isServer() then
-        local p = getSpecificPlayer(0)
-        if p and p:getUsername() == username then return p end
+        for pn = 0, 3 do
+            local p = getSpecificPlayer(pn)
+            if p and p:getUsername() == username then return p end
+        end
     end
     return nil
 end
