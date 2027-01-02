@@ -35,7 +35,7 @@ end
 -- one the server had just done, and a batch that failed halfway has moved its first half (Transaction.java:122-129; the
 -- client is not told, it times out). `n` pairs the two: words can come in out of turn (PacketTypes.java: ClientCommand
 -- is reliable, not ordered).
-local told, batches = {}, 0 -- transaction id -> { who = the taker, n = which batch of this client's }
+local told, batches = {}, {} -- transaction id -> { who = the taker, n = which batch of his }; player num -> his last n
 local function tell(player, items, src, dest)
     local part, rack = A.rackOf(src)
     if not part or not items then return end
@@ -48,9 +48,10 @@ local function tell(player, items, src, dest)
         if not isItemTransactionConsistent(it, src, dest, nil, player) then return end
         ids[i] = it:getID()
     end
-    batches = batches + 1
-    T.request(player, "rackTake", { vid = part:getVehicle():getId(), part = part:getId(), ids = ids, n = batches })
-    return { who = player, n = batches }
+    local n = (batches[player:getPlayerNum()] or 0) + 1
+    batches[player:getPlayerNum()] = n
+    T.request(player, "rackTake", { vid = part:getVehicle():getId(), part = part:getId(), ids = ids, n = n })
+    return { who = player, n = n }
 end
 local create, remove = createItemTransaction, removeItemTransaction
 function createItemTransaction(character, items, src, dest)

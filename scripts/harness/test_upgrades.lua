@@ -340,6 +340,11 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
         removeItemTransaction(5, s ~= "done")
         check(sent() == 2 and H.clientSent[#H.clientSent].args.refused == q[1], q[2])
     end
+    local function batchOf(who) createItemTransaction(who, { thing(1) }, rack, pocket); return H.clientSent[#H.clientSent].args.n end
+    local mate, n1 = H.player({ name = "mate", num = 0 }), batchOf(robber)
+    for _ = 1, 3 do batchOf(mate) end
+    check(batchOf(robber) == n1 + 1, "split screen: each player's batches counted apart (the server keeps four of each)")
+    sent()
     local broken, was = A.rackOf, #calls
     A.rackOf = function() error("boom") end
     check(createItemTransaction(robber, { thing(1) }, rack, pocket) == 5 and #calls == was + 1, "an error in here never stops vanilla's transfer")
