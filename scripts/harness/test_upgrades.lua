@@ -216,6 +216,7 @@ do -- the Inner kit in place of the Outer one: no basket either
 end
 do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     local vanilla, saved, createWas, removeWas = true, ISInventoryTransferAction, createItemTransaction, removeItemTransaction
+    local fitsWas, noWas, doneWas = isItemTransactionConsistent, isItemTransactionRejected, isItemTransactionDone
     ISInventoryTransferAction = { isValid = function(self) return vanilla end }
     local file = "MOD/MinidoracatTeslaFor42/Contents/mods/MinidoracatTeslaFor42/42/media/lua/client/MinidoracatTesla/RackTransfer.lua"
     local real, before = require, ISInventoryTransferAction.isValid
@@ -332,12 +333,12 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     for _ = 1, 200 do createItemTransaction(robber, { thing(1) }, rack, pocket); removeItemTransaction(0, false) end
     check(calls[#calls - 1][1] == "create" and sent() == 0, "no room: vanilla's client tries the next thing each frame (id 0): no word")
     nextId, fits = 5, true
-    for s, q in pairs({ reject = { 1, "the server says no (somebody was quicker): no second word" }, request = { 2, "stopped before any answer: told" },
-        accept = { 2, "stopped halfway: told" }, done = { 2, "done: told" }, gone = { 2, "timed out, off the client's list: told" } }) do
+    for s, q in pairs({ reject = { true, "the server says no (somebody was quicker): refused" }, request = { false, "stopped before any answer: over" },
+        accept = { false, "stopped halfway: over" }, done = { false, "done: over" }, gone = { false, "timed out, off the client's list: over" } }) do
         createItemTransaction(robber, { thing(1) }, rack, pocket)
         state[5] = s ~= "gone" and s or nil
         removeItemTransaction(5, s ~= "done")
-        check(sent() == q[1], q[2])
+        check(sent() == 2 and H.clientSent[#H.clientSent].args.refused == q[1], q[2])
     end
     local broken, was = A.rackOf, #calls
     A.rackOf = function() error("boom") end
@@ -379,6 +380,7 @@ do -- client/RackTransfer.lua: a started transfer ends when the rack is gone
     T.Sentry.rackHold = function() error("boom") end
     check(ISInventoryTransferAction.transferItem({ character = robber, srcContainer = rack }, it) == "vanilla" and sent() == 0, "SP: an error in here never stops vanilla's move")
     createItemTransaction, removeItemTransaction, T.Sentry.rackHold, T.Sentry.rackCheck = createWas, removeWas, holdWas, checkWas
+    isItemTransactionConsistent, isItemTransactionRejected, isItemTransactionDone = fitsWas, noWas, doneWas
     ISInventoryTransferAction = saved
     H.side(false, true)
 end

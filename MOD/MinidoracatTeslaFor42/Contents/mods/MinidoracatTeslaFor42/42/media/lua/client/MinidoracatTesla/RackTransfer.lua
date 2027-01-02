@@ -31,7 +31,7 @@ end
 
 -- MP: every transfer between boxes goes through these two globals, a batch at a time (ISInventoryTransferAction.lua:313,
 -- 456,509,526). The first word goes before the transfer, while the things still lie there; the second after the client
--- let go of it, done, stopped or timed out: whether anything left is for the server to see. A client may have stopped
+-- let go of it, done, refused, stopped or timed out: whether anything left is for the server to see. A client may have stopped
 -- one the server had just done, and a batch that failed halfway has moved its first half (Transaction.java:122-129; the
 -- client is not told, it times out). `n` pairs the two: words can come in out of turn (PacketTypes.java: ClientCommand
 -- is reliable, not ordered).
@@ -61,14 +61,14 @@ function createItemTransaction(character, items, src, dest)
 end
 function removeItemTransaction(id, cancelled)
     local batch = id and told[id]
+    -- the server said no: nothing of it moved (ItemTransactionPacket.java:157-173), and what is off the rack by now
+    -- somebody else took. One that timed out is off the list, which answers yes to both (TransactionManager.java:362-368)
+    local refused = batch and isItemTransactionRejected(id) and not isItemTransactionDone(id)
+    remove(id, cancelled)
     if batch then
         told[id] = nil
-        -- the server said no: nothing of it moved (ItemTransactionPacket.java:157-173), and what is off the rack by now
-        -- somebody else took. One that timed out is off the list, which answers yes to both (TransactionManager.java:362-368)
-        if isItemTransactionRejected(id) and not isItemTransactionDone(id) then batch = nil end
+        quietly(T.request, batch.who, "rackTaken", { n = batch.n, refused = refused })
     end
-    remove(id, cancelled)
-    if batch then quietly(T.request, batch.who, "rackTaken", { n = batch.n }) end
 end
 
 local isValid = ISInventoryTransferAction.isValid

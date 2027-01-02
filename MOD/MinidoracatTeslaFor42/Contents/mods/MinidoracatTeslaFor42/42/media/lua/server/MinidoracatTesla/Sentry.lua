@@ -575,28 +575,22 @@ local function onRack(vehicle, actor, partId)
 end
 
 -- `items` are about to leave `box`. Who may is asked now: the car's spare key may be one of them, and would be his leave
--- once he has it. nil: no rack, or he may. rackCheck, after: did one leave the rack, and not with somebody else who was
--- quicker. A heavy thing takes seconds: sentry switched on meanwhile counts (who may is asked then), another arming
--- since does not
+-- once he has it. nil: no rack, sentry off as he starts, or he may. rackCheck, after: did one leave the rack (a thing
+-- refused still lies there), and not with somebody else who was quicker
 function S.rackHold(actor, box, items)
     local part, rack = T.Armor.rackOf(box)
-    if not part then return nil end
-    local v = part:getVehicle()
-    local s = armedState(v)
-    if s and mayRack(v, actor, s) then return nil end
+    local v = part and part:getVehicle()
+    local s = v and armedState(v)
+    if not s or mayRack(v, actor, s) then return nil end
     return { actor = actor, vehicle = v, part = part:getId(), rack = rack, items = items, s = s }
 end
 function S.rackCheck(h)
-    local s = armedState(h.vehicle)
-    if not s or h.s and h.s ~= s then return end
+    if armedState(h.vehicle) ~= h.s then return end -- off since, or armed anew (S.arm: a new table): not that one's business
     for _, it in ipairs(h.items) do
         local box = it:getContainer()
         local _, rack = T.Armor.rackOf(box)
         local who = box and box:getCharacter() -- through bags (ItemContainer.java:3339-3358)
-        if rack ~= h.rack and (not who or who == h.actor) then
-            if h.s or not mayRack(h.vehicle, h.actor, s) then onRack(h.vehicle, h.actor, h.part) end
-            return
-        end
+        if rack ~= h.rack and (not who or who == h.actor) then return onRack(h.vehicle, h.actor, h.part) end
     end
 end
 
@@ -605,10 +599,15 @@ end
 -- is, whether they lay there and whether they left is looked up here. shortcut: a modified client can keep quiet, as
 -- it can with a vanilla car lock; upgrade when the engine gets a server event for it.
 local BATCH = 20 -- vanilla's most in one transfer (ISInventoryTransferAction.lua:719)
-local taking = {} -- online id -> what S.rackHold gave; a client moves one batch at a time
-T.ServerCommands.rackTake = function(player, args)
+-- online id -> his last four batches (what S.rackHold gave) by number: one batch's end and the next one's start go out in
+-- the same frame and can come in crossed
+local taking = {}
+local function slotOf(player, args)
     local id = player:getOnlineID()
-    taking[id] = nil
+    taking[id] = taking[id] or {}
+    return taking[id], type(args.n) == "number" and math.floor(args.n) % 4 or 0
+end
+T.ServerCommands.rackTake = function(player, args)
     local v = T.commandVehicle(player, args, nil, true)
     local part = v and type(args.part) == "string" and v:getPartById(args.part)
     local box = part and part:getItemContainer()
@@ -619,14 +618,15 @@ T.ServerCommands.rackTake = function(player, args)
         local it = type(args.ids[i]) == "number" and box:getItemWithIDRecursiv(args.ids[i]) -- ItemContainer.java:3137
         if it then h.items[#h.items + 1] = it end
     end
-    taking[id] = h
+    local his, n = slotOf(player, args)
+    his[n] = h
 end
 T.ServerCommands.rackTaken = function(player, args)
-    local id = player:getOnlineID()
-    local h = taking[id]
-    if not h or h.n ~= args.n then return end -- late, or its first word never came: not about this batch
-    taking[id] = nil
-    if h.actor == player then S.rackCheck(h) end -- the id may be a new player's by now
+    local his, n = slotOf(player, args)
+    local h = his[n]
+    if not h or h.n ~= args.n then return end
+    his[n] = nil
+    if h.actor == player and not args.refused then S.rackCheck(h) end -- the id may be a new player's by now
 end
 
 -- What takes things straight out of a rack on the server itself: generators and corpses (into the hands), a crafting
